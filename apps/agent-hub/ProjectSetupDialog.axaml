@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="LocalMind.AgentHub.ProjectSetupDialog" Title="Project setup" Width="600" Height="650" MinWidth="410" MinHeight="340"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource Canvas}">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="22" RowSpacing="14">
+    <StackPanel Spacing="3">
+      <TextBlock x:Name="ProjectName" FontSize="12" Foreground="{DynamicResource Muted}"/>
+      <TextBlock Text="Project setup" FontSize="25" FontWeight="SemiBold"/>
+    </StackPanel>
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Project brief" FontWeight="SemiBold"/>
+        <TextBox x:Name="RequestBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="140" MaxLength="4000"
+                 PlaceholderText="What should the team deliver?" AutomationProperties.Name="Project brief"/>
+        <TextBlock Text="Lead for planning" FontWeight="SemiBold" Margin="0,6,0,0"/>
+        <ComboBox x:Name="LeadBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Project lead and assigned model"/>
+        <TextBlock Text="Role instructions" FontWeight="SemiBold" Margin="0,6,0,0"/>
+        <TextBlock Text="Each role receives its own instructions along with the project brief." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+        <TabControl x:Name="Roles" SelectionChanged="ChangeRole" AutomationProperties.Name="Role to configure">
+          <TabItem Header="Planner" FontSize="15"/><TabItem Header="Builder" FontSize="15"/><TabItem Header="Reviewer" FontSize="15"/>
+        </TabControl>
+        <TextBlock Text="Project role name"/>
+        <TextBox x:Name="RoleTitle" MaxLength="60" PlaceholderText="For example, Sales analyst" AutomationProperties.Name="Project role name"/>
+        <TextBlock Text="Instructions"/>
+        <TextBox x:Name="RoleText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="160" MaxLength="8000"
+                 AutomationProperties.Name="Instructions for selected role"/>
+        <Button x:Name="ImportButton" Content="Insert SKILLS.md…" HorizontalAlignment="Left" Click="ImportInstructions"/>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="2" Spacing="8">
+      <TextBlock x:Name="Problem" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <Button Content="Cancel" IsCancel="True" Click="Cancel"/>
+        <Button x:Name="SaveButton" Content="Save project setup" Click="Save"/>
+      </StackPanel>
+    </StackPanel>
+  </Grid>
+</Window>

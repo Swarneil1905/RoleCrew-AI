@@ -17,6 +17,7 @@ public static class Shortcuts
             ["Refresh"] = mac ? new(Key.R, primary) : new(Key.F5),
             ["Projects"] = new(Key.B, primary),
             ["Details"] = new(Key.I, primary),
+            ["Analyst"] = new(Key.J, primary),
             ["Blocker"] = new(Key.G, primary),
             ["Back"] = new(Key.Back, primary),
             ["NewTask"] = new(Key.T, primary),

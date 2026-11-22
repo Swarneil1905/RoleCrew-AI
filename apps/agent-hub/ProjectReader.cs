@@ -13,6 +13,18 @@ public sealed record Prerequisite(string Id, string Title, string Status, bool A
 public sealed record TaskItem(string Id, string Title, string Status, IReadOnlyList<Prerequisite> Dependencies, string? Outcome = null, string? Owner = null, int Revision = 0,
                               bool ReviewRequired = false, bool ReviewAccepted = false, long LastSeq = 0)
 {
+    /// <summary>Set when the task's newest output is an imported workbook. The card then shows the deliverable and the owner's decision instead of generic task lines.</summary>
+    public DeliverableItem? Deliverable { get; init; }
+    public string OwnerInitial => OwnerLabel[..1].ToUpperInvariant();
+    public bool ShowOutcome => HasOutcome && Deliverable == null;
+    public bool IsDeliverable => Deliverable != null;
+    public bool IsPlain => Deliverable == null;
+    public string DeliverableTitle => Deliverable?.Name ?? Title;
+    public string DeliverableDecision => Deliverable == null ? "" : Deliverable.Accepted ? $"Revision {Deliverable.Revision} · you accepted it" : $"Revision {Deliverable.Revision} · waiting for your decision";
+    public bool DeliverableAccepted => Deliverable is { Accepted: true };
+    /// <summary>The prerequisite holding this task back, by name. Empty when nothing blocks it.</summary>
+    public string BlockerLine => FirstOpen is { } p ? $"Waiting on {p.Title}" + (Dependencies.Count(d => !d.IsResolved) - 1 is > 0 and var more ? $" and {more} more" : "") : "";
+    public bool ShowDependencyNote => FirstOpen == null && Dependencies.Count > 0;
     // Legacy databases have no assignee or outcome; only recorded values are shown.
     public string OwnerLabel => string.IsNullOrWhiteSpace(Owner) ? "Unassigned" : Owner;
     public bool HasOutcome => !string.IsNullOrWhiteSpace(Outcome);
@@ -36,6 +48,15 @@ public sealed record TaskItem(string Id, string Title, string Status, IReadOnlyL
                 + (others > 0 ? $" · {others} more unresolved" : "");
         }
     }
+}
+
+/// <summary>An imported workbook as the explorer lists it. The task title names the file; the owner may rename it.</summary>
+public sealed record DeliverableItem(string TaskId, string Title, int Revision, bool Accepted)
+{
+    public string Name => Title.Contains(" · ") ? Title[(Title.LastIndexOf(" · ") + 3)..] : Title;
+    public string Detail => $"Revision {Revision} · {(Accepted ? "accepted" : "not accepted")}";
+    public string AutomationName => $"{Name}, {Detail}";
+    public override string ToString() => AutomationName;
 }
 
 public sealed record MoveResult(bool Allowed, Prerequisite? Blocker, string Reason);
@@ -83,6 +104,26 @@ public sealed class ProjectReader(string path)
         using var r = q.ExecuteReader();
         List<ProjectItem> items = [];
         while (r.Read()) items.Add(new(r.GetString(0), r.GetString(1)));
+        return items;
+    }
+
+    /// <summary>Imported sales workbooks in a project: the newest revision of each task whose output carries a source file.</summary>
+    public List<DeliverableItem> Deliverables(string project)
+    {
+        using var db = Open();
+        using var q = db.CreateCommand();
+        q.CommandText = "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='outputs'";
+        if (Convert.ToInt64(q.ExecuteScalar()) == 0) return [];
+        q.CommandText = """
+            SELECT t.id, t.title, o.revision, o.accepted_by, o.text FROM tasks t JOIN outputs o ON o.task_id=t.id
+            WHERE t.project_id=$id AND instr(o.text,'sales-source')>0 AND o.revision=(SELECT max(revision) FROM outputs WHERE task_id=t.id)
+            ORDER BY o.created_at DESC, t.id
+            """;
+        q.Parameters.AddWithValue("$id", project);
+        using var r = q.ExecuteReader();
+        List<DeliverableItem> items = [];
+        while (r.Read())
+            if (LocalMind.AgentHub.Core.SalesData.IsDeliverable(r.GetString(4))) items.Add(new(r.GetString(0), r.GetString(1), r.GetInt32(2), !r.IsDBNull(3)));
         return items;
     }
 
