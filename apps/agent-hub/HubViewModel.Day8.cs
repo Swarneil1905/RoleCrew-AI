@@ -15,14 +15,14 @@ public sealed partial class HubViewModel
     private TutorialResponder? responder;
     public TutorialResponder? Responder => responder;
     public string TutorialFolder { get; set; } = System.IO.Path.Combine(LaunchOptions.DataRoot, "tutorial");
-    public bool WelcomeVisible => !IsWorkspace;
+    public bool WelcomeVisible => !IsWorkspace && Projects.Count == 0;
     public bool GuideVisible => ListVisible && center == "guide";
     public bool IsDemo => workspaceName == DemoName;
     public string DemoBanner => IsDemo ? "Demo content. This workspace was made by the offline tutorial; its model is a fixed text responder, not an AI. Nothing here is real work." : "";
     public const string LiveDisclosure = "Going live is a separate choice you make later. A cloud provider such as OpenRouter charges your own account at the price it lists for each model, and Agent Hub shows its estimate before every send. Sending a task to a cloud model transfers the handoff packet you can read in the preview (the task text and any files you include) to that provider; a local model keeps it on this computer. Nothing is sent, and no key is needed, until you add a connection, enter a key and confirm a send.";
     public string LiveDisclosureText => LiveDisclosure;
     public void RefreshGuideForCheck() => RefreshGuide();
-    public string WelcomeText { get; } = "Agent Hub keeps a board of tasks and lets AI models draft the work while you decide what is accepted. You can try the whole loop now without an account, a key or the internet: the tutorial opens a demo workspace whose one task is answered by a fixed responder built into the app. Or open a workspace you already have.";
+    public string WelcomeText => "Open a project to work with your team, trace results to their sources, and review each revision. The offline tutorial uses a fixed responder and needs no account.";
     public ObservableCollection<GuideStep> GuideSteps { get; } = [];
     public WorkspaceCommand StartTutorialCommand { get; private set; } = null!;
     public WorkspaceCommand ShowGuideCommand { get; private set; } = null!;

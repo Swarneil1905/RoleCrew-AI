@@ -48,7 +48,7 @@ public sealed class RoleRow(string role, HubViewModel hub) : INotifyPropertyChan
     private ModelChoice? selected;
     public event PropertyChangedEventHandler? PropertyChanged;
     public string Role { get; } = role;
-    public string Heading => char.ToUpperInvariant(Role[0]) + Role[1..];
+    public string Heading => hub.RoleHeading(Role);
     public IReadOnlyList<ModelChoice> Choices { get; set; } = [];
     public string Explanation { get; set; } = "";
     public ModelChoice? Selected
@@ -66,6 +66,7 @@ public sealed class RoleRow(string role, HubViewModel hub) : INotifyPropertyChan
     {
         selected = choice;
         Explanation = explanation;
+        PropertyChanged?.Invoke(this, new(nameof(Heading)));
         PropertyChanged?.Invoke(this, new(nameof(Selected)));
         PropertyChanged?.Invoke(this, new(nameof(Explanation)));
         PropertyChanged?.Invoke(this, new(nameof(Choices)));
@@ -223,8 +224,43 @@ public sealed partial class HubViewModel
 
     private ImageArg[]? ImageArgs() => Attachments.Where(a => !a.Missing).Select(a => new ImageArg(a.Image.Name, Convert.ToBase64String(a.Image.Bytes))).ToArray() is { Length: > 0 } x ? x : null;
 
+    public Func<string, TeamView, Func<ProjectBrief, Task<string?>>, Task>? ShowProjectSetup { get; set; }
+    public WorkspaceCommand ProjectSetupCommand { get; private set; } = null!;
+    private TeamView? CurrentTeam => team?.Settings.ProjectId == selected?.Id && teamWorkspace == path ? team : null;
+    private string? teamWorkspace;
+    internal string RoleHeading(string role) => CurrentTeam?.Brief?.Title(role) is { Length: > 0 } name ? $"{name} ({role})" : char.ToUpperInvariant(role[0]) + role[1..];
+    public string PlannerHeading => RoleHeading("planner");
+    public string BuilderHeading => RoleHeading("builder");
+    public string ReviewerHeading => RoleHeading("reviewer");
+    public string ProjectRequest => CurrentTeam?.Brief?.Request ?? "";
+    public bool HasProjectRequest => ProjectRequest.Length > 0;
+    public string LeadSummary
+    {
+        get
+        {
+            string role = CurrentTeam?.Brief?.LeadRole ?? "planner";
+            var assignment = CurrentTeam?.Assignments.FirstOrDefault(a => a.Role == role);
+            return $"Project lead · {RoleHeading(role)} · {assignment?.ModelId ?? "no model assigned"}";
+        }
+    }
+
     private void InitModels()
     {
+        ProjectSetupCommand = new(_ => CanWrite && selected != null && ShowProjectSetup != null, async _ =>
+        {
+            string ws = path!;
+            var project = selected!;
+            await LoadTeamAsync();
+            if (path != ws || selected?.Id != project.Id || CurrentTeam == null) return;
+            await ShowProjectSetup!(project.Name, CurrentTeam, async value =>
+            {
+                if (path != ws || selected?.Id != project.Id) return "The open project changed. Reopen setup in the intended project.";
+                string key = $"brief|{ws}|{project.Id}|{System.Text.Json.JsonSerializer.Serialize(value)}";
+                string? error = await Submit(key, ws, async id => await (await Worker()).SaveProjectBriefAsync(ws, id, project.Id, value));
+                if (error == null) await LoadTeamAsync();
+                return error;
+            });
+        });
         ShowConnectionsCommand = new(_ => IsWorkspace, _ => { SetCenter("connections"); return LoadTeamAsync(); });
         ShowTeamCommand = new(_ => IsWorkspace, _ => { SetCenter("team"); return LoadTeamAsync(); });
         AddConnectionCommand = new(_ => CanWrite, _ =>
@@ -319,7 +355,7 @@ public sealed partial class HubViewModel
             });
         });
 
-        commands = [.. commands, ShowConnectionsCommand, ShowTeamCommand, AddConnectionCommand, ProbeCommand, EnterKeyCommand, DeleteKeyCommand, RemoveConnectionCommand, SmokeCommand, StopSmokeCommand,
+        commands = [.. commands, ProjectSetupCommand, ShowConnectionsCommand, ShowTeamCommand, AddConnectionCommand, ProbeCommand, EnterKeyCommand, DeleteKeyCommand, RemoveConnectionCommand, SmokeCommand, StopSmokeCommand,
             SaveTeamCommand, SavePriceCommand, PreviewBuilderCommand, PreviewReviewerCommand, ClosePreviewCommand, SendPreviewCommand, ConsentAndSendCommand,
             PauseAttemptCommand, CancelAttemptCommand, ResumeAttemptCommand, RetryWithCostCommand, PreviewInstructionCommand, SendInstructionCommand];
     }
@@ -339,7 +375,7 @@ public sealed partial class HubViewModel
         await Guarded(async () =>
         {
             var p = await (await Worker()).PreviewDispatchAsync(ws, task, role);
-            if (path == ws && selectedTask?.Id == task) { preview = p; NotifyPreview(); PreviewShown?.Invoke(); }
+            if (path == ws && selectedTask?.Id == task) { preview = p; showInspector = true; Layout(); NotifyPreview(); PreviewShown?.Invoke(); }
         });
     }
 
@@ -392,7 +428,10 @@ public sealed partial class HubViewModel
         catch (Exception ex) when (IsDataError(ex) || ex is StoreException) { return; }
         // A read that started earlier never overwrites a newer one.
         if (v != teamVersion || path != file || selected?.Id != project.Id) return;
-        team = view;
+        team = view; teamWorkspace = file;
+        Notify(nameof(ProjectRequest)); Notify(nameof(HasProjectRequest)); Notify(nameof(LeadSummary)); Notify(nameof(PlanBrief));
+        Notify(nameof(PlannerHeading)); Notify(nameof(BuilderHeading)); Notify(nameof(ReviewerHeading)); Notify(nameof(ComposerRecipient));
+        SyncAnalysts();
         LoadingTeam = true;
         try
         {
@@ -421,7 +460,7 @@ public sealed partial class HubViewModel
 
     private static string Explain(string role, ModelChoice? c, TeamView view)
     {
-        if (c == null) return $"No model. The {role} can only be played by the offline fixture.";
+        if (c == null) return $"Choose a model for the {role} in this project.";
         var parts = new List<string> { $"Provider: {Providers.Label(c.Provider)} ({c.ConnectionLabel}). Model: {c.ModelId}.", $"Capabilities: {c.Capabilities.Describe()}." };
         if (!c.Available) parts.Add("This model was not listed at the last probe.");
         if (c.Capabilities.Text == null) parts.Add("Text output is not confirmed by the provider.");

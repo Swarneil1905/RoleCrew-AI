@@ -16,7 +16,16 @@ public sealed record InboxRow(InboxItem Item)
 /// <summary>One persisted event as the team channel shows it.</summary>
 public sealed record ChannelRow(ChannelMessage Message)
 {
-    public string Who => Message.Class == "claim" ? $"{Message.Actor} · claim, not an acceptance" : Message.ActorKind switch { "agent" => $"{Message.Actor} · agent", "human" => Message.Actor, _ => "Activity · actor not recorded" };
+    public bool IsAgent => Message.ActorKind == "agent";
+    public bool IsHuman => Message.ActorKind == "human";
+    public string Speaker => Message.ActorKind is "agent" or "human" or "system" ? Message.Actor : "Activity";
+    public string Initial => Speaker.Length > 0 ? Speaker[..1].ToUpperInvariant() : "?";
+    public string Role => Message.Class == "claim" ? "Claim, not an acceptance" : Message.ActorKind switch
+    {
+        "agent" => "Agent",
+        "human" => "Owner", "system" => "System", _ => "Actor not recorded",
+    };
+    public string Who => Message.Class == "claim" ? $"{Message.Actor} · claim, not an acceptance" : Message.ActorKind switch { "agent" => $"{Message.Actor} · agent", "human" or "system" => Message.Actor, _ => "Activity · actor not recorded" };
     /// <summary>A persisted human decision, on its own: outcome, exact revision and who decided.</summary>
     public string Badge => Message is { Class: "decision", Revision: { } rev } m ? $"{(m.Outcome == "accepted" ? "Accepted" : "Changes requested")} · revision {rev} · {m.Actor}" : "";
     public bool HasBadge => Badge.Length > 0;
@@ -28,11 +37,45 @@ public sealed record ChannelRow(ChannelMessage Message)
     public override string ToString() => AutomationName; // what assistive technology reads for the list item
 }
 
+/// <summary>One stored prerequisite relationship in the project overview.</summary>
+public sealed record TaskLink(TaskItem Before, TaskItem After, bool Satisfied)
+{
+    public string State => Satisfied ? "Prerequisite complete" : "Prerequisite incomplete";
+}
+
 /// <summary>The inbox, the team channel and the handoff preview, all read from the workspace.</summary>
 public sealed partial class HubViewModel
 {
     private string center = "board";
-    public bool BoardVisible => ListVisible && center == "board";
+    public bool OverviewVisible => IsWorkspace && ListVisible && center == "overview";
+    public WorkspaceCommand ShowOverviewCommand { get; private set; } = null!;
+    public IReadOnlyList<InboxRow> ProjectReviews => [.. inbox.Where(row => row.Item.ProjectId == selected?.Id)];
+    public bool ProjectReviewsEmpty => !inbox.Any(row => row.Item.ProjectId == selected?.Id);
+    public IReadOnlyList<TaskLink> OverviewLinks { get; private set; } = [];
+    public bool HasOverviewLinks => OverviewLinks.Count > 0;
+    public string LinksHeading { get; private set; } = "";
+
+    private void ReadOverviewLinks()
+    {
+        var byId = Tasks.ToDictionary(t => t.Id);
+        var links = Tasks.SelectMany(task => task.Dependencies.Where(d => byId.ContainsKey(d.Id))
+            .Select(d => new TaskLink(byId[d.Id], task, d.IsResolved)));
+        OverviewLinks = links.Take(6).ToArray();
+        int count = Tasks.Sum(t => t.Dependencies.Count(d => byId.ContainsKey(d.Id)));
+        LinksHeading = count > OverviewLinks.Count ? $"Task dependencies · {OverviewLinks.Count} of {count}" : "Task dependencies";
+        Notify(nameof(OverviewLinks)); Notify(nameof(HasOverviewLinks)); Notify(nameof(LinksHeading));
+    }
+
+    public async Task OpenBoardTaskAsync(TaskItem task)
+    {
+        if (selected == null || !Tasks.Contains(task)) return;
+        SetCenter("board");
+        await GoToTaskAsync(selected.Id, task.Id);
+    }
+
+    public int CompletedTasks => Tasks.Count(t => t.Status == "done");
+    public string CompletionLabel => $"{CompletedTasks} of {Tasks.Count} tasks done";
+    public bool BoardVisible => ListVisible && center == "board" && !DashboardFocused;
     public bool InboxVisible => ListVisible && center == "inbox";
     public bool ChannelVisible => ListVisible && center == "channel";
 
@@ -47,14 +90,18 @@ public sealed partial class HubViewModel
 
     private void SetCenter(string mode)
     {
+        expandedDashboard = null;
         center = mode;
-        foreach (var n in new[] { nameof(BoardVisible), nameof(InboxVisible), nameof(ChannelVisible), nameof(QuestionsVisible), nameof(ConnectionsVisible), nameof(TeamVisible), nameof(PlanVisible), nameof(DocsVisible), nameof(DataVisible), nameof(ReplayVisible), nameof(CodeVisible), nameof(FooterText), nameof(GuideVisible) }) Notify(n);
+        if (narrow) showInspector = false;
+        Layout();
+        foreach (var n in new[] { nameof(OverviewVisible), nameof(BoardVisible), nameof(InboxVisible), nameof(ChannelVisible), nameof(QuestionsVisible), nameof(ConnectionsVisible), nameof(TeamVisible), nameof(PlanVisible), nameof(DocsVisible), nameof(DataVisible), nameof(ReplayVisible), nameof(CodeVisible), nameof(FooterText), nameof(GuideVisible) }) Notify(n);
         SaveLayout();
         RaiseCommands();
     }
 
     private void InitEvidence()
     {
+        ShowOverviewCommand = new(_ => IsWorkspace, async _ => { SetCenter("overview"); await LoadTeamAsync(); });
         ShowBoardCommand = new(_ => true, _ => { cameFromInbox = false; SetCenter("board"); return Task.CompletedTask; });
         ShowInboxCommand = new(_ => IsWorkspace, _ => { SetCenter("inbox"); return Task.CompletedTask; });
         ShowChannelCommand = new(_ => IsWorkspace, _ => { SetCenter("channel"); return Task.CompletedTask; });
@@ -64,7 +111,7 @@ public sealed partial class HubViewModel
         PreviewHandoffCommand = new(p => IsWorkspace && selectedTask != null && selected != null && p is "builder" or "reviewer", p => PreviewHandoff((string)p!));
         CloseHandoffCommand = new(_ => HasHandoff, _ => { handoff = null; NotifyHandoff(); return Task.CompletedTask; });
         InitConversation();
-        commands = [.. commands, ShowBoardCommand, ShowInboxCommand, ShowChannelCommand, OpenInboxItemCommand, BackToInboxCommand, OpenChannelTaskCommand, PreviewHandoffCommand, CloseHandoffCommand];
+        commands = [.. commands, ShowOverviewCommand, ShowBoardCommand, ShowInboxCommand, ShowChannelCommand, OpenInboxItemCommand, BackToInboxCommand, OpenChannelTaskCommand, PreviewHandoffCommand, CloseHandoffCommand];
     }
 
     // --- Inbox ------------------------------------------------------------------------------------------------
@@ -79,14 +126,15 @@ public sealed partial class HubViewModel
     private async Task LoadInboxAsync(int request)
     {
         IReadOnlyList<InboxRow> rows = [];
+        int generation = version;
         if (IsWorkspace && path is string file)
         {
             try { rows = await Task.Run(() => (IReadOnlyList<InboxRow>)[.. Decisions.Inbox(file).Select(i => new InboxRow(i))]); }
             catch (Exception ex) when (IsDataError(ex) || ex is StoreException) { }
         }
-        if (request != version && request != 0) return;
+        if (generation != version || request != 0 && request != version) return;
         inbox = rows;
-        foreach (var n in new[] { nameof(InboxRows), nameof(InboxCount), nameof(InboxLabel), nameof(InboxEmpty) }) Notify(n);
+        foreach (var n in new[] { nameof(ProjectReviews), nameof(ProjectReviewsEmpty), nameof(InboxRows), nameof(InboxCount), nameof(InboxLabel), nameof(InboxEmpty) }) Notify(n);
     }
 
     private async Task OpenInboxItem(InboxRow row)

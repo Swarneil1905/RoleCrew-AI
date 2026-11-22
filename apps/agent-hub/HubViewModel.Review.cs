@@ -59,7 +59,7 @@ public sealed partial class HubViewModel
     private bool releasePlace;
     // An inbox row opens the revision it names, once.
     private (string Task, int Revision)? openAt;
-    private sealed record Evidence(OutputView? View, OutputDiff? Diff, IReadOnlyList<string> Effects, IReadOnlyList<(string Name, string Status, string? Detail)> Checks, RunPacket? Packet);
+    private sealed record Evidence(OutputView? View, OutputDiff? Diff, IReadOnlyList<string> Effects, IReadOnlyList<(string Name, string Status, string? Detail)> Checks, RunPacket? Packet, SalesView? Sales = null);
     private string packetLine = "";
     public string PacketLine => packetLine;
     public bool HasPacketLine => packetLine.Length > 0;
@@ -234,6 +234,7 @@ public sealed partial class HubViewModel
                         {
                             e = new(Outputs.Inspect(file, r.OutputId!), r.PreviousOutputId == null ? null : Outputs.Compare(file, r.PreviousOutputId, r.OutputId!),
                                     Decisions.Effects(file, task.Id), reader.Checks(r.OutputId!), r.RunId == null ? null : Runs.Packet(file, r.RunId));
+                            if (e.View is { Verified: true } ov && SalesData.IsDeliverable(ov.Text)) e = e with { Sales = SalesData.Open(file, r.OutputId!) };
                         }
                         catch (Exception ex) when (IsDataError(ex) || ex is StoreException) { }
                     }
@@ -264,11 +265,12 @@ public sealed partial class HubViewModel
     {
         RefreshDraft();
         NotifyDraft();
-        foreach (var n in new[] { nameof(Review), nameof(ReviewVisible), nameof(CanDecide), nameof(DecisionSubject), nameof(ReviewToggleLabel), nameof(PolicyLine), nameof(HasOutput),
+        foreach (var n in new[] { nameof(DashboardState), nameof(DashboardPending), nameof(Review), nameof(ReviewVisible), nameof(CanDecide), nameof(DecisionSubject), nameof(ReviewToggleLabel), nameof(PolicyLine), nameof(HasOutput),
                                   nameof(OutputHeading), nameof(OutputText), nameof(HasFeedback), nameof(FeedbackText), nameof(StateLine), nameof(RequestChangesLabel),
                                   nameof(IsStale), nameof(StaleNotice), nameof(HasChange), nameof(ChangeHeading), nameof(ChangeSummary), nameof(ChangeLines), nameof(ChecksText),
                                   nameof(EffectText), nameof(OutputNote), nameof(HasOutputNote), nameof(PacketLine), nameof(HasPacketLine), nameof(ShowOutputText), nameof(VisualVisible), nameof(VisualRefused), nameof(VisualRefusal), nameof(VisualHeading), nameof(VisualRows), nameof(VisualIsLine), nameof(VisualLine), nameof(VisualZeroLine), nameof(VisualExportStatus), nameof(OutputImage), nameof(HasOutputImage), nameof(Pinned), nameof(PinNote), nameof(EvidenceNote), nameof(HasEvidenceNote), nameof(ComparisonLines) })
             Notify(n);
+        SyncSales();
         RaiseCommands();
     }
 }
