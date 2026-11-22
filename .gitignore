@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+**/.avalonia-build-tasks/
+.vs/
+.idea/
+outputs/
+artifacts/
+.env
+.env.*
+*.user
+*.pfx
+apps/agent-hub/CLAUDE.md
+docs/agent-hub/
+docs/prototypes/**/RESEARCH.md

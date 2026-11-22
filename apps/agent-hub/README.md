@@ -1,4 +1,6 @@
-# LocalMind Agent Hub desktop pilot
+# RoleCrew AI desktop pilot
+
+The reconstructed project timeline starts November 2, 2026. The first recorded desktop implementation commit in LocalMind was `514ed8f` on November 17, 2026.
 
 Requires the .NET 10 SDK. This is a native Avalonia application with compiled XAML bindings and a C# view model. It can run independently of Tauri, Node, Python and the AI service.
 
