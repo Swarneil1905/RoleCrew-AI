@@ -49,6 +49,14 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
         _ => "Answer briefly.",
     };
 
+    private static bool IsSalesConversation(SqliteConnection db, string taskId, bool hasInstruction) =>
+        hasInstruction && TaskStore.Scalar<long>(db, "SELECT EXISTS(SELECT 1 FROM outputs WHERE task_id=$t AND author_role=$a AND blob_path IS NOT NULL)", ("$t", taskId), ("$a", SalesData.ImportAuthor)) != 0;
+
+    private static string Prompt(string role, bool salesConversation) => salesConversation
+        ? $"You are the {role} replying to the owner in team chat. Answer their question about the spreadsheet. " +
+          "Quote the verified regional sum and the contributing cells when provided. If the packet lacks the evidence, say so. Your reply is a comment on the dashboard."
+        : SystemPrompt(role);
+
     internal IModelClient Client(string provider, string endpoint, string? credentialRef) => provider switch
     {
         "ollama" => new OllamaClient(endpoint),
@@ -78,8 +86,9 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
         var settings = Team.Settings(db, task.ProjectId);
         var budget = Team.Budget(db, task.ProjectId);
         var a = Reader.Rows(db, "SELECT connection_id, model_id FROM assignments WHERE project_id=$p AND role=$r", ("$p", task.ProjectId), ("$r", role)).FirstOrDefault();
-        var packet = Handoff.Build(db, task.ProjectId, taskId, role, Limits.DefaultPacketTokens, instruction);
-        int tokens = Reader.Tokens(SystemPrompt(role) + packet.Text);
+        var local = a != null && !Team.Connection(db, Reader.S(a[0])).IsCloud;
+        var packet = Handoff.Build(db, task.ProjectId, taskId, role, Limits.DefaultPacketTokens, instruction, includeSalesEvidence: local);
+        int tokens = Reader.Tokens(Prompt(role, IsSalesConversation(db, taskId, instruction != null)) + packet.Text);
         var files = Handoff.FileNames(packet);
         if (a == null)
             return new(new(role, task.ProjectId, taskId, null, null, null, null, false, null, packet.Text, files, tokens, settings.MaxOutputTokens, "none", null, settings.Currency,
@@ -97,7 +106,11 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
         string imageToken = images.Count > 0 ? Images.Token(connId, model, images) : "";
         string imageStatus = images.Count == 0 ? "none" : caps.Vision == false ? "no_vision" : c.IsCloud && o.ImageConfirm != imageToken ? "needs_confirmation" : "ok";
         string? blocker =
-            !available ? $"{model} was not listed by {c.Label} at the last probe. Probe again or choose another model."
+            packet.Omitted.Any(line => line.StartsWith("Instruction from the owner,", StringComparison.Ordinal))
+                ? "The message did not fit the handoff. Shorten it before sending."
+            : packet.Omitted.Any(line => line.StartsWith(ProjectBrief.BriefHeading, StringComparison.Ordinal) || line.StartsWith(ProjectBrief.RoleHeading, StringComparison.Ordinal))
+                ? "The project brief or role instructions did not fit the handoff. Shorten them in Project setup before sending."
+            : !available ? $"{model} was not listed by {c.Label} at the last probe. Probe again or choose another model."
             : imageStatus == "no_vision" ? $"{model} on {c.Label} does not accept images. Remove the image, or send this to a model that does."
             : imageStatus == "needs_confirmation" ? $"{images.Count} image(s) would go to {model} on {c.Label}, a cloud service. Inspect them and confirm that destination first."
             : role == "reviewer" && under == null ? "The draft is not part of this packet (there is none, or it did not fit the limit), so a review would not be about it. Ask the builder for a shorter draft."
@@ -126,6 +139,7 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
     /// </summary>
     public CommandResult Dispatch(string workspace, string commandId, string taskId, string role, DispatchOptions o)
     {
+        if (o.QueueIfFull && TaskStore.CommandStatus(workspace, "queue-" + commandId) is { } queued) return queued;
         Recover(workspace);
         CommandResult result;
         try { result = DispatchNow(workspace, commandId, taskId, role, o); }
@@ -181,7 +195,7 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
         TaskStore.Run(workspace, "queue-" + commandId, "attempt_queued", db =>
         {
             var t = TaskStore.Task(db, taskId);
-            var existing = Reader.Rows(db, "SELECT id FROM start_queue WHERE task_id=$t AND role=$r AND status='waiting'", ("$t", taskId), ("$r", role)).FirstOrDefault();
+            var existing = Reader.Rows(db, "SELECT id FROM start_queue WHERE task_id=$t AND role=$r AND instruction_id IS $ins AND status='waiting'", ("$t", taskId), ("$r", role), ("$ins", o.InstructionId)).FirstOrDefault();
             string id = existing != null ? Reader.S(existing[0]) : newId();
             if (existing == null)
                 TaskStore.Exec(db, "INSERT INTO start_queue(id,project_id,task_id,role,binding,accept_price,instruction,instruction_id,require_eligible,created_at,status) VALUES($i,$p,$t,$r,$b,$ap,$ins,$iid,$re,$at,'waiting')",
@@ -310,10 +324,11 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
     {
         string path = ProjectStore.DatabaseIn(workspace);
         AttemptView a; ProjectSettings settings; (string Provider, string Endpoint, bool IsCloud, string? CredentialRef, string Label) conn; IReadOnlyList<(string Name, string Content)> files;
-        bool offerTools;
+        bool offerTools, salesConversation;
         using (var db = Reader.Open(workspace))
         {
             a = Attempt(db, attemptId);
+            salesConversation = IsSalesConversation(db, a.TaskId, a.InstructionId != null);
             settings = Team.Settings(db, a.ProjectId);
             conn = Team.Connection(db, a.ConnectionId);
             files = [.. Reader.Rows(db, "SELECT name, content FROM attempt_files WHERE attempt_id=$a ORDER BY name", ("$a", attemptId)).Select(r => (Reader.S(r[0]), Reader.S(r[1])))];
@@ -324,7 +339,7 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
         var client = Client(conn.Provider, conn.Endpoint, conn.CredentialRef);
         IReadOnlyList<ImageData> pics;
         using (var db = Reader.Open(workspace)) pics = LoadImages(db, a.InstructionId);
-        var messages = new List<ChatMessage> { new("system", SystemPrompt(a.Role)), new("user", a.PacketText, Images: pics.Count > 0 ? pics : null) };
+        var messages = new List<ChatMessage> { new("system", Prompt(a.Role, salesConversation)), new("user", a.PacketText, Images: pics.Count > 0 ? pics : null) };
         var clock = Stopwatch.StartNew();
         var limit = TimeSpan.FromSeconds(settings.MaxSeconds);
         var text = new StringBuilder();
@@ -411,7 +426,7 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
             Finish(path, attemptId, "stopped", stopReason, "limit", text.ToString(), messages, steps, toolCalls, usageKnown ? inTok : null, usageKnown ? outTok : null, reportedModel, reportedProvider, reportedCost, false, a);
             return;
         }
-        Complete(path, workspace, attemptId, text.ToString(), messages, steps, toolCalls, usageKnown ? inTok : null, usageKnown ? outTok : null, reportedModel, reportedProvider, reportedCost, a);
+        Complete(path, workspace, attemptId, text.ToString(), messages, steps, toolCalls, usageKnown ? inTok : null, usageKnown ? outTok : null, reportedModel, reportedProvider, reportedCost, a, salesConversation);
     }
 
     /// <summary>Only files admitted to this packet can be read. Nothing else, local or not, is reachable through the model.</summary>
@@ -436,13 +451,13 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
     }
 
     private void Complete(string path, string workspace, string attemptId, string text, List<ChatMessage> messages, int steps, int toolCalls, int? inTok, int? outTok,
-                          string? reportedModel, string? reportedProvider, decimal? reportedCost, AttemptView a)
+                          string? reportedModel, string? reportedProvider, decimal? reportedCost, AttemptView a, bool salesConversation)
     {
         ProjectSettings settings;
         using (var db = Reader.Open(workspace)) settings = Team.Settings(db, a.ProjectId);
         string? route = RouteNote(a, reportedModel, reportedProvider, settings.OnlyProviders);
         bool unexpected = route?.Contains("Unexpected route") == true;
-        string kind = a.Role == "builder" ? "output_proposed" : a.Role == "reviewer" ? "review_recorded" : "attempt_finished";
+        string kind = salesConversation ? "attempt_finished" : a.Role == "builder" ? "output_proposed" : a.Role == "reviewer" ? "review_recorded" : "attempt_finished";
         CommandResult? done = null;
         try
         {
@@ -454,7 +469,8 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
                 double? cost = reportedCost is { } rc ? (double)rc : now.PriceStatus == "local" ? 0 : inTok is { } i && outTok is { } o ? Cost(db, now, i, o) : null;
                 string outputId = "", detail;
                 int revision;
-                if (a.Role == "builder")
+                if (salesConversation) { revision = 0; detail = text; }
+                else if (a.Role == "builder")
                 {
                     int n = (TaskStore.Scalar<int?>(db, "SELECT max(revision) FROM outputs WHERE task_id=$t", ("$t", a.TaskId)) ?? 0) + 1;
                     outputId = newId();
@@ -484,7 +500,7 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
                     """, ("$at", Now), ("$x", text), ("$tr", Transcript(messages)), ("$s", steps), ("$k", toolCalls), ("$in", inTok), ("$out", outTok), ("$cost", cost), ("$rm", reportedModel),
                     ("$rp", reportedProvider), ("$route", route), ("$oid", outputId), ("$rev", revision), ("$why", inTok == null ? "Finished. The provider did not report usage, so the cost is unknown." : "Finished."), ("$i", attemptId));
                 Settle(db, now, cost, false);
-                return new(outputId, revision, a.TaskId, null, null, detail);
+                return new(salesConversation ? attemptId : outputId, revision, a.TaskId, null, null, detail);
             });
         }
         catch (StoreException e) when (e.Error.Code == "late_result") { return; }
@@ -494,7 +510,7 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
             return;
         }
         // The builder's revision goes to the reviewer on its own, with a different model, unless the route was not the one asked for.
-        if (a.Role == "builder" && done is { Duplicate: false } && settings.AutoReview && !unexpected)
+        if (!salesConversation && a.Role == "builder" && done is { Duplicate: false } && settings.AutoReview && !unexpected)
         {
             try
             {
@@ -682,9 +698,10 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
             return new(id, t.Revision, taskId, null, null, $"to {string.Join(", ", recipients)}: {text.Trim()}");
         });
         var results = new List<(string, CommandResult?, string?)>();
-        foreach (var role in recipients)
+        // Start the reviewer against the previewed output before the builder can publish a newer revision.
+        foreach (var role in recipients.OrderBy(r => r == "reviewer" ? 0 : r == "builder" ? 1 : 2))
         {
-            try { results.Add((role, Dispatch(workspace, commandId + ":" + role, taskId, role, new(Instruction: text.Trim(), InstructionId: ins.Id, Binding: bindings[role], ImageConfirm: imageConfirms?.GetValueOrDefault(role))), null)); }
+            try { results.Add((role, Dispatch(workspace, commandId + ":" + role, taskId, role, new(Instruction: text.Trim(), InstructionId: ins.Id, Binding: bindings[role], QueueIfFull: recipients.Count > 1 && (images?.Count ?? 0) == 0, ImageConfirm: imageConfirms?.GetValueOrDefault(role))), null)); }
             catch (StoreException e) { results.Add((role, null, e.Message)); }
         }
         return (ins, results);

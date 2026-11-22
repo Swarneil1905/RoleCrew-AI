@@ -102,6 +102,7 @@ public sealed class WorkerHost(string profileId, string token, Func<string> newI
                 "probeConnection" => Probe(Arg<ConnectionArgs>(request)),
                 "setCredential" => Write(Arg<CredentialArgs>(request).Workspace, () => Credential(Arg<CredentialArgs>(request))),
                 "assignRole" => Write(Arg<AssignArgs>(request).Workspace, () => { var a = Arg<AssignArgs>(request); return Team.SetAssignment(a.Workspace, a.CommandId, a.ProjectId, a.Role, a.ConnectionId, a.ModelId); }),
+                "saveProjectBrief" => Write(Arg<ProjectBriefArgs>(request).Workspace, () => { var a = Arg<ProjectBriefArgs>(request); return ProjectBrief.Save(a.Workspace, a.CommandId, a.ProjectId, a.Brief); }),
                 "setProjectSettings" => Write(Arg<SettingsArgs>(request).Workspace, () => { var a = Arg<SettingsArgs>(request); return Team.SetProjectSettings(a.Workspace, a.CommandId, a.Settings); }),
                 "grantConsent" => Write(Arg<ConsentArgs>(request).Workspace, () => { var a = Arg<ConsentArgs>(request); return Team.GrantConsent(a.Workspace, a.CommandId, a.ProjectId, a.ConnectionId, a.ModelId, a.Files, newId); }),
                 "revokeConsent" => Write(Arg<RevokeArgs>(request).Workspace, () => { var a = Arg<RevokeArgs>(request); return Team.RevokeConsent(a.Workspace, a.CommandId, a.ConsentId); }),
@@ -137,6 +138,8 @@ public sealed class WorkerHost(string profileId, string token, Func<string> newI
                 "removeDocument" => Write(Arg<DocIdArgs>(request).Workspace, () => { var a = Arg<DocIdArgs>(request); return Documents.Remove(a.Workspace, a.CommandId, a.DocId); }),
                 "forgetSource" => Write(Arg<DocIdArgs>(request).Workspace, () => { var a = Arg<DocIdArgs>(request); var (r, rep) = Documents.Forget(a.Workspace, a.CommandId, a.DocId); return new ForgetResult(r, rep); }),
                 "askDocuments" => Write(Arg<AskArgs>(request).Workspace, () => { var a = Arg<AskArgs>(request); return Engine.AskDocuments(a.Workspace, a.CommandId, a.ProjectId, a.Question, a.Role); }),
+                "importSales" => Write(Arg<SalesImportArgs>(request).Workspace, () => { var a = Arg<SalesImportArgs>(request); return SalesData.Import(a.Workspace, a.CommandId, a.ProjectId, a.FileName, SalesBytes(a.Base64), newId, a.Columns); }),
+                "askSalesFigure" => Write(Arg<SalesAskArgs>(request).Workspace, () => { var a = Arg<SalesAskArgs>(request); return Engine.AskSalesFigure(a.Workspace, a.CommandId, a.ProjectId, a.OutputId, a.Region, a.Question, a.Role); }),
                 "readDocuments" => Documents.List(Arg<ProjectArgs>(request).Workspace, Arg<ProjectArgs>(request).ProjectId),
                 "readAnswers" => Documents.Answers(Arg<ProjectArgs>(request).Workspace, Arg<ProjectArgs>(request).ProjectId),
                 "openPassage" => Documents.Open(Arg<PassageArgs>(request).Workspace, Arg<PassageArgs>(request).DocId, Arg<PassageArgs>(request).Revision, Arg<PassageArgs>(request).Start, Arg<PassageArgs>(request).Length),
@@ -282,6 +285,15 @@ public sealed class WorkerHost(string profileId, string token, Func<string> newI
         catch (FormatException) { throw new StoreException("unreadable_image", "An attached image could not be read.", "Attach it again."); }
     }
 
+    /// <summary>The window's file arrives as base64; its size is checked here before it is decoded, whatever the window says.</summary>
+    private static byte[] SalesBytes(string base64)
+    {
+        if (base64.Length > (SalesData.MaxFileBytes + 2) / 3 * 4)
+            throw new StoreException("sales_too_large", $"The file is larger than {SalesData.MaxFileBytes / 1048576} MB.", "Split the file or remove columns you do not need, then import it again.");
+        try { return Convert.FromBase64String(base64); }
+        catch (FormatException) { throw Bad(); }
+    }
+
     private static StoreException NoPreview() => new("preview_required", "Sending needs the preview it was shown.", "Preview what would be sent, then send from that preview.");
 
     private static StoreException Bad() => new("bad_request", "The request arguments were missing or malformed.", "Update LocalMind Agent Hub so the app and worker match.");
@@ -409,6 +421,8 @@ public sealed class WorkerClient(IWorker worker)
         CallAsync<CommandResult>("setCredential", new CredentialArgs(ws, cmd, connectionId, secret), ct);
     public Task<CommandResult> AssignRoleAsync(string ws, string cmd, string project, string role, string connectionId, string model, CancellationToken ct = default) =>
         CallAsync<CommandResult>("assignRole", new AssignArgs(ws, cmd, project, role, connectionId, model), ct);
+    public Task<CommandResult> SaveProjectBriefAsync(string ws, string cmd, string project, ProjectBrief brief, CancellationToken ct = default) =>
+        CallAsync<CommandResult>("saveProjectBrief", new ProjectBriefArgs(ws, cmd, project, brief), ct);
     public Task<CommandResult> SetProjectSettingsAsync(string ws, string cmd, ProjectSettings settings, CancellationToken ct = default) =>
         CallAsync<CommandResult>("setProjectSettings", new SettingsArgs(ws, cmd, settings), ct);
     public Task<CommandResult> GrantConsentAsync(string ws, string cmd, string project, string connectionId, string model, string[] files, CancellationToken ct = default) =>
@@ -466,6 +480,9 @@ public sealed class WorkerClient(IWorker worker)
     public Task<CommandResult> AskDocumentsAsync(string ws, string cmd, string projectId, string question, string role, CancellationToken ct = default) => CallAsync<CommandResult>("askDocuments", new AskArgs(ws, cmd, projectId, question, role), ct);
     public Task<List<DocumentInfo>> ReadDocumentsAsync(string ws, string projectId, CancellationToken ct = default) => CallAsync<List<DocumentInfo>>("readDocuments", new ProjectArgs(ws, projectId), ct);
     public Task<List<DocAnswer>> ReadAnswersAsync(string ws, string projectId, CancellationToken ct = default) => CallAsync<List<DocAnswer>>("readAnswers", new ProjectArgs(ws, projectId), ct);
+    public Task<CommandResult> ImportSalesAsync(string ws, string cmd, string projectId, string fileName, byte[] bytes, CancellationToken ct = default, SalesMapping? columns = null) =>
+        CallAsync<CommandResult>("importSales", new SalesImportArgs(ws, cmd, projectId, fileName, Convert.ToBase64String(bytes), columns), ct);
+    public Task<CommandResult> AskSalesFigureAsync(string ws, string cmd, string projectId, string outputId, string region, string question, string role, CancellationToken ct = default) => CallAsync<CommandResult>("askSalesFigure", new SalesAskArgs(ws, cmd, projectId, outputId, region, question, role), ct);
     public Task<PassageView> OpenPassageAsync(string ws, string docId, int revision, int start, int length, CancellationToken ct = default) => CallAsync<PassageView>("openPassage", new PassageArgs(ws, docId, revision, start, length), ct);
     public Task<CommandResult> ResolveAttemptAsync(string ws, string cmd, string attemptId, string choice, double? amount = null, CancellationToken ct = default) => CallAsync<CommandResult>("resolveAttempt", new ResolveArgs(ws, cmd, attemptId, choice, amount), ct);
     public Task<WakeReport> LifecycleAsync(string ws, string kind, CancellationToken ct = default) => CallAsync<WakeReport>("lifecycle", new LifecycleArgs(ws, kind), ct);

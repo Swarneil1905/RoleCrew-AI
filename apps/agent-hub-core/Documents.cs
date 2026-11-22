@@ -173,7 +173,7 @@ public static class Documents
     public static IReadOnlyList<DocAnswer> Answers(string workspace, string projectId)
     {
         using var db = Reader.Open(workspace);
-        return [.. Reader.Rows(db, "SELECT id, project_id, question, answer, status, model, destination, created_at, invalid_refs FROM doc_answers WHERE project_id=$p ORDER BY created_at, rowid", ("$p", projectId)).Select(r =>
+        return [.. Reader.Rows(db, "SELECT id, project_id, question, answer, status, model, destination, created_at, invalid_refs FROM doc_answers WHERE project_id=$p AND status<>'sales_figure' ORDER BY created_at, rowid", ("$p", projectId)).Select(r =>
             new DocAnswer(Reader.S(r[0]), Reader.S(r[1]), Reader.S(r[2]), Reader.S(r[3]), Reader.S(r[4]), r[5] as string, r[6] as string, Reader.S(r[7]), [.. Reader.Rows(db, """
                 SELECT c.n, c.doc_id, d.name, c.revision, c.start, c.length, c.cited, r.text, d.removed_at, d.forgotten_at,
                        (SELECT max(revision) FROM document_revisions WHERE doc_id=c.doc_id)

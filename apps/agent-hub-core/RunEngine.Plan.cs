@@ -18,19 +18,24 @@ public sealed partial class RunEngine
         if (string.IsNullOrWhiteSpace(brief) || brief.Length > 4000) throw Bad("invalid_text", "A brief needs 1 to 4000 characters.", "Shorten it.");
         if (TaskStore.CommandStatus(workspace, commandId) is { } done) return done;
         if (tasks != null) return Plans.Propose(workspace, commandId, projectId, brief.Trim(), tasks, edges ?? [], null, null, null, newId);
-        string model; (string Provider, string Endpoint, bool IsCloud, string? CredentialRef, string Label) c; ProjectSettings settings;
+        string model; ProjectBrief guidance; (string Provider, string Endpoint, bool IsCloud, string? CredentialRef, string Label) c; ProjectSettings settings;
         using (var db = Reader.Open(workspace))
         {
-            var a = Reader.Rows(db, "SELECT connection_id, model_id FROM assignments WHERE project_id=$p AND role='planner'", ("$p", projectId)).FirstOrDefault()
-                ?? throw Bad("no_planner", "No model is assigned to the planner for this project.", "Choose one in Team, or write the plan yourself.");
+            guidance = ProjectBrief.Read(db, projectId);
+            var a = Reader.Rows(db, "SELECT connection_id, model_id FROM assignments WHERE project_id=$p AND role=$r", ("$p", projectId), ("$r", guidance.LeadRole)).FirstOrDefault()
+                ?? throw Bad("no_planner", $"Assign a model to the {guidance.LeadRole}, the project lead.", "Choose one in Team, or write the plan yourself.");
             c = Team.Connection(db, Reader.S(a[0]));
             model = Reader.S(a[1]);
             settings = Team.Settings(db, projectId);
         }
-        if (c.IsCloud) throw Bad("planner_cloud", "The planner can only run on a model on this computer for now.", "Assign a local model to the planner, or write the plan yourself.");
+        if (c.IsCloud) throw Bad("planner_cloud", "The planner can only run on a model on this computer for now.", "Assign a local model to the project lead, or write the plan yourself.");
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(settings.MaxSeconds));
+        var packet = new StringBuilder(brief.Trim());
+        foreach (var section in guidance.Sections(guidance.LeadRole))
+            if (section.Heading != ProjectBrief.BriefHeading || section.Body != brief.Trim())
+                packet.Append($"\n\n{section.Heading}:\n{section.Body}");
         ChatResult res;
-        try { res = Client(c.Provider, c.Endpoint, c.CredentialRef).ChatAsync(new(model, [new("system", PlannerPrompt), new("user", brief.Trim())], Math.Max(settings.MaxOutputTokens, 600), false, null), _ => { }, cts.Token).GetAwaiter().GetResult(); }
+        try { res = Client(c.Provider, c.Endpoint, c.CredentialRef).ChatAsync(new(model, [new("system", PlannerPrompt), new("user", packet.ToString())], settings.MaxOutputTokens, false, null), _ => { }, cts.Token).GetAwaiter().GetResult(); }
         catch (ModelException e) { throw Bad(e.Code, e.Message, "Check the planner's model in Connections, or write the plan yourself."); }
         catch (OperationCanceledException) { throw Bad("planner_timeout", $"The planner did not answer within {settings.MaxSeconds} seconds.", "Try again, or write the plan yourself."); }
         var (parsed, links) = Plans.Parse(res.Text);

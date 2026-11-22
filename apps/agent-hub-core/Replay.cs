@@ -20,7 +20,7 @@ public static class Replay
     private static readonly HashSet<string> KnownKinds =
     [
         "task_created", "task_updated", "task_moved", "dependency_added", "dependency_removed", "policy_changed", "output_proposed", "review_recorded", "output_accepted", "changes_requested",
-        "question_asked", "question_answered", "agent_claim", "agent_progress", "file_supplied", "instruction_sent", "smoke_test", "role_assigned", "project_settings_changed", "price_recorded",
+        "question_asked", "question_answered", "agent_claim", "agent_progress", "file_supplied", "instruction_sent", "smoke_test", "role_assigned", "project_brief_changed", "sales_figure_asked", "project_settings_changed", "price_recorded",
         "consent_granted", "consent_revoked", "connection_added", "connection_removed", "connection_probed", "credential_stored", "credential_rotated", "credential_deleted",
         "attempt_started", "attempt_finished", "attempt_failed", "attempt_interrupted", "attempt_stopped", "attempt_cancelled", "attempt_paused", "attempt_queued", "attempt_queue_dropped",
         "attempt_resolved", "attempt_reconciled", "plan_proposed", "plan_edited", "plan_dismissed", "plan_approved", "document_added", "document_edited", "document_removed", "document_forgotten", "documents_asked",

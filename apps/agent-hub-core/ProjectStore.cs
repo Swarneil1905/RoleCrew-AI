@@ -5,7 +5,7 @@ namespace LocalMind.AgentHub.Core;
 /// <summary>The Agent Hub project store. Only the worker writes to it.</summary>
 public static class ProjectStore
 {
-    public const int CurrentSchema = 11;
+    public const int CurrentSchema = 12;
     public const string FileName = "agenthub.db";
 
     /// <summary>Test seam: runs after each migration step, inside the transaction.</summary>
@@ -220,6 +220,12 @@ public static class ProjectStore
             Run(db, "INSERT OR REPLACE INTO meta VALUES('schema_version','11')", tx);
             AfterMigrationStep?.Invoke(11);
         }
+        if (version < 12)
+        {
+            Run(db, V12Objects, tx);
+            Run(db, "INSERT OR REPLACE INTO meta VALUES('schema_version','12')", tx);
+            AfterMigrationStep?.Invoke(12);
+        }
         tx.Commit();
         return true;
     }
@@ -274,7 +280,9 @@ public static class ProjectStore
         CREATE TABLE plan_edges(plan_id TEXT NOT NULL, key TEXT NOT NULL, requires_key TEXT NOT NULL, PRIMARY KEY(plan_id, key, requires_key));
         """;
 
-    /// <summary>Plan edits keep the owner's own prerequisite text; work that could not start waits in a visible queue instead of being refused or lost.</summary>
+    private const string V12Objects = "CREATE TABLE IF NOT EXISTS project_briefs(project_id TEXT PRIMARY KEY, settings TEXT NOT NULL);";
+
+    /// <summary>Plan edits keep the owner's prerequisite text. Work waiting for capacity has a visible queue.</summary>
     private const string V11Objects = """
         ALTER TABLE plan_tasks ADD COLUMN after_text TEXT;
         ALTER TABLE events ADD COLUMN event_schema INTEGER NOT NULL DEFAULT 1;
@@ -332,7 +340,7 @@ public static class ProjectStore
                     CREATE TABLE hub_dependencies(task_id TEXT NOT NULL, requires_id TEXT NOT NULL, PRIMARY KEY(task_id, requires_id));
                     CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
                     CREATE TABLE workspace(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL);
-                    INSERT INTO meta VALUES('schema_version','11');
+                    INSERT INTO meta VALUES('schema_version','12');
                     CREATE TABLE events(seq INTEGER PRIMARY KEY AUTOINCREMENT, command_id TEXT NOT NULL UNIQUE, task_id TEXT NOT NULL, kind TEXT NOT NULL,
                         from_state TEXT, to_state TEXT, detail TEXT, created_at TEXT NOT NULL);
                     CREATE TABLE outputs(id TEXT PRIMARY KEY, task_id TEXT NOT NULL, revision INTEGER NOT NULL, text TEXT NOT NULL, author_role TEXT NOT NULL,
@@ -345,7 +353,7 @@ public static class ProjectStore
                     INSERT INTO policy VALUES(1,'human',1);
                     CREATE TABLE decisions(id TEXT PRIMARY KEY, task_id TEXT NOT NULL, run_id TEXT, output_id TEXT NOT NULL, content_revision INTEGER NOT NULL,
                         policy_revision INTEGER NOT NULL, actor TEXT NOT NULL, decision TEXT NOT NULL, comment TEXT, submission_id TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
-                    """ + V6Objects + V8Objects + V9Objects + V10Objects + V11Objects, tx);
+                    """ + V6Objects + V8Objects + V9Objects + V10Objects + V11Objects + V12Objects, tx);
                 using var c = db.CreateCommand();
                 c.Transaction = tx;
                 c.CommandText = "INSERT INTO projects VALUES($id,$n); INSERT INTO workspace VALUES($w,$n,$t)";

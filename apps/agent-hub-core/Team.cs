@@ -24,7 +24,7 @@ public sealed record BudgetStatus(double? Limit, string Currency, double Spent, 
 }
 
 public sealed record TeamView(IReadOnlyList<ConnectionInfo> Connections, IReadOnlyList<Assignment> Assignments, ProjectSettings Settings,
-                              IReadOnlyList<Consent> Consents, IReadOnlyList<Price> Prices, BudgetStatus Budget);
+                              IReadOnlyList<Consent> Consents, IReadOnlyList<Price> Prices, BudgetStatus Budget, ProjectBrief? Brief = null);
 
 /// <summary>Connections, roles, limits, consent, prices and supplied files. Every change is a command with an event, like task changes.</summary>
 public static class Team
@@ -230,7 +230,7 @@ public static class Team
             .Select(r => new Consent(Reader.S(r[0]), Reader.S(r[1]), Reader.S(r[2]), JsonSerializer.Deserialize<string[]>(Reader.S(r[3])) ?? [], Reader.S(r[4]))).ToList();
         var prices = Reader.Rows(db, "SELECT id,connection_id,model_id,currency,input_per_mtok,output_per_mtok,source,effective_at FROM prices ORDER BY effective_at DESC")
             .Select(r => new Price(Reader.S(r[0]), Reader.S(r[1]), Reader.S(r[2]), Reader.S(r[3]), Convert.ToDouble(r[4]), Convert.ToDouble(r[5]), Reader.S(r[6]), Reader.S(r[7]))).ToList();
-        return new(connections, assignments, Settings(db, project), consents, prices, Budget(db, project));
+        return new(connections, assignments, Settings(db, project), consents, prices, Budget(db, project), ProjectBrief.Read(db, project));
     }
 
     internal static BudgetStatus Budget(SqliteConnection db, string project)

@@ -40,6 +40,7 @@ public sealed record AddConnectionArgs(string Workspace, string CommandId, strin
 public sealed record ConnectionArgs(string Workspace, string CommandId, string ConnectionId);
 public sealed record CredentialArgs(string Workspace, string CommandId, string ConnectionId, string? Secret);
 public sealed record AssignArgs(string Workspace, string CommandId, string ProjectId, string Role, string ConnectionId, string ModelId);
+public sealed record ProjectBriefArgs(string Workspace, string CommandId, string ProjectId, ProjectBrief Brief);
 public sealed record SettingsArgs(string Workspace, string CommandId, ProjectSettings Settings);
 public sealed record ConsentArgs(string Workspace, string CommandId, string ProjectId, string ConnectionId, string ModelId, string[] Files);
 public sealed record RevokeArgs(string Workspace, string CommandId, string ConsentId);
@@ -64,6 +65,8 @@ public sealed record DocImageArgs(string Workspace, string CommandId, string Pro
 public sealed record DocEditArgs(string Workspace, string CommandId, string DocId, string Text);
 public sealed record DocIdArgs(string Workspace, string CommandId, string DocId);
 public sealed record AskArgs(string Workspace, string CommandId, string ProjectId, string Question, string Role);
+public sealed record SalesImportArgs(string Workspace, string CommandId, string ProjectId, string FileName, string Base64, SalesMapping? Columns = null);
+public sealed record SalesAskArgs(string Workspace, string CommandId, string ProjectId, string OutputId, string Region, string Question, string Role);
 public sealed record PassageArgs(string Workspace, string DocId, int Revision, int Start, int Length);
 public sealed record ForgetResult(CommandResult Result, ForgetReport Report);
 public sealed record ResolveArgs(string Workspace, string CommandId, string AttemptId, string Choice, double? Amount);

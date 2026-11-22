@@ -204,7 +204,7 @@ public static class Outputs
             foreach (var line in t.Split('\n').Skip(1))
             {
                 int colon = line.IndexOf(':');
-                if (colon > 0 && colon < 40) map[line[..colon].Trim()] = line[(colon + 1)..].Trim();
+                if (colon > 0 && colon < 40 && !line.StartsWith('{')) map[line[..colon].Trim()] = line[(colon + 1)..].Trim(); // a JSON line in a fenced block is not a labelled section
             }
             return map;
         }
@@ -353,6 +353,8 @@ public static class Channel
         {
             case "output_proposed" when recordId != null && Reader.Rows(db, "SELECT revision, author_role, run_id, kind, content_hash, text FROM outputs WHERE id=$i", ("$i", recordId)).FirstOrDefault() is { } o:
             {
+                if (Reader.S(o[1]) == SalesData.ImportAuthor && o[2] == null)
+                    return Make(null, "system", "Sales import", $"Calculated revision {Reader.I(o[0])} of “{title}” from the imported file. Ready for owner review.", recordId);
                 string excerpt = Reader.S(o[3]) == "image" ? "(image)" : Reader.S(o[5]).Replace('\n', ' ');
                 if (excerpt.Length > 160) excerpt = excerpt[..160] + "…";
                 return Make(o[2] is null ? null : Reader.S(o[2]), "agent", Reader.S(o[1]),
@@ -381,6 +383,8 @@ public static class Channel
             case "attempt_started" when recordId != null && Reader.Rows(db, "SELECT a.role, a.requested_model, c.label, c.is_cloud, length(a.packet_text), a.run_id, a.instruction_id FROM attempts a JOIN connections c ON c.id=a.connection_id WHERE a.id=$i", ("$i", recordId)).FirstOrDefault() is { } st:
                 return Make(Reader.S(st[5]), "human", "You (workspace owner)",
                     $"Sent the {Reader.S(st[0])} a packet of about {(Reader.I(st[4]) + 3) / 4} tokens: {Reader.S(st[1])} on {Reader.S(st[2])} ({(Reader.I(st[3]) != 0 ? "cloud" : "this computer")})" + (st[6] is null ? "." : ", with your instruction."), null, "work");
+            case "attempt_finished" when recordId != null && Reader.Rows(db, "SELECT role, requested_model, run_id, partial_text FROM attempts WHERE id=$i AND instruction_id IS NOT NULL AND status='completed'", ("$i", recordId)).FirstOrDefault() is { } reply:
+                return Make(Reader.S(reply[2]), "agent", $"{Reader.S(reply[0])} · {Reader.S(reply[1])}", Reader.S(reply[3]), null, "work");
             case "attempt_failed" or "attempt_interrupted" or "attempt_stopped" or "attempt_cancelled" or "attempt_paused" or "attempt_finished" when recordId != null && Reader.Rows(db, "SELECT role, requested_model, status, stop_reason, run_id FROM attempts WHERE id=$i", ("$i", recordId)).FirstOrDefault() is { } af:
                 return Make(Reader.S(af[4]), kind is "attempt_cancelled" or "attempt_paused" ? "human" : "agent", kind is "attempt_cancelled" or "attempt_paused" ? "You (workspace owner)" : $"{Reader.S(af[0])} · {Reader.S(af[1])}",
                     Updates.Attempt(Reader.S(af[0]), Reader.S(af[1]), Reader.S(af[2]), title, Reader.S(af[3]), null), null, "work");
@@ -388,6 +392,8 @@ public static class Channel
             case "attempt_queue_dropped": return Make(null, "agent", "Scheduler", $"A queued attempt for “{title}” was dropped: {detail}", null, "work");
             case "instruction_sent" when recordId != null && Reader.Rows(db, "SELECT recipients, text FROM instructions WHERE id=$i", ("$i", recordId)).FirstOrDefault() is { } ins:
                 return Make(null, "human", "You (workspace owner)", $"To {string.Join(", ", JsonSerializer.Deserialize<string[]>(Reader.S(ins[0])) ?? [])}: {Reader.S(ins[1])}", null, "question");
+            case "sales_figure_asked" when recordId != null && Reader.Rows(db, "SELECT question, destination FROM doc_answers WHERE id=$i", ("$i", recordId)).FirstOrDefault() is { } sf:
+                return Make(null, "human", "You (workspace owner)", $"Asked {Reader.S(sf[1])} about a figure in “{title}”: {Reader.S(sf[0])} The reply is model text; the figure comes from the file.", null, "question");
             case "task_moved": return Plain($"“{title}” moved from {from.Replace('_', ' ')} to {to.Replace('_', ' ')}.");
             case "task_created": return Plain($"“{title}” was added.");
             case "task_updated": return Plain($"“{title}” was edited.");
@@ -425,9 +431,9 @@ public static class Handoff
     /// <summary>The file names a packet admitted. Consent to a cloud destination must cover each of them.</summary>
     public static IReadOnlyList<string> FileNames(Packet p) => [.. p.Sections.Where(x => x.FileName != null).Select(x => x.FileName!)];
 
-    internal static Packet Build(SqliteConnection db, string projectId, string taskId, string role, int tokenLimit, string? instruction = null)
+    internal static Packet Build(SqliteConnection db, string projectId, string taskId, string role, int tokenLimit, string? instruction = null, bool includeSalesEvidence = false)
     {
-        if (role is not ("builder" or "reviewer")) throw new StoreException("unknown_role", $"There is no “{role}” fixture.", "Use builder or reviewer.");
+        if (!Team.Roles.Contains(role)) throw new StoreException("unknown_role", $"Unknown role “{role}”.", "Choose Planner, Builder or Reviewer.");
         if (tokenLimit < 20) throw new StoreException("invalid_limit", "A packet needs a token limit of at least 20.", "Choose a larger limit.");
         var task = Reader.Rows(db, "SELECT t.title, t.outcome, p.name FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.id=$t AND t.project_id=$p", ("$t", taskId), ("$p", projectId)).FirstOrDefault()
             ?? throw new StoreException("not_found", "That task is not in this project.", "Select the task in its own project.");
@@ -441,6 +447,8 @@ public static class Handoff
         // A private instruction from the owner goes only into the packet of the role it was addressed to.
         if (!string.IsNullOrWhiteSpace(instruction))
             candidates.Add(new($"Instruction from the owner, to the {role} only", instruction.Trim(), 0, null, null, false));
+
+        candidates.AddRange(ProjectBrief.Read(db, projectId).Sections(role));
 
         // Files supplied with the task, by name. Only admitted ones are sent, and their names are what consent covers.
         bool hasFilesTable = Reader.Rows(db, "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='task_files'")[0][0] is long n && n > 0;
@@ -468,6 +476,9 @@ public static class Handoff
                 candidates.Add(new($"Output under review · revision {Reader.I(latest[1])} · {state} · scope: review of “{title}” only", body, 0, Reader.S(latest[0]), Reader.I(latest[1]), latest[3] is null));
             }
         }
+
+        if (includeSalesEvidence && SalesData.EvidenceForHandoff(db, taskId) is { } sales)
+            candidates.Add(sales);
 
         foreach (var (name, content) in supplied)
             candidates.Add(new($"Supplied file “{name}”", content, 0, null, null, false, name));
@@ -513,6 +524,7 @@ public static class Handoff
                         fit = fit with { Heading = c.Heading + " (cut to the limit)", Body = c.Body[..Math.Min(c.Body.Length, room)] + "…" };
                         omitted.Add("The task and its criteria were cut to fit the limit; nothing else was included.");
                         chosen.Add(fit);
+                        foreach (var remaining in candidates.Skip(1)) omitted.Add(remaining.Heading + " did not fit the packet.");
                         break;
                     }
                     chosen.Add(fit);
