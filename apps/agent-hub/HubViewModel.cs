@@ -87,8 +87,8 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
             }
             catch (WorkerException e) { StatusText = e.Message; }
         });
-        ToggleProjectsCommand = new(_ => true, _ => { showProjects = !showProjects; Layout(); return Task.CompletedTask; });
-        ToggleInspectorCommand = new(_ => true, _ => { showInspector = !showInspector; Layout(); return Task.CompletedTask; });
+        ToggleProjectsCommand = new(_ => true, _ => { showProjects = !showProjects; Layout(); SaveLayout(); return Task.CompletedTask; });
+        ToggleInspectorCommand = new(_ => true, _ => { expandedDashboard = null; showInspector = !showInspector; Layout(); return Task.CompletedTask; });
         GoToBlockerCommand = new(p => Resolve(p) != null, p =>
         {
             if (Resolve(p) is var (source, target))
@@ -126,6 +126,7 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
         {
             var info = await workspaces!.CreateAsync(folder, name);
             await OpenAsync(info.DatabasePath, info.Name);
+            if (selected?.Id == info.ProjectId) await ShowOverviewCommand.RunAsync();
             return null;
         }
         catch (WorkerException e) { return e.Message; }
@@ -172,6 +173,7 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
         {
             if (selectedTask == value) return;
             selectedTask = value;
+            if (expandedDashboard != null) Layout();
             InvalidateHandoff();
             ClearRunsForSelection();
             _ = RefreshRunsAsync();
@@ -202,20 +204,37 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
     // Layout state. Hiding the inspector or the project pane never touches the selection.
     private bool tight;
     public bool ProjectsVisible => showProjects && !tight;
-    public bool InspectorVisible => showInspector;
+    /// <summary>When the explorer is collapsed the same navigation stays as a rail of glyphs, so the active place never disappears.</summary>
+    public bool RailVisible => IsWorkspace && !ProjectsVisible;
+    public bool InspectorWide => InspectorVisible && !narrow;
+    public bool ShowExplorer => ProjectsVisible || RailVisible;
+    public bool ShowGuideLink => IsWorkspace && ProjectsVisible;
+    public bool ShowDeliverableList => ProjectsVisible && HasDeliverables;
+    /// <summary>The task-details inspector beside the board. Dragging its splitter writes back here; narrow, hidden or beside a dashboard it takes no column.</summary>
+    public Avalonia.Controls.GridLength InspectorGridColumn
+    {
+        get => new(InspectorVisible && !narrow ? inspectorSetting : 0);
+        set { if (InspectorVisible && !narrow && value.IsAbsolute) inspectorSetting = Math.Clamp(value.Value, 240, 560); }
+    }
+    public Avalonia.Controls.GridLength ProjectsColumn
+    {
+        get => new(ProjectsVisible ? projectsWidth : RailVisible ? 56 : 0);
+        set { if (ProjectsVisible && value.IsAbsolute) projectsWidth = Math.Clamp(value.Value, 160, 400); }
+    }
+    public bool InspectorVisible => showInspector && center != "overview" && !DashboardFocused;
     public bool Narrow => narrow;
     public bool Wide => !narrow;
     public bool ListVisible => !(showInspector && narrow);
-    public int InspectorColumn => narrow ? 1 : 2;
-    public double InspectorWidth => narrow ? double.NaN : inspectorSetting;
+    public int InspectorColumn => narrow || DashboardFocused ? 1 : 2;
+    public double InspectorWidth => narrow || DashboardFocused ? double.NaN : inspectorSetting;
 
     /// <summary>At narrow widths the inspector replaces the task list, so it starts closed and returns when the window widens.</summary>
     public void SetWidth(double width)
     {
-        bool nowTight = width > 0 && width < 720; // the project list (200) and the board (440 at least) no longer fit side by side
+        bool nowTight = width > 0 && width < 900; // the explorer and the board (440 at least) no longer fit side by side, so the explorer becomes a rail
         if (nowTight != tight) { tight = nowTight; Layout(); }
         if (width <= 0 || narrow == width < SplitWidth) return;
-        narrow = !narrow;
+        narrow = !narrow; analystDetail = false;
         if (narrow) { inspectorBeforeNarrow = showInspector; showInspector = false; }
         else showInspector |= inspectorBeforeNarrow;
         Layout();
@@ -223,8 +242,9 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
 
     private void Layout()
     {
-        foreach (var name in new[] { nameof(ProjectsVisible), nameof(InspectorVisible), nameof(Narrow), nameof(Wide),
-                                     nameof(ListVisible), nameof(InspectorColumn), nameof(InspectorWidth), nameof(BoardVisible), nameof(InboxVisible), nameof(ChannelVisible), nameof(QuestionsVisible), nameof(ConnectionsVisible), nameof(TeamVisible), nameof(PlanVisible), nameof(DocsVisible), nameof(DataVisible), nameof(ReplayVisible), nameof(CodeVisible), nameof(GuideVisible) })
+        NotifyAnalyst();
+        foreach (var name in new[] { nameof(ShowExplorer), nameof(ShowGuideLink), nameof(ShowDeliverableList), nameof(InspectorGridColumn), nameof(InspectorWide), nameof(SelectedDeliverable), nameof(ProjectIsEmpty), nameof(RailVisible), nameof(ProjectsColumn), nameof(DashboardFocused), nameof(InspectorHeading), nameof(DashboardSizeAction), nameof(ProjectsVisible), nameof(InspectorVisible), nameof(Narrow), nameof(Wide),
+                                     nameof(OverviewVisible), nameof(ListVisible), nameof(InspectorColumn), nameof(InspectorWidth), nameof(BoardVisible), nameof(InboxVisible), nameof(ChannelVisible), nameof(QuestionsVisible), nameof(ConnectionsVisible), nameof(TeamVisible), nameof(PlanVisible), nameof(DocsVisible), nameof(DataVisible), nameof(ReplayVisible), nameof(CodeVisible), nameof(GuideVisible) })
             Notify(name);
     }
 
@@ -235,11 +255,14 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
         selected = value;
         InvalidateHandoff();
         Tasks = [];
+        SetDeliverables([]);
+        ReadOverviewLinks();
         selectedTask = null;
         ClearPlan();
         history.Clear();
         RefreshColumns();
-        Notify(nameof(SelectedProject)); Notify(nameof(ProjectHeading)); Notify(nameof(Tasks));
+        Notify(nameof(SelectedProject)); Notify(nameof(ProjectHeading)); Notify(nameof(Tasks)); Notify(nameof(CompletedTasks)); Notify(nameof(CompletionLabel));
+        Notify(nameof(ProjectReviews)); Notify(nameof(ProjectReviewsEmpty)); Notify(nameof(PlanButtonText)); Notify(nameof(ProjectRequest)); Notify(nameof(HasProjectRequest)); Notify(nameof(LeadSummary)); Notify(nameof(PlanBrief));
         Notify(nameof(SelectedTask)); Notify(nameof(HasTask));
         RaiseCommands();
     }
@@ -258,7 +281,7 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
         workspaceName = workspace;
         await UpdateWriteOwnershipAsync(file, workspace);
         await LoadWorkspaceKeyAsync(file, workspace != null);
-        LoadLayout();
+        LoadLayout(!sameFile);
         DetachComposer();
         // Attempts left behind by a crash are sorted out once this window owns the workspace: unsent ones freed, sent ones kept for a check.
         if (CanWrite) { try { await (await workspaces!.Client()).RecoverRunsAsync(file); } catch (WorkerException) { } }
@@ -300,11 +323,14 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
         StatusText = "Loading tasks…";
         try
         {
-            var tasks = await Task.Run(() => new ProjectReader(file).Tasks(project.Id));
+            var (tasks, deliverables) = await Task.Run(() => { var reader = new ProjectReader(file); return (reader.Tasks(project.Id), reader.Deliverables(project.Id)); });
             if (version != request) return;
+            tasks = [.. tasks.Select(t => deliverables.FirstOrDefault(d => d.TaskId == t.Id) is { } d ? t with { Deliverable = d } : t)];
             Tasks = tasks;
+            SetDeliverables(deliverables);
+            ReadOverviewLinks();
             RefreshColumns();
-            Notify(nameof(Tasks));
+            Notify(nameof(Tasks)); Notify(nameof(ProjectIsEmpty)); Notify(nameof(CompletedTasks)); Notify(nameof(CompletionLabel));
             // Refresh keeps what still exists; IDs that disappeared are dropped.
             history.Clear();
             history.AddRange((restoreHistory ?? []).Where(id => tasks.Any(t => t.Id == id)));

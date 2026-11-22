@@ -20,14 +20,19 @@ public sealed partial class HubViewModel
     public WorkspaceCommand WidenInspectorCommand { get; private set; } = null!;
     public WorkspaceCommand NarrowInspectorCommand { get; private set; } = null!;
 
-    private void LoadLayout()
+    private void LoadLayout(bool switchedFile)
     {
         savedLayout = Layouts != null && workspaceKey != null ? Layouts.Load(workspaceKey) : null;
         projectsWidth = savedLayout?.ProjectsWidth ?? 240;
         inspectorSetting = savedLayout?.InspectorWidth ?? 280;
-        if (savedLayout?.View is { } view && view is "board" or "plan" or "inbox" or "channel" or "questions" or "team" or "connections" or "docs" or "data") center = view;
+        analystWidth = Math.Clamp(savedLayout?.AnalystWidth ?? 400, 300, 760);
+        analystOpen = savedLayout?.AnalystOpen ?? true;
+        showProjects = savedLayout?.ProjectsOpen ?? true;
+        if (savedLayout?.View is { } view && view is "overview" or "board" or "code" or "guide" or "plan" or "inbox" or "channel" or "questions" or "team" or "connections" or "docs" or "data") center = view;
+        if (!IsWorkspace) center = "board";
+        else if (switchedFile && savedLayout == null) center = "overview";
         Layout(); // the restored view and widths reach the window
-        Notify(nameof(ProjectsWidth));
+        Notify(nameof(ProjectsWidth)); Notify(nameof(ProjectsColumn)); NotifyAnalyst();
         savedViews = savedLayout?.Views ?? [];
         NotifySavedViews();
         if (savedLayout?.Window is { } w) WindowRestoreRequested?.Invoke(w);
@@ -39,13 +44,13 @@ public sealed partial class HubViewModel
     public void SaveLayout()
     {
         if (Layouts == null || workspaceKey == null) return;
-        Layouts.Save(workspaceKey, new(projectsWidth, inspectorSetting, selected?.Id, center, lastWindow ?? savedLayout?.Window, savedViews));
+        Layouts.Save(workspaceKey, new(projectsWidth, inspectorSetting, selected?.Id, center, lastWindow ?? savedLayout?.Window, savedViews, analystWidth, analystOpen, showProjects));
     }
 
     private void Resize(ref double field, double delta, double min, double max)
     {
         field = Math.Clamp(field + delta, min, max);
-        Notify(nameof(ProjectsWidth)); Notify(nameof(InspectorWidth));
+        Notify(nameof(ProjectsWidth)); Notify(nameof(ProjectsColumn)); Notify(nameof(InspectorWidth)); Notify(nameof(InspectorGridColumn));
         SaveLayout();
     }
 
@@ -73,8 +78,9 @@ public sealed partial class HubViewModel
         NotifyFilter();
     }
 
-    private void NotifyFilter() { foreach (var n in new[] { nameof(FilterOwner), nameof(FilterBlocked), nameof(FilterReview), nameof(FilterSearch), nameof(FilterLine), nameof(Filter) }) Notify(n); RaiseCommands(); }
+    private void NotifyFilter() { foreach (var n in new[] { nameof(FilterOwner), nameof(FilterBlocked), nameof(FilterReview), nameof(FilterSearch), nameof(HasActiveFilter), nameof(FilterLine), nameof(Filter) }) Notify(n); RaiseCommands(); }
     private void NotifySavedViews() { Notify(nameof(SavedViewsHere)); }
+    public bool HasActiveFilter => !Filter.IsEmpty;
     public string FilterLine => Filter.IsEmpty ? "" : $"{ShownTasks.Count()} of {Tasks.Count} tasks match";
 
     // --- A steady board (AH79) ---------------------------------------------------------------------------------
@@ -123,9 +129,15 @@ public sealed partial class HubViewModel
             new("action", title, "action", shortcut == null ? null : Key(shortcut), c.CanExecute(p), c.CanExecute(p) ? null : Unavailable(id), () => c.RunAsync(p));
         List<MenuEntry> all =
         [
+            Act("setup", "Project brief and role instructions", ProjectSetupCommand),
+            Act("overview", "Project overview", ShowOverviewCommand),
+            Act("import-sales", "Import sales spreadsheet", ImportSalesCommand),
+            Act("documents", "Project documents", ShowDocsCommand),
+            Act("code", "Code changes", ShowCodeCommand),
+            Act("data", "Backup, restore and diagnostics", ShowDataCommand),
             Act("new-task", "New task", NewTaskCommand, "NewTask"),
-            Act("ask-builder", "Ask the builder for a draft", AskBuilderCommand, "AskBuilder"),
-            Act("ask-reviewer", "Ask the reviewer to review", AskReviewerCommand, "AskReviewer"),
+            Act("ask-builder", "Ask the builder for a draft", PreviewBuilderCommand, "AskBuilder"),
+            Act("ask-reviewer", "Ask the reviewer to review", PreviewReviewerCommand, "AskReviewer"),
             Act("accept", "Go to the decision", ReviewDecisionCommand, "Accept"),
             Act("changes", "Request changes", RequestChangesCommand, "RequestChanges"),
             Act("require-review", "Require review for this task", ToggleReviewCommand, "RequireReview"),
@@ -141,18 +153,30 @@ public sealed partial class HubViewModel
             Act("refresh", "Refresh", RefreshCommand, "Refresh"),
         ];
         foreach (var role in Team.Roles)
-            if (team?.Assignments.FirstOrDefault(a => a.Role == role) is { } a)
-                all.Add(new("agent", $"The {role}: {a.ModelId}", "agent", null, true, null, () => { SetCenter("team"); return Task.CompletedTask; }));
+            if (CurrentTeam?.Assignments.FirstOrDefault(a => a.Role == role) is { } a)
+                all.Add(new("agent", $"The {CurrentTeam?.Brief?.DisplayRole(role) ?? role}: {a.ModelId}", "agent", null, true, null, () => ShowTeamCommand.RunAsync()));
         foreach (var t in Tasks)
-            all.Add(new("task", t.Title, $"task · {t.Status}", null, true, null, () => { Select(t); return Task.CompletedTask; }));
+            all.Add(new("task", t.Title, $"task · {t.Status}", null, true, null, () => OpenBoardTaskAsync(t)));
         string q = query.Trim();
         return [.. all.Where(e => q.Length == 0 || e.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || e.Detail.Contains(q, StringComparison.OrdinalIgnoreCase))
                       .OrderBy(e => q.Length > 0 && e.Title.StartsWith(q, StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(e => e.Kind == "action" ? 0 : e.Kind == "agent" ? 1 : 2)];
     }
 
     // --- Plan, graph, handoffs (AH28-30, AH80-83, AH107) ----------------------------------------------------------
-    private string planBrief = "";
-    public string PlanBrief { get => planBrief; set { planBrief = value ?? ""; RaiseCommands(); } }
+    private readonly Dictionary<(string Workspace, string Project), string> planningDrafts = [];
+    private readonly HashSet<(string Workspace, string Project)> planningRequests = [];
+    public bool LeadIsPlanning => path != null && selected != null && planningRequests.Contains((path, selected.Id));
+    public string PlanButtonText => LeadIsPlanning ? "Waiting for the project lead…" : "Ask the project lead for a plan";
+    public string PlanBrief
+    {
+        get => path != null && selected != null && planningDrafts.TryGetValue((path, selected.Id), out var text) ? text : ProjectRequest;
+        set
+        {
+            if (path == null || selected == null || value == PlanBrief) return;
+            planningDrafts[(path, selected.Id)] = value ?? "";
+            Notify(); RaiseCommands();
+        }
+    }
     /// <summary>The proposal on screen: workspace, project, plan and version. The editor text, Save and Approve all belong to exactly this and nothing else.</summary>
     private sealed record PlanKey(string Workspace, string Project, string Plan, int Version);
     private PlanKey? planKey;
@@ -201,7 +225,7 @@ public sealed partial class HubViewModel
     public WorkspaceCommand ReconcileCommand { get; private set; } = null!;
     public ObservableCollection<PlanNodeRow> PlanNodes { get; } = [];
     public PlanNodeRow? SelectedNode { get; set; }
-    public string PlanStatusLine { get; private set; } = "No plan yet. Write a brief and ask the planner for one.";
+    public string PlanStatusLine { get; private set; } = "No plan yet. Ask the project lead for a proposal.";
     public IReadOnlyList<string> EstimateLines { get; private set; } = [];
     public IReadOnlyList<string> ActualLines { get; private set; } = [];
     public bool HasProposal => plan is { Status: "proposed" };
@@ -246,7 +270,7 @@ public sealed partial class HubViewModel
                 }
                 else animator.Baseline(planStatus.Seq);
             }
-            PlanStatusLine = plan == null ? "No plan yet. Write a brief and ask the planner for one."
+            PlanStatusLine = plan == null ? "No plan yet. Ask the project lead for a proposal."
                 : plan.Status == "proposed" ? $"Proposal, version {plan.Version}: edit it, then approve or dismiss. Nothing runs until you approve and start it."
                 : $"Approved plan, version {plan.Version}: {plan.Tasks.Count} tasks." + (planStatus!.Overlaps.Count > 0 ? $" {planStatus.Overlaps.Count} pair(s) of attempts ran at the same time." : "");
             RebuildNodes();
@@ -323,16 +347,26 @@ public sealed partial class HubViewModel
         });
 
         ShowPlanCommand = new(_ => IsWorkspace, async _ => { SetCenter("plan"); Notify(nameof(PlanVisible)); await RefreshPlanAsync(false); });
-        ProposePlanCommand = new(_ => CanWrite && selected != null && PlanBrief.Trim().Length > 0, async _ =>
+        ProposePlanCommand = new(_ => CanWrite && selected != null && !LeadIsPlanning && PlanBrief.Trim().Length > 0, async _ =>
         {
-            string ws = path!, brief = PlanBrief.Trim(), projectId = selected!.Id, click = Guid.NewGuid().ToString("N");
-            await Fail(async () =>
+            string ws = path!, brief = PlanBrief.Trim(), projectId = selected!.Id;
+            planningRequests.Add((ws, projectId));
+            Notify(nameof(PlanButtonText)); RaiseCommands();
+            try
             {
-                var tasks = plan is { Status: "proposed" } && PlanEditText.Trim().Length > 0 && false ? null : (PlanTask[]?)null;
-                string? error = await Submit($"plan|{ws}|{click}", ws, async id => await (await Worker()).ProposePlanAsync(ws, id, projectId, brief, tasks, null));
-                if (error == null) await RefreshPlanAsync(false);
-                return error;
-            });
+                await Fail(async () =>
+                {
+                    string key = $"plan|{ws}|{projectId}|{Guid.NewGuid():N}";
+                    string? error = await Submit(key, ws, async id => await (await Worker()).ProposePlanAsync(ws, id, projectId, brief));
+                    if (error == null && path == ws && selected?.Id == projectId) await RefreshPlanAsync(false);
+                    return error;
+                });
+            }
+            finally
+            {
+                planningRequests.Remove((ws, projectId));
+                Notify(nameof(PlanButtonText)); RaiseCommands();
+            }
         });
         SavePlanCommand = new(_ => CanWrite && planKey != null && plan is { Status: "proposed" } && PlanDirty, async _ =>
         {

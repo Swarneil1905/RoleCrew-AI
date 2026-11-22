@@ -58,18 +58,18 @@ public static class Appearance
 
     public static readonly Palette Dark = new("Dark", new Dictionary<string, string>
     {
-        ["Canvas"] = "#111B21", ["Pane"] = "#152127", ["Line"] = "#36474A", ["Text"] = "#EEF5F1", ["Muted"] = "#BDD0CB", ["Badge"] = "#294238", ["BadgeText"] = "#BAE9CE",
-        ["Focus"] = "#7FD6A9", ["Selected"] = "#203A3A", ["Hover"] = "#1A2B30", ["ErrorText"] = "#FFB4A8", ["ErrorFill"] = "#3D2623", ["BusyFill"] = "#2C3A22",
+        ["Canvas"] = "#101218", ["Pane"] = "#191C26", ["Line"] = "#42495B", ["Text"] = "#EBEDF6", ["Muted"] = "#AFB7CA", ["Badge"] = "#263B36", ["BadgeText"] = "#A9E6CD",
+        ["Focus"] = "#BAAEFF", ["Selected"] = "#302D47", ["Hover"] = "#242735", ["ErrorText"] = "#FFB4A8", ["ErrorFill"] = "#3D2623", ["BusyFill"] = "#2C3A22", ["Warn"] = "#F5C26B", ["WarnFill"] = "#3A2F14",
     });
     public static readonly Palette Light = new("Light", new Dictionary<string, string>
     {
         ["Canvas"] = "#F4F7F6", ["Pane"] = "#FFFFFF", ["Line"] = "#6F827D", ["Text"] = "#14201D", ["Muted"] = "#3F514C", ["Badge"] = "#D6EEDD", ["BadgeText"] = "#0E4A2B",
-        ["Focus"] = "#005FCC", ["Selected"] = "#DCEBE6", ["Hover"] = "#EAF2EF", ["ErrorText"] = "#9B1C1C", ["ErrorFill"] = "#FBE3E0", ["BusyFill"] = "#EDF3D6",
+        ["Focus"] = "#005FCC", ["Selected"] = "#DCEBE6", ["Hover"] = "#EAF2EF", ["ErrorText"] = "#9B1C1C", ["ErrorFill"] = "#FBE3E0", ["BusyFill"] = "#EDF3D6", ["Warn"] = "#6B4200", ["WarnFill"] = "#FFEFC9",
     });
     public static readonly Palette HighContrast = new("High contrast", new Dictionary<string, string>
     {
         ["Canvas"] = "#000000", ["Pane"] = "#000000", ["Line"] = "#FFFFFF", ["Text"] = "#FFFFFF", ["Muted"] = "#E6E6E6", ["Badge"] = "#000000", ["BadgeText"] = "#7DF9FF",
-        ["Focus"] = "#FFFF00", ["Selected"] = "#003A70", ["Hover"] = "#1F1F1F", ["ErrorText"] = "#FF9C9C", ["ErrorFill"] = "#3A0000", ["BusyFill"] = "#222200",
+        ["Focus"] = "#FFFF00", ["Selected"] = "#003A70", ["Hover"] = "#1F1F1F", ["ErrorText"] = "#FF9C9C", ["ErrorFill"] = "#3A0000", ["BusyFill"] = "#222200", ["Warn"] = "#FFD166", ["WarnFill"] = "#2A2000",
     });
 
     /// <summary>Text pairs must reach 4.5:1; the focus outline and the dividing line must reach 3:1 against the pane they sit on.</summary>
@@ -77,7 +77,7 @@ public static class Appearance
     [
         ("Text", "Canvas", 4.5, "body text"), ("Text", "Pane", 4.5, "pane text"), ("Muted", "Canvas", 4.5, "secondary text"), ("Muted", "Pane", 4.5, "secondary text in a pane"),
         ("BadgeText", "Badge", 4.5, "badge text"), ("ErrorText", "ErrorFill", 4.5, "error text"), ("Text", "Selected", 4.5, "text on a selected row"), ("Text", "Hover", 4.5, "text on a hovered row"),
-        ("Text", "BusyFill", 4.5, "text on a busy row"), ("Focus", "Canvas", 3.0, "focus outline on the canvas"), ("Focus", "Pane", 3.0, "focus outline in a pane"), ("Focus", "Selected", 3.0, "focus outline on a selected row"),
+        ("Text", "BusyFill", 4.5, "text on a busy row"), ("Warn", "WarnFill", 4.5, "discrepancy text"), ("Warn", "Pane", 4.5, "pending decision text"), ("Focus", "Canvas", 3.0, "focus outline on the canvas"), ("Focus", "Pane", 3.0, "focus outline in a pane"), ("Focus", "Selected", 3.0, "focus outline on a selected row"),
         ("Line", "Pane", 1.5, "dividers (decorative; control borders come from the Fluent theme and are checked by screenshot, not by this table)"),
     ];
 

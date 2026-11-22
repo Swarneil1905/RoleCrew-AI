@@ -57,10 +57,12 @@ public sealed partial class HubViewModel
         {
             string One(string role)
             {
-                var a = team?.Assignments.FirstOrDefault(x => x.Role == role);
-                if (a == null) return $"the {role} (no model assigned)";
+                string name = CurrentTeam?.Brief?.DisplayRole(role) ?? role;
+                var a = CurrentTeam?.Assignments.FirstOrDefault(x => x.Role == role);
+                if (a == null) return $"the {name} (no model assigned)";
                 var c = team!.Connections.FirstOrDefault(x => x.Id == a.ConnectionId);
-                return $"the {role}: {a.ModelId} on {c?.Label ?? "an unknown connection"} ({(c?.IsCloud == true ? "cloud" : "this computer")})";
+                string place = c?.IsCloud == true ? "cloud" : "this computer", label = c?.Label ?? "an unknown connection";
+                return $"the {name}: {a.ModelId} on {label}" + (label.Contains(place, StringComparison.OrdinalIgnoreCase) ? "" : $" ({place})");
             }
             var roles = RecipientSets[Math.Clamp(RecipientIndex, 0, RecipientSets.Length - 1)];
             return "To " + string.Join("; ", (roles.Contains("everyone") ? Team.Roles : roles).Select(One));
@@ -504,6 +506,6 @@ public sealed partial class HubViewModel
         });
         commands = [.. commands, RemoveAttachmentCommand, InspectAttachmentCommand, ConfirmImagesCommand, AttachFileCommand, ShowDocsCommand, AddDocCommand, EditDocCommand, RemoveDocCommand, ForgetDocCommand, AskDocsCommand,
             OpenCitationCommand, ShowDataCommand, ExportWorkspaceCommand, RestoreWorkspaceCommand, EraseWorkspaceCommand, PreviewDiagnosticsCommand, SaveDiagnosticsCommand, EnterReplayCommand, LeaveReplayCommand,
-            ReplayStepCommand, ConfirmAttemptCommand, AbandonAttemptCommand, RetryUncertainCommand, RecordChargeCommand, .. InitDay7(), .. InitDay8(), .. InitDay9()];
+            ReplayStepCommand, ConfirmAttemptCommand, AbandonAttemptCommand, RetryUncertainCommand, RecordChargeCommand, .. InitDay7(), .. InitDay8(), .. InitDay9(), .. InitSales()];
     }
 }

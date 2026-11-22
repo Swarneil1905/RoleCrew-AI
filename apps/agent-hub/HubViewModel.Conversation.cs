@@ -405,7 +405,7 @@ public sealed partial class HubViewModel
 
     private void NotifyDraft()
     {
-        foreach (var n in new[] { nameof(HasDraft), nameof(HasOlderDraft), nameof(DraftIsCurrent), nameof(DraftNotice), nameof(OlderDraftNotice), nameof(RequestChangesInitialText), nameof(DecisionBadge), nameof(HasDecisionBadge) }) Notify(n);
+        foreach (var n in new[] { nameof(HasDraft), nameof(HasOlderDraft), nameof(DraftIsCurrent), nameof(DraftNotice), nameof(OlderDraftNotice), nameof(RequestChangesInitialText), nameof(DecisionBadge), nameof(HasDecisionBadge), nameof(DashboardState), nameof(DashboardPending) }) Notify(n);
         RaiseCommands();
     }
 }
