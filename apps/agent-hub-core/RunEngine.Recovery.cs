@@ -44,6 +44,8 @@ public sealed partial class RunEngine
             var prior = Reader.Rows(db, "SELECT choice, amount FROM reconciliations WHERE attempt_id=$a", ("$a", attemptId)).FirstOrDefault();
             // After a retry the old attempt's charge is still unknown; its receipt, when it arrives, settles it once.
             bool lateReceipt = prior != null && Reader.S(prior[0]) == "retry" && choice == "confirm" && prior[1] is null && a.Cost == null;
+            if (prior != null && Reader.S(prior[0]) == "retry" && choice == "confirm" && prior[1] is not null && amount is { } again && Math.Abs(Convert.ToDouble(prior[1]) - again) < 1e-9)
+                return new(attemptId, 0, a.TaskId, null, null, "already recorded"); // the same receipt again
             if (prior != null && !lateReceipt)
             {
                 if (Reader.S(prior[0]) != choice) throw Bad("already_resolved", $"You already chose to {Reader.S(prior[0])} this attempt.", "That choice is recorded once.");

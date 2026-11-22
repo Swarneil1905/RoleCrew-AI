@@ -1,3 +1,4 @@
+using LocalMind.AgentHub.Core;
 using LocalMind.AgentHub;
 using Microsoft.Data.Sqlite;
 using System.Security.Cryptography;
@@ -18,6 +19,71 @@ if (args is ["--day5-bench", var bf, var bu, var bb, var br, var bn]) { Console.
 if (args is ["--day5-fixture", var d5, var d5u, var d5b, var d5r, var d5p]) { Console.WriteLine($"Wrote {await CheckpointJ.MakeDay5(Path.GetFullPath(d5), d5u, d5b, d5r, d5p)}"); return; }
 
 if (args is ["--day6-fixture", var d6, var d6u, var d6b, var d6r, var d6p]) { Console.WriteLine($"Wrote {await CheckpointO.MakeDay6(Path.GetFullPath(d6), d6u, d6b, d6r, d6p)}"); return; }
+
+if (args is ["--only-p", var op]) { await CheckpointP.Run(Path.GetFullPath(op)); return; }
+if (args is ["--live-q", var lq]) { await CheckpointQ.Live(Path.GetFullPath(lq)); return; }
+if (args is ["--day7-fixture", var d7])
+{
+    d7 = Path.GetFullPath(d7); Directory.CreateDirectory(d7);
+    string repo7 = CodeFixtures.Repo(Path.Combine(d7, "repo")); File.WriteAllText(Path.Combine(repo7, "notes.txt"), "owner notes\nowner edit in progress\n");
+    Console.WriteLine("repo=" + repo7);
+    Console.WriteLine("claude=" + CodeFixtures.Runtime(Path.Combine(d7, "fixtures"), "claude"));
+    Console.WriteLine("codex=" + CodeFixtures.Runtime(Path.Combine(d7, "fixtures"), "codex"));
+    Console.WriteLine("workspace=" + Path.Combine(d7, "ws"));
+    return;
+}
+if (args is ["--day8-large", var d8, var nTasks, var nEvents, var port])
+{
+    d8 = Path.GetFullPath(d8); Directory.CreateDirectory(d8);
+    var fake = new FakeWorker("day8-large", new MemoryVault()); var w8 = new WorkerClient(fake);
+    var info8 = await w8.CreateWorkspaceAsync(Path.Combine(d8, "ws"), "Large workspace");
+    string db8 = info8.DatabasePath;
+    for (int i = 1; i <= int.Parse(nTasks); i++) await w8.CreateTaskAsync(db8, Guid.NewGuid().ToString("N"), info8.ProjectId, $"Task {i:000}: a reasonably long title so cards wrap like real ones do", $"Outcome for task {i}. Write the thing, then check the thing.");
+    using var tr8 = new TutorialResponder(int.Parse(port));
+    string conn8 = (await w8.AddConnectionAsync(db8, Guid.NewGuid().ToString("N"), "ollama", $"http://localhost:{port}", "Slow responder")).Id;
+    await w8.ProbeConnectionAsync(db8, conn8);
+    await w8.AssignRoleAsync(db8, Guid.NewGuid().ToString("N"), info8.ProjectId, "builder", conn8, "tutorial-writer");
+    await w8.ReleaseWorkspaceAsync(db8);
+    await fake.DisposeAsync();
+    using (var c8 = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db8};Pooling=false"))
+    {
+        c8.Open(); using var tx8 = c8.BeginTransaction(); using var cmd8 = c8.CreateCommand(); cmd8.Transaction = tx8;
+        cmd8.CommandText = "SELECT count(*) FROM events"; int have = Convert.ToInt32(cmd8.ExecuteScalar());
+        cmd8.CommandText = "SELECT id FROM tasks ORDER BY rowid LIMIT 1"; string first8 = (string)cmd8.ExecuteScalar()!;
+        cmd8.CommandText = "INSERT INTO events(command_id,task_id,kind,from_state,to_state,detail,created_at) VALUES($c,$t,'task_updated',NULL,NULL,'',$a)";
+        var pc = cmd8.Parameters.Add("$c", Microsoft.Data.Sqlite.SqliteType.Text); var pt = cmd8.Parameters.Add("$t", Microsoft.Data.Sqlite.SqliteType.Text); var pa = cmd8.Parameters.Add("$a", Microsoft.Data.Sqlite.SqliteType.Text);
+        pt.Value = first8;
+        for (int i = have; i < int.Parse(nEvents); i++) { pc.Value = "bulk-" + i; pa.Value = DateTime.UtcNow.AddSeconds(-(int.Parse(nEvents) - i)).ToString("O"); cmd8.ExecuteNonQuery(); }
+        tx8.Commit();
+        cmd8.Transaction = null; cmd8.CommandText = "SELECT count(*) FROM events"; Console.WriteLine($"workspace={db8} tasks={nTasks} events={cmd8.ExecuteScalar()}");
+    }
+    return;
+}
+if (args is ["--day8-visual", var dv])
+{
+    dv = Path.GetFullPath(dv); Directory.CreateDirectory(dv);
+    var fakeV = new FakeWorker("visual", new MemoryVault()); var wv = new WorkerClient(fakeV);
+    var iv = await wv.CreateWorkspaceAsync(Path.Combine(dv, "ws"), "Visual baseline"); string dbv = iv.DatabasePath;
+    string N() => Guid.NewGuid().ToString("N");
+    string rn = (await wv.CreateTaskAsync(dbv, N(), iv.ProjectId, "Release notes", "Write release notes for the supplied changes.")).Id;
+    string qa = (await wv.CreateTaskAsync(dbv, N(), iv.ProjectId, "QA", "Check the release notes against the build.")).Id;
+    await wv.CreateTaskAsync(dbv, N(), iv.ProjectId, "Spare task with a deliberately long title that has to wrap across several lines on its card", "A second line of outcome text that is also long enough to wrap.");
+    await wv.UpdateTaskAsync(dbv, N(), rn, 0, reviewRequired: true);
+    await wv.AddDependencyAsync(dbv, N(), qa, rn, 0);
+    await wv.RunRoleAsync(dbv, N(), rn, "builder");
+    await wv.ReleaseWorkspaceAsync(dbv); await fakeV.DisposeAsync();
+    Console.WriteLine("visual fixture at " + dbv); return;
+}
+if (args is ["--day8-responder", var rport, var chunks, var delay])
+{
+    using var resp = new TutorialResponder(int.Parse(rport)) { Chunks = int.Parse(chunks), ChunkDelayMs = int.Parse(delay) };
+    Console.WriteLine($"responder on {resp.Port}"); await Task.Delay(Timeout.Infinite); return;
+}
+if (args is ["--only-s", var os]) { await CheckpointS.Run(Path.GetFullPath(os)); return; }
+if (args is ["--seed-chart", var seedDir]) { await CheckpointT.SeedChart(Path.GetFullPath(seedDir)); return; }
+if (args is ["--only-t", var ot]) { await CheckpointT.Run(Path.GetFullPath(ot)); return; }
+if (args is ["--only-r", var orr]) { await CheckpointR.Run(Path.GetFullPath(orr)); return; }
+if (args is ["--only-q", var oq]) { await CheckpointQ.Run(Path.GetFullPath(oq)); return; }
 
 if (args is ["--only-o", var oo]) { await CheckpointO.Run(Path.GetFullPath(oo)); return; }
 
@@ -129,12 +195,23 @@ try
     await CheckpointL.Run(Path.Combine(folder.FullName, "l"));
     await CheckpointN.Run(Path.Combine(folder.FullName, "n"));
     await CheckpointO.Run(Path.Combine(folder.FullName, "o"));
+    await CheckpointP.Run(Path.Combine(folder.FullName, "p"));
+    await CheckpointQ.Run(Path.Combine(folder.FullName, "q"));
+    await CheckpointR.Run(Path.Combine(folder.FullName, "r"));
+    await CheckpointS.Run(Path.Combine(folder.FullName, "s"));
+    await CheckpointT.Run(Path.Combine(folder.FullName, "t"));
 }
 finally
 {
     GC.Collect();
     GC.WaitForPendingFinalizers(); // view models in the checks are not disposed; their lock files close when collected
-    try { folder.Delete(true); } catch (IOException) { }
+    try { folder.Delete(true); }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        // git keeps its objects read-only; clear that and try once more
+        foreach (var f in folder.EnumerateFiles("*", SearchOption.AllDirectories)) try { f.Attributes = FileAttributes.Normal; } catch (IOException) { }
+        try { folder.Delete(true); } catch (Exception e2) when (e2 is IOException or UnauthorizedAccessException) { }
+    }
 }
 
 static void Check(bool ok, string message)

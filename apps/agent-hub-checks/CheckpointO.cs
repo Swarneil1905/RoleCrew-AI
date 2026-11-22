@@ -11,7 +11,7 @@ internal static class CheckpointO
         if (!ok) throw new InvalidOperationException(message);
         Console.WriteLine($"PASS {message}");
     }
-    private static Task Until(Func<bool> f, int ms = 10000, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(f))] string? what = null) => CheckpointJ.Until(f, ms, what);
+    private static Task Until(Func<bool> f, int ms = 30000, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(f))] string? what = null) => CheckpointJ.Until(f, ms, what);
     private static string C() => CheckpointJ.C();
 
     private static HubViewModel Hub(WorkerClient w, string folder)

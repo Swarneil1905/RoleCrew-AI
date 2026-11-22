@@ -356,7 +356,7 @@ public static class Channel
                 string excerpt = Reader.S(o[3]) == "image" ? "(image)" : Reader.S(o[5]).Replace('\n', ' ');
                 if (excerpt.Length > 160) excerpt = excerpt[..160] + "…";
                 return Make(o[2] is null ? null : Reader.S(o[2]), "agent", Reader.S(o[1]),
-                    $"Draft revision {Reader.I(o[0])} of “{title}” submitted for review. This is a draft, not an accepted output. {excerpt}", recordId);
+                    Updates.Draft(Reader.S(o[1]), (int)Reader.I(o[0]), title, Reader.Rows(db, "SELECT review_required FROM tasks WHERE id=$t", ("$t", task)).FirstOrDefault() is { } rr && Reader.I(rr[0]) != 0, excerpt), recordId);
             }
             case "review_recorded" when recordId != null && Reader.Rows(db, "SELECT r.recommendation, r.comment, r.reviewer_role, r.run_id, o.revision, o.id FROM reviews r JOIN outputs o ON o.id=r.output_id WHERE r.id=$i", ("$i", recordId)).FirstOrDefault() is { } r:
                 return Make(r[3] is null ? null : Reader.S(r[3]), "agent", Reader.S(r[2]),
@@ -383,7 +383,7 @@ public static class Channel
                     $"Sent the {Reader.S(st[0])} a packet of about {(Reader.I(st[4]) + 3) / 4} tokens: {Reader.S(st[1])} on {Reader.S(st[2])} ({(Reader.I(st[3]) != 0 ? "cloud" : "this computer")})" + (st[6] is null ? "." : ", with your instruction."), null, "work");
             case "attempt_failed" or "attempt_interrupted" or "attempt_stopped" or "attempt_cancelled" or "attempt_paused" or "attempt_finished" when recordId != null && Reader.Rows(db, "SELECT role, requested_model, status, stop_reason, run_id FROM attempts WHERE id=$i", ("$i", recordId)).FirstOrDefault() is { } af:
                 return Make(Reader.S(af[4]), kind is "attempt_cancelled" or "attempt_paused" ? "human" : "agent", kind is "attempt_cancelled" or "attempt_paused" ? "You (workspace owner)" : $"{Reader.S(af[0])} · {Reader.S(af[1])}",
-                    $"The {Reader.S(af[0])}'s attempt is {Reader.S(af[2]).Replace('_', ' ')}. {Reader.S(af[3])}", null, "work");
+                    Updates.Attempt(Reader.S(af[0]), Reader.S(af[1]), Reader.S(af[2]), title, Reader.S(af[3]), null), null, "work");
             case "attempt_queued": return Make(null, "agent", "Scheduler", $"The attempt for “{title}” is waiting for a free project slot ({detail.Replace("queued: ", "")})", null, "work");
             case "attempt_queue_dropped": return Make(null, "agent", "Scheduler", $"A queued attempt for “{title}” was dropped: {detail}", null, "work");
             case "instruction_sent" when recordId != null && Reader.Rows(db, "SELECT recipients, text FROM instructions WHERE id=$i", ("$i", recordId)).FirstOrDefault() is { } ins:

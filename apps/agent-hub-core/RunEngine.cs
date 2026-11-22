@@ -52,8 +52,9 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
     internal IModelClient Client(string provider, string endpoint, string? credentialRef) => provider switch
     {
         "ollama" => new OllamaClient(endpoint),
-        "openrouter" => new GatewayClient(endpoint, () => credentialRef == null ? null : vault.Read(credentialRef)),
-        _ => throw Bad("unknown_provider", $"“{provider}” is not supported.", "Use Ollama or OpenRouter."),
+        "anthropic" => new AnthropicClient(endpoint, () => credentialRef == null ? null : vault.Read(credentialRef)),
+        "openrouter" or "openai" or "gemini" or "deepseek" or "kimi" => new GatewayClient(endpoint, () => credentialRef == null ? null : vault.Read(credentialRef), provider),
+        _ => throw Bad("unknown_provider", $"“{provider}” is not supported.", "Use one of: " + Providers.Names + "."),
     };
 
     // --- Preview ------------------------------------------------------------------------------------------------
@@ -106,7 +107,7 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
             : consent == "files_not_covered" ? $"The consent for {model} does not cover every file in this packet ({string.Join(", ", files)}). Give consent again for these files."
             : c.IsCloud && settings.BudgetLimit == null ? "This project has no spending limit, so it cannot use a paid model. Set a budget in Team."
             : priceStatus is "unknown" or "stale" && !o.AcceptPriceRisk ? $"The price for {model} is {priceStatus}. Record a price, or choose to go ahead without a reliable estimate."
-            : estimate is { } e && budget.Remaining is { } left && e > left ? $"The estimate ({e:0.0000} {settings.Currency}) is more than the {left:0.0000} {settings.Currency} left in the budget."
+            : estimate is { } e && budget.Remaining is { } left && e > left ? Recovery.BudgetExhausted(e, left, settings.Currency)
             : null;
         string eligibility = task.Status + ":" + string.Join(',', Reader.Rows(db, "SELECT requires_id FROM hub_dependencies WHERE task_id=$t ORDER BY requires_id", ("$t", taskId))
             .Select(r => Reader.S(r[0]) + "=" + (Plans.Satisfied(db, Reader.S(r[0])) ? "ok" : "open")));
@@ -419,7 +420,7 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
         if (call.Name != "read_file") return $"There is no tool named {call.Name}.";
         string? name = null;
         try { name = JsonNode.Parse(call.Arguments)?["name"]?.GetValue<string>(); } catch (JsonException) { }
-        return files.FirstOrDefault(f => f.Name == name) is { Name: not null } f ? f.Content : $"“{name}” is not one of the files supplied with this handoff, so it cannot be read.";
+        return files.FirstOrDefault(f => f.Name == name) is { Name: not null } f ? f.Content : Recovery.ToolDenied(name);
     }
 
     private static string Transcript(List<ChatMessage> messages) => JsonSerializer.Serialize(messages.Select(m => new { role = m.Role, content = m.Content.Length > 4000 ? m.Content[..4000] + "…" : m.Content, tools = m.ToolCalls?.Select(t => t.Name + " " + t.Arguments) }));
@@ -700,7 +701,7 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
             Team.RecordProbe(workspace, connectionId, models, null);
             return models;
         }
-        catch (ModelException e) { Team.RecordProbe(workspace, connectionId, null, e.Message); throw new StoreException(e.Code, e.Message, "Check the endpoint, the key or the service, then probe again."); }
+        catch (ModelException e) { Team.RecordProbe(workspace, connectionId, null, e.Code + "\u001f" + e.Message); throw new StoreException(e.Code, e.Message, "Check the endpoint, the key or the service, then probe again."); }
         catch (VaultUnavailableException e) { Team.RecordProbe(workspace, connectionId, null, e.Message); throw new StoreException("vault_unavailable", e.Message, "Unlock the credential store, then probe again."); }
     }
 

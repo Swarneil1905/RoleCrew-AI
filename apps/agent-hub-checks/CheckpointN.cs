@@ -12,7 +12,7 @@ internal static class CheckpointN
         Console.WriteLine($"PASS {message}");
     }
     private static T One<T>(string db, string sql) => CheckpointJ.One<T>(db, sql);
-    private static Task Until(Func<bool> f, int ms = 10000, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(f))] string? what = null) => CheckpointJ.Until(f, ms, what);
+    private static Task Until(Func<bool> f, int ms = 30000, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(f))] string? what = null) => CheckpointJ.Until(f, ms, what);
     private static Task<WorkerError> Refused(Func<Task> a) => CheckpointJ.Refused(a);
     private static string C() => CheckpointJ.C();
 

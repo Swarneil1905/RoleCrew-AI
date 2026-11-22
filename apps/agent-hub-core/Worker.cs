@@ -589,14 +589,14 @@ public sealed class ProcessWorker : IWorker
                 "Update LocalMind Agent Hub so the app and its worker come from the same build, then restart it."));
     }
 
-    private static WorkerException Unavailable() => new(new("worker_unavailable", "The worker process could not start.", "Reinstall or rebuild Agent Hub, then restart it."));
+    private static WorkerException Unavailable() => new(new("worker_unavailable", Recovery.WorkerStartup(), "Nothing else needs doing before you restart."));
 
     private async Task<WorkerResponse> ReadAsync(CancellationToken ct)
     {
         string? line;
         try { line = await process!.StandardOutput.ReadLineAsync(ct); }
         catch (Exception e) when (e is IOException or ObjectDisposedException) { line = null; }
-        if (line is null) throw new WorkerException(new("worker_exited", "The worker stopped unexpectedly.", "Restart Agent Hub; nothing was changed by the failed request."));
+        if (line is null) throw new WorkerException(new("worker_exited", Recovery.WorkerStopped(), "Restart Agent Hub."));
         return JsonSerializer.Deserialize<WorkerResponse>(line, Protocol.Json) ?? throw Unavailable();
     }
 

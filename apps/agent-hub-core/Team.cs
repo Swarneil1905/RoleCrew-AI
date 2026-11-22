@@ -42,19 +42,28 @@ public static class Team
     public static CommandResult AddConnection(string workspace, string commandId, string provider, string endpoint, string label, Func<string> newId) =>
         TaskStore.Run(workspace, commandId, "connection_added", db =>
         {
-            if (provider is not ("ollama" or "openrouter")) throw Bad("unknown_provider", $"“{provider}” is not a supported provider.", "Use Ollama or OpenRouter.");
+            if (!Providers.Known(provider)) throw Bad("unknown_provider", $"“{provider}” is not a supported provider.", "Use one of: " + Providers.Names + ".");
             if (!Uri.TryCreate(endpoint.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
                 throw Bad("invalid_endpoint", "The endpoint must be an http or https address.", "Enter an address such as http://localhost:11434.");
-            if (provider == "openrouter" && uri.Scheme != "https" && !uri.IsLoopback)
-                throw Bad("insecure_endpoint", "A gateway key would travel unencrypted to this address.", "Use an https address.");
-            label = string.IsNullOrWhiteSpace(label) ? (provider == "ollama" ? "Ollama" : "OpenRouter") : label.Trim();
+            if (provider != "ollama" && uri.Scheme != "https" && !uri.IsLoopback)
+                throw Bad("insecure_endpoint", "A provider key would travel unencrypted to this address.", "Use an https address.");
+            label = string.IsNullOrWhiteSpace(label) ? Providers.Label(provider) : label.Trim();
             // A gateway is a cloud destination even when tested locally; a local Ollama is not.
-            bool cloud = provider == "openrouter" || !IsLoopback(endpoint);
+            bool cloud = provider != "ollama" || !IsLoopback(endpoint);
             string id = newId();
             TaskStore.Exec(db, "INSERT INTO connections(id,provider,endpoint,label,is_cloud,created_at) VALUES($i,$p,$e,$l,$c,$at)",
                 ("$i", id), ("$p", provider), ("$e", uri.ToString().TrimEnd('/')), ("$l", label), ("$c", cloud ? 1 : 0), ("$at", Now));
             return new(id, 0, "", null, null, $"{provider} connection “{label}”");
         });
+
+    /// <summary>Why a requested model is not available here: what this endpoint does list, and, where the provider has a second regional endpoint, that models can differ by region.</summary>
+    public static string Unlisted(string model, string provider, string endpoint, IReadOnlyList<string> listedModels)
+    {
+        var p = Providers.Of(provider);
+        string listed = listedModels.Count == 0 ? "This connection has not listed any models yet." : "It lists: " + string.Join(", ", listedModels.Take(8)) + (listedModels.Count > 8 ? $" and {listedModels.Count - 8} more." : ".");
+        string region = p?.AltEndpoint is { } alt ? $" Models can differ by region: this connection uses {p.Region}. {p.AltLabel} is at {alt}; add it as a second connection and probe it." : "";
+        return $"{model} is not offered at {endpoint} ({p?.Company ?? provider}). {listed}{region}";
+    }
 
     public static CommandResult RemoveConnection(string workspace, string commandId, string connectionId) =>
         TaskStore.Run(workspace, commandId, "connection_removed", db =>
@@ -182,7 +191,7 @@ public static class Team
             if (!Roles.Contains(role)) throw Bad("unknown_role", $"“{role}” is not a role.", "Use planner, builder or reviewer.");
             var c = Connection(db, connectionId);
             var m = Reader.Rows(db, "SELECT capabilities, available FROM connection_models WHERE connection_id=$c AND model_id=$m", ("$c", connectionId), ("$m", model)).FirstOrDefault()
-                ?? throw Bad("model_unknown", $"{model} has not been discovered on {c.Label}.", "Probe the connection, then choose a listed model.");
+                ?? throw Bad("model_unknown", Unlisted(model, c.Provider, c.Endpoint, [.. Reader.Rows(db, "SELECT model_id FROM connection_models WHERE connection_id=$c AND available=1 ORDER BY model_id", ("$c", connectionId)).Select(r => Reader.S(r[0]))]), "Probe the connection, then choose a listed model.");
             if (Reader.I(m[1]) == 0) throw Bad("model_unavailable", $"{model} was not listed by {c.Label} at the last probe.", "Probe again or choose another model.");
             var caps = JsonSerializer.Deserialize<ModelCapabilities>(Reader.S(m[0]), Protocol.Json) ?? ModelCapabilities.Unknown;
             if (caps.Text == false) throw Bad("incompatible", $"{model} does not produce text, which the {role} needs.", "Choose a text model.");

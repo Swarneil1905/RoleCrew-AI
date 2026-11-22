@@ -56,6 +56,7 @@ public static class Portability
         AfterSnapshot?.Invoke();
         File.WriteAllText(Path.Combine(target, "events.jsonl"), Replay.ExportEvents(db));
         string folder = Path.GetFullPath(Reader.Dir(workspace));
+        CodeWork.ExportTo(Path.Combine(folder, "code"), target); // the code-change ledger and its saved patches; worktrees stay where they are
         List<string> blobPaths;
         using (var c = ProjectStore.OpenRead(db)) blobPaths = [.. Reader.Rows(c, "SELECT DISTINCT blob_path FROM outputs WHERE blob_path IS NOT NULL").Select(r => Reader.S(r[0]))];
         foreach (var rel in blobPaths)
@@ -169,11 +170,15 @@ public static class Portability
             removed.Add(Path.GetFileName(file));
         }
         foreach (var name in new[] { ProjectStore.FileName, ProjectStore.FileName + "-journal", ProjectStore.FileName + ".old", ProjectStore.FileName + ".migrating", "agenthub.migration.json" }) Wipe(Path.Combine(folder, name));
+        var code = CodeWork.EraseLedger(Path.Combine(folder, "code"));
+        removed.AddRange(code.Removed);
+        if (code.Failed.Count > 0) throw Bad("erase_incomplete", "The code ledger could not be fully removed: " + string.Join("; ", code.Failed), "Close anything using the workspace's code folder, then erase again.");
         string blobs = Path.Combine(folder, "blobs");
         if (Directory.Exists(blobs)) { foreach (var f in Directory.EnumerateFiles(blobs)) Wipe(f); Directory.Delete(blobs, true); }
         List<string> external =
         [
             "Exports and backups you made of this workspace are separate files; erasing does not reach them. Delete them yourself.",
+            "Repositories you assigned work on keep anything that was integrated or published; erasing removes only the task workspaces and branches this app made.",
             "Windows file history, the Recycle Bin and any disk or cloud backup may hold earlier copies of the files that were removed.",
             "Your local model server (for example Ollama) may keep its own request logs.",
         ];

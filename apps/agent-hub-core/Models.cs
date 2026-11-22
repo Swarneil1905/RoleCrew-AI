@@ -56,7 +56,7 @@ public static class ModelHttp
     internal static ModelException Status(HttpResponseMessage r, string body)
     {
         TimeSpan? retry = r.Headers.RetryAfter is { } ra ? ra.Delta ?? (ra.Date is { } d ? d - DateTimeOffset.UtcNow : null) : null;
-        string detail = Shorten(body);
+        string detail = Shorten(ErrorText(body));
         return (int)r.StatusCode switch
         {
             401 or 403 => new("auth", "The provider rejected this key or its permissions.", true),
@@ -64,14 +64,35 @@ public static class ModelHttp
             404 => new("model_unavailable", "The provider says this model is not available." + (detail.Length > 0 ? " " + detail : ""), true),
             429 => new("throttled", "The provider is throttling requests" + (retry is { } t ? $" and asks to retry after {Math.Ceiling(t.TotalSeconds)} s." : "."), true, retry),
             400 or 413 or 422 => new("unsupported", "The provider rejected this request or a feature it uses." + (detail.Length > 0 ? " " + detail : ""), true),
-            _ => new("provider_error", $"The provider failed with HTTP {(int)r.StatusCode}.", false),
+            529 => new("provider_error", "The provider says it is overloaded right now." + (detail.Length > 0 ? " " + detail : ""), true, retry),
+            _ => new("provider_error", $"The provider failed with HTTP {(int)r.StatusCode}." + (detail.Length > 0 ? " " + detail : ""), false),
         };
+    }
+
+    /// <summary>The provider's own sentence from an error body ({"error":{"message":…}} in either style), or the body itself.</summary>
+    internal static string ErrorText(string body)
+    {
+        try
+        {
+            if (JsonNode.Parse(body) is JsonObject response)
+            {
+                var error = response["error"];
+                var message = error is JsonObject details ? details["message"] : error;
+                foreach (var candidate in new[] { message, response["message"] })
+                    if (candidate is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text))
+                        return text;
+            }
+        }
+        catch (JsonException) { }
+        return body;
     }
 
     internal static string Shorten(string s) => s.Length > 300 ? s[..300] + "…" : s;
 
     internal static ModelException Unreachable(Exception e) =>
-        new("endpoint_unavailable", "The endpoint could not be reached: " + (e.InnerException?.Message ?? e.Message), true);
+        new("endpoint_unavailable", e is HttpRequestException { StatusCode: null } || e.InnerException is System.Net.Sockets.SocketException
+            ? $"Nothing answered at the model address ({(e.InnerException?.Message ?? e.Message).TrimEnd('.')}). Your task is saved and nothing was sent. Start the model server or correct its address in Connections, then probe again."
+            : $"The model server answered in a way Agent Hub cannot use ({e.Message.TrimEnd('.')}). Your task is saved and nothing was sent. Check the address in Connections, then probe again.", true);
 }
 
 /// <summary>Ollama on this computer or the network. Lists with /api/tags and /api/show, chats with streamed NDJSON from /api/chat.</summary>
@@ -187,17 +208,18 @@ public sealed class OllamaClient(string endpoint) : IModelClient
 /// An OpenAI-compatible gateway (OpenRouter first). The key comes from the vault for each call and never leaves this object.
 /// Routing is pinned: the exact model, no model fallbacks, and optionally only named providers with fallbacks off.
 /// </summary>
-public sealed class GatewayClient(string endpoint, Func<string?> key) : IModelClient
+public sealed class GatewayClient(string endpoint, Func<string?> key, string provider = "openrouter") : IModelClient
 {
     private readonly string baseUrl = endpoint.TrimEnd('/');
-    public string Provider => "openrouter";
+    public string Provider => provider;
+    private bool Routed => provider == "openrouter";
 
     private HttpRequestMessage Request(HttpMethod method, string path, JsonNode? body = null)
     {
         var m = new HttpRequestMessage(method, baseUrl + path);
         if (key() is { Length: > 0 } k) m.Headers.Authorization = new AuthenticationHeaderValue("Bearer", k);
-        else throw new ModelException("auth", "No key is stored for this connection.", true);
-        m.Headers.Add("X-Title", "LocalMind Agent Hub");
+        else throw new ModelException("auth", Recovery.MissingKey(), true);
+        if (Routed) m.Headers.Add("X-Title", "LocalMind Agent Hub");
         if (body != null) m.Content = OllamaClient.Json(body);
         return m;
     }
@@ -220,7 +242,10 @@ public sealed class GatewayClient(string endpoint, Func<string?> key) : IModelCl
                 var input = m?["architecture"]?["input_modalities"]?.AsArray()?.Select(x => x?.GetValue<string>()).ToHashSet();
                 var output = m?["architecture"]?["output_modalities"]?.AsArray()?.Select(x => x?.GetValue<string>()).ToHashSet();
                 var parameters = m?["supported_parameters"]?.AsArray()?.Select(x => x?.GetValue<string>()).ToHashSet();
-                list.Add(new(id, new(output?.Contains("text") ?? input?.Contains("text"), true, parameters?.Contains("tools"), input?.Contains("image"))));
+                // Whatever the listing reports: OpenRouter-style architecture and parameters, or a plain flag such as Moonshot's supports_image_in. Silence stays unknown.
+                bool? vision = input?.Contains("image") ?? m?["supports_image_in"]?.GetValue<bool>();
+                bool? tools = parameters?.Contains("tools") ?? m?["supports_tools"]?.GetValue<bool>();
+                list.Add(new(id, new(output?.Contains("text") ?? input?.Contains("text"), true, tools, vision)));
             }
             return list;
         }
@@ -240,13 +265,14 @@ public sealed class GatewayClient(string endpoint, Func<string?> key) : IModelCl
                 o["tool_calls"] = new JsonArray([.. calls.Select(c => (JsonNode)new JsonObject { ["id"] = c.Id, ["type"] = "function", ["function"] = new JsonObject { ["name"] = c.Name, ["arguments"] = c.Arguments } })]);
             messages.Add(o);
         }
-        var provider = new JsonObject { ["allow_fallbacks"] = false };
-        if (request.OnlyProviders is { Count: > 0 } only) provider["only"] = new JsonArray([.. only.Select(p => (JsonNode)p)]);
-        var body = new JsonObject
+        var body = new JsonObject { ["model"] = request.Model, ["messages"] = messages, ["stream"] = true, ["max_tokens"] = request.MaxTokens };
+        if (Routed)
         {
-            ["model"] = request.Model, ["messages"] = messages, ["stream"] = true, ["max_tokens"] = request.MaxTokens,
-            ["usage"] = new JsonObject { ["include"] = true }, ["provider"] = provider,
-        };
+            var routing = new JsonObject { ["allow_fallbacks"] = false };
+            if (request.OnlyProviders is { Count: > 0 } only) routing["only"] = new JsonArray([.. only.Select(p => (JsonNode)p)]);
+            body["usage"] = new JsonObject { ["include"] = true }; body["provider"] = routing;
+        }
+        else body["stream_options"] = new JsonObject { ["include_usage"] = true };
         if (request.OfferReadFile) body["tools"] = new JsonArray(OllamaClient.ReadFileTool());
         using var http = ModelHttp.Client(Timeout.InfiniteTimeSpan);
         using var msg = Request(HttpMethod.Post, "/chat/completions", body);
