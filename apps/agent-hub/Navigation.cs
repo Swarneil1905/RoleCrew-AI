@@ -6,7 +6,7 @@ namespace LocalMind.AgentHub;
 public sealed record ScreenArea(int X, int Y, int Width, int Height, bool Primary = false);
 public sealed record WindowPlacement(int X, int Y, int Width, int Height);
 public sealed record SavedView(string Name, string ProjectId, string? Owner, bool BlockedOnly, string Review);
-public sealed record SavedLayout(double ProjectsWidth = 240, double InspectorWidth = 280, string? ProjectId = null, string View = "board", WindowPlacement? Window = null, List<SavedView>? Views = null);
+public sealed record SavedLayout(double ProjectsWidth = 240, double InspectorWidth = 280, string? ProjectId = null, string View = "board", WindowPlacement? Window = null, List<SavedView>? Views = null, double AnalystWidth = 400, bool AnalystOpen = true, bool ProjectsOpen = true);
 
 /// <summary>One file per workspace, so two workspaces keep their own pane sizes, project, view and saved filters.</summary>
 public sealed class LayoutStore(string folder)

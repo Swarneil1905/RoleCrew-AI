@@ -24,7 +24,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         hub.PickFile = PickFileAsync;
         hub.PickFolder = PickFolderAsync;
+        hub.PickSalesFile = PickSalesFileAsync;
+        hub.ChooseSalesColumns = (file, headers) => new SalesColumnsDialog(file, headers).ShowDialog<SalesMapping?>(this);
         hub.Workspaces = new WorkspaceService(ConnectAsync);
+        hub.ShowProjectSetup = (project, team, save) => new ProjectSetupDialog(project, team, save).ShowDialog<bool>(this);
         hub.ShowNewWorkspace = () => new NewWorkspaceDialog(hub.CreateWorkspaceAsync, PickFolderAsync).ShowDialog<bool>(this).ContinueWith(_ => RestoreFocus(), TaskScheduler.FromCurrentSynchronizationContext());
         Closed += async (_, _) => { hub.StopPolling(); await hub.ReleaseWriteLockAsync(); if (worker != null) await worker.DisposeAsync(); };
         DataContext = hub;
@@ -34,11 +37,13 @@ public partial class MainWindow : Window
         hub.Layouts = new LayoutStore(LayoutStore.DefaultFolder);
         hub.Clipboard = text => TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(text) ?? Task.CompletedTask;
         WireChannel();
+        // A splitter drag or arrow-key resize is saved once, when the owner lets go.
+        foreach (var splitter in new[] { ExplorerSplitter, InspectorSplitter }) { splitter.PointerReleased += (_, _) => hub.SaveLayout(); splitter.KeyUp += (_, _) => hub.SaveLayout(); }
         if (LaunchOptions.PerfFile is { } perfFile) Perf.Start(perfFile);
         Appearance.ScaleChanged += s => { ScaleHost.LayoutTransform = new Avalonia.Media.ScaleTransform(s, s); hub.SetWidth(Bounds.Width / s); };
         Appearance.Apply(Appearance.Resolve(LaunchOptions.Theme), LaunchOptions.Scale ?? 1.0);
         if (LaunchOptions.Size is { } sz) { Width = sz.W; Height = sz.H; }
-        if (Motion.Reduced) Styles.Clear(); // the OS asks for less movement: drop the one pulse animation
+        if (Motion.Reduced) Styles.RemoveAt(Styles.Count - 1); // the OS asks for less movement: drop the one pulse animation
         AddHandler(KeyDownEvent, (_, _) => { if (!Perf.Enabled) return; long t = Perf.Begin(); Dispatcher.UIThread.Post(() => Perf.End("key", t), DispatcherPriority.Background); }, RoutingStrategies.Tunnel, true);
         AddHandler(PointerWheelChangedEvent, (_, _) => { if (!Perf.Enabled) return; long t = Perf.Begin(); Dispatcher.UIThread.Post(() => Perf.End("wheel", t), DispatcherPriority.Background); }, RoutingStrategies.Tunnel, true);
         if (LaunchOptions.Open is { } open)
@@ -51,6 +56,7 @@ public partial class MainWindow : Window
         // After Send the button that had focus disappears. Move focus to the next send action only if focus was on it or lost; never pull it from somewhere the owner went.
         hub.SentFocusRequested += () => { var was = FocusManager?.GetFocusedElement(); bool mine = was == null || was == SendPreviewButton; Dispatcher.UIThread.Post(() => { if (mine || FocusManager?.GetFocusedElement() == null) SendToBuilderButton.Focus(); }, DispatcherPriority.Loaded); };
         hub.PreviewShown += () => Dispatcher.UIThread.Post(() => { SendPreviewButton.BringIntoView(); SendPreviewButton.Focus(); }, DispatcherPriority.Loaded);
+        ConfigureEditMenu();
         var keys = Shortcuts.For(OperatingSystem.IsMacOS());
         Bind(NewItem, hub.NewWorkspaceCommand, keys["New"]);
         Bind(OpenWorkspaceItem, hub.OpenWorkspaceCommand, keys["OpenWorkspace"]);
@@ -58,8 +64,8 @@ public partial class MainWindow : Window
         ImportItem.InputGesture = null;
         Bind(RefreshItem, hub.RefreshCommand, keys["Refresh"]);
         Bind(NewTaskItem, hub.NewTaskCommand, keys["NewTask"]);
-        Bind(AskBuilderItem, hub.AskBuilderCommand, keys["AskBuilder"]);
-        Bind(AskReviewerItem, hub.AskReviewerCommand, keys["AskReviewer"]);
+        Bind(AskBuilderItem, hub.PreviewBuilderCommand, keys["AskBuilder"]);
+        Bind(AskReviewerItem, hub.PreviewReviewerCommand, keys["AskReviewer"]);
         Bind(AcceptItem, hub.ReviewDecisionCommand, keys["Accept"]);
         Bind(RequestChangesItem, hub.RequestChangesCommand, keys["RequestChanges"]);
         Bind(RequireReviewItem, hub.ToggleReviewCommand, keys["RequireReview"]);
@@ -73,6 +79,7 @@ public partial class MainWindow : Window
         Bind(MoveCancelledItem, hub.MoveTaskCommand, keys["MoveCancelled"], "cancelled");
         Bind(ProjectsItem, hub.ToggleProjectsCommand, keys["Projects"]);
         Bind(DetailsItem, hub.ToggleInspectorCommand, keys["Details"]);
+        Bind(AnalystItem, hub.ToggleAnalystCommand, keys["Analyst"]);
         Bind(BlockerItem, hub.GoToBlockerCommand, keys["Blocker"]);
         Bind(BackItem, hub.BackCommand, keys["Back"]);
         BackInboxItem.InputGesture = null;
@@ -85,7 +92,13 @@ public partial class MainWindow : Window
         PlanItem.InputGesture = null;
         Bind(MenuItemGo, hub.OpenMenuCommand, keys["Menu"]);
         hub.WindowRestoreRequested += ApplyPlacement;
-        hub.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(HubViewModel.MenuOpen)) OnMenu(); };
+        hub.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(HubViewModel.MenuOpen)) OnMenu();
+            // A panel that closes must not leave focus behind it: it goes back to the document.
+            else if (e.PropertyName is nameof(HubViewModel.InspectorVisible) or nameof(HubViewModel.ProjectsVisible) && hub.BoardVisible)
+                Dispatcher.UIThread.Post(() => { if (FocusManager?.GetFocusedElement() is not Control { IsEffectivelyVisible: true }) RestoreFocus(); }, DispatcherPriority.Background);
+        };
         Closing += (_, e) =>
         {
             SavePlacement();
@@ -154,9 +167,17 @@ public partial class MainWindow : Window
             foreach (var c in MainArea.Children) if (c != WelcomeHost) c.IsEnabled = !on;
             if (on) Dispatcher.UIThread.Post(() => (hub.WelcomeWorkerDown ? WelcomeHost.GetVisualDescendants().OfType<Button>().LastOrDefault() : WelcomeStart)?.Focus(), DispatcherPriority.Loaded);
         }
-        hub.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(HubViewModel.WelcomeVisible)) ApplyWelcome(); };
+        bool? wasWelcome = null;
+        hub.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(HubViewModel.WelcomeVisible) && wasWelcome != hub.WelcomeVisible)
+            {
+                wasWelcome = hub.WelcomeVisible;
+                ApplyWelcome();
+            }
+        };
         Opened += (_, _) => ApplyWelcome();
-        hub.DecisionFocusRequested += () => Dispatcher.UIThread.Post(() => { AcceptButton.IsVisible = true; AcceptButton.Focus(); }, DispatcherPriority.Loaded);
+        hub.DecisionFocusRequested += () => Dispatcher.UIThread.Post(() => { var accept = hub.DashboardFocused ? Dashboard.Accept : AcceptButton; accept.IsVisible = true; accept.Focus(); }, DispatcherPriority.Loaded);
         hub.PromptSetPolicy = () =>
         {
             var submit = hub.FreezePolicyChange();
@@ -345,10 +366,18 @@ public partial class MainWindow : Window
     {
         Dispatcher.UIThread.Post(() =>
         {
+            if (lastFocus is TextBox or SelectableTextBlock && lastFocus.IsEffectivelyVisible && lastFocus.IsEnabled) { lastFocus.Focus(); return; }
             if (hub.SelectedTask is { } t && ColumnWith(t) is { } list && list.ContainerFromItem(t) is { } card) { card.Focus(); return; }
             (lastFocus is { IsEffectivelyVisible: true, IsEnabled: true } ? lastFocus : columns.FirstOrDefault(l => l.ItemCount > 0) ?? columns[0]).Focus();
         }, DispatcherPriority.Loaded);
     }
+
+    private async void OpenOverviewTask(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: TaskItem task }) await hub.OpenBoardTaskAsync(task);
+    }
+
+    private void ExitWorkbench(object? sender, RoutedEventArgs e) => Close();
 
     private void GoToBlocker(object? sender, RoutedEventArgs args) =>
         hub.GoToBlockerCommand.Execute((args.Source as Control)?.DataContext);
@@ -452,6 +481,16 @@ public partial class MainWindow : Window
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose a workspace folder" });
         return folders.FirstOrDefault()?.TryGetLocalPath();
+    }
+
+    private async Task<string?> PickSalesFileAsync()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import a sales spreadsheet",
+            FileTypeFilter = [new FilePickerFileType("CSV or Excel workbook") { Patterns = ["*.csv", "*.xlsx"] }, FilePickerFileTypes.All]
+        });
+        return files.FirstOrDefault()?.TryGetLocalPath();
     }
 
     private async Task<string?> PickFileAsync()
