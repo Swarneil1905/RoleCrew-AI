@@ -1,0 +1,172 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LocalMind.AgentHub" xmlns:core="using:LocalMind.AgentHub.Core"
+             x:Class="LocalMind.AgentHub.Controls.SalesDashboard" x:DataType="vm:HubViewModel">
+  <!-- The deliverable is the lead surface: header, chart above the source table, and the analyst beside them. -->
+  <UserControl.Styles>
+    <Style Selector="Border.chip"><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="8,2"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+    <Style Selector="ListBoxItem"><Setter Property="Padding" Value="0"/><Setter Property="MinHeight" Value="0"/></Style>
+    <Style Selector="GridSplitter"><Setter Property="Background" Value="{DynamicResource Line}"/><Setter Property="Width" Value="4"/></Style>
+    <Style Selector="GridSplitter:pointerover, GridSplitter:focus-visible"><Setter Property="Background" Value="{DynamicResource Focus}"/></Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" MinWidth="320"/>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="{Binding AnalystColumn, Mode=TwoWay}"/>
+    </Grid.ColumnDefinitions>
+
+    <Border Grid.ColumnSpan="3" Background="{DynamicResource Pane}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="24,12,16,12">
+      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="8">
+        <TextBlock Text="{Binding DashboardCrumb}" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+        <WrapPanel Grid.Row="1" ItemSpacing="12" LineSpacing="4">
+          <TextBlock Text="{Binding DashboardTitle}" FontSize="26" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+          <Border Classes="chip" Background="{DynamicResource Hover}"><TextBlock Text="{Binding DashboardRevision}" FontSize="12" Foreground="{DynamicResource Muted}"/></Border>
+          <Border Classes="chip" Background="{DynamicResource Badge}" IsVisible="{Binding !DashboardPending}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Viewbox Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M5 13l4 4L19 7" Stroke="{DynamicResource BadgeText}" StrokeThickness="2.4" StrokeJoin="Round" StrokeLineCap="Round"/></Canvas></Viewbox>
+              <TextBlock Text="{Binding DashboardState}" FontSize="12" Foreground="{DynamicResource BadgeText}"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="chip" Background="{DynamicResource WarnFill}" IsVisible="{Binding DashboardPending}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Viewbox Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2" Stroke="{DynamicResource Warn}" StrokeThickness="2" StrokeJoin="Round" StrokeLineCap="Round"/></Canvas></Viewbox>
+              <TextBlock Text="{Binding DashboardState}" FontSize="12" Foreground="{DynamicResource Warn}"/>
+            </StackPanel>
+          </Border>
+        </WrapPanel>
+        <WrapPanel Grid.Column="{Binding HeaderActionsColumn}" Grid.ColumnSpan="{Binding HeaderActionsColumnSpan}" Grid.Row="{Binding HeaderActionsRow}" Grid.RowSpan="{Binding HeaderActionsRowSpan}" ItemSpacing="8" LineSpacing="8" VerticalAlignment="Center" HorizontalAlignment="{Binding HeaderActionsAlign}" MaxWidth="560">
+          <Button x:Name="AcceptButton" Classes="primary" Content="Accept revision" Command="{Binding AcceptOutputCommand}" IsVisible="{Binding CanDecide}"/>
+          <Button Content="Request changes…" Command="{Binding RequestChangesCommand}" IsVisible="{Binding CanDecide}"/>
+          <Button Content="Export chart (SVG)" Command="{Binding ExportVisualCommand}"/>
+          <Button Content="Task details and history" Command="{Binding DashboardSizeCommand}" AutomationProperties.Name="Back to the task board with its details and revision history"/>
+          <Button Content="Analyst" Command="{Binding ToggleAnalystCommand}" IsVisible="{Binding AnalystClosed}" AutomationProperties.Name="Show the analyst conversation"/>
+        </WrapPanel>
+      </Grid>
+    </Border>
+
+    <!-- The document: every country in the chart, then the rows behind the selected one. -->
+    <Grid Grid.Row="1" RowDefinitions="Auto,Auto,Auto,*" Margin="24,16,16,16" RowSpacing="8" IsVisible="{Binding DocumentVisible}">
+      <TextBlock Grid.Row="0" Text="{Binding SalesProblem}" TextWrapping="Wrap" IsVisible="{Binding HasSalesProblem}" Foreground="{DynamicResource Warn}" AutomationProperties.Name="Why these figures cannot be traced"/>
+      <StackPanel Grid.Row="0" Spacing="2" IsVisible="{Binding SalesTraced}">
+        <TextBlock Text="{Binding ChartHeading}" FontSize="16" FontWeight="SemiBold"/>
+        <TextBlock Text="≈ marks a rounded total. Select a row for its exact value and the source rows behind it." Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+      </StackPanel>
+      <ListBox x:Name="Chart" Grid.Row="1" ItemsSource="{Binding SalesRows}" SelectedItem="{Binding SelectedSalesRow, Mode=TwoWay}" MaxHeight="264" IsVisible="{Binding SalesTraced}"
+               AutomationProperties.Name="Revenue by country. Select a figure to see the source rows it came from.">
+        <ListBox.ItemTemplate><DataTemplate x:DataType="vm:SalesFigureRow">
+          <Grid ColumnDefinitions="140,*,156" ColumnSpacing="12" Margin="12,0" Height="32" AutomationProperties.Name="{Binding AutomationName}">
+            <TextBlock Text="{Binding Region}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            <Viewbox Grid.Column="1" Stretch="Fill" Height="14" VerticalAlignment="Center">
+              <Canvas Width="122" Height="14">
+                <Border Canvas.Left="{Binding BarLeft}" Canvas.Top="2" Width="{Binding BarWidth}" Height="10" Background="{DynamicResource Focus}"/>
+                <Border Canvas.Left="{Binding Zero}" Width="0.4" Height="14" Background="{DynamicResource Muted}"/>
+              </Canvas>
+            </Viewbox>
+            <TextBlock Grid.Column="2" Text="{Binding Value}" FontFamily="Consolas,monospace" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          </Grid>
+        </DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
+      <StackPanel Grid.Row="2" Spacing="2" Margin="0,8,0,0" IsVisible="{Binding SalesTraced}">
+        <TextBlock Text="{Binding SourceHeading}" FontSize="16" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding SourceDetail}" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasSalesPick}"
+                   AutomationProperties.Name="Source cells and calculation for the selected figure"/>
+        <TextBlock Text="Select a country above to list its source rows." Foreground="{DynamicResource Muted}" IsVisible="{Binding !HasSalesPick}"/>
+      </StackPanel>
+      <Border Grid.Row="3" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" ClipToBounds="True" IsVisible="{Binding HasSalesPick}">
+        <Grid RowDefinitions="Auto,*">
+          <Grid ColumnDefinitions="156,*,170" Background="{DynamicResource Hover}" Height="32">
+            <TextBlock Text="Address" Margin="12,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Muted}"/>
+            <TextBlock Grid.Column="1" Text="{Binding SourceRegionHeader}" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Muted}"/>
+            <TextBlock Grid.Column="2" Text="{Binding SourceRevenueHeader}" Margin="12,0" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource Muted}"/>
+          </Grid>
+          <ListBox x:Name="Table" Grid.Row="1" ItemsSource="{Binding SourceTable}" SelectedItem="{Binding SelectedSourceRow, Mode=TwoWay}"
+                   AutomationProperties.Name="Source rows for the selected figure. Use the arrow keys to move between rows and Ctrl+C to copy the address and amount.">
+            <ListBox.KeyBindings><KeyBinding Gesture="Ctrl+C" Command="{Binding CopySourceRowCommand}"/></ListBox.KeyBindings>
+            <ListBox.ItemTemplate><DataTemplate x:DataType="vm:SourceRowItem">
+              <Grid ColumnDefinitions="156,*,170" Height="28" AutomationProperties.Name="{Binding AutomationName}">
+                <TextBlock Text="{Binding Address}" Margin="12,0" FontFamily="Consolas,monospace" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding Group}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding Amount}" Margin="12,0" FontFamily="Consolas,monospace" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+              </Grid>
+            </DataTemplate></ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <GridSplitter x:Name="AnalystSplitter" Grid.Row="1" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" IsVisible="{Binding AnalystBeside}"
+                  AutomationProperties.Name="Resize the analyst panel. Use the left and right arrow keys."/>
+
+    <!-- The analyst: the selected figure, the saved conversation with its citations, and a composer that names who receives the question. -->
+    <Border Grid.Row="1" Grid.Column="{Binding AnalystGridColumn}" Grid.ColumnSpan="{Binding AnalystGridSpan}" Background="{DynamicResource Pane}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0"
+            Padding="16,12" IsVisible="{Binding AnalystOpen}">
+      <ScrollViewer VerticalScrollBarVisibility="{Binding AnalystScroll}" HorizontalScrollBarVisibility="Disabled">
+      <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Analyst" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Command="{Binding ToggleAnalystCommand}" Content="×" IsVisible="{Binding Wide}" AutomationProperties.Name="Hide the analyst panel"/>
+          <Button Grid.Column="1" Command="{Binding ToggleAnalystCommand}" Content="Back to chart" IsVisible="{Binding Narrow}"/>
+        </Grid>
+        <StackPanel Grid.Row="1" Spacing="2" IsVisible="{Binding HasSalesPick}">
+          <TextBlock Text="{Binding SelectedSalesRow.Region}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{Binding SelectedFigureValue}" FontSize="18" FontFamily="Consolas,monospace"/>
+          <TextBlock Text="{Binding SelectedFigureNote}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+        </StackPanel>
+        <TextBlock Grid.Row="1" Text="Select a country to ask the analyst about it." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" IsVisible="{Binding !HasSalesPick}"/>
+
+        <ScrollViewer Grid.Row="2" IsVisible="{Binding HasSalesPick}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="No questions about this figure yet." Foreground="{DynamicResource Muted}" IsVisible="{Binding !HasSalesAnswers}"/>
+            <ItemsControl ItemsSource="{Binding SalesAnswers}" IsVisible="{Binding HasSalesAnswers}" AutomationProperties.Name="Replies about the selected figure">
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SalesAnswerRow">
+                <StackPanel Spacing="6" Margin="0,0,0,16">
+                  <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Heading}"/>
+                  <TextBlock Text="{Binding Basis}" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Basis}"/>
+                  <ScrollViewer MaxHeight="72" HorizontalScrollBarVisibility="Disabled"><SelectableTextBlock Text="{Binding Answer}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Answer, StringFormat='Model reply, unchanged: {0}'}"/></ScrollViewer>
+                  <Border Background="{DynamicResource Canvas}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="10">
+                    <StackPanel Spacing="6">
+                                            <TextBlock Text="{Binding CheckHeadline}" TextWrapping="Wrap" FontSize="12" AutomationProperties.Name="{Binding CheckSummary}"/>
+                      <ItemsControl ItemsSource="{Binding Checks}" AutomationProperties.Name="Cells named in this reply and what the file holds">
+                        <ItemsControl.ItemTemplate><DataTemplate x:DataType="core:SalesCellCheck">
+                          <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,8,0,0">
+                            <StackPanel Spacing="4" AutomationProperties.Name="{Binding AutomationName}">
+                              <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Viewbox Width="14" Height="14" IsVisible="{Binding IsDiscrepancy}"><Canvas Width="24" Height="24"><Path Data="M12 3 2 21h20ZM12 10v5M12 18v.5" Stroke="{DynamicResource Warn}" StrokeThickness="2" StrokeJoin="Round" StrokeLineCap="Round"/></Canvas></Viewbox>
+                                <Viewbox Width="14" Height="14" IsVisible="{Binding IsMatch}"><Canvas Width="24" Height="24"><Path Data="M5 13l4 4L19 7" Stroke="{DynamicResource BadgeText}" StrokeThickness="2.4" StrokeJoin="Round" StrokeLineCap="Round"/></Canvas></Viewbox>
+                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="12"/>
+                              </StackPanel>
+                              <TextBlock Text="{Binding Note}" TextWrapping="Wrap" FontSize="12"/>
+                              <Button Content="Show source row" Click="ShowSourceRow" Tag="{Binding Cell}" HorizontalAlignment="Left" IsVisible="{Binding Cell, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                      AutomationProperties.Name="{Binding Cell, StringFormat='Show source row {0}'}"/>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Text="{Binding CheckCaveat}" IsVisible="{Binding HasCheckCaveat}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Muted}"/>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,12,0,0" IsVisible="{Binding HasSalesPick}">
+          <StackPanel Spacing="8">
+            <ComboBox ItemsSource="{Binding AnalystChoices}" SelectedItem="{Binding SelectedAnalyst, Mode=TwoWay}" PlaceholderText="Choose a local model" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Who receives the question. Each role answers with the model it already uses; its assignment does not change."/>
+            <TextBlock IsVisible="{Binding NeedsLocalAnalyst}" Text="Assign a local model to a role in Team to ask about this figure." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox Text="{Binding SalesQuestion, Mode=TwoWay}" PlaceholderText="Which rows drive this number?" TextWrapping="Wrap" AcceptsReturn="False" AutomationProperties.Name="Your question about the selected figure">
+                <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AskSalesCommand}"/></TextBox.KeyBindings>
+              </TextBox>
+              <Button Grid.Column="1" Content="Ask" Classes="primary" Command="{Binding AskSalesCommand}" VerticalAlignment="Top"/>
+            </Grid>
+            <TextBlock Text="{Binding SalesAskStatus}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12" AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>
