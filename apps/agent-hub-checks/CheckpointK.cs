@@ -91,6 +91,7 @@ internal static class CheckpointK
         var hub = NewHub(one.W, layouts);
         await hub.OpenAsync(one.Db, "One");
         await Until(() => hub.Tasks.Count == 2);
+        await hub.ShowBoardCommand.RunAsync(); // a workspace without a saved layout lands on its overview
 
         // AH72 · narrow window: the selected task and its actions stay reachable.
         hub.SelectedTask = hub.Tasks[0];

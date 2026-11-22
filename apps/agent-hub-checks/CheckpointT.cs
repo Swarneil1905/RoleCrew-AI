@@ -77,6 +77,8 @@ internal static class CheckpointT
         const string Mixed = "{\"label\":\"Mon\",\"value\":3},{\"label\":\"Tue\",\"value\":-1.5},{\"label\":\"Wed\",\"value\":5},{\"label\":\"Thu\",\"value\":-4},{\"label\":\"Fri\",\"value\":1.5}";
         string reply = Reply("bar", Mixed);
         await CheckpointI.LocalTeam(b, answer: r => CheckpointI.Text(r, reply));
+        // Each card needs one chart output. Background reviews otherwise compete with the next builder for a slot.
+        await b.W.SetProjectSettingsAsync(b.Db, CheckpointJ.C(), b.Settings with { AutoReview = false });
         foreach (var (title, text) in new[] { ("Mixed bars", Reply("bar", Mixed)), ("Mixed line", Reply("line", Mixed)), ("Bad point", Reply("bar", "{\"label\":\"a\",\"value\":1},7,[1,2]")) })
         {
             reply = text;

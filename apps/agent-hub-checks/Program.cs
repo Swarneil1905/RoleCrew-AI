@@ -81,6 +81,9 @@ if (args is ["--day8-responder", var rport, var chunks, var delay])
 }
 if (args is ["--only-s", var os]) { await CheckpointS.Run(Path.GetFullPath(os)); return; }
 if (args is ["--seed-chart", var seedDir]) { await CheckpointT.SeedChart(Path.GetFullPath(seedDir)); return; }
+if (args is ["--only-v", var ov]) { await CheckpointV.Run(Path.GetFullPath(ov)); return; }
+if (args is ["--only-u", var ou]) { await CheckpointU.Run(Path.GetFullPath(ou)); return; }
+if (args is ["--only-w", var ow]) { await CheckpointW.Run(Path.GetFullPath(ow)); return; }
 if (args is ["--only-t", var ot]) { await CheckpointT.Run(Path.GetFullPath(ot)); return; }
 if (args is ["--only-r", var orr]) { await CheckpointR.Run(Path.GetFullPath(orr)); return; }
 if (args is ["--only-q", var oq]) { await CheckpointQ.Run(Path.GetFullPath(oq)); return; }
@@ -200,6 +203,9 @@ try
     await CheckpointR.Run(Path.Combine(folder.FullName, "r"));
     await CheckpointS.Run(Path.Combine(folder.FullName, "s"));
     await CheckpointT.Run(Path.Combine(folder.FullName, "t"));
+    await CheckpointU.Run(Path.Combine(folder.FullName, "u"));
+    await CheckpointV.Run(Path.Combine(folder.FullName, "v"));
+    await CheckpointW.Run(Path.Combine(folder.FullName, "w"));
 }
 finally
 {
