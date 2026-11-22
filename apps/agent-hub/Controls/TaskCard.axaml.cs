@@ -24,6 +24,12 @@ public partial class TaskCard : UserControl
         DataContextChanged += (_, _) => Describe();
     }
 
+    private void OpenDashboard(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (DataContext is TaskItem { Deliverable: { } d } && TopLevel.GetTopLevel(this)?.DataContext is HubViewModel hub) _ = hub.OpenDeliverableAsync(d.TaskId);
+    }
+
     private void BlockerClicked(object? sender, RoutedEventArgs e)
     {
         e.Handled = true;
@@ -34,9 +40,9 @@ public partial class TaskCard : UserControl
     private void Describe()
     {
         if (DataContext is not TaskItem t) return;
-        string name = $"{t.Title}, {t.Status}";
+        string name = $"{t.DeliverableTitle}, {t.Status}" + (t.IsDeliverable ? $", {t.DeliverableDecision}" : "");
         if (t.HasOutcome) name += $", outcome: {t.Outcome}";
-        AutomationProperties.SetName(this, $"{name}, owner: {t.OwnerLabel}, {t.MoveNote}");
+        AutomationProperties.SetName(this, t.IsDeliverable ? name : $"{name}, owner: {t.OwnerLabel}, {t.MoveNote}");
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

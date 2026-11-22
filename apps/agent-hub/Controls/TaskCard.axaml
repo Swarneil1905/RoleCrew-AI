@@ -7,19 +7,41 @@
     <Style Selector="Border#NoteBox.error"><Setter Property="Background" Value="{DynamicResource ErrorFill}"/></Style>
     <Style Selector="Border#NoteBox.error TextBlock"><Setter Property="Foreground" Value="{DynamicResource ErrorText}"/></Style>
   </UserControl.Styles>
-  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="{DynamicResource CardPadding}">
-    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="{DynamicResource ControlSpacing}" ColumnSpacing="12">
-      <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"/>
-      <c:StatusChip Grid.Column="1" Text="{Binding Status}"/>
-      <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Outcome}" IsVisible="{Binding HasOutcome}"
-                 Foreground="{DynamicResource Text}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
-      <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding OwnerLabel, StringFormat='Owner: {0}'}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
-      <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding MoveNote}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
-      <Button Grid.Row="4" Grid.ColumnSpan="2" HorizontalAlignment="Left" Content="Go to blocker" IsVisible="{Binding HasBlocker}"
-              AutomationProperties.Name="{Binding Title, StringFormat='Go to blocker for {0}'}" Click="BlockerClicked"/>
-      <Border x:Name="NoteBox" Grid.Row="5" Grid.ColumnSpan="2" CornerRadius="4" Padding="8,4" IsVisible="False">
+  <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Background="{DynamicResource Pane}" Padding="12">
+    <StackPanel Spacing="{DynamicResource ControlSpacing}">
+      <!-- An imported workbook: the file, and the decision the owner made on its newest revision. -->
+      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsDeliverable}">
+        <Viewbox Width="16" Height="16" VerticalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M4 20V10M10 20V4M16 20v-7M22 20H2" Stroke="{DynamicResource Focus}" StrokeThickness="1.9" StrokeJoin="Round" StrokeLineCap="Round"/></Canvas></Viewbox>
+        <TextBlock Text="{Binding DeliverableTitle}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+      <StackPanel Grid.Row="1" Spacing="8" IsVisible="{Binding IsDeliverable}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Viewbox Width="14" Height="14" IsVisible="{Binding DeliverableAccepted}"><Canvas Width="24" Height="24"><Path Data="M5 13l4 4L19 7" Stroke="{DynamicResource BadgeText}" StrokeThickness="2.4" StrokeJoin="Round" StrokeLineCap="Round"/></Canvas></Viewbox>
+          <Viewbox Width="14" Height="14" IsVisible="{Binding !DeliverableAccepted}"><Canvas Width="24" Height="24"><Path Data="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2" Stroke="{DynamicResource Warn}" StrokeThickness="2" StrokeJoin="Round" StrokeLineCap="Round"/></Canvas></Viewbox>
+          <TextBlock Text="{Binding DeliverableDecision}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Button HorizontalAlignment="Left" Content="Open dashboard" Click="OpenDashboard" AutomationProperties.Name="{Binding DeliverableTitle, StringFormat='Open the dashboard for {0}'}"/>
+      </StackPanel>
+
+      <!-- Any other task. -->
+      <TextBlock Grid.Row="2" Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsPlain}"/>
+      <TextBlock Grid.Row="3" Text="{Binding Outcome}" IsVisible="{Binding ShowOutcome}" Foreground="{DynamicResource Text}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+      <StackPanel Grid.Row="4" Spacing="6" IsVisible="{Binding IsPlain}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Border Width="18" Height="18" CornerRadius="9" Background="{DynamicResource Hover}"><TextBlock Text="{Binding OwnerInitial}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+          <TextBlock Text="{Binding OwnerLabel}" Foreground="{DynamicResource Muted}" FontSize="12"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasBlocker}">
+          <Viewbox Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M12 3 2 21h20ZM12 10v5M12 18v.5" Stroke="{DynamicResource Warn}" StrokeThickness="2" StrokeJoin="Round" StrokeLineCap="Round"/></Canvas></Viewbox>
+          <TextBlock Text="{Binding BlockerLine}" Foreground="{DynamicResource Warn}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <TextBlock Text="Prerequisites are done" Foreground="{DynamicResource Muted}" FontSize="12" IsVisible="{Binding ShowDependencyNote}"/>
+        <Button HorizontalAlignment="Left" Content="Go to blocker" IsVisible="{Binding HasBlocker}"
+                AutomationProperties.Name="{Binding Title, StringFormat='Go to blocker for {0}'}" Click="BlockerClicked"/>
+      </StackPanel>
+      <Border x:Name="NoteBox" Grid.Row="5" CornerRadius="4" Padding="8,4" IsVisible="False">
         <TextBlock x:Name="NoteText" TextWrapping="Wrap"/>
       </Border>
-    </Grid>
+    </StackPanel>
   </Border>
 </UserControl>
