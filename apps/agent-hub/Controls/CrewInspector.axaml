@@ -1,0 +1,126 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:vm="using:LocalMind.AgentHub" xmlns:crew="using:LocalMind.AgentHub.Controls" x:Class="LocalMind.AgentHub.Controls.CrewInspector" x:DataType="vm:HubViewModel">
+ <UserControl.Styles>
+  <Style Selector="Button.compact"><Setter Property="Padding" Value="8,4"/><Setter Property="MinHeight" Value="28"/><Setter Property="FontSize" Value="12"/></Style>
+  <Style Selector="Button.compact:not(.primary)"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="CornerRadius" Value="5"/></Style>
+  <Style Selector="Button.compact:not(.primary):pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/></Style>
+  <Style Selector="Button.compact:not(.primary):focus-visible /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}"/><Setter Property="BorderBrush" Value="{DynamicResource Focus}"/></Style>
+  <Style Selector="TabItem"><Setter Property="Padding" Value="10,8"/><Setter Property="FontSize" Value="12"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="0,0,0,2"/><Setter Property="Foreground" Value="{DynamicResource Muted}"/></Style>
+  <Style Selector="TabItem:selected"><Setter Property="BorderBrush" Value="{DynamicResource Focus}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+ </UserControl.Styles>
+ <Border Padding="14,12" Background="{DynamicResource Pane}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+   <Grid ColumnDefinitions="32,*,Auto" ColumnSpacing="10">
+    <Panel Width="32" Height="32" VerticalAlignment="Top">
+      <Border IsVisible="{Binding CrewHasProvider}" CornerRadius="9" Background="#D4E3DC" Padding="6"><crew:ProviderMark Provider="{Binding CrewProvider}"/></Border>
+      <Border IsVisible="{Binding !CrewHasProvider}" CornerRadius="9" Background="{DynamicResource Selected}"><TextBlock Text="✦" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Focus}"/></Border>
+    </Panel>
+    <StackPanel Grid.Column="1" Spacing="3"><TextBlock Text="{Binding CrewTitle}" FontSize="15" FontWeight="SemiBold"/><TextBlock Text="{Binding CrewIdentity}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}"/><TextBlock Text="{Binding CrewActivity}" IsVisible="{Binding CrewIsActive}" FontSize="11" Foreground="{DynamicResource BadgeText}"/></StackPanel>
+    <Button Grid.Column="2" Classes="compact" Content="↗" Command="{Binding ShowChannelCommand}" ToolTip.Tip="Open full team channel" AutomationProperties.Name="Open full team channel"/>
+   </Grid>
+   <TabControl Grid.Row="1" x:Name="InspectorTabs" SelectedIndex="{Binding CrewInspectorTabIndex, Mode=TwoWay}">
+    <TabItem Header="Chat">
+     <ScrollViewer x:Name="CrewTranscript" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="10" Margin="0,12,0,0">
+       <ComboBox SelectedIndex="{Binding CrewConversationScopeIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="Conversation scope"><ComboBoxItem Content="Selected roles"/><ComboBoxItem Content="Whole task"/></ComboBox>
+       <TextBlock Text="{Binding CrewConversationScopeNote}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+       <TextBlock Text="No recorded messages in this scope yet. Choose a task and send the first instruction." IsVisible="{Binding CrewMessagesEmpty}" TextWrapping="Wrap"/>
+       <ItemsControl ItemsSource="{Binding CrewMessages}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ChannelRow">
+        <Grid ColumnDefinitions="26,*" ColumnSpacing="8" Margin="0,0,0,14">
+         <Border Width="26" Height="26" VerticalAlignment="Top" CornerRadius="8" Background="{DynamicResource Selected}"><TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Focus}"/></Border>
+         <StackPanel Grid.Column="1" Spacing="5">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6"><TextBlock Text="{Binding Speaker}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Grid.Column="1" Text="{Binding When}" FontSize="10" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/></Grid>
+          <TextBlock Text="{Binding ConversationRole}" FontSize="10" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+          <Border Background="{DynamicResource Hover}" CornerRadius="0,10,10,10" Padding="10,8"><SelectableTextBlock Text="{Binding ChartExcerpt}" FontSize="12" TextWrapping="Wrap"/></Border>
+          <Button Content="{Binding Task}" Classes="compact" Click="OpenExchange" ToolTip.Tip="Open this task exchange" HorizontalAlignment="Left" MaxWidth="260"/>
+          <crew:ChartAttachment Preview="{Binding ChartPreview}" Click="OpenChart" IsVisible="{Binding HasInteractiveChart}"/>
+          <Expander Header="Original reply and chart data" IsVisible="{Binding HasInteractiveChart}"><ScrollViewer MaxHeight="220"><SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12"/></ScrollViewer></Expander>
+         </StackPanel>
+        </Grid>
+       </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+       <ItemsControl ItemsSource="{Binding CrewAttempts}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:AttemptRow">
+        <Border Padding="10" IsVisible="{Binding Active}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8">
+         <StackPanel Spacing="5"><TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"/><TextBlock Text="{Binding Status}"/><TextBlock Text="{Binding A.TaskId, StringFormat='Task: {0}'}" FontSize="10" Foreground="{DynamicResource Muted}"/><SelectableTextBlock Text="{Binding A.PartialText}" TextWrapping="Wrap"/></StackPanel>
+        </Border>
+       </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+       <Button Content="Open full team channel" Command="{Binding ShowChannelCommand}"/>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
+    <TabItem Header="Context"><ScrollViewer><StackPanel Spacing="12" Margin="0,12,0,0">
+     <TextBlock Text="{Binding CrewContext}" TextWrapping="Wrap"/>
+     <TextBlock Text="{Binding LeadSummary}" TextWrapping="Wrap"/>
+     <StackPanel Spacing="8" IsVisible="{Binding HasTask}">
+      <TextBlock Text="Run this task" FontWeight="SemiBold"/>
+      <TextBlock Text="Ask the builder for a draft, or ask the reviewer to review the current revision. Preview the packet before starting a run." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+      <Button x:Name="ContextBuilderPreview" Classes="compact" Content="Preview builder draft…" Command="{Binding PreviewBuilderCommand}"/>
+      <Button x:Name="ContextReviewerPreview" Classes="compact" Content="Preview reviewer request…" Command="{Binding PreviewReviewerCommand}"/>
+      <Border x:Name="ContextPreviewBox" IsVisible="{Binding HasPreview}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="10">
+       <StackPanel Spacing="8">
+        <TextBlock Text="{Binding PreviewTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding PreviewDetails}" FontSize="12" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding PreviewBlocker}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorText}" IsVisible="{Binding HasPreviewBlocker}"/>
+        <Expander Header="Exact packet"><SelectableTextBlock Text="{Binding PreviewPacket}" FontSize="11" TextWrapping="Wrap"/></Expander>
+        <Button x:Name="ContextSendButton" Content="Send previewed request" Command="{Binding SendPreviewCommand}"/>
+        <Button x:Name="ContextConsentButton" Command="{Binding ConsentAndSendCommand}" IsVisible="{Binding PreviewNeedsConsent}"><TextBlock Text="Give consent and send" TextWrapping="Wrap"/></Button>
+        <Button Classes="compact" Content="Close preview" Command="{Binding ClosePreviewCommand}"/>
+       </StackPanel>
+      </Border>
+     </StackPanel>
+     <Button Content="Project team and budget" Command="{Binding ShowTeamCommand}"/>
+     <Button Content="Open latest project dashboard" Command="{Binding OpenDeliverableCommand}"/>
+     <TextBlock Text="Exact packets from the last preview" FontWeight="SemiBold"/>
+     <SelectableTextBlock Text="{Binding CrewPackets}" TextWrapping="Wrap"/>
+    </StackPanel></ScrollViewer></TabItem>
+    <TabItem Header="Review"><ScrollViewer><StackPanel Spacing="12" Margin="0,12,0,0">
+     <TextBlock Text="{Binding StateLine}" TextWrapping="Wrap"/>
+     <TextBlock Text="{Binding PolicyLine}" TextWrapping="Wrap"/>
+     <TextBlock Text="{Binding OutputHeading}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+     <SelectableTextBlock Text="{Binding OutputText}" TextWrapping="Wrap"/>
+     <TextBlock Text="{Binding FeedbackText}" TextWrapping="Wrap"/>
+     <Button x:Name="CrewAcceptRevision" Content="Accept this revision" Command="{Binding AcceptOutputCommand}"/>
+     <Button Content="Request changes" Command="{Binding RequestChangesCommand}"/>
+     <Button Content="Open latest revision" Command="{Binding OpenLatestRevisionCommand}"/>
+     <Button Content="All waiting reviews" Command="{Binding ShowInboxCommand}"/>
+    </StackPanel></ScrollViewer></TabItem>
+   </TabControl>
+   <Border Grid.Row="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+    <StackPanel Spacing="7">
+     <ComboBox IsVisible="{Binding CrewNeedsTask}" ItemsSource="{Binding Tasks}" SelectedItem="{Binding SelectedTask, Mode=TwoWay}" HorizontalAlignment="Stretch" PlaceholderText="Choose a task before sending" AutomationProperties.Name="Conversation task">
+      <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:TaskItem"><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
+     </ComboBox>
+     <Button IsVisible="{Binding CrewNeedsTask}" Classes="compact" Content="New conversation task…" Command="{Binding NewTaskCommand}" HorizontalAlignment="Left"/>
+     <Button IsVisible="{Binding HasTask}" Classes="compact" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" ToolTip.Tip="Change the task this message guides">
+      <TextBlock Text="{Binding CrewTaskLabel}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+      <Button.Flyout><Flyout><StackPanel Width="280" Spacing="8"><TextBlock Text="Send about task" FontWeight="SemiBold"/><ComboBox ItemsSource="{Binding Tasks}" SelectedItem="{Binding SelectedTask, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="Change conversation task"><ComboBox.ItemTemplate><DataTemplate x:DataType="vm:TaskItem"><TextBlock Text="{Binding Title}" TextWrapping="Wrap"/></DataTemplate></ComboBox.ItemTemplate></ComboBox></StackPanel></Flyout></Button.Flyout>
+     </Button>
+     <Border Background="{DynamicResource Canvas}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="9,6">
+      <StackPanel Spacing="5">
+       <Button Classes="compact" HorizontalAlignment="Left" ToolTip.Tip="{Binding ComposerRecipient}">
+        <TextBlock Text="{Binding CrewRecipientSummary, StringFormat='To  {0}  ▾'}" FontSize="11" MaxWidth="270" TextTrimming="CharacterEllipsis"/>
+        <Button.Flyout><Flyout><StackPanel Width="285" Spacing="8"><TextBlock Text="Choose recipients" FontWeight="SemiBold"/><Button Content="Everyone" Click="Everyone"/><ItemsControl ItemsSource="{Binding CrewRecipients}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CrewRecipientRow"><CheckBox IsChecked="{Binding Selected, Mode=TwoWay}"><TextBlock Text="{Binding Label}" TextWrapping="Wrap"/></CheckBox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl><TextBlock Text="Each selected role receives its own task packet." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/></StackPanel></Flyout></Button.Flyout>
+       </Button>
+       <TextBox Text="{Binding InstructionText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" MaxHeight="84" BorderThickness="0" Background="Transparent" Padding="2" FontSize="12" PlaceholderText="Guide your team, ask a question…" AutomationProperties.Name="Crew message"/>
+       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+        <Button Classes="compact" Content="＋" Command="{Binding ShowChannelCommand}" ToolTip.Tip="Add or manage attachments in the full channel" AutomationProperties.Name="Manage message attachments"/>
+        <TextBlock Grid.Column="1" Text="Images attached" IsVisible="{Binding HasAttachments}" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+        <Button Grid.Column="2" Classes="compact" Content="Preview" Command="{Binding PreviewInstructionCommand}"/>
+        <Button Grid.Column="3" Classes="compact primary" Content="Send ↑" Command="{Binding SendInstructionCommand}"/>
+       </Grid>
+      </StackPanel>
+     </Border>
+     <TextBlock Text="{Binding ComposerNote}" IsVisible="{Binding CrewHasNote}" TextWrapping="Wrap" FontSize="11"/>
+     <Button IsVisible="{Binding HasInstructionPreview}" Classes="compact" Content="Review destinations and permissions ▾" HorizontalAlignment="Stretch">
+      <Button.Flyout><Flyout><ScrollViewer MaxHeight="300" Width="300"><StackPanel Spacing="10">
+       <TextBlock Text="{Binding InstructionPreview}" TextWrapping="Wrap" FontSize="12"/>
+       <TextBlock Text="Read the exact packets in Context before sending." TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Muted}"/>
+       <Button Command="{Binding CrewConsentCommand}" HorizontalAlignment="Stretch"><TextBlock Text="Allow these cloud destinations and files" TextWrapping="Wrap"/></Button>
+       <Button Command="{Binding ConfirmImagesCommand}" HorizontalAlignment="Stretch"><TextBlock Text="Confirm these image destinations" TextWrapping="Wrap"/></Button>
+       <ItemsControl ItemsSource="{Binding Attachments}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:AttachmentRow"><TextBlock Text="{Binding Title}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+      </StackPanel></ScrollViewer></Flyout></Button.Flyout>
+     </Button>
+    </StackPanel>
+   </Border>
+  </Grid>
+ </Border>
+</UserControl>

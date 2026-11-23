@@ -1,8 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:LocalMind.AgentHub" xmlns:core="using:LocalMind.AgentHub.Core"
+             xmlns:controls="using:LocalMind.AgentHub.Controls" xmlns:vm="using:LocalMind.AgentHub" xmlns:core="using:LocalMind.AgentHub.Core"
              x:Class="LocalMind.AgentHub.Controls.SalesDashboard" x:DataType="vm:HubViewModel">
   <!-- The deliverable is the lead surface: header, chart above the source table, and the analyst beside them. -->
   <UserControl.Styles>
+    <Style Selector="Button.plotPoint"><Setter Property="CornerRadius" Value="12"/><Setter Property="Background" Value="{DynamicResource Canvas}"/><Setter Property="BorderBrush" Value="{DynamicResource Focus}"/><Setter Property="BorderThickness" Value="2"/><Setter Property="Foreground" Value="{DynamicResource Focus}"/></Style>
+    <Style Selector="Button.plotPoint.selected"><Setter Property="BorderThickness" Value="3"/></Style>
+    <Style Selector="Button.plotPoint:focus-visible"><Setter Property="BorderBrush" Value="{DynamicResource Muted}"/><Setter Property="BorderThickness" Value="3"/></Style>
     <Style Selector="Border.chip"><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="8,2"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
     <Style Selector="ListBoxItem"><Setter Property="Padding" Value="0"/><Setter Property="MinHeight" Value="0"/></Style>
     <Style Selector="GridSplitter"><Setter Property="Background" Value="{DynamicResource Line}"/><Setter Property="Width" Value="4"/></Style>
@@ -19,7 +22,7 @@
       <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="8">
         <TextBlock Text="{Binding DashboardCrumb}" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"/>
         <WrapPanel Grid.Row="1" ItemSpacing="12" LineSpacing="4">
-          <TextBlock Text="{Binding DashboardTitle}" FontSize="26" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+          <TextBlock Text="{Binding DashboardTitle}" ToolTip.Tip="{Binding DashboardTitle}" FontSize="26" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
           <Border Classes="chip" Background="{DynamicResource Hover}"><TextBlock Text="{Binding DashboardRevision}" FontSize="12" Foreground="{DynamicResource Muted}"/></Border>
           <Border Classes="chip" Background="{DynamicResource Badge}" IsVisible="{Binding !DashboardPending}">
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -37,6 +40,7 @@
         <WrapPanel Grid.Column="{Binding HeaderActionsColumn}" Grid.ColumnSpan="{Binding HeaderActionsColumnSpan}" Grid.Row="{Binding HeaderActionsRow}" Grid.RowSpan="{Binding HeaderActionsRowSpan}" ItemSpacing="8" LineSpacing="8" VerticalAlignment="Center" HorizontalAlignment="{Binding HeaderActionsAlign}" MaxWidth="560">
           <Button x:Name="AcceptButton" Classes="primary" Content="Accept revision" Command="{Binding AcceptOutputCommand}" IsVisible="{Binding CanDecide}"/>
           <Button Content="Request changes…" Command="{Binding RequestChangesCommand}" IsVisible="{Binding CanDecide}"/>
+          <Button Content="Explore chart ↗" Command="{Binding OpenInteractiveChartCommand}"/>
           <Button Content="Export chart (SVG)" Command="{Binding ExportVisualCommand}"/>
           <Button Content="Task details and history" Command="{Binding DashboardSizeCommand}" AutomationProperties.Name="Back to the task board with its details and revision history"/>
           <Button Content="Analyst" Command="{Binding ToggleAnalystCommand}" IsVisible="{Binding AnalystClosed}" AutomationProperties.Name="Show the analyst conversation"/>
@@ -44,49 +48,53 @@
       </Grid>
     </Border>
 
-    <!-- The document: every country in the chart, then the rows behind the selected one. -->
+    <!-- The document: every group in the chart, then the rows behind the selected one. -->
     <Grid Grid.Row="1" RowDefinitions="Auto,Auto,Auto,*" Margin="24,16,16,16" RowSpacing="8" IsVisible="{Binding DocumentVisible}">
       <TextBlock Grid.Row="0" Text="{Binding SalesProblem}" TextWrapping="Wrap" IsVisible="{Binding HasSalesProblem}" Foreground="{DynamicResource Warn}" AutomationProperties.Name="Why these figures cannot be traced"/>
       <StackPanel Grid.Row="0" Spacing="2" IsVisible="{Binding SalesTraced}">
-        <TextBlock Text="{Binding ChartHeading}" FontSize="16" FontWeight="SemiBold"/>
-        <TextBlock Text="≈ marks a rounded total. Select a row for its exact value and the source rows behind it." Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Text="{Binding ChartHeading}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          <ComboBox Grid.Column="1" ItemsSource="{Binding SalesChartModes}" SelectedItem="{Binding SalesChartMode, Mode=TwoWay}" AutomationProperties.Name="Chart view" MinWidth="120"/>
+        </Grid>
+        <TextBlock Text="{Binding SalesChartCaption}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"/>
       </StackPanel>
-      <ListBox x:Name="Chart" Grid.Row="1" ItemsSource="{Binding SalesRows}" SelectedItem="{Binding SelectedSalesRow, Mode=TwoWay}" MaxHeight="264" IsVisible="{Binding SalesTraced}"
-               AutomationProperties.Name="Revenue by country. Select a figure to see the source rows it came from.">
+      <controls:SalesPlot x:Name="Plot" Grid.Row="1" IsVisible="{Binding SalesPlotVisible}"/>
+      <ListBox x:Name="Chart" Grid.Row="1" ItemsSource="{Binding SalesRows}" SelectedItem="{Binding SelectedSalesRow, Mode=TwoWay}" MaxHeight="264" IsVisible="{Binding SalesBarsVisible}"
+               AutomationProperties.Name="{Binding ChartAutomationName}">
         <ListBox.ItemTemplate><DataTemplate x:DataType="vm:SalesFigureRow">
-          <Grid ColumnDefinitions="140,*,156" ColumnSpacing="12" Margin="12,0" Height="32" AutomationProperties.Name="{Binding AutomationName}">
-            <TextBlock Text="{Binding Region}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+          <Grid ColumnDefinitions="90,*,110" ColumnSpacing="12" Margin="12,0" Height="32" AutomationProperties.Name="{Binding AutomationName}">
+            <TextBlock Text="{Binding Region}" ToolTip.Tip="{Binding Region}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
             <Viewbox Grid.Column="1" Stretch="Fill" Height="14" VerticalAlignment="Center">
               <Canvas Width="122" Height="14">
                 <Border Canvas.Left="{Binding BarLeft}" Canvas.Top="2" Width="{Binding BarWidth}" Height="10" Background="{DynamicResource Focus}"/>
                 <Border Canvas.Left="{Binding Zero}" Width="0.4" Height="14" Background="{DynamicResource Muted}"/>
               </Canvas>
             </Viewbox>
-            <TextBlock Grid.Column="2" Text="{Binding Value}" FontFamily="Consolas,monospace" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="2" Text="{Binding Value}" ToolTip.Tip="{Binding ExactValue}" FontFamily="Consolas,monospace" HorizontalAlignment="Right" VerticalAlignment="Center"/>
           </Grid>
         </DataTemplate></ListBox.ItemTemplate>
       </ListBox>
       <StackPanel Grid.Row="2" Spacing="2" Margin="0,8,0,0" IsVisible="{Binding SalesTraced}">
         <TextBlock Text="{Binding SourceHeading}" FontSize="16" FontWeight="SemiBold"/>
-        <TextBlock Text="{Binding SourceDetail}" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasSalesPick}"
+        <TextBlock Text="{Binding SourceDetail}" ToolTip.Tip="{Binding SourceDetail}" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasSalesPick}"
                    AutomationProperties.Name="Source cells and calculation for the selected figure"/>
-        <TextBlock Text="Select a country above to list its source rows." Foreground="{DynamicResource Muted}" IsVisible="{Binding !HasSalesPick}"/>
+        <TextBlock Text="Select a figure above to list its source rows." Foreground="{DynamicResource Muted}" IsVisible="{Binding !HasSalesPick}"/>
       </StackPanel>
       <Border Grid.Row="3" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" ClipToBounds="True" IsVisible="{Binding HasSalesPick}">
         <Grid RowDefinitions="Auto,*">
-          <Grid ColumnDefinitions="156,*,170" Background="{DynamicResource Hover}" Height="32">
+          <Grid ColumnDefinitions="100,*,130" Background="{DynamicResource Hover}" Height="32">
             <TextBlock Text="Address" Margin="12,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Muted}"/>
-            <TextBlock Grid.Column="1" Text="{Binding SourceRegionHeader}" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Muted}"/>
-            <TextBlock Grid.Column="2" Text="{Binding SourceRevenueHeader}" Margin="12,0" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource Muted}"/>
+            <TextBlock Grid.Column="1" Text="{Binding SourceRegionHeader}" ToolTip.Tip="{Binding SourceRegionHeader}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Muted}"/>
+            <TextBlock Grid.Column="2" Text="{Binding SourceRevenueHeader}" ToolTip.Tip="{Binding SourceRevenueHeader}" TextTrimming="CharacterEllipsis" Margin="12,0" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource Muted}"/>
           </Grid>
           <ListBox x:Name="Table" Grid.Row="1" ItemsSource="{Binding SourceTable}" SelectedItem="{Binding SelectedSourceRow, Mode=TwoWay}"
                    AutomationProperties.Name="Source rows for the selected figure. Use the arrow keys to move between rows and Ctrl+C to copy the address and amount.">
             <ListBox.KeyBindings><KeyBinding Gesture="Ctrl+C" Command="{Binding CopySourceRowCommand}"/></ListBox.KeyBindings>
             <ListBox.ItemTemplate><DataTemplate x:DataType="vm:SourceRowItem">
-              <Grid ColumnDefinitions="156,*,170" Height="28" AutomationProperties.Name="{Binding AutomationName}">
-                <TextBlock Text="{Binding Address}" Margin="12,0" FontFamily="Consolas,monospace" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding Group}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding Amount}" Margin="12,0" FontFamily="Consolas,monospace" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+              <Grid ColumnDefinitions="100,*,130" Height="28" AutomationProperties.Name="{Binding AutomationName}">
+                <TextBlock Text="{Binding Address}" ToolTip.Tip="{Binding Address}" TextTrimming="CharacterEllipsis" Margin="12,0" FontFamily="Consolas,monospace" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding Group}" ToolTip.Tip="{Binding Group}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding Amount}" ToolTip.Tip="{Binding Amount}" TextTrimming="CharacterEllipsis" Margin="12,0" FontFamily="Consolas,monospace" HorizontalAlignment="Right" VerticalAlignment="Center"/>
               </Grid>
             </DataTemplate></ListBox.ItemTemplate>
           </ListBox>
@@ -111,8 +119,10 @@
           <TextBlock Text="{Binding SelectedSalesRow.Region}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
           <TextBlock Text="{Binding SelectedFigureValue}" FontSize="18" FontFamily="Consolas,monospace"/>
           <TextBlock Text="{Binding SelectedFigureNote}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+          <Button Content="Chart source rows ↗" Command="{Binding OpenSourceRowsChartCommand}" IsVisible="{Binding HasSourceRowsChart}" HorizontalAlignment="Left"
+                  AutomationProperties.Name="Chart the selected group's actual source amounts, one point per source row"/>
         </StackPanel>
-        <TextBlock Grid.Row="1" Text="Select a country to ask the analyst about it." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" IsVisible="{Binding !HasSalesPick}"/>
+        <TextBlock Grid.Row="1" Text="Select a figure to ask the analyst about it." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" IsVisible="{Binding !HasSalesPick}"/>
 
         <ScrollViewer Grid.Row="2" IsVisible="{Binding HasSalesPick}">
           <StackPanel Spacing="12">
@@ -122,7 +132,10 @@
                 <StackPanel Spacing="6" Margin="0,0,0,16">
                   <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Heading}"/>
                   <TextBlock Text="{Binding Basis}" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Basis}"/>
-                  <ScrollViewer MaxHeight="72" HorizontalScrollBarVisibility="Disabled"><SelectableTextBlock Text="{Binding Answer}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Answer, StringFormat='Model reply, unchanged: {0}'}"/></ScrollViewer>
+                  <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Disabled"><SelectableTextBlock Text="{Binding ChartExcerpt}" TextWrapping="Wrap"/></ScrollViewer>
+                  <controls:ChartAttachment Preview="{Binding ChartPreview}" IsVisible="{Binding HasInteractiveChart}" Click="OpenAnswerChart"/>
+                  <Expander Header="Original reply and chart data" IsVisible="{Binding HasInteractiveChart}"><ScrollViewer MaxHeight="240"><SelectableTextBlock Text="{Binding Answer}" TextWrapping="Wrap"/></ScrollViewer></Expander>
+                  <TextBlock Text="{Binding ChartProblem}" IsVisible="{Binding HasChartProblem}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Warn}"/>
                   <Border Background="{DynamicResource Canvas}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="10">
                     <StackPanel Spacing="6">
                                             <TextBlock Text="{Binding CheckHeadline}" TextWrapping="Wrap" FontSize="12" AutomationProperties.Name="{Binding CheckSummary}"/>

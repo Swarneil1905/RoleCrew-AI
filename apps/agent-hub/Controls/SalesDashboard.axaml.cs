@@ -33,6 +33,7 @@ public partial class SalesDashboard : UserControl
     private void FocusDocument()
     {
         if (Table.IsVisible && Table.SelectedItem != null) FocusRow(Table);
+        else if (hub?.SalesPlotVisible == true) Plot.FocusSelection();
         else if (Chart.SelectedItem != null) FocusRow(Chart);
         else Chart.Focus();
     }
@@ -41,6 +42,12 @@ public partial class SalesDashboard : UserControl
     {
         list.ScrollIntoView(list.SelectedItem!);
         (list.ContainerFromItem(list.SelectedItem!) as Control ?? list).Focus();
+    }
+
+    private void OpenAnswerChart(object? sender, RoutedEventArgs e)
+    {
+        if (hub != null && sender is Button { DataContext: SalesAnswerRow row })
+            hub.TryOpenMessageChart(row.Answer, $"{hub.SalesHeading} · {row.A.Region} · {row.A.AskedOf}");
     }
 
     private void ShowSourceRow(object? sender, RoutedEventArgs e)
