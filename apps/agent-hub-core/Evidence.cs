@@ -281,7 +281,8 @@ public static class Decisions
 
 /// <summary>One persisted event as a channel message. Actor kind is "agent", "human" or "unrecorded" when the store never kept who did it.</summary>
 public sealed record ChannelMessage(long Seq, string At, string ProjectId, string TaskId, string TaskTitle, string? RunId, string ActorKind, string Actor, string Kind, string Text, string? OutputId,
-                                    string Class = "activity", string? QuestionId = null, string? DecisionId = null, int? Revision = null, string? Outcome = null)
+                                    string Class = "activity", string? QuestionId = null, string? DecisionId = null, int? Revision = null, string? Outcome = null,
+                                    string? SourceRole = null, IReadOnlyList<string>? RecipientRoles = null)
 {
     /// <summary>What the message is for. Decisions and questions need the owner; progress is transient; claims are an agent's say-so, never an acceptance.</summary>
     public bool NeedsAttention => Class is "decision" or "question";
@@ -342,8 +343,16 @@ public static class Channel
         string? recordId = null;
         try { using var d = JsonDocument.Parse(Reader.S(e[7])); foreach (var p in d.RootElement.EnumerateObject()) if (p.Name.Equals("id", StringComparison.OrdinalIgnoreCase)) recordId = p.Value.GetString(); }
         catch (JsonException) { }
-        ChannelMessage Make(string? run, string kindOf, string actor, string text, string? output = null, string cls = "work", string? question = null, string? decision = null, int? revision = null, string? outcome = null)
-            => new(seq, at, project, task, title, run, kindOf, actor, kind, text, output, cls, question, decision, revision, outcome);
+        // Earlier planner completions stored an empty output ID. Their persisted command still identifies the exact attempt.
+        if (kind == "attempt_finished" && string.IsNullOrEmpty(recordId))
+            recordId = Reader.Rows(db, "SELECT a.id FROM attempts a JOIN events e ON e.command_id='finish-' || a.id WHERE e.seq=$s AND a.task_id=$t", ("$s", seq), ("$t", task)).FirstOrDefault() is { } prior ? Reader.S(prior[0]) : null;
+        ChannelMessage Make(string? run, string kindOf, string actor, string text, string? output = null, string cls = "work", string? question = null, string? decision = null, int? revision = null, string? outcome = null, IReadOnlyList<string>? recipients = null)
+        {
+            // Attribution comes from the persisted run or exact role-valued author fields, never display text or model identity.
+            string? role = run != null && Reader.Rows(db, "SELECT role FROM runs WHERE id=$i", ("$i", run)).FirstOrDefault() is { } owner ? Reader.S(owner[0])
+                : kindOf == "agent" && Team.Roles.Contains(actor) ? actor : null;
+            return new(seq, at, project, task, title, run, kindOf, actor, kind, text, output, cls, question, decision, revision, outcome, role, recipients);
+        }
         ChannelMessage Plain(string text) => Make(null, "unrecorded", "Not recorded", text, cls: "activity");
         string detail = "";
         try { using var dd = JsonDocument.Parse(Reader.S(e[7])); if (dd.RootElement.TryGetProperty("detail", out var dv) && dv.ValueKind == JsonValueKind.String) detail = dv.GetString() ?? ""; }
@@ -378,8 +387,8 @@ public static class Channel
             }
             case "question_asked" when recordId != null && Reader.Rows(db, "SELECT asked_by, text, run_id FROM questions WHERE id=$i", ("$i", recordId)).FirstOrDefault() is { } qa:
                 return Make(qa[2] is null ? null : Reader.S(qa[2]), "agent", Reader.S(qa[0]), $"Asks you: {Reader.S(qa[1])}", null, "question", recordId);
-            case "question_answered" when recordId != null && Reader.Rows(db, "SELECT text, answer FROM questions WHERE id=$i", ("$i", recordId)).FirstOrDefault() is { } qr:
-                return Make(null, "human", "You (workspace owner)", $"Answered “{Reader.S(qr[0])}”: {Reader.S(qr[1])}", null, "question", recordId);
+            case "question_answered" when recordId != null && Reader.Rows(db, "SELECT text, answer, asked_by FROM questions WHERE id=$i", ("$i", recordId)).FirstOrDefault() is { } qr:
+                return Make(null, "human", "You (workspace owner)", $"Answered “{Reader.S(qr[0])}”: {Reader.S(qr[1])}", null, "question", recordId, recipients: [Reader.S(qr[2])]);
             case "attempt_started" when recordId != null && Reader.Rows(db, "SELECT a.role, a.requested_model, c.label, c.is_cloud, length(a.packet_text), a.run_id, a.instruction_id FROM attempts a JOIN connections c ON c.id=a.connection_id WHERE a.id=$i", ("$i", recordId)).FirstOrDefault() is { } st:
                 return Make(Reader.S(st[5]), "human", "You (workspace owner)",
                     $"Sent the {Reader.S(st[0])} a packet of about {(Reader.I(st[4]) + 3) / 4} tokens: {Reader.S(st[1])} on {Reader.S(st[2])} ({(Reader.I(st[3]) != 0 ? "cloud" : "this computer")})" + (st[6] is null ? "." : ", with your instruction."), null, "work");
@@ -391,7 +400,7 @@ public static class Channel
             case "attempt_queued": return Make(null, "agent", "Scheduler", $"The attempt for “{title}” is waiting for a free project slot ({detail.Replace("queued: ", "")})", null, "work");
             case "attempt_queue_dropped": return Make(null, "agent", "Scheduler", $"A queued attempt for “{title}” was dropped: {detail}", null, "work");
             case "instruction_sent" when recordId != null && Reader.Rows(db, "SELECT recipients, text FROM instructions WHERE id=$i", ("$i", recordId)).FirstOrDefault() is { } ins:
-                return Make(null, "human", "You (workspace owner)", $"To {string.Join(", ", JsonSerializer.Deserialize<string[]>(Reader.S(ins[0])) ?? [])}: {Reader.S(ins[1])}", null, "question");
+                return Make(null, "human", "You (workspace owner)", $"To {string.Join(", ", JsonSerializer.Deserialize<string[]>(Reader.S(ins[0])) ?? [])}: {Reader.S(ins[1])}", null, "question", recipients: JsonSerializer.Deserialize<string[]>(Reader.S(ins[0])) ?? []);
             case "sales_figure_asked" when recordId != null && Reader.Rows(db, "SELECT question, destination FROM doc_answers WHERE id=$i", ("$i", recordId)).FirstOrDefault() is { } sf:
                 return Make(null, "human", "You (workspace owner)", $"Asked {Reader.S(sf[1])} about a figure in “{title}”: {Reader.S(sf[0])} The reply is model text; the figure comes from the file.", null, "question");
             case "task_moved": return Plain($"“{title}” moved from {from.Replace('_', ' ')} to {to.Replace('_', ' ')}.");
@@ -448,7 +457,11 @@ public static class Handoff
         if (!string.IsNullOrWhiteSpace(instruction))
             candidates.Add(new($"Instruction from the owner, to the {role} only", instruction.Trim(), 0, null, null, false));
 
-        candidates.AddRange(ProjectBrief.Read(db, projectId).Sections(role));
+        var brief = ProjectBrief.Read(db, projectId);
+        candidates.AddRange(brief.Sections(role));
+        // Inspect only owner text already available to this recipient. No other role's private instructions enter here.
+        if (ChartInstructions.Requested(string.Join("\n", title, Reader.S(task[1]), instruction, brief.Request, brief.Instructions(role))))
+            candidates.Add(new(ChartInstructions.Heading, ChartInstructions.Contract, 0, null, null, false));
 
         // Files supplied with the task, by name. Only admitted ones are sent, and their names are what consent covers.
         bool hasFilesTable = Reader.Rows(db, "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='task_files'")[0][0] is long n && n > 0;

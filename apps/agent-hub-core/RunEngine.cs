@@ -500,7 +500,7 @@ public sealed partial class RunEngine(ICredentialVault vault, Func<string> newId
                     """, ("$at", Now), ("$x", text), ("$tr", Transcript(messages)), ("$s", steps), ("$k", toolCalls), ("$in", inTok), ("$out", outTok), ("$cost", cost), ("$rm", reportedModel),
                     ("$rp", reportedProvider), ("$route", route), ("$oid", outputId), ("$rev", revision), ("$why", inTok == null ? "Finished. The provider did not report usage, so the cost is unknown." : "Finished."), ("$i", attemptId));
                 Settle(db, now, cost, false);
-                return new(salesConversation ? attemptId : outputId, revision, a.TaskId, null, null, detail);
+                return new(kind == "attempt_finished" ? attemptId : outputId, revision, a.TaskId, null, null, detail);
             });
         }
         catch (StoreException e) when (e.Error.Code == "late_result") { return; }

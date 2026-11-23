@@ -55,6 +55,8 @@ public sealed partial class RunEngine
         foreach (var r in total.Rows.Take(MaxPacketRows)) sb.Append($"Row {r.Row}: {r.RegionCell} = “{r.Region}”, {r.RevenueCell} = “{r.RevenueText}”\n");
         if (total.Rows.Count > MaxPacketRows) sb.Append($"[{total.Rows.Count - MaxPacketRows} more rows are not listed here; they are included in the total.]\n");
         foreach (var section in guidance.Sections(role)) sb.AppendLine($"\n{section.Heading}:\n{section.Body}");
+        if (ChartInstructions.Requested(question))
+            sb.AppendLine($"\n{ChartInstructions.Heading}:\n{ChartInstructions.Contract}");
         sb.Append("\nQuestion: ").Append(question);
         string packet = sb.ToString();
 
