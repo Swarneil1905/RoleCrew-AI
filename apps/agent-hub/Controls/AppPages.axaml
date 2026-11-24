@@ -1,0 +1,189 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LocalMind.AgentHub" xmlns:core="using:LocalMind.AgentHub.Core"
+             x:Class="LocalMind.AgentHub.Controls.AppPages" x:DataType="vm:HubViewModel">
+  <!-- Settings and Help sit over the workspace. Nothing under them changes while they are open, so Back returns to the same place. -->
+  <UserControl.Styles>
+    <Style Selector="Border.setting"><Setter Property="Background" Value="{DynamicResource Pane}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="16"/></Style>
+    <Style Selector="Border.tag"><Setter Property="Background" Value="{DynamicResource Selected}"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="8,1"/></Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*" Background="{DynamicResource Canvas}">
+    <Border Background="{DynamicResource Pane}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,10">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+        <Button x:Name="BackButton" Command="{Binding CloseAppPageCommand}" ToolTip.Tip="Escape" AutomationProperties.Name="{Binding AppPageBackLabel}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Viewbox Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M15 5l-7 7 7 7" Stroke="{DynamicResource Text}" StrokeThickness="2" StrokeJoin="Round" StrokeLineCap="Round"/></Canvas></Viewbox>
+            <TextBlock Text="{Binding AppPageBackLabel}"/>
+          </StackPanel>
+        </Button>
+        <TextBlock Grid.Column="1" Text="{Binding AppPageTitle}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      </Grid>
+    </Border>
+
+    <!-- Settings -->
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding SettingsVisible}" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="24,20" Spacing="12" MaxWidth="760" HorizontalAlignment="Left">
+        <TextBox x:Name="SettingsSearch" Text="{Binding SettingsQuery, Mode=TwoWay}" PlaceholderText="Search settings: theme, contrast, zoom, text size" AutomationProperties.Name="Search settings"/>
+        <Border Classes="setting" IsVisible="{Binding SettingsEmpty}">
+          <StackPanel Spacing="8" AutomationProperties.LiveSetting="Polite">
+            <TextBlock Text="{Binding SettingsEmptyText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Text="Try another word, or show every setting." Foreground="{DynamicResource Muted}"/>
+            <Button x:Name="ShowAllSettings" Content="Show all settings" Command="{Binding ClearSettingsSearchCommand}" HorizontalAlignment="Left"/>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="setting" IsVisible="{Binding SettingsThemeVisible}">
+          <StackPanel Spacing="8">
+            <WrapPanel ItemSpacing="8">
+              <TextBlock Text="Theme" FontWeight="SemiBold" FontSize="15"/>
+              <Border Classes="tag"><TextBlock Text="This app" FontSize="11" Foreground="{DynamicResource Muted}"/></Border>
+              <Border Classes="tag" IsVisible="{Binding ThemeModified}"><TextBlock Text="Changed from default" FontSize="11" Foreground="{DynamicResource Warn}"/></Border>
+            </WrapPanel>
+            <TextBlock Text="Colors used by every window. System follows Windows, including its high contrast mode." Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+            <ComboBox x:Name="ThemeBox" ItemsSource="{Binding ThemeNames}" SelectedIndex="{Binding ThemeChoice, Mode=TwoWay}" MinWidth="200" HorizontalAlignment="Left" AutomationProperties.Name="Theme"/>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="setting" IsVisible="{Binding SettingsSizeVisible}">
+          <StackPanel Spacing="8">
+            <WrapPanel ItemSpacing="8">
+              <TextBlock Text="Text size" FontWeight="SemiBold" FontSize="15"/>
+              <Border Classes="tag"><TextBlock Text="This app" FontSize="11" Foreground="{DynamicResource Muted}"/></Border>
+              <Border Classes="tag" IsVisible="{Binding SizeModified}"><TextBlock Text="Changed from default" FontSize="11" Foreground="{DynamicResource Warn}"/></Border>
+            </WrapPanel>
+            <TextBlock Text="Scales text and controls in this app. It is separate from the Windows display scale." Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+            <ComboBox x:Name="SizeBox" ItemsSource="{Binding ScaleNames}" SelectedIndex="{Binding ScaleChoice, Mode=TwoWay}" MinWidth="200" HorizontalAlignment="Left" AutomationProperties.Name="Text size"/>
+            <TextBlock Text="{Binding AppearanceNote}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}"/>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="setting" IsVisible="{Binding SettingsMotionVisible}">
+          <StackPanel Spacing="6">
+            <WrapPanel ItemSpacing="8">
+              <TextBlock Text="Reduced motion" FontWeight="SemiBold" FontSize="15"/>
+              <Border Classes="tag"><TextBlock Text="Set in Windows" FontSize="11" Foreground="{DynamicResource Muted}"/></Border>
+            </WrapPanel>
+            <TextBlock Text="{Binding ReducedMotionText}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="setting" IsVisible="{Binding SettingsProjectVisible}">
+          <StackPanel Spacing="8">
+            <WrapPanel ItemSpacing="8">
+              <TextBlock Text="Project settings" FontWeight="SemiBold" FontSize="15"/>
+              <Border Classes="tag"><TextBlock Text="This project" FontSize="11" Foreground="{DynamicResource Muted}"/></Border>
+            </WrapPanel>
+            <TextBlock Text="Team, models, budget and recipes belong to the open project. Connections belong to the workspace. They are not saved with your app settings." Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+            <TextBlock Text="Open a workspace to change them." IsVisible="{Binding !IsWorkspace}" Foreground="{DynamicResource Muted}"/>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Content="Team, models and budget" Command="{Binding ShowTeamCommand}"/>
+              <Button Content="Connections" Command="{Binding ShowConnectionsCommand}"/>
+              <Button Content="Project setup…" Command="{Binding ProjectSetupCommand}"/>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <StackPanel Spacing="6" Margin="0,4,0,0">
+          <Button x:Name="ResetSettings" Content="Reset all settings to default" Command="{Binding ResetSettingsCommand}" HorizontalAlignment="Left"/>
+          <TextBlock Text="{Binding SettingsStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          <TextBlock Text="{Binding SettingsScopeText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}"/>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Help -->
+    <Grid Grid.Row="1" IsVisible="{Binding HelpVisible}" ColumnDefinitions="220,*">
+      <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="12">
+        <StackPanel Spacing="2" x:Name="HelpTopics">
+          <Button Classes="nav" Classes.active="{Binding HelpStartVisible}" Command="{Binding OpenHelpCommand}" CommandParameter="start" Content="Getting started"/>
+          <Button Classes="nav" Classes.active="{Binding HelpShortcutsVisible}" Command="{Binding OpenHelpCommand}" CommandParameter="shortcuts" Content="Keyboard shortcuts"/>
+          <Button Classes="nav" Classes.active="{Binding HelpDiagnosticsVisible}" Command="{Binding OpenHelpCommand}" CommandParameter="diagnostics" Content="Diagnostics"/>
+          <Button Classes="nav" Classes.active="{Binding HelpFeedbackVisible}" Command="{Binding OpenHelpCommand}" CommandParameter="feedback" Content="Send feedback"/>
+          <Button Classes="nav" Classes.active="{Binding HelpAboutVisible}" Command="{Binding OpenHelpCommand}" CommandParameter="about" Content="About RoleCrew AI"/>
+        </StackPanel>
+      </Border>
+      <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+        <Panel Margin="24,20">
+          <StackPanel Spacing="10" MaxWidth="760" HorizontalAlignment="Left" IsVisible="{Binding HelpStartVisible}">
+            <TextBlock Text="Getting started" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock Text="RoleCrew AI runs a small team of roles on one project. You decide what gets accepted. Start with one small task and read what each role produced before you accept it." TextWrapping="Wrap"/>
+            <Border Classes="setting">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Offline tutorial" FontWeight="SemiBold" FontSize="15"/>
+                <TextBlock Text="Opens a separate demo workspace with a fixed text responder, no account and no network. The workspace you have open now stays as it is until you choose Start." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                <Button x:Name="StartTutorial" Classes="primary" Content="Start the offline tutorial" Command="{Binding StartTutorialCommand}" HorizontalAlignment="Left"/>
+                <TextBlock Text="{Binding TutorialStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+              </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding DemoBanner}" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="{Binding IsDemo}"/>
+            <TextBlock Text="Your first task" FontWeight="SemiBold" Margin="0,6,0,0"/>
+            <ItemsControl ItemsSource="{Binding GuideSteps}">
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:GuideStep"><TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,2"/></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Going live, later" FontWeight="SemiBold" Margin="0,6,0,0"/>
+            <TextBlock Text="{Binding LiveDisclosureText}" TextWrapping="Wrap"/>
+            <Button Content="Set up a live provider…" Command="{Binding SetUpLiveCommand}" HorizontalAlignment="Left"/>
+            <Expander Header="Words used here">
+              <ItemsControl ItemsSource="{Binding VocabularyTerms}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="core:Term">
+                    <StackPanel Margin="0,4" Spacing="2">
+                      <TextBlock Text="{Binding Label}" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding Means}" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Evidence}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                      <TextBlock Text="{Binding Example}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Expander>
+          </StackPanel>
+
+          <StackPanel Spacing="10" MaxWidth="760" HorizontalAlignment="Left" IsVisible="{Binding HelpShortcutsVisible}">
+            <TextBlock Text="Keyboard shortcuts" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock Text="The list is read from the shortcuts this window binds, so it matches what works." Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+            <ItemsControl ItemsSource="{Binding ShortcutRows}" AutomationProperties.Name="Keyboard shortcuts">
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ShortcutRow">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,3" ColumnSpacing="16" AutomationProperties.Name="{Binding Action}">
+                  <TextBlock Text="{Binding Action}"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Gesture}" FontFamily="Consolas,monospace" Foreground="{DynamicResource Muted}"/>
+                </Grid>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <StackPanel Spacing="10" MaxWidth="760" HorizontalAlignment="Left" IsVisible="{Binding HelpDiagnosticsVisible}">
+            <TextBlock Text="Diagnostics" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding DiagnosticsHint}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+            <CheckBox IsChecked="{Binding DiagnosticsIncludeContent, Mode=TwoWay}" Content="Include project text (cleaned of keys, paths and headers). Off by default."/>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Content="Preview the report" Command="{Binding PreviewDiagnosticsCommand}"/>
+              <Button Content="Save it on this computer" Command="{Binding SaveDiagnosticsCommand}"/>
+            </WrapPanel>
+            <SelectableTextBlock Text="{Binding DiagnosticsPreview}" TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" FontSize="11" AutomationProperties.Name="Diagnostic report preview"/>
+            <TextBlock Text="{Binding DataStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock Text="Export, restore and erase live with the workspace's data." Foreground="{DynamicResource Muted}"/>
+            <Button Content="Backup, restore and erase…" Command="{Binding ShowDataCommand}" HorizontalAlignment="Left"/>
+          </StackPanel>
+
+          <StackPanel Spacing="10" MaxWidth="760" HorizontalAlignment="Left" IsVisible="{Binding HelpFeedbackVisible}">
+            <TextBlock Text="Send feedback" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock Text="A report is saved as a file on this computer so you can read it before you send it anywhere. Nothing is sent by this window." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+            <TextBox Text="{Binding BetaText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" PlaceholderText="What happened, and what did you expect?" AutomationProperties.Name="Feedback text"/>
+            <TextBox Text="{Binding BetaRunId, Mode=TwoWay}" PlaceholderText="Run ID (filled from the selected task's latest run when there is one)" AutomationProperties.Name="Run ID"/>
+            <CheckBox IsChecked="{Binding BetaConsent, Mode=TwoWay}" Content="Include this run's metadata-only diagnostics in the report"/>
+            <Button Content="Save the report on this computer" Command="{Binding SaveBetaReportCommand}" HorizontalAlignment="Left"/>
+            <TextBlock Text="{Binding BetaStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock Text="What the report will contain" FontWeight="SemiBold"/>
+            <SelectableTextBlock Text="{Binding BetaPreview}" TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" FontSize="11"/>
+          </StackPanel>
+
+          <StackPanel Spacing="10" MaxWidth="760" HorizontalAlignment="Left" IsVisible="{Binding HelpAboutVisible}">
+            <TextBlock Text="About RoleCrew AI" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding AboutVersion}" FontSize="16" AutomationProperties.Name="Version"/>
+            <SelectableTextBlock Text="{Binding AboutDetails}" TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" FontSize="12" Foreground="{DynamicResource Muted}"/>
+          </StackPanel>
+        </Panel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

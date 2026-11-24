@@ -30,7 +30,7 @@ public partial class SalesDashboard : UserControl
             Dispatcher.UIThread.Post(FocusDocument, DispatcherPriority.Loaded);
     }
 
-    private void FocusDocument()
+    public void FocusDocument()
     {
         if (Table.IsVisible && Table.SelectedItem != null) FocusRow(Table);
         else if (hub?.SalesPlotVisible == true) Plot.FocusSelection();
