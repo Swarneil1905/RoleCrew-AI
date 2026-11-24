@@ -84,6 +84,10 @@ if (args is ["--seed-chart", var seedDir]) { await CheckpointT.SeedChart(Path.Ge
 if (args is ["--only-v", var ov]) { await CheckpointV.Run(Path.GetFullPath(ov)); return; }
 if (args is ["--only-u", var ou]) { await CheckpointU.Run(Path.GetFullPath(ou)); return; }
 if (args is ["--only-w", var ow]) { await CheckpointW.Run(Path.GetFullPath(ow)); return; }
+if (args is ["--only-x", var ox]) { await CheckpointX.Run(Path.GetFullPath(ox)); return; }
+if (args is ["--only-crew-chat", var cc]) { await CheckpointCrewChat.Run(Path.GetFullPath(cc)); return; }
+if (args is ["--only-sales-plot", var sp]) { await SalesPlotChecks.Run(Path.GetFullPath(sp)); return; }
+if (args is ["--only-crew-flow", var cf]) { await CrewFlowChecks.Run(Path.GetFullPath(cf)); return; }
 if (args is ["--only-t", var ot]) { await CheckpointT.Run(Path.GetFullPath(ot)); return; }
 if (args is ["--only-r", var orr]) { await CheckpointR.Run(Path.GetFullPath(orr)); return; }
 if (args is ["--only-q", var oq]) { await CheckpointQ.Run(Path.GetFullPath(oq)); return; }
@@ -206,6 +210,10 @@ try
     await CheckpointU.Run(Path.Combine(folder.FullName, "u"));
     await CheckpointV.Run(Path.Combine(folder.FullName, "v"));
     await CheckpointW.Run(Path.Combine(folder.FullName, "w"));
+    await CheckpointX.Run(Path.Combine(folder.FullName, "x"));
+    await CrewFlowChecks.Run(Path.Combine(folder.FullName, "crew-flow"));
+    await CheckpointCrewChat.Run(Path.Combine(folder.FullName, "crew-chat"));
+    await SalesPlotChecks.Run(Path.Combine(folder.FullName, "sales-plot"));
 }
 finally
 {

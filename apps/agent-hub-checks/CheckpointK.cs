@@ -134,7 +134,7 @@ internal static class CheckpointK
         back.SelectedTask = null;
         await back.OpenMenuCommand.RunAsync();
         back.MenuQuery = "builder";
-        var disabled = back.MenuEntries.First(e => e.Title.StartsWith("Ask the builder"));
+        var disabled = back.MenuEntries.First(e => e.Title == "Preview builder draft");
         await back.RunMenuEntryCommand.RunAsync(disabled);
         bool noted = back.MenuNote == "Select a task first." && back.MenuOpen && !disabled.Enabled && disabled.Label.Contains("unavailable: Select a task first.");
         back.MenuQuery = "beta";
@@ -209,6 +209,24 @@ internal static class CheckpointK
         await hub.OpenNodeBlockerCommand.RunAsync(qaRow);
         await Until(() => hub.Review is { HasOutput: true } && hub.SelectedTask?.Id == qaRow.Node.Blockers[0].TaskId);
         Check(hub.Review!.Revision == 1 && hub.Review.OutputId == qaRow.Node.Blockers[0].OutputId && !hub.HasEvidenceNote && hub.CanDecide, "the waiting card opens its blocker and the exact revision the blocker produced, ready for a decision");
+        string decisionOutput = hub.Review.OutputId!, decisionText = hub.OutputText;
+        string decisionsBeforeNavigation = One(b.Db, $"SELECT CAST(count(*) AS TEXT) FROM decisions WHERE output_id='{decisionOutput}'");
+        int focusRequests = 0;
+        void FocusRequested() => focusRequests++;
+        hub.DecisionFocusRequested += FocusRequested;
+        await hub.ShowChannelCommand.RunAsync();
+        await hub.ReviewDecisionCommand.RunAsync();
+        Check(hub.OverviewVisible && hub.CrewConversationVisible && hub.CrewInspectorTabIndex == 2 && focusRequests == 1 &&
+            hub.Review.OutputId == decisionOutput && hub.Review.Revision == 1 && hub.OutputText == decisionText &&
+            One(b.Db, $"SELECT CAST(count(*) AS TEXT) FROM decisions WHERE output_id='{decisionOutput}'") == decisionsBeforeNavigation,
+            "Review decision reveals the crew Review tab for the exact displayed revision without recording a decision");
+        await hub.ShowBoardCommand.RunAsync();
+        if (hub.InspectorVisible) await hub.ToggleInspectorCommand.RunAsync();
+        await hub.ReviewDecisionCommand.RunAsync();
+        Check(hub.InspectorVisible && focusRequests == 2 && hub.Review.OutputId == decisionOutput &&
+            One(b.Db, $"SELECT CAST(count(*) AS TEXT) FROM decisions WHERE output_id='{decisionOutput}'") == decisionsBeforeNavigation,
+            "Review decision reveals a hidden board inspector without accepting or changing its revision");
+        hub.DecisionFocusRequested -= FocusRequested;
         await hub.BackCommand.RunAsync();
         Check(hub.SelectedTask?.Title == "QA", "Back restores the initiating card");
 

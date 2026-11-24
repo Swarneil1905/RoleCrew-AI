@@ -14,6 +14,7 @@ internal static class CheckpointW
 
     public static async Task Run(string folder)
     {
+        CheckLayoutRecovery(Path.Combine(folder, "layout-recovery"));
         await using var b = await CheckpointI.NewBench(folder);
         byte[] csv = Encoding.UTF8.GetBytes("Country,Sales\nFrance,120.50\nGermany,1017338\nFrance,-20\nGermany,13815\nSpain,-50\n");
         var imported = await b.W.ImportSalesAsync(b.Db, Id(), b.Project, "ledger.csv", csv, columns: new("A1", "B1"));
@@ -30,7 +31,7 @@ internal static class CheckpointW
         Check(hub.DashboardFocused && hub.SelectedDeliverable?.TaskId == hub.Deliverables[0].TaskId && !hub.BoardVisible && !hub.InspectorVisible,
               "choosing a deliverable opens its saved revision in the dashboard with the explorer entry selected");
         await CheckpointJ.Until(() => hub.CanDecide);
-        Check(hub.DashboardTitle == "Sales by country" && hub.DashboardRevision == "Revision 1" && hub.DashboardState == "Waiting for your decision" && hub.DashboardPending,
+        Check(hub.DashboardTitle == "Sales by Country" && hub.DashboardRevision == "Revision 1" && hub.DashboardState == "Waiting for your decision" && hub.DashboardPending,
               "one header names the workbook, revision and review state");
 
         Check(hub.SourceTable.Count == 0 && hub.SelectedSourceRow == null, "no source rows are listed until a country is selected");
@@ -61,6 +62,8 @@ internal static class CheckpointW
         // Panels: the analyst and the explorer keep their state across a restart.
         Check(hub.AnalystOpen && hub.AnalystBeside && hub.AnalystColumn.Value == 400, "the analyst opens beside the document at its default width");
         hub.AnalystColumn = new(520);
+        await hub.RefreshCommand.RunAsync();
+        Check(hub.AnalystColumn.Value == 520, "refreshing the same workspace preserves an unsaved panel resize");
         await hub.ToggleAnalystCommand.RunAsync();
         Check(!hub.AnalystOpen && hub.AnalystColumn.Value == 0 && hub.SelectedSalesRow?.Region == "France", "hiding the analyst gives the document the width and keeps the selected country");
         await hub.ToggleAnalystCommand.RunAsync();
@@ -86,5 +89,30 @@ internal static class CheckpointW
         // Task details and history stay one action away.
         await hub.DashboardSizeCommand.RunAsync();
         Check(!hub.DashboardFocused && hub.BoardVisible && hub.SelectedTask?.Id == hub.Deliverables[0].TaskId, "the header's task-details route returns to the board with the same task selected");
+    }
+
+    private static void CheckLayoutRecovery(string folder)
+    {
+        var store = new LayoutStore(folder);
+        var old = new SavedLayout(AnalystWidth: 520, AnalystOpen: false, ProjectsOpen: true);
+        var latest = old with { ProjectsOpen = false };
+        string target = Path.Combine(folder, "layout-recovery.json"), pending = target + ".tmp";
+        store.Save("recovery", old);
+        if (OperatingSystem.IsWindows())
+        {
+            // Reproduce the failed final replacement: another reader has not shared deletion.
+            using (var held = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read))
+                store.Save("recovery", latest);
+            Check(File.Exists(pending), "a blocked Windows replacement retains a complete pending layout");
+        }
+        else File.WriteAllText(pending, System.Text.Json.JsonSerializer.Serialize(latest));
+        File.SetLastWriteTimeUtc(pending, File.GetLastWriteTimeUtc(target).AddSeconds(1));
+        Check(new LayoutStore(folder).Load("recovery") == latest && !File.Exists(pending),
+            "a reopened layout store recovers and commits the latest interrupted save");
+        File.WriteAllText(pending, System.Text.Json.JsonSerializer.Serialize(old));
+        File.SetLastWriteTimeUtc(pending, File.GetLastWriteTimeUtc(target).AddSeconds(-1));
+        Check(store.Load("recovery") == latest, "an older temporary layout cannot replace newer saved preferences");
+        Check(store.Delete("recovery") && !File.Exists(target) && !File.Exists(pending) && store.Load("recovery") == null,
+            "deleting preferences removes pending recovery data and cannot resurrect an older layout");
     }
 }

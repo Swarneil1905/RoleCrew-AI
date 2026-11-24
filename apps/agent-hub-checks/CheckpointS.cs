@@ -110,11 +110,16 @@ internal static class CheckpointS
         var hub = Hub(b.W, folder);
         Check(hub.WelcomeVisible && !hub.IsDemo && hub.FooterText.Contains("No workspace is open"), "a fresh profile shows the welcome screen and a footer that says no workspace is open");
         await hub.StartTutorialCommand.RunAsync();
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => hub.ShowTeamCommand.RunAsync()));
+        await hub.ShowGuideCommand.RunAsync();
+        Check(hub.RoleRows.Count == Team.Roles.Length && hub.RoleRows.All(r => r != null) && hub.RoleRows.Select(r => r.Role).Distinct().Count() == Team.Roles.Length &&
+            hub.RoleRows.Single(r => r.Role == "builder").Selected?.ModelId == TutorialResponder.ModelId,
+            "overlapping team refreshes publish one complete role set and preserve the tutorial's builder assignment");
         await Until(() => hub.CanWrite && hub.Tasks.Count == 1 && hub.IsDemo);
         Check(!hub.WelcomeVisible && hub.DemoBanner.Contains("not an AI") && hub.ModeLabel.StartsWith("DEMO CONTENT") && hub.Tasks[0].ReviewRequired && hub.GuideVisible, "the tutorial opens a workspace labelled as demo content, with one task that waits for the owner's decision");
         string db = Path.Combine(folder, "tutorial", ProjectStore.FileName);
         Check(One<string>(db, "SELECT label FROM connections") == TutorialResponder.Label && One<long>(db, "SELECT is_cloud FROM connections") == 0, "its only connection is the built-in responder, which is local");
-        Check(hub.GuideSteps.First().Done && hub.GuideSteps.Where(s => s.Text.Contains("Send to the builder") || s.Text.Contains("Decide") || s.Text.Contains("Read the draft")).All(s => !s.Done), "the checklist starts with the connection done and nothing about a draft or a decision done");
+        Check(hub.GuideSteps.First().Done && hub.GuideSteps.Where(s => s.Text.Contains("Preview builder draft") || s.Text.Contains("Decide") || s.Text.Contains("Read the draft")).All(s => !s.Done), "the checklist starts with the connection done and nothing about a draft or a decision done");
         hub.SelectedTask = hub.Tasks[0];
         await hub.PreviewBuilderCommand.RunAsync();
         await Until(() => hub.CanSendPreview || hub.HasPreview);

@@ -50,7 +50,10 @@ internal static class CheckpointV
         var dashboard = await b.W.ImportSalesAsync(b.Db, Id(), b.Project, "sample.csv", Encoding.UTF8.GetBytes("Region,Revenue\nUK,-17\n"));
         await b.W.AskSalesFigureAsync(b.Db, Id(), b.Project, dashboard.Id, "UK", "Which cell?", "reviewer");
         Check(model == "reviewer-b:2" && packet.Contains("B2") && packet.Contains("Sales analyst") && packet.Contains(brief.Reviewer)
-              && !packet.Contains(brief.Planner), "a figure question includes the named analyst's own instructions and actual cell evidence");
+              && !packet.Contains(brief.Planner) && !packet.Contains(ChartInstructions.Heading), "a figure question includes the named analyst's own instructions and actual cell evidence");
+        await b.W.AskSalesFigureAsync(b.Db, Id(), b.Project, dashboard.Id, "UK", "Chart this contribution.", "reviewer");
+        Check(packet.Contains(ChartInstructions.Contract) && packet.Contains("B2") && !packet.Contains(brief.Builder),
+              "an analyst chart request carries the chart contract, selected cell evidence and the selected role's instructions");
 
         var hub = CheckpointK.NewHub(b.W, Path.Combine(folder, "layouts"));
         await hub.OpenAsync(b.Db, "Atlas");

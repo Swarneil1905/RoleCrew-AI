@@ -170,6 +170,11 @@
           "SQLitePCLRaw.core": "2.1.13"
         }
       },
+      "Microsoft.Web.WebView2": {
+        "type": "Transitive",
+        "resolved": "1.0.3537.50",
+        "contentHash": "6RQRMIcc/xnhDCdBmyc+YoPxPlYHjmg/mfVpQb4iYWr+K/cs28dTxCyOYFZjUFtiwupXN9nCqxOSMumn2ZKAIg=="
+      },
       "SkiaSharp": {
         "type": "Transitive",
         "resolved": "3.119.4",
@@ -247,6 +252,7 @@
           "LocalMind.AgentHub.Core": "[1.0.0, )",
           "LocalMind.AgentHub.Worker": "[1.0.0, )",
           "Microsoft.Data.Sqlite": "[10.0.15, )",
+          "Microsoft.Web.WebView2": "[1.0.3537.50, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )"
         }
       },
