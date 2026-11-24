@@ -141,7 +141,7 @@ public sealed partial class HubViewModel
         ["Assign"] = "Assign owner", ["AddPrerequisite"] = "Add prerequisite", ["ShowBoard"] = "Task board", ["ShowInbox"] = "Review inbox", ["ShowChannel"] = "Team channel", ["ShowQuestions"] = "Questions",
         ["MoveOpen"] = "Move task to Open", ["MoveActive"] = "Move task to In progress", ["MoveDone"] = "Move task to Done", ["MoveCancelled"] = "Move task to Cancelled",
     };
-    public IReadOnlyList<ShortcutRow> ShortcutRows => [.. Shortcuts.For(OperatingSystem.IsMacOS()).Select(g => new ShortcutRow(ShortcutLabels.GetValueOrDefault(g.Key, g.Key), g.Value.ToString())).OrderBy(r => r.Action)];
+    public IReadOnlyList<ShortcutRow> ShortcutRows => [.. Shortcuts.For(OperatingSystem.IsMacOS()).Select(g => new ShortcutRow(ShortcutLabels.GetValueOrDefault(g.Key, g.Key), Shortcuts.Label(g.Value))).OrderBy(r => r.Action)];
     public string AboutVersion => $"RoleCrew AI {BuildVersion}";
     public string AboutDetails => $"Running from {AppContext.BaseDirectory}\nProfile folder {LaunchOptions.DataRoot}\n.NET {Environment.Version} on {System.Runtime.InteropServices.RuntimeInformation.OSDescription}";
     public string DiagnosticsHint => IsWorkspace ? "The report is built from the open workspace and saved on this computer. Nothing is sent." : "Open a workspace to build a diagnostics report. Until then there is nothing to preview.";

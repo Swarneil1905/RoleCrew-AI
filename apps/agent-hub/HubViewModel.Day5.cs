@@ -133,7 +133,7 @@ public sealed partial class HubViewModel
     private IReadOnlyList<MenuEntry> BuildMenu(string query)
     {
         var keys = Shortcuts.For(OperatingSystem.IsMacOS());
-        string? Key(string k) => keys.TryGetValue(k, out var g) ? g.ToString() : null;
+        string? Key(string k) => keys.TryGetValue(k, out var g) ? Shortcuts.Label(g) : null;
         MenuEntry Act(string id, string title, WorkspaceCommand c, string? shortcut = null, object? p = null) =>
             new("action", title, "action", shortcut == null ? null : Key(shortcut), c.CanExecute(p), c.CanExecute(p) ? null : Unavailable(id), () => c.RunAsync(p));
         List<MenuEntry> all =

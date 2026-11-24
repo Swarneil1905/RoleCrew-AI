@@ -64,14 +64,14 @@ public sealed partial class HubViewModel
                 string place = c?.IsCloud == true ? "cloud" : "this computer", label = c?.Label ?? "an unknown connection";
                 return $"the {name}: {a.ModelId} on {label}" + (label.Contains(place, StringComparison.OrdinalIgnoreCase) ? "" : $" ({place})");
             }
-            var roles = RecipientSets[Math.Clamp(RecipientIndex, 0, RecipientSets.Length - 1)];
+            var roles = EffectiveRecipientRoles;
             return "To " + string.Join("; ", (roles.Contains("everyone") ? Team.Roles : roles).Select(One));
         }
     }
 
     private void ComposerChanged(bool save = true)
     {
-        if (!restoring && save) { imageConfirms.Clear(); SaveComposer(); }
+        if (!restoring && save) { composerEditGeneration++; InvalidateCrewPreview(); imageConfirms.Clear(); SaveComposer(); }
         foreach (var n in new[] { nameof(ComposerRecipient), nameof(HasAttachments), nameof(RecipientNeedsReselect), nameof(ComposerNote), nameof(ImageInspectText), nameof(HasImageInspect) }) Notify(n);
         RaiseCommands();
     }
@@ -81,14 +81,14 @@ public sealed partial class HubViewModel
     {
         if (Drafts == null || composerWorkspace.Length == 0 || composerProject.Length == 0) return;
         string ws = composerWorkspace, project = composerProject;
-        var role = RecipientSets[Math.Clamp(RecipientIndex, 0, RecipientSets.Length - 1)][0];
+        var role = EffectiveRecipientRoles.FirstOrDefault() ?? "builder";
         string? task = selectedTask?.Id;
         var refs = Attachments.Where(a => !a.Missing).Select(a => new AttachmentRef(a.Image.Name, a.Image.Hash, a.Image.Mime, a.Image.Width, a.Image.Height)).ToList();
         foreach (var a in Attachments.Where(a => !a.Missing)) Drafts.SaveBlob(ws, a.Image.Hash, a.Image.Bytes);
         EditDrafts(ws, f =>
         {
             if (InstructionText.Length == 0 && refs.Count == 0) f.Composer.Remove(project);
-            else f.Composer[project] = new(project, task, RecipientIndex < 0 ? "builder" : role, InstructionText, refs, RecipientNeedsReselect);
+            else f.Composer[project] = new(project, task, role, InstructionText, refs, RecipientNeedsReselect, crewRecipientSubset);
         });
     }
 
@@ -101,6 +101,8 @@ public sealed partial class HubViewModel
         composerWorkspace = workspaceKey ?? "";
         composerProject = "";
         restoring = true;
+        crewRecipientSubset = null;
+        InvalidateCrewPreview();
         Attachments.Clear(); imageConfirms.Clear(); lastPreviews = [];
         ClearInspector();
         InstructionText = ""; RecipientNeedsReselect = false; ComposerNote = "";
@@ -116,6 +118,8 @@ public sealed partial class HubViewModel
         composerProject = selected.Id;
         var draft = LoadDrafts()?.Composer.GetValueOrDefault(selected.Id);
         restoring = true;
+        crewRecipientSubset = null;
+        InvalidateCrewPreview();
         Attachments.Clear();
         imageConfirms.Clear();
         lastPreviews = [];
@@ -128,7 +132,19 @@ public sealed partial class HubViewModel
             int index = Array.FindIndex(RecipientSets, s => s[0] == draft.Recipient);
             bool assigned = draft.Recipient == "everyone" || team?.Assignments.Any(a => a.Role == draft.Recipient) == true;
             RecipientIndex = index < 0 ? 0 : index;
-            if (!assigned) { RecipientNeedsReselect = true; ComposerNote = $"This draft was for the {draft.Recipient}, who has no model now. Choose who should receive it."; }
+            if (draft.Roles is { } savedRoles)
+            {
+                crewRecipientSubset = savedRoles.Where(r => r == "everyone" || Team.Roles.Contains(r)).Distinct().ToArray();
+                recipientIndex = crewRecipientSubset.Contains("everyone") ? 3 : crewRecipientSubset.Length == 1 ? Array.FindIndex(RecipientSets, s => s[0] == crewRecipientSubset[0]) : -1;
+                assigned = crewRecipientSubset.Length > 0 && crewRecipientSubset.All(r => r == "everyone" || team?.Assignments.Any(a => a.Role == r) == true);
+            }
+            if (!assigned)
+            {
+                RecipientNeedsReselect = true;
+                ComposerNote = crewRecipientSubset is { Length: 0 } ? "Choose at least one recipient."
+                    : crewRecipientSubset is { Length: > 1 } ? "A recipient in this draft has no model now. Choose who should receive it."
+                    : $"This draft was for the {draft.Recipient}, who has no model now. Choose who should receive it.";
+            }
             foreach (var r in draft.Attachments)
             {
                 var bytes = Drafts?.LoadBlob(workspaceKey, r.Hash);
