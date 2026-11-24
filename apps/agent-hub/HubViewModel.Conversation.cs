@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Immutable;
 using System.ComponentModel;
 using LocalMind.AgentHub.Core;
 
@@ -79,7 +80,8 @@ public sealed partial class HubViewModel
     }
 
     // --- The channel: filter, follow, selection --------------------------------------------------------------
-    private readonly List<ChannelRow> allRows = [];
+    // Readers keep a stable source while headless asynchronous refreshes ingest or reset the channel.
+    private ImmutableList<ChannelRow> allRows = ImmutableList<ChannelRow>.Empty;
     private string filter = "all";
     private bool follow = true;
     private int unseen;
@@ -195,7 +197,7 @@ public sealed partial class HubViewModel
     /// <summary>Takes one message into the channel without moving anything the reader is doing.</summary>
     private void Ingest(ChannelRow row)
     {
-        allRows.Add(row);
+        ImmutableInterlocked.Update(ref allRows, rows => rows.Add(row));
         if (!Passes(row)) return;
         channelRows.Add(row);
         if (!follow) { unseen++; Notify(nameof(FollowLabel)); }
@@ -203,12 +205,13 @@ public sealed partial class HubViewModel
 
     private void AfterIngest()
     {
+        RefreshCrewFeed();
         Notify(nameof(ChannelFilterNote));
         // Old rows are dropped only while following, and never from under a selection.
         int batch = Math.Max(1, ChannelCap / 10);
         while (follow && allRows.Count > ChannelCap + batch && !channelSelection.Any(allRows.Take(batch).Contains))
         {
-            foreach (var r in allRows.Take(batch).ToList()) { allRows.Remove(r); if (filter == "all") channelRows.Remove(r); }
+            foreach (var r in allRows.Take(batch).ToList()) { ImmutableInterlocked.Update(ref allRows, rows => rows.Remove(r)); if (filter == "all") channelRows.Remove(r); }
             evicted = true;
         }
         // A filtered list is not trimmed by what the unfiltered one dropped; it is bounded on its own, newest kept.
@@ -223,7 +226,7 @@ public sealed partial class HubViewModel
 
     private void ResetChannelRows()
     {
-        allRows.Clear(); channelRows.Clear(); channelSelection = []; unseen = 0;
+        Interlocked.Exchange(ref allRows, ImmutableList<ChannelRow>.Empty); channelRows.Clear(); channelSelection = []; unseen = 0; RefreshCrewFeed();
     }
 
     // --- Questions --------------------------------------------------------------------------------------------

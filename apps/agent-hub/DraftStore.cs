@@ -8,7 +8,7 @@ public sealed record ReviewDraft(string TaskId, string OutputId, int Revision, s
 public sealed record AttachmentRef(string Name, string Hash, string Mime, int Width, int Height);
 
 /// <summary>A message being written for one project: its text, who it is for, and the images waiting to go with it (by reference; the bytes are kept beside the draft).</summary>
-public sealed record ComposerDraft(string ProjectId, string? TaskId, string Recipient, string Text, List<AttachmentRef> Attachments, bool RecipientMissing = false);
+public sealed record ComposerDraft(string ProjectId, string? TaskId, string Recipient, string Text, List<AttachmentRef> Attachments, bool RecipientMissing = false, string[]? Roles = null);
 
 /// <summary>What this window has typed but not sent, for one workspace: unsent replies by question ID, unsent review comments by task ID, and the message being composed per project.</summary>
 public sealed class DraftFile
