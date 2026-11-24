@@ -9,6 +9,7 @@ public sealed partial class HubViewModel
     // --- Layout per workspace (AH72, AH73) ------------------------------------------------------------------
     public LayoutStore? Layouts { get; set; }
     private SavedLayout? savedLayout;
+    private string? layoutWorkspace, layoutFile;
     private double projectsWidth = 240, inspectorSetting = 280;
     private WindowPlacement? lastWindow;
     /// <summary>Raised when a saved window placement is read for the workspace that just opened.</summary>
@@ -22,13 +23,16 @@ public sealed partial class HubViewModel
 
     private void LoadLayout(bool switchedFile)
     {
+        // Data refreshes must not roll back a drag or toggle made in this window to older disk preferences.
+        if (!switchedFile && workspaceKey != null && layoutWorkspace == workspaceKey && layoutFile == path) return;
         savedLayout = Layouts != null && workspaceKey != null ? Layouts.Load(workspaceKey) : null;
+        layoutWorkspace = workspaceKey; layoutFile = path;
         projectsWidth = savedLayout?.ProjectsWidth ?? 240;
         inspectorSetting = savedLayout?.InspectorWidth ?? 280;
         analystWidth = Math.Clamp(savedLayout?.AnalystWidth ?? 400, 300, 760);
         analystOpen = savedLayout?.AnalystOpen ?? true;
         showProjects = savedLayout?.ProjectsOpen ?? true;
-        if (savedLayout?.View is { } view && view is "overview" or "board" or "code" or "guide" or "plan" or "inbox" or "channel" or "questions" or "team" or "connections" or "docs" or "data") center = view;
+        if (savedLayout?.View is { } view && view is "overview" or "board" or "code" or "plan" or "inbox" or "channel" or "questions" or "team" or "connections" or "docs" or "data") center = view;
         if (!IsWorkspace) center = "board";
         else if (switchedFile && savedLayout == null) center = "overview";
         Layout(); // the restored view and widths reach the window
@@ -43,8 +47,9 @@ public sealed partial class HubViewModel
 
     public void SaveLayout()
     {
-        if (Layouts == null || workspaceKey == null) return;
-        Layouts.Save(workspaceKey, new(projectsWidth, inspectorSetting, selected?.Id, center, lastWindow ?? savedLayout?.Window, savedViews, analystWidth, analystOpen, showProjects));
+        string? key = workspaceKey ?? (layoutFile == path ? layoutWorkspace : null);
+        if (Layouts == null || key == null) return;
+        Layouts.Save(key, new(projectsWidth, inspectorSetting, selected?.Id, center, lastWindow ?? savedLayout?.Window, savedViews, analystWidth, analystOpen, showProjects));
     }
 
     private void Resize(ref double field, double delta, double min, double max)
@@ -108,8 +113,12 @@ public sealed partial class HubViewModel
 
     private string Unavailable(string id)
     {
+        // View commands say what they need; they are not write operations, so a read-only window is never the reason.
+        if (id == "details") return "Task details sit beside the board and the other work views. Agent flow and a dashboard have their own panels.";
+        if (id == "analyst") return "Open a workbook dashboard first.";
+        if (id == "latest-dashboard") return IsWorkspace ? "This project has no imported workbook yet." : "Open a workspace first.";
         if (!IsWorkspace) return "Open a workspace first.";
-        if (ReadOnlyReason != null && id is not ("board" or "plan" or "inbox" or "channel" or "questions" or "back" or "blocker")) return "This window is read-only; another window is editing.";
+        if (ReadOnlyReason != null && id is not ("board" or "plan" or "inbox" or "channel" or "questions" or "back" or "blocker" or "reset-layout")) return "This window is read-only; another window is editing.";
         if (id is "ask-builder" or "ask-reviewer" or "accept" or "changes" or "blocker" or "require-review" && selectedTask == null) return "Select a task first.";
         return id switch
         {
@@ -129,32 +138,48 @@ public sealed partial class HubViewModel
             new("action", title, "action", shortcut == null ? null : Key(shortcut), c.CanExecute(p), c.CanExecute(p) ? null : Unavailable(id), () => c.RunAsync(p));
         List<MenuEntry> all =
         [
-            Act("setup", "Project brief and role instructions", ProjectSetupCommand),
-            Act("overview", "Project overview", ShowOverviewCommand),
-            Act("import-sales", "Import sales spreadsheet", ImportSalesCommand),
+            Act("settings", "Settings", OpenSettingsCommand, "Settings"),
+            Act("help-start", "Getting started", OpenHelpCommand, null, "start"),
+            Act("help-shortcuts", "Keyboard shortcuts", OpenHelpCommand, null, "shortcuts"),
+            Act("help-diagnostics", "Diagnostics", OpenHelpCommand, null, "diagnostics"),
+            Act("help-feedback", "Send feedback", OpenHelpCommand, null, "feedback"),
+            Act("help-about", "About RoleCrew AI", OpenHelpCommand, null, "about"),
+            Act("tutorial", "Start offline tutorial", StartTutorialCommand),
+            Act("explorer", "Explorer", ToggleProjectsCommand, "Projects"),
+            Act("details", "Task details", ToggleInspectorCommand, "Details"),
+            Act("analyst", "Analyst panel", ToggleAnalystCommand, "Analyst"),
+            Act("reset-layout", "Reset panel layout", ResetPanelLayoutCommand),
+            Act("latest-dashboard", "Latest dashboard", OpenDeliverableCommand),
+            Act("setup", "Project setup", ProjectSetupCommand),
+            Act("overview", "Agent flow", ShowOverviewCommand),
+            Act("import-sales", "Import sales file", ImportSalesCommand),
             Act("documents", "Project documents", ShowDocsCommand),
             Act("code", "Code changes", ShowCodeCommand),
-            Act("data", "Backup, restore and diagnostics", ShowDataCommand),
+            Act("data", "Backup and restore", ShowDataCommand),
             Act("new-task", "New task", NewTaskCommand, "NewTask"),
-            Act("ask-builder", "Ask the builder for a draft", PreviewBuilderCommand, "AskBuilder"),
-            Act("ask-reviewer", "Ask the reviewer to review", PreviewReviewerCommand, "AskReviewer"),
-            Act("accept", "Go to the decision", ReviewDecisionCommand, "Accept"),
+            Act("ask-builder", "Preview builder draft", PreviewBuilderCommand, "AskBuilder"),
+            Act("ask-reviewer", "Preview reviewer request", PreviewReviewerCommand, "AskReviewer"),
+            Act("accept", "Review decision", ReviewDecisionCommand, "Accept"),
             Act("changes", "Request changes", RequestChangesCommand, "RequestChanges"),
-            Act("require-review", "Require review for this task", ToggleReviewCommand, "RequireReview"),
-            Act("blocker", "Go to the blocker", GoToBlockerCommand, "Blocker"),
+            Act("require-review", "Toggle review requirement", ToggleReviewCommand, "RequireReview"),
+            Act("blocker", "Blocker", GoToBlockerCommand, "Blocker"),
             Act("back", "Back", BackCommand, "Back"),
-            Act("board", "Show the board", ShowBoardCommand, "ShowBoard"),
-            Act("plan", "Show the plan and graph", ShowPlanCommand),
-            Act("inbox", "Show the inbox", ShowInboxCommand, "ShowInbox"),
-            Act("channel", "Show the team channel", ShowChannelCommand, "ShowChannel"),
-            Act("questions", "Show questions", ShowQuestionsCommand, "ShowQuestions"),
-            Act("team", "Show team and budget", ShowTeamCommand),
-            Act("connections", "Show connections", ShowConnectionsCommand),
+            Act("board", "Task board", ShowBoardCommand, "ShowBoard"),
+            Act("plan", "Plan and graph", ShowPlanCommand),
+            Act("inbox", "Review inbox", ShowInboxCommand, "ShowInbox"),
+            Act("channel", "Team channel", ShowChannelCommand, "ShowChannel"),
+            Act("questions", "Questions", ShowQuestionsCommand, "ShowQuestions"),
+            Act("team", "Team and budget", ShowTeamCommand),
+            Act("connections", "Connections", ShowConnectionsCommand),
             Act("refresh", "Refresh", RefreshCommand, "Refresh"),
         ];
         foreach (var role in Team.Roles)
             if (CurrentTeam?.Assignments.FirstOrDefault(a => a.Role == role) is { } a)
-                all.Add(new("agent", $"The {CurrentTeam?.Brief?.DisplayRole(role) ?? role}: {a.ModelId}", "agent", null, true, null, () => ShowTeamCommand.RunAsync()));
+                all.Add(new("agent", $"{CurrentTeam?.Brief?.DisplayRole(role) ?? role} · {a.ModelId}", "Message agent", null, true, null, () =>
+                {
+                    OpenCrewRole(role);
+                    return Task.CompletedTask;
+                }));
         foreach (var t in Tasks)
             all.Add(new("task", t.Title, $"task · {t.Status}", null, true, null, () => OpenBoardTaskAsync(t)));
         string q = query.Trim();

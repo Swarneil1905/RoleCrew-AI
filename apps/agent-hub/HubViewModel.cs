@@ -42,6 +42,7 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
     public IReadOnlyList<TaskItem> Tasks { get; private set; } = [];
     public string StatusText { get => statusText; private set { statusText = value; Notify(); Notify(nameof(FooterText)); } }
     public string ProjectHeading => selected?.Name ?? "Project workspace";
+    public string WindowTitle => selected is null ? "RoleCrew AI" : $"{selected.Name} — RoleCrew AI";
 
     /// <summary>Set by the window; null in tests that only read legacy files.</summary>
     public WorkspaceService? Workspaces { get => workspaces; set { workspaces = value; NotifyWorkspaceCommands(); Notify(nameof(IsWorkspace)); } }
@@ -88,7 +89,7 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
             catch (WorkerException e) { StatusText = e.Message; }
         });
         ToggleProjectsCommand = new(_ => true, _ => { showProjects = !showProjects; Layout(); SaveLayout(); return Task.CompletedTask; });
-        ToggleInspectorCommand = new(_ => true, _ => { expandedDashboard = null; showInspector = !showInspector; Layout(); return Task.CompletedTask; });
+        ToggleInspectorCommand = new(_ => TaskDetailsApply, _ => { expandedDashboard = null; showInspector = !showInspector; Layout(); return Task.CompletedTask; });
         GoToBlockerCommand = new(p => Resolve(p) != null, p =>
         {
             if (Resolve(p) is var (source, target))
@@ -117,6 +118,7 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
         InitEvidence();
         InitModels();
         InitDay5();
+        InitAppPages();
     }
 
     /// <summary>Creates a workspace and opens it. Returns an error message to show, or null on success; a failure leaves the current selection alone.</summary>
@@ -152,7 +154,7 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
         else await OpenAsync(target);
     }
 
-    private void RaiseCommands() { DropStaleRecipe(); foreach (var c in commands) c.Changed(); NotifyEmpty(); if (center == "guide") RefreshGuide(); }
+    private void RaiseCommands() { DropStaleRecipe(); foreach (var c in commands) c.Changed(); NotifyEmpty(); if (HelpStartVisible) RefreshGuide(); }
 
     public ProjectItem? SelectedProject
     {
@@ -242,7 +244,7 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
 
     private void Layout()
     {
-        NotifyAnalyst();
+        NotifyAnalyst(); NotifyViewState();
         foreach (var name in new[] { nameof(ShowExplorer), nameof(ShowGuideLink), nameof(ShowDeliverableList), nameof(InspectorGridColumn), nameof(InspectorWide), nameof(SelectedDeliverable), nameof(ProjectIsEmpty), nameof(RailVisible), nameof(ProjectsColumn), nameof(DashboardFocused), nameof(InspectorHeading), nameof(DashboardSizeAction), nameof(ProjectsVisible), nameof(InspectorVisible), nameof(Narrow), nameof(Wide),
                                      nameof(OverviewVisible), nameof(ListVisible), nameof(InspectorColumn), nameof(InspectorWidth), nameof(BoardVisible), nameof(InboxVisible), nameof(ChannelVisible), nameof(QuestionsVisible), nameof(ConnectionsVisible), nameof(TeamVisible), nameof(PlanVisible), nameof(DocsVisible), nameof(DataVisible), nameof(ReplayVisible), nameof(CodeVisible), nameof(GuideVisible) })
             Notify(name);
@@ -250,6 +252,7 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
 
     private void SetSelection(ProjectItem? value)
     {
+        CloseAppPage(restore: false);
         // A different project: its composer is not this one's, so the old text, attachments and inspector go at once, before the new draft is read.
         if (value != null && composerProject.Length > 0 && value.Id != composerProject) DetachComposer(force: true);
         selected = value;
@@ -261,7 +264,7 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
         ClearPlan();
         history.Clear();
         RefreshColumns();
-        Notify(nameof(SelectedProject)); Notify(nameof(ProjectHeading)); Notify(nameof(Tasks)); Notify(nameof(CompletedTasks)); Notify(nameof(CompletionLabel));
+        Notify(nameof(SelectedProject)); Notify(nameof(ProjectHeading)); Notify(nameof(WindowTitle)); Notify(nameof(Tasks)); Notify(nameof(CompletedTasks)); Notify(nameof(CompletionLabel));
         Notify(nameof(ProjectReviews)); Notify(nameof(ProjectReviewsEmpty)); Notify(nameof(PlanButtonText)); Notify(nameof(ProjectRequest)); Notify(nameof(HasProjectRequest)); Notify(nameof(LeadSummary)); Notify(nameof(PlanBrief));
         Notify(nameof(SelectedTask)); Notify(nameof(HasTask));
         RaiseCommands();
@@ -342,6 +345,7 @@ public sealed partial class HubViewModel : INotifyPropertyChanged
             _ = LoadInboxAsync(request);
             _ = LoadQuestionsAsync();
             _ = LoadTeamAsync();
+            _ = RefreshCrewFlowAsync();
             StatusText = tasks.Count == 0 ? (workspaceName == null ? "No tasks in this project." : "No tasks in this workspace yet.")
                 : $"{tasks.Count} task{(tasks.Count == 1 ? "" : "s")}" + (workspaceName == null ? " · Read-only" : "");
         }
