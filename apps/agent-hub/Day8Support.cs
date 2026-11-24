@@ -58,8 +58,8 @@ public static class Appearance
 
     public static readonly Palette Dark = new("Dark", new Dictionary<string, string>
     {
-        ["Canvas"] = "#101218", ["Pane"] = "#191C26", ["Line"] = "#42495B", ["Text"] = "#EBEDF6", ["Muted"] = "#AFB7CA", ["Badge"] = "#263B36", ["BadgeText"] = "#A9E6CD",
-        ["Focus"] = "#BAAEFF", ["Selected"] = "#302D47", ["Hover"] = "#242735", ["ErrorText"] = "#FFB4A8", ["ErrorFill"] = "#3D2623", ["BusyFill"] = "#2C3A22", ["Warn"] = "#F5C26B", ["WarnFill"] = "#3A2F14",
+        ["Canvas"] = "#141517", ["Pane"] = "#1A1B1E", ["Line"] = "#404248", ["Text"] = "#ECECEF", ["Muted"] = "#AAACB5", ["Badge"] = "#263B36", ["BadgeText"] = "#A9E6CD",
+        ["Focus"] = "#BAAEFF", ["Selected"] = "#34313F", ["Hover"] = "#26272C", ["ErrorText"] = "#FFB4A8", ["ErrorFill"] = "#3D2623", ["BusyFill"] = "#2C3A22", ["Warn"] = "#F5C26B", ["WarnFill"] = "#3A2F14",
     });
     public static readonly Palette Light = new("Light", new Dictionary<string, string>
     {
@@ -127,7 +127,7 @@ public static class Appearance
     public static void Apply(Palette p, double scale)
     {
         CurrentName = p.Name; CurrentScale = scale;
-        if (Application.Current is { } app)
+        if (Application.Current is { } app && Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) // a check running off the UI thread only records the choice
         {
             foreach (var (k, v) in p.Colors) app.Resources[k] = new SolidColorBrush(Color.Parse(v));
             app.RequestedThemeVariant = p.Name == "Light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark; // the standard controls follow the palette
