@@ -1,0 +1,44 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:chrome="using:Avalonia.Controls.Chrome">
+  <!-- WindowDrawnDecorations supplies the standard caption actions; Win32 retains the resize frame. -->
+  <ControlTheme x:Key="CrewCaptionButton" TargetType="Button">
+    <Setter Property="Width" Value="46"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="CornerRadius" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    <Setter Property="Focusable" Value="False"/>
+    <Setter Property="Template"><ControlTemplate><ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Background="{TemplateBinding Background}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/></ControlTemplate></Setter>
+    <Style Selector="^:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}"/></Style>
+    <Style Selector="^:pressed /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Selected}"/></Style>
+    <Style Selector="^.close:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#C42B1C"/><Setter Property="TextElement.Foreground" Value="White"/></Style>
+  </ControlTheme>
+  <ControlTheme x:Key="CrewWindowChrome" TargetType="chrome:WindowDrawnDecorations">
+    <Setter Property="DefaultTitleBarHeight" Value="32"/>
+    <Setter Property="Template">
+      <WindowDrawnDecorationsTemplate>
+        <chrome:WindowDrawnDecorationsContent>
+          <chrome:WindowDrawnDecorationsContent.Overlay>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Height="{TemplateBinding TitleBarHeight}" IsVisible="{TemplateBinding HasTitleBar}" Background="{DynamicResource Pane}">
+              <Button x:Name="PART_MinimizeButton" Theme="{StaticResource CrewCaptionButton}" chrome:WindowDecorationProperties.ElementRole="MinimizeButton" AutomationProperties.Name="Minimize window" ToolTip.Tip="Minimize">
+                <Path Width="10" Height="10" Data="M0 5H10" Stroke="{DynamicResource Text}" StrokeThickness="1"/>
+              </Button>
+              <Button x:Name="PART_MaximizeButton" Theme="{StaticResource CrewCaptionButton}" chrome:WindowDecorationProperties.ElementRole="MaximizeButton" AutomationProperties.Name="Maximize or restore window" ToolTip.Tip="Maximize or restore">
+                <Grid Width="12" Height="12">
+                  <Path x:Name="CrewMaximizeGlyph" Data="M1 1H11V11H1Z" Stroke="{DynamicResource Text}" StrokeThickness="1"/>
+                  <Path x:Name="CrewRestoreGlyph" IsVisible="False" Data="M3 1H11V9M1 3H9V11H1Z" Stroke="{DynamicResource Text}" StrokeThickness="1"/>
+                </Grid>
+              </Button>
+              <Button x:Name="PART_CloseButton" Classes="close" Theme="{StaticResource CrewCaptionButton}" chrome:WindowDecorationProperties.ElementRole="CloseButton" AutomationProperties.Name="Close window" ToolTip.Tip="Close">
+                <Path Width="10" Height="10" Data="M0 0L10 10M10 0L0 10" Stroke="{DynamicResource Text}" StrokeThickness="1"/>
+              </Button>
+            </StackPanel>
+          </chrome:WindowDrawnDecorationsContent.Overlay>
+        </chrome:WindowDrawnDecorationsContent>
+      </WindowDrawnDecorationsTemplate>
+    </Setter>
+    <Style Selector="^:maximized /template/ Path#CrewMaximizeGlyph"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="^:maximized /template/ Path#CrewRestoreGlyph"><Setter Property="IsVisible" Value="True"/></Style>
+  </ControlTheme>
+</ResourceDictionary>

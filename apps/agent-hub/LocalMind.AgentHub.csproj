@@ -9,8 +9,15 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <!-- Avalonia owns the window. Only the WebView2 core controller and native loader are needed. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" GeneratePathProperty="true" ExcludeAssets="build;buildTransitive;compile" />
+    <Reference Include="Microsoft.Web.WebView2.Core" HintPath="$(PkgMicrosoft_Web_WebView2)/lib_manual/netcoreapp3.0/Microsoft.Web.WebView2.Core.dll" Private="true" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../chart-studio/dist/studio.html" LogicalName="RoleCrew.ChartStudio.html" />
+    <Content Include="Controls/ProviderMarks.NOTICE.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../agent-hub-core/LocalMind.AgentHub.Core.csproj" />

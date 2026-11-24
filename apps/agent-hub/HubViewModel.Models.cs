@@ -210,7 +210,7 @@ public sealed partial class HubViewModel
 
     // --- Instructions from the channel ------------------------------------------------------------------------
     private int recipientIndex;
-    public int RecipientIndex { get => recipientIndex; set { if (recipientIndex == value) return; recipientIndex = value; if (!restoring) { RecipientNeedsReselect = false; ComposerNote = ""; instructionBindings = null; lastPreviews = []; } ComposerChanged(); } }
+    public int RecipientIndex { get => recipientIndex; set { if (value < 0 || value >= RecipientSets.Length) return; if (recipientIndex == value && crewRecipientSubset == null) return; crewRecipientSubset = null; recipientIndex = value; if (!restoring) { RecipientNeedsReselect = false; ComposerNote = ""; instructionBindings = null; lastPreviews = []; } ComposerChanged(); } }
     private static readonly string[][] RecipientSets = [["builder"], ["reviewer"], ["planner"], ["everyone"]];
     private string instructionText = "";
     public string InstructionText { get => instructionText; set { if (instructionText == value) return; instructionText = value ?? ""; instructionBindings = null; ComposerChanged(); } }
@@ -322,9 +322,14 @@ public sealed partial class HubViewModel
         ResumeAttemptCommand = new(p => CanWrite && p is AttemptRow { CanResumeFree: true }, p => Control("resume", (AttemptRow)p!, false));
         RetryWithCostCommand = new(p => CanWrite && p is AttemptRow { CanResume: true, NeedsCostChoice: true }, p => Control("resume", (AttemptRow)p!, true));
 
-        PreviewInstructionCommand = new(_ => IsWorkspace && selectedTask != null && InstructionText.Trim().Length > 0, async _ => await Guarded(async () =>
+        PreviewInstructionCommand = new(_ => IsWorkspace && selectedTask != null && EffectiveRecipientRoles.Length > 0 && InstructionText.Trim().Length > 0, async _ => await Guarded(async () =>
         {
-            var previews = await (await Worker()).PreviewInstructionAsync(path!, selectedTask!.Id, RecipientSets[RecipientIndex], InstructionText.Trim(), ImageArgs(), new(imageConfirms));
+            string ws = path!, task = selectedTask!.Id, text = InstructionText.Trim();
+            int generation = composerGeneration;
+            var roles = EffectiveRecipientRoles.ToArray();
+            var images = ImageArgs(); var confirms = new Dictionary<string, string>(imageConfirms);
+            var previews = await (await Worker()).PreviewInstructionAsync(ws, task, roles, text, images, confirms);
+            if (path != ws || selectedTask?.Id != task || composerGeneration != generation) return;
             instructionBindings = previews.ToDictionary(p => p.Role, p => p.Binding);
             lastPreviews = previews;
             InstructionPreview = string.Join("\n", previews.Select(p => $"{p.Role}: {p.Model} on {p.ConnectionLabel} ({(p.IsCloud ? "cloud" : "this computer")}), about {p.PacketTokens} tokens" + (p.Images is { Count: > 0 } im ? $", {im.Count} image(s): " + p.ImageStatus.Replace("needs_confirmation", "needs your confirmation").Replace("no_vision", "this model cannot accept images").Replace("ok", "ready") : "")
@@ -333,10 +338,11 @@ public sealed partial class HubViewModel
         }));
         SendInstructionCommand = new(_ => CanWrite && selectedTask != null && InstructionText.Trim().Length > 0 && !RecipientNeedsReselect && Attachments.All(a => !a.Missing), _ =>
         {
+            int generation = composerEditGeneration;
             var bindings = instructionBindings;
             if (bindings == null) { ShowNotice("Preview what each recipient would receive before sending.", "Dismiss", DismissNoticeCommand); return Task.CompletedTask; }
             string ws = path!, task = selectedTask!.Id, text = InstructionText.Trim();
-            var roles = RecipientSets[RecipientIndex];
+            var roles = EffectiveRecipientRoles;
             var images = ImageArgs(); var confirms = new Dictionary<string, string>(imageConfirms);
             string click = Guid.NewGuid().ToString("N"); // a retry of this send reuses its ID, so no recipient is dispatched twice
             return Fail(async () =>
@@ -350,7 +356,13 @@ public sealed partial class HubViewModel
                     if (failed.Count > 0) ShowNotice(string.Join(" ", failed.Select(f => $"Not sent to the {f.Role}: {f.Error}")), "Dismiss", DismissNoticeCommand);
                     return r.Instruction;
                 });
-                if (error == null && anyDelivered) { InstructionText = ""; Attachments.Clear(); lastPreviews = []; imageConfirms.Clear(); InstructionPreview = ""; instructionBindings = null; ComposerChanged(); Notify(nameof(InstructionText)); Notify(nameof(InstructionPreview)); Notify(nameof(HasInstructionPreview)); }
+                if (error == null && path == ws && selectedTask?.Id == task && composerEditGeneration == generation)
+                {
+                    if (anyDelivered) { InstructionText = ""; Attachments.Clear(); lastPreviews = []; imageConfirms.Clear(); InstructionPreview = ""; instructionBindings = null; ComposerChanged(); Notify(nameof(InstructionText)); Notify(nameof(InstructionPreview)); Notify(nameof(HasInstructionPreview)); }
+                    // Submit refreshes the task even when every recipient refuses. Restore a fresh preview so its
+                    // image confirmations and other recovery actions remain available for this unchanged draft.
+                    else await PreviewInstructionCommand.RunAsync();
+                }
                 return error;
             });
         });
@@ -358,6 +370,7 @@ public sealed partial class HubViewModel
         commands = [.. commands, ProjectSetupCommand, ShowConnectionsCommand, ShowTeamCommand, AddConnectionCommand, ProbeCommand, EnterKeyCommand, DeleteKeyCommand, RemoveConnectionCommand, SmokeCommand, StopSmokeCommand,
             SaveTeamCommand, SavePriceCommand, PreviewBuilderCommand, PreviewReviewerCommand, ClosePreviewCommand, SendPreviewCommand, ConsentAndSendCommand,
             PauseAttemptCommand, CancelAttemptCommand, ResumeAttemptCommand, RetryWithCostCommand, PreviewInstructionCommand, SendInstructionCommand];
+        InitializeCrewChat();
     }
 
     /// <summary>Runs a worker call and turns a refusal into a notice the owner can act on.</summary>
@@ -418,44 +431,51 @@ public sealed partial class HubViewModel
 
     /// <summary>Reads connections, roles, settings and prices for the project on screen.</summary>
     private int teamVersion;
+    private readonly object teamApplyGate = new();
 
     internal async Task LoadTeamAsync()
     {
         if (!IsWorkspace || path is not string file || selected is not { } project) return;
-        int v = ++teamVersion;
+        int v = Interlocked.Increment(ref teamVersion);
         TeamView view;
         try { view = await Task.Run(() => Team.Read(file, project.Id)); }
         catch (Exception ex) when (IsDataError(ex) || ex is StoreException) { return; }
-        // A read that started earlier never overwrites a newer one.
-        if (v != teamVersion || path != file || selected?.Id != project.Id) return;
-        team = view; teamWorkspace = file;
-        Notify(nameof(ProjectRequest)); Notify(nameof(HasProjectRequest)); Notify(nameof(LeadSummary)); Notify(nameof(PlanBrief));
-        Notify(nameof(PlannerHeading)); Notify(nameof(BuilderHeading)); Notify(nameof(ReviewerHeading)); Notify(nameof(ComposerRecipient));
-        SyncAnalysts();
-        LoadingTeam = true;
-        try
+        // Open and the tutorial can request overlapping reads. Publish one complete row/choice update at a time,
+        // including the version check, so a second continuation cannot alter RoleRows during this iteration.
+        lock (teamApplyGate)
         {
-            ConnectionRows.Clear();
-            foreach (var c in view.Connections) ConnectionRows.Add(new(c));
-            allChoices = [.. view.Connections.SelectMany(c => c.Models.Select(m => new ModelChoice(c.Id, c.Label, c.Provider, c.IsCloud, m.Id, m.Capabilities, m.Available)))];
-            if (RoleRows.Count == 0) foreach (var r in Team.Roles) RoleRows.Add(new(r, this));
-            foreach (var row in RoleRows)
+            // A read that started earlier never overwrites a newer one.
+            if (v != teamVersion || path != file || selected?.Id != project.Id) return;
+            team = view; teamWorkspace = file;
+            RefreshCrewFlow();
+            Notify(nameof(ProjectRequest)); Notify(nameof(HasProjectRequest)); Notify(nameof(LeadSummary)); Notify(nameof(PlanBrief));
+            Notify(nameof(PlannerHeading)); Notify(nameof(BuilderHeading)); Notify(nameof(ReviewerHeading)); Notify(nameof(ComposerRecipient));
+            SyncAnalysts();
+            LoadingTeam = true;
+            try
             {
-                var a = view.Assignments.FirstOrDefault(x => x.Role == row.Role);
-                var choice = a == null ? null : allChoices.FirstOrDefault(c => c.ConnectionId == a.ConnectionId && c.ModelId == a.ModelId);
-                row.Choices = [.. allChoices.Where(c => c.Available || c == choice)];
-                row.Set(choice, Explain(row.Role, choice, view));
+                ConnectionRows.Clear();
+                foreach (var c in view.Connections) ConnectionRows.Add(new(c));
+                allChoices = [.. view.Connections.SelectMany(c => c.Models.Select(m => new ModelChoice(c.Id, c.Label, c.Provider, c.IsCloud, m.Id, m.Capabilities, m.Available)))];
+                if (RoleRows.Count == 0) foreach (var r in Team.Roles) RoleRows.Add(new(r, this));
+                foreach (var row in RoleRows)
+                {
+                    var a = view.Assignments.FirstOrDefault(x => x.Role == row.Role);
+                    var choice = a == null ? null : allChoices.FirstOrDefault(c => c.ConnectionId == a.ConnectionId && c.ModelId == a.ModelId);
+                    row.Choices = [.. allChoices.Where(c => c.Available || c == choice)];
+                    row.Set(choice, Explain(row.Role, choice, view));
+                }
+                var s = view.Settings;
+                (TeamLocalOnly, TeamBudget, TeamCurrency, TeamMaxSteps, TeamMaxSeconds, TeamMaxToolCalls, TeamMaxOutput, TeamOnlyProviders, TeamAutoReview) =
+                    (s.LocalOnly, s.BudgetLimit?.ToString() ?? "", s.Currency, s.MaxSteps.ToString(), s.MaxSeconds.ToString(), s.MaxToolCalls.ToString(), s.MaxOutputTokens.ToString(), string.Join(", ", s.OnlyProviders ?? []), s.AutoReview);
+                SmokeModel ??= LocalChoices.FirstOrDefault();
             }
-            var s = view.Settings;
-            (TeamLocalOnly, TeamBudget, TeamCurrency, TeamMaxSteps, TeamMaxSeconds, TeamMaxToolCalls, TeamMaxOutput, TeamOnlyProviders, TeamAutoReview) =
-                (s.LocalOnly, s.BudgetLimit?.ToString() ?? "", s.Currency, s.MaxSteps.ToString(), s.MaxSeconds.ToString(), s.MaxToolCalls.ToString(), s.MaxOutputTokens.ToString(), string.Join(", ", s.OnlyProviders ?? []), s.AutoReview);
-            SmokeModel ??= LocalChoices.FirstOrDefault();
+            finally { LoadingTeam = false; }
+            foreach (var n in new[] { nameof(ConnectionsEmpty), nameof(BudgetLine), nameof(PriceLines), nameof(CloudChoices), nameof(LocalChoices), nameof(SmokeModel), nameof(TeamLocalOnly), nameof(TeamBudget),
+                                      nameof(TeamCurrency), nameof(TeamMaxSteps), nameof(TeamMaxSeconds), nameof(TeamMaxToolCalls), nameof(TeamMaxOutput), nameof(TeamOnlyProviders), nameof(TeamAutoReview) }) Notify(n);
+            if (composerWorkspace != workspaceKey || composerProject != selected?.Id) RestoreComposer(); // once per project: a refresh never replaces what is being typed
+            RaiseCommands();
         }
-        finally { LoadingTeam = false; }
-        foreach (var n in new[] { nameof(ConnectionsEmpty), nameof(BudgetLine), nameof(PriceLines), nameof(CloudChoices), nameof(LocalChoices), nameof(SmokeModel), nameof(TeamLocalOnly), nameof(TeamBudget),
-                                  nameof(TeamCurrency), nameof(TeamMaxSteps), nameof(TeamMaxSeconds), nameof(TeamMaxToolCalls), nameof(TeamMaxOutput), nameof(TeamOnlyProviders), nameof(TeamAutoReview) }) Notify(n);
-        if (composerWorkspace != workspaceKey || composerProject != selected?.Id) RestoreComposer(); // once per project: a refresh never replaces what is being typed
-        RaiseCommands();
     }
 
     private static string Explain(string role, ModelChoice? c, TeamView view)

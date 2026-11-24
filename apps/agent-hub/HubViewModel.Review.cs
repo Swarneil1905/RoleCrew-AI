@@ -132,7 +132,14 @@ public sealed partial class HubViewModel
         AskBuilderCommand = new(_ => CanEdit, _ => { releasePlace = true; return Role("builder"); });
         AskReviewerCommand = new(_ => CanEdit && Review is { HasOutput: true }, _ => Role("reviewer"));
         AcceptOutputCommand = new(_ => CanDecide, _ => Decide("accepted", null));
-        ReviewDecisionCommand = new(_ => CanDecide, _ => { DecisionFocusRequested?.Invoke(); return Task.CompletedTask; });
+        ReviewDecisionCommand = new(_ => CanDecide, _ =>
+        {
+            // Reveal the decision surface without loading another output or recording a decision.
+            if (center == "board" && !DashboardFocused) { showInspector = true; Layout(); }
+            else if (!DashboardFocused) { OpenCrewConversation(); CrewInspectorTabIndex = 2; }
+            DecisionFocusRequested?.Invoke();
+            return Task.CompletedTask;
+        });
         RequestChangesCommand = new(_ => CanDecide && PromptRequestChanges != null, _ => PromptRequestChanges!());
         ToggleReviewCommand = new(_ => CanEdit, _ =>
         {

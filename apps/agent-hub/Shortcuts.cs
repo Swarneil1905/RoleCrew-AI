@@ -5,6 +5,9 @@ namespace LocalMind.AgentHub;
 /// <summary>One gesture table per platform. The window uses each entry for both the key binding and the menu hint.</summary>
 public static class Shortcuts
 {
+    /// <summary>What a person reads: Ctrl+, rather than Ctrl+OemComma, and 1 rather than D1.</summary>
+    public static string Label(KeyGesture g) => System.Text.RegularExpressions.Regex.Replace(g.ToString().Replace("OemComma", ","), @"(?<=\+|^)D(\d)$", "$1");
+
     public static IReadOnlyDictionary<string, KeyGesture> For(bool mac)
     {
         var primary = mac ? KeyModifiers.Meta : KeyModifiers.Control;
@@ -18,6 +21,7 @@ public static class Shortcuts
             ["Projects"] = new(Key.B, primary),
             ["Details"] = new(Key.I, primary),
             ["Analyst"] = new(Key.J, primary),
+            ["Settings"] = new(Key.OemComma, primary),
             ["Blocker"] = new(Key.G, primary),
             ["Back"] = new(Key.Back, primary),
             ["NewTask"] = new(Key.T, primary),

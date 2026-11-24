@@ -24,6 +24,7 @@ public partial class ProjectSetupDialog : Window
         titles = Team.Roles.Select(original.Title).ToArray();
         notes = Team.Roles.Select(original.Instructions).ToArray();
         InitializeComponent();
+        DialogChrome.Apply(this, 600, () => RequestBox);
         ProjectName.Text = project;
         RequestBox.Text = original.Request;
         LeadBox.ItemsSource = Team.Roles.Select(role =>

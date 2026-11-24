@@ -11,6 +11,7 @@ public partial class SalesColumnsDialog : Window
     public SalesColumnsDialog(string name, SalesHeaders headers)
     {
         InitializeComponent();
+        DialogChrome.Apply(this, 520, () => RegionColumn);
         Source.Text = $"{name} · {headers.Sheet}";
         RegionColumn.ItemsSource = RevenueColumn.ItemsSource = headers.Columns;
         RegionColumn.SelectedItem = Suggest(headers, "Region", "Country");

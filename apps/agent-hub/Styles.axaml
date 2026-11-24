@@ -1,9 +1,28 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Keyboard focus, selection and list look, shared by every window. -->
+  <!-- Use the same compact command surface in forms, toolbars and dialogs. -->
+  <Style Selector="Button">
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="Padding" Value="9,3"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="CornerRadius" Value="5"/>
+    <Setter Property="Background" Value="{DynamicResource Pane}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Hover}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+  </Style>
+  <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Selected}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+  </Style>
   <Style Selector="Button:focus-visible, ListBoxItem:focus-visible, MenuItem:focus-visible">
     <Setter Property="BorderBrush" Value="{DynamicResource Focus}"/>
     <Setter Property="BorderThickness" Value="2"/>
   </Style>
+  <Style Selector="Button.primary"><Setter Property="Background" Value="{DynamicResource Focus}"/><Setter Property="Foreground" Value="{DynamicResource Canvas}"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
   <Style Selector="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
   <Style Selector="ListBox"><Setter Property="Background" Value="Transparent"/></Style>
   <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}"/></Style>

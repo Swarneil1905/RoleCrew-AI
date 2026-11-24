@@ -2,13 +2,25 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:LocalMind.AgentHub" xmlns:c="using:LocalMind.AgentHub.Controls" xmlns:core="using:LocalMind.AgentHub.Core"
         x:Class="LocalMind.AgentHub.MainWindow" x:DataType="vm:HubViewModel"
-        Title="RoleCrew AI" Width="1280" Height="800" MinWidth="680" MinHeight="430">
+        Title="{Binding WindowTitle, FallbackValue='RoleCrew AI'}" Width="1280" Height="800" MinWidth="680" MinHeight="430">
+  <Window.Resources>
+    <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceInclude Source="MainWindow.Chrome.axaml"/></ResourceDictionary.MergedDictionaries></ResourceDictionary>
+  </Window.Resources>
   <Window.Styles>
+    <Style Selector="Menu#MainMenu > MenuItem">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Padding" Value="7,3"/>
+      <Setter Property="MinHeight" Value="26"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    </Style>
+    <Style Selector="Menu#MainMenu > MenuItem:pointerover, Menu#MainMenu > MenuItem:selected, Menu#MainMenu > MenuItem:focus-visible">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    </Style>
     <Style Selector="TextBox"><Setter Property="ClearSelectionOnLostFocus" Value="False"/><Setter Property="IsInactiveSelectionHighlightEnabled" Value="True"/></Style>
     <Style Selector="Button.nav">
       <Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="2,0,0,0"/><Setter Property="BorderBrush" Value="Transparent"/>
-      <Setter Property="Padding" Value="10,7"/><Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Padding" Value="8,4"/><Setter Property="CornerRadius" Value="4"/>
     </Style>
     <Style Selector="Button.nav.active"><Setter Property="Background" Value="{DynamicResource Selected}"/><Setter Property="BorderBrush" Value="{DynamicResource Focus}"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
     <Style Selector="TextBlock.section"><Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{DynamicResource Muted}"/></Style>
@@ -16,68 +28,73 @@
     <Style Selector="Border.avatar.agent"><Setter Property="Background" Value="{DynamicResource Selected}"/></Style>
     <Style Selector="Border.avatar.human"><Setter Property="Background" Value="{DynamicResource Badge}"/></Style>
     <Style Selector="Border.explorer.rail"><Setter Property="Padding" Value="6"/></Style>
-    <Style Selector="Border.rail Button.nav"><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Padding" Value="0,9"/></Style>
+    <Style Selector="Border.rail Button.nav"><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Padding" Value="0,5"/></Style>
     <Style Selector="GridSplitter.handle:pointerover, GridSplitter.handle:focus-visible"><Setter Property="Background" Value="{DynamicResource Focus}"/></Style>
     <Style Selector="Button.primary"><Setter Property="Background" Value="{DynamicResource Focus}"/><Setter Property="Foreground" Value="{DynamicResource Canvas}"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
     <Style Selector="Border.pulse"><Style.Animations><Animation Duration="0:0:0.9" IterationCount="1"><KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.35"/></KeyFrame><KeyFrame Cue="100%"><Setter Property="Opacity" Value="1"/></KeyFrame></Animation></Style.Animations></Style>
   </Window.Styles>
   <LayoutTransformControl x:Name="ScaleHost">
   <Grid RowDefinitions="Auto,Auto,*,Auto" Background="{DynamicResource Canvas}">
-    <Grid ColumnDefinitions="Auto,*,Auto" Background="{DynamicResource Pane}">
-    <Menu x:Name="MainMenu" VerticalAlignment="Center" Background="Transparent">
+    <Grid x:Name="MenuChrome" Background="{DynamicResource Pane}" Height="32">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
+    <Border x:Name="ChromeBrand" Width="25" Height="25" CornerRadius="7" Margin="10,0,5,0" Background="{DynamicResource Focus}" VerticalAlignment="Center" IsHitTestVisible="False">
+      <TextBlock Text="RC" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource Canvas}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Border>
+    <TextBlock Grid.Column="2" Text="{Binding WindowTitle}" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12,0" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+    <Menu x:Name="MainMenu" Grid.Column="1" VerticalAlignment="Center" Background="Transparent">
       <MenuItem Header="_File">
         <MenuItem x:Name="NewItem" Header="_New workspace…" Command="{Binding NewWorkspaceCommand}"/>
         <MenuItem x:Name="OpenWorkspaceItem" Header="Open _workspace…" Command="{Binding OpenWorkspaceCommand}"/>
-        <MenuItem Header="Import _sales file…" Command="{Binding ImportSalesCommand}"/>
-        <Separator/>
-        <MenuItem x:Name="OpenItem" Header="_Open legacy file (read-only)…" Command="{Binding OpenCommand}"/>
-        <MenuItem x:Name="ImportItem" Header="_Import legacy file…" Command="{Binding ImportLegacyCommand}"/>
         <MenuItem Header="Project set_up…" Command="{Binding ProjectSetupCommand}"/>
-        <MenuItem x:Name="RefreshItem" Header="_Refresh" Command="{Binding RefreshCommand}"/>
+        <Separator/>
+        <MenuItem Header="Import _sales file…" Command="{Binding ImportSalesCommand}"/>
+        <MenuItem Header="_Legacy files">
+          <MenuItem x:Name="OpenItem" Header="_Open read-only…" Command="{Binding OpenCommand}"/>
+          <MenuItem x:Name="ImportItem" Header="_Import as workspace…" Command="{Binding ImportLegacyCommand}"/>
+        </MenuItem>
+        <MenuItem Header="Backup and _restore" Command="{Binding ShowDataCommand}"/>
+        <Separator/>
+        <MenuItem x:Name="SettingsItem" Header="Se_ttings…" Command="{Binding OpenSettingsCommand}"/>
         <Separator/>
         <MenuItem Header="E_xit" Click="ExitWorkbench"/>
       </MenuItem>
       <MenuItem x:Name="EditMenu" Header="_Edit">
-        <MenuItem x:Name="UndoItem" Header="_Undo typing" Tag="Undo" Click="EditText"/>
-        <MenuItem x:Name="RedoItem" Header="_Redo typing" Tag="Redo" Click="EditText"/>
+        <MenuItem x:Name="UndoItem" Header="_Undo" Tag="Undo" Click="EditText"/>
+        <MenuItem x:Name="RedoItem" Header="_Redo" Tag="Redo" Click="EditText"/>
         <Separator/>
         <MenuItem x:Name="CutItem" Header="Cu_t" Tag="Cut" Click="EditText"/>
         <MenuItem x:Name="CopyItem" Header="_Copy" Tag="Copy" Click="EditText"/>
         <MenuItem x:Name="PasteItem" Header="_Paste" Tag="Paste" Click="EditText"/>
-        <MenuItem x:Name="SelectAllItem" Header="Select _all text" Tag="SelectAll" Click="EditText"/>
+        <MenuItem x:Name="SelectAllItem" Header="Select _all" Tag="SelectAll" Click="EditText"/>
         <Separator/>
-        <MenuItem x:Name="FindTaskItem" Header="_Find a task…" Click="FindTask"/>
+        <MenuItem x:Name="FindTaskItem" Header="_Find task…" Click="FindTask"/>
       </MenuItem>
       <MenuItem Header="_View">
-        <MenuItem Header="Project _overview" Command="{Binding ShowOverviewCommand}"/>
-        <MenuItem x:Name="ProjectsItem" Header="_Projects" Command="{Binding ToggleProjectsCommand}"/>
-        <MenuItem x:Name="DetailsItem" Header="Task _details" Command="{Binding ToggleInspectorCommand}"/>
-        <MenuItem x:Name="AnalystItem" Header="_Analyst panel" Command="{Binding ToggleAnalystCommand}"/>
+        <MenuItem x:Name="ProjectsItem" Header="_Explorer" ToggleType="CheckBox" IsChecked="{Binding ExplorerChecked, Mode=OneWay}" Command="{Binding ToggleProjectsCommand}"/>
+        <MenuItem x:Name="DetailsItem" Header="Task _details" ToggleType="CheckBox" IsChecked="{Binding DetailsChecked, Mode=OneWay}" Command="{Binding ToggleInspectorCommand}"
+                  ToolTip.Tip="Shown beside the board and the other work views. Agent flow and dashboards have their own panels."/>
+        <MenuItem x:Name="AnalystItem" Header="_Analyst panel" ToggleType="CheckBox" IsChecked="{Binding AnalystChecked, Mode=OneWay}" Command="{Binding ToggleAnalystCommand}"
+                  ToolTip.Tip="Available while a workbook dashboard is open."/>
         <Separator/>
-        <MenuItem x:Name="BoardItem" Header="_Board" Command="{Binding ShowBoardCommand}"/>
-        <MenuItem x:Name="InboxItem" Header="_Inbox" Command="{Binding ShowInboxCommand}"/>
-        <MenuItem x:Name="ChannelItem" Header="Team _channel" Command="{Binding ShowChannelCommand}"/>
-        <MenuItem x:Name="QuestionsItem" Header="_Questions" Command="{Binding ShowQuestionsCommand}"/>
+        <MenuItem Header="Panel _sizes">
+          <MenuItem Header="Explorer _wider" Command="{Binding WidenProjectsCommand}"/>
+          <MenuItem Header="Explorer _narrower" Command="{Binding NarrowProjectsCommand}"/>
+          <MenuItem Header="Details w_ider" Command="{Binding WidenInspectorCommand}"/>
+          <MenuItem Header="Details na_rrower" Command="{Binding NarrowInspectorCommand}"/>
+          <Separator/>
+          <MenuItem Header="Reset panel _layout" Command="{Binding ResetPanelLayoutCommand}" ToolTip.Tip="Puts this workspace's panels back to their default sizes and visibility. Your filters, revisions, decisions and drafts are not touched."/>
+        </MenuItem>
         <Separator/>
-        <MenuItem x:Name="ConnectionsItem" Header="C_onnections" Command="{Binding ShowConnectionsCommand}"/>
-        <MenuItem x:Name="TeamItem" Header="_Team and budget" Command="{Binding ShowTeamCommand}"/>
-        <MenuItem x:Name="PlanItem" Header="Pla_n and graph" Command="{Binding ShowPlanCommand}"/>
-        <MenuItem Header="_Documents" Command="{Binding ShowDocsCommand}"/>
-        <MenuItem Header="_Code changes" Command="{Binding ShowCodeCommand}"/>
-        <MenuItem Header="_Backup, restore and diagnostics" Command="{Binding ShowDataCommand}"/>
-        <MenuItem Header="Replay _history" Command="{Binding EnterReplayCommand}"/>
-        <Separator/>
-        <MenuItem Header="Project list _wider" Command="{Binding WidenProjectsCommand}"/>
-        <MenuItem Header="Project list n_arrower" Command="{Binding NarrowProjectsCommand}"/>
-        <MenuItem Header="Details _wider" Command="{Binding WidenInspectorCommand}"/>
-        <MenuItem Header="Details na_rrower" Command="{Binding NarrowInspectorCommand}"/>
+        <MenuItem x:Name="RefreshItem" Header="_Refresh" Command="{Binding RefreshCommand}"/>
       </MenuItem>
       <MenuItem Header="_Task">
         <MenuItem x:Name="NewTaskItem" Header="_New task…" Command="{Binding NewTaskCommand}"/>
         <MenuItem Header="_Import sales file…" Command="{Binding ImportSalesCommand}"/>
-        <MenuItem x:Name="AssignItem" Header="_Assign owner or role…" Command="{Binding AssignCommand}"/>
+        <Separator/>
+        <MenuItem x:Name="AssignItem" Header="_Assign owner…" Command="{Binding AssignCommand}" ToolTip.Tip="Assign a person or agent role"/>
         <MenuItem x:Name="AddPrereqItem" Header="Add _prerequisite…" Command="{Binding AddPrerequisiteCommand}"/>
         <MenuItem x:Name="RemovePrereqItem" Header="_Remove prerequisite…" Command="{Binding RemovePrerequisiteCommand}"/>
+        <Separator/>
         <MenuItem Header="_Move to">
           <MenuItem x:Name="MoveOpenItem" Header="_Open" Command="{Binding MoveTaskCommand}" CommandParameter="open"/>
           <MenuItem x:Name="MoveActiveItem" Header="_In progress" Command="{Binding MoveTaskCommand}" CommandParameter="in_progress"/>
@@ -86,26 +103,53 @@
         </MenuItem>
       </MenuItem>
       <MenuItem Header="_Review">
-        <MenuItem x:Name="AskBuilderItem" Header="Ask the _builder for a draft…" Command="{Binding PreviewBuilderCommand}"/>
-        <MenuItem x:Name="AskReviewerItem" Header="Ask the _reviewer to review…" Command="{Binding PreviewReviewerCommand}"/>
-        <MenuItem x:Name="AcceptItem" Header="Go to the _decision…" Command="{Binding ReviewDecisionCommand}"/>
+        <MenuItem x:Name="AskBuilderItem" Header="Preview _builder draft…" Command="{Binding PreviewBuilderCommand}"/>
+        <MenuItem x:Name="AskReviewerItem" Header="Preview _reviewer request…" Command="{Binding PreviewReviewerCommand}"/>
+        <Separator/>
+        <MenuItem x:Name="AcceptItem" Header="Review _decision…" Command="{Binding ReviewDecisionCommand}"/>
         <MenuItem x:Name="RequestChangesItem" Header="Request _changes…" Command="{Binding RequestChangesCommand}"/>
-        <MenuItem x:Name="RequireReviewItem" Header="Re_quire review for this task" Command="{Binding ToggleReviewCommand}"/>
+        <Separator/>
+        <MenuItem x:Name="RequireReviewItem" Header="Toggle review re_quirement" Command="{Binding ToggleReviewCommand}"/>
         <MenuItem x:Name="PolicyItem" Header="Review _policy…" Command="{Binding SetPolicyCommand}"/>
       </MenuItem>
       <MenuItem Header="_Go">
-        <MenuItem x:Name="BlockerItem" Header="_Blocker" Command="{Binding GoToBlockerCommand}"/>
         <MenuItem x:Name="BackItem" Header="B_ack" Command="{Binding BackCommand}"/>
+        <MenuItem x:Name="BlockerItem" Header="_Blocker" Command="{Binding GoToBlockerCommand}"/>
         <MenuItem x:Name="BackInboxItem" Header="Back to _inbox" Command="{Binding BackToInboxCommand}"/>
-        <MenuItem x:Name="MenuItemGo" Header="_Command menu…" Command="{Binding OpenMenuCommand}"/>
+        <Separator/>
+        <MenuItem Header="Agent _flow" Command="{Binding ShowOverviewCommand}"/>
+        <MenuItem x:Name="BoardItem" Header="_Task board" Command="{Binding ShowBoardCommand}"/>
+        <MenuItem x:Name="ChannelItem" Header="Team _channel" Command="{Binding ShowChannelCommand}"/>
+        <MenuItem Header="_Latest dashboard" Command="{Binding OpenDeliverableCommand}"/>
+        <MenuItem x:Name="InboxItem" Header="_Review inbox" Command="{Binding ShowInboxCommand}"/>
+        <MenuItem x:Name="QuestionsItem" Header="_Questions" Command="{Binding ShowQuestionsCommand}"/>
+        <Separator/>
+        <MenuItem Header="_Project tools">
+          <MenuItem x:Name="PlanItem" Header="Pla_n and graph" Command="{Binding ShowPlanCommand}"/>
+          <MenuItem Header="_Documents" Command="{Binding ShowDocsCommand}"/>
+          <MenuItem Header="_Code changes" Command="{Binding ShowCodeCommand}"/>
+          <Separator/>
+          <MenuItem x:Name="TeamItem" Header="_Team and budget" Command="{Binding ShowTeamCommand}"/>
+          <MenuItem x:Name="ConnectionsItem" Header="C_onnections" Command="{Binding ShowConnectionsCommand}"/>
+        </MenuItem>
+        <MenuItem Header="Replay _history" Command="{Binding EnterReplayCommand}"/>
       </MenuItem>
       <MenuItem Header="_Help">
-        <MenuItem Header="Workspace _guide and settings" Command="{Binding ShowGuideCommand}" IsEnabled="{Binding IsWorkspace}"/>
-        <MenuItem Header="Keyboard _commands…" Command="{Binding OpenMenuCommand}"/>
+        <MenuItem Header="_Getting started" Command="{Binding OpenHelpCommand}" CommandParameter="start"/>
+        <MenuItem Header="_Keyboard shortcuts" Command="{Binding OpenHelpCommand}" CommandParameter="shortcuts"/>
+        <MenuItem Header="_Diagnostics" Command="{Binding OpenHelpCommand}" CommandParameter="diagnostics"/>
+        <Separator/>
+        <MenuItem Header="Start offline _tutorial" Command="{Binding StartTutorialCommand}"/>
+        <MenuItem Header="Send _feedback" Command="{Binding OpenHelpCommand}" CommandParameter="feedback"/>
+        <Separator/>
+        <MenuItem x:Name="MenuItemGo" Header="Find _command…" Command="{Binding OpenMenuCommand}"/>
+        <MenuItem Header="_About RoleCrew AI" Command="{Binding OpenHelpCommand}" CommandParameter="about"/>
       </MenuItem>
     </Menu>
-    <Button Grid.Column="2" Content="Find command…" Command="{Binding OpenMenuCommand}" Margin="4" Padding="12,3"
-            AutomationProperties.Name="Find a command" ToolTip.Tip="Search actions, agents and tasks"/>
+    <Button x:Name="ChromeFindCommand" Grid.Column="3" Command="{Binding OpenMenuCommand}" Margin="4,3" Padding="8,2" MinHeight="0" Height="26"
+            AutomationProperties.Name="Find a command" ToolTip.Tip="Search actions, agents and tasks">
+      <StackPanel Orientation="Horizontal" Spacing="6"><Path Width="13" Height="13" Data="M9 5A4 4 0 1 1 1 5A4 4 0 1 1 9 5M8 8L12 12" Stroke="{DynamicResource Text}" StrokeThickness="1.5"/><TextBlock x:Name="ChromeCommandLabel" Text="Commands" FontSize="12" VerticalAlignment="Center"/></StackPanel>
+    </Button>
     </Grid>
 
         <Border Grid.Row="1" CornerRadius="4" Padding="10,8" Background="{DynamicResource ErrorFill}" IsVisible="{Binding HasNotice}">
@@ -124,13 +168,10 @@
       </Grid.ColumnDefinitions>
       <!-- The project explorer. Collapsed, the same buttons stay as a rail of glyphs so the active place never disappears. -->
       <Border Classes="explorer" Classes.rail="{Binding RailVisible}" Background="{DynamicResource Pane}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0"
-              Padding="{DynamicResource PanePadding}" IsVisible="{Binding ShowExplorer}">
-        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+              Padding="10,10,10,6" IsVisible="{Binding ShowExplorer}">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
           <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsVisible="{Binding ProjectsVisible}">
-              <Border Background="{DynamicResource Selected}" Width="28" Height="28" CornerRadius="8"><TextBlock Text="R" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource Focus}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-              <TextBlock Text="RoleCrew AI" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center"/>
-            </StackPanel>
+            <TextBlock Text="Explorer" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0" IsVisible="{Binding ProjectsVisible}"/>
             <Button x:Name="CollapseExplorer" Grid.Column="1" Classes="nav" Command="{Binding ToggleProjectsCommand}" Padding="8,6" HorizontalAlignment="Center"
                     AutomationProperties.Name="Collapse the project explorer to an icon rail" ToolTip.Tip="Collapse the project explorer" IsVisible="{Binding ProjectsVisible}">
               <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M15 5l-7 7 7 7" Stroke="{DynamicResource Muted}" StrokeThickness="1.9" StrokeJoin="Round" StrokeLineCap="Round"/></Canvas></Viewbox>
@@ -142,16 +183,15 @@
           </Grid>
           <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="4">
-              <TextBlock Classes="section" Text="Projects" IsVisible="{Binding ProjectsVisible}"/>
               <ListBox ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject, Mode=TwoWay}" MaxHeight="160" AutomationProperties.Name="Local projects" IsVisible="{Binding ProjectsVisible}">
                 <ListBox.ItemTemplate><DataTemplate x:DataType="vm:ProjectItem"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/></DataTemplate></ListBox.ItemTemplate>
               </ListBox>
               <StackPanel Spacing="2" IsVisible="{Binding IsWorkspace}">
-              <TextBlock Classes="section" Text="Project workspace" Margin="0,14,0,4" IsVisible="{Binding ProjectsVisible}"/>
-              <Button Classes="nav" Classes.active="{Binding OverviewVisible}" Command="{Binding ShowOverviewCommand}" AutomationProperties.Name="Overview" ToolTip.Tip="Overview">
+              <TextBlock Classes="section" Text="Workspace" Margin="8,10,0,3" IsVisible="{Binding ProjectsVisible}"/>
+              <Button Classes="nav" Classes.active="{Binding OverviewVisible}" Command="{Binding ShowOverviewCommand}" AutomationProperties.Name="Agent flow" ToolTip.Tip="Agent flow">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M3 3h8v8H3zM15 3h6v5h-6zM3 15h8v6H3zM15 12h6v9h-6z" Stroke="{DynamicResource Muted}" StrokeThickness="1.7" StrokeJoin="Round"/></Canvas></Viewbox>
-                  <TextBlock Text="Overview" IsVisible="{Binding ProjectsVisible}"/>
+                  <TextBlock Text="Agent flow" IsVisible="{Binding ProjectsVisible}"/>
                 </StackPanel>
               </Button>
               <Button Classes="nav" Classes.active="{Binding BoardVisible}" Command="{Binding ShowBoardCommand}" AutomationProperties.Name="Task board" ToolTip.Tip="Task board">
@@ -166,10 +206,10 @@
                   <TextBlock Text="Team channel" IsVisible="{Binding ProjectsVisible}"/>
                 </StackPanel>
               </Button>
-              <Button Classes="nav" Classes.active="{Binding DashboardFocused}" Command="{Binding OpenDeliverableCommand}" AutomationProperties.Name="Deliverables" ToolTip.Tip="Deliverables" IsVisible="{Binding HasDeliverables}">
+              <Button Classes="nav" Classes.active="{Binding DashboardFocused}" Command="{Binding OpenDeliverableCommand}" AutomationProperties.Name="Latest dashboard" ToolTip.Tip="Latest dashboard" IsVisible="{Binding HasDeliverables}">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M4 20V10M10 20V4M16 20v-7M22 20H2" Stroke="{DynamicResource Muted}" StrokeThickness="1.7" StrokeJoin="Round"/></Canvas></Viewbox>
-                  <TextBlock Text="Deliverables" IsVisible="{Binding ProjectsVisible}"/>
+                  <TextBlock Text="Latest dashboard" IsVisible="{Binding ProjectsVisible}"/>
                 </StackPanel>
               </Button>
               <ListBox x:Name="DeliverableList" ItemsSource="{Binding Deliverables}" SelectedItem="{Binding SelectedDeliverable, Mode=TwoWay}" Margin="18,0,0,0" MaxHeight="150"
@@ -196,7 +236,25 @@
                   <TextBlock Text="Documents" IsVisible="{Binding ProjectsVisible}"/>
                 </StackPanel>
               </Button>
-              <TextBlock Classes="section" Text="Configuration" Margin="0,14,0,4" IsVisible="{Binding ProjectsVisible}"/>
+              <TextBlock Classes="section" Text="Crew" Margin="8,12,0,3" IsVisible="{Binding ProjectsVisible}"/>
+              <ItemsControl ItemsSource="{Binding CrewFlowRoles}" IsVisible="{Binding ProjectsVisible}">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CrewFlowRole">
+                  <Button Classes="nav" Click="SelectCrewRole" ToolTip.Tip="{Binding Detail}" AutomationProperties.Name="{Binding Heading}">
+                    <Grid ColumnDefinitions="30,*" ColumnSpacing="9">
+                      <Border Background="#D4E3DC" CornerRadius="8" Width="30" Height="30"><c:ProviderMark Provider="{Binding Provider}" Width="21" Height="21"/></Border>
+                      <StackPanel Grid.Column="1" Spacing="2"><TextBlock Text="{Binding Heading}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Model}" FontSize="10" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}"/><TextBlock Text="{Binding Status}" FontSize="10" Foreground="{DynamicResource Focus}"/></StackPanel>
+                    </Grid>
+                  </Button>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl ItemsSource="{Binding CrewFlowRoles}" IsVisible="{Binding RailVisible}" Margin="0,14,0,0">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CrewFlowRole">
+                  <Button Classes="nav" Click="SelectCrewRole" ToolTip.Tip="{Binding Heading}" AutomationProperties.Name="{Binding Heading}" Padding="4" HorizontalAlignment="Center">
+                    <Border Background="#D4E3DC" CornerRadius="8" Width="28" Height="28"><c:ProviderMark Provider="{Binding Provider}" Width="20" Height="20"/></Border>
+                  </Button>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="section" Text="Project setup" Margin="8,12,0,3" IsVisible="{Binding ProjectsVisible}"/>
               <Button Classes="nav" Classes.active="{Binding TeamVisible}" Command="{Binding ShowTeamCommand}" AutomationProperties.Name="Team" ToolTip.Tip="Team">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM1 21v-2a7 7 0 0 1 14 0v2M17 4a4 4 0 0 1 0 8M18 15c4 0 5 3 5 6" Stroke="{DynamicResource Muted}" StrokeThickness="1.7" StrokeJoin="Round"/></Canvas></Viewbox>
@@ -212,20 +270,84 @@
               </StackPanel>
             </StackPanel>
           </ScrollViewer>
-          <Button Grid.Row="2" Classes="nav" Content="Guide and settings" Command="{Binding ShowGuideCommand}" IsVisible="{Binding ShowGuideLink}"/>
+          <Button x:Name="ExplorerSettings" Grid.Row="2" Classes="nav" Classes.active="{Binding SettingsVisible}" Command="{Binding OpenSettingsCommand}" AutomationProperties.Name="Settings" ToolTip.Tip="Settings">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6" Stroke="{DynamicResource Muted}" StrokeThickness="1.7" StrokeJoin="Round" StrokeLineCap="Round"/></Canvas></Viewbox>
+              <TextBlock Text="Settings" IsVisible="{Binding ProjectsVisible}"/>
+            </StackPanel>
+          </Button>
         </Grid>
       </Border>
       <GridSplitter x:Name="ExplorerSplitter" Grid.Column="0" HorizontalAlignment="Right" Width="4" ResizeDirection="Columns" ResizeBehavior="CurrentAndNext" Background="Transparent"
                     IsVisible="{Binding ProjectsVisible}" Classes="handle" AutomationProperties.Name="Resize the project explorer. Use the left and right arrow keys."/>
 
-      <ScrollViewer Grid.Column="1" IsVisible="{Binding OverviewVisible}" HorizontalScrollBarVisibility="Disabled">
+      <Grid x:Name="CrewHomePane" Grid.Column="1" Grid.ColumnSpan="2" IsVisible="{Binding OverviewVisible}" RowDefinitions="Auto,Auto,*" RowSpacing="12" Margin="22,18,18,12">
+        <!-- Native underline navigation, informed by Linear projects and 21st's underline-tab pattern; no web component code is embedded. -->
+        <Grid.Styles>
+          <Style Selector="TabStripItem.projectTab"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="0,0,0,2"/><Setter Property="CornerRadius" Value="0"/><Setter Property="Padding" Value="10,9"/><Setter Property="MinHeight" Value="36"/><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{DynamicResource Muted}"/></Style>
+          <Style Selector="TabStripItem.projectTab">
+            <Setter Property="Template"><ControlTemplate><ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="Center"/></ControlTemplate></Setter>
+          </Style>
+          <Style Selector="TabStripItem.projectTab:selected"><Setter Property="BorderBrush" Value="{DynamicResource Focus}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+          <Style Selector="TabStripItem.projectTab:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}"/><Setter Property="BorderBrush" Value="{DynamicResource Muted}"/></Style>
+          <Style Selector="TabStripItem.projectTab:selected:pointerover /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource Focus}"/></Style>
+          <Style Selector="TabStripItem.projectTab:focus-visible /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}"/><Setter Property="BorderBrush" Value="{DynamicResource Focus}"/></Style>
+          <Style Selector="Button.projectAction"><Setter Property="Background" Value="{DynamicResource Pane}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="6"/><Setter Property="Padding" Value="10,6"/><Setter Property="MinHeight" Value="30"/><Setter Property="FontSize" Value="12"/></Style>
+          <Style Selector="Button.projectAction:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}"/><Setter Property="BorderBrush" Value="{DynamicResource Muted}"/></Style>
+          <Style Selector="Button.projectAction:focus-visible /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource Focus}"/><Setter Property="Background" Value="{DynamicResource Hover}"/></Style>
+        </Grid.Styles>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="{Binding CrewConversationWidth}"/></Grid.ColumnDefinitions>
+        <Grid Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <StackPanel Spacing="5">
+            <TextBlock Text="{Binding ProjectHeading}" FontSize="25" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ProjectHeading}"/>
+            <TextBlock Text="{Binding CrewHomeSubtitle}" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" ToolTip.Tip="{Binding CrewHomeSubtitle}"/>
+            <TextBlock Text="{Binding CompletionLabel}" Foreground="{DynamicResource Muted}" FontSize="11"/>
+          </StackPanel>
+          <Button Grid.Column="1" Classes="projectAction" Command="{Binding ProjectSetupCommand}" VerticalAlignment="Top" ToolTip.Tip="Edit the project brief, team roles and settings" AutomationProperties.Name="Project setup">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Viewbox Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M4 7h16M4 17h16M9 4v6M15 14v6" Stroke="{DynamicResource Muted}" StrokeThickness="1.7" StrokeLineCap="Round"/></Canvas></Viewbox>
+              <TextBlock Text="Project setup" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+        </Grid>
+        <Border Grid.Row="1" Grid.ColumnSpan="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+          <TabStrip x:Name="ProjectViewTabs" SelectedIndex="{Binding CrewHomeTabIndex, Mode=TwoWay}" KeyboardNavigation.TabNavigation="Once" AutomationProperties.Name="Project views">
+            <TabStrip.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="2"/></ItemsPanelTemplate></TabStrip.ItemsPanel>
+            <TabStripItem Classes="projectTab" Content="Agent flow" AutomationProperties.Name="Agent flow"/>
+            <TabStripItem Classes="projectTab" Content="Conversation" AutomationProperties.Name="Conversation"/>
+            <TabStripItem Classes="projectTab" Content="Project brief" AutomationProperties.Name="Project brief"/>
+          </TabStrip>
+        </Border>
+        <ScrollViewer Grid.Row="2" IsVisible="{Binding CrewFlowPaneVisible}" HorizontalScrollBarVisibility="Disabled" Margin="0,0,12,0">
+          <StackPanel Spacing="12">
+            <Border Background="{DynamicResource Pane}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="14" IsVisible="{Binding ProjectIsEmpty}">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Give your crew its first task" FontSize="16" FontWeight="SemiBold"/>
+                <TextBlock Text="Set up the project, add a task, or import a file to work from." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                <WrapPanel ItemSpacing="8" LineSpacing="8"><Button Classes="projectAction" Content="New task…" Command="{Binding NewTaskCommand}"/><Button Classes="projectAction" Content="Import sales file…" Command="{Binding ImportSalesCommand}"/></WrapPanel>
+              </StackPanel>
+            </Border>
+            <c:CrewFlow/>
+            <TextBlock Text="Recorded handoffs" FontWeight="SemiBold"/>
+            <ItemsControl ItemsSource="{Binding CrewFlowExchanges}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CrewFlowExchange">
+              <Button Classes="projectAction" Click="OpenCrewHandoff" Margin="0,0,0,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Label}" AutomationProperties.Name="{Binding AutomationName}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                  <StackPanel Spacing="3">
+                    <TextBlock Text="{Binding TaskTitle}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="↗" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"/>
+                </Grid>
+              </Button>
+            </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+<ScrollViewer Grid.Row="2" IsVisible="{Binding CrewBriefPaneVisible}" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="{DynamicResource PanePadding}" Spacing="18">
           <StackPanel Spacing="4">
-            <TextBlock Classes="section" Text="Project overview"/>
-            <TextBlock Text="{Binding ProjectHeading}" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Text="Project brief" FontSize="17" FontWeight="SemiBold"/>
             <TextBlock Text="{Binding ProjectRequest}" IsVisible="{Binding HasProjectRequest}" TextWrapping="Wrap"/>
             <TextBlock Text="{Binding LeadSummary}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding CompletionLabel}" Foreground="{DynamicResource Muted}"/>
             <ProgressBar Maximum="{Binding Tasks.Count}" Value="{Binding CompletedTasks}" Height="4"
                          Foreground="{DynamicResource Focus}" AutomationProperties.Name="Completed project tasks"/>
           </StackPanel>
@@ -244,19 +366,18 @@
               <TextBlock Text="This project has no work yet" FontSize="18" FontWeight="SemiBold"/>
               <TextBlock Text="Describe the project and name its team, or import a sales file and check the totals against their source cells." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
               <WrapPanel ItemSpacing="8" LineSpacing="8">
-                <Button Classes="primary" Content="Set up the project…" Command="{Binding ProjectSetupCommand}"/>
-                <Button Content="Import a sales file…" Command="{Binding ImportSalesCommand}"/>
+                <Button Classes="projectAction" Content="New task…" Command="{Binding NewTaskCommand}"/>
+                <Button Classes="projectAction" Content="Import a sales file…" Command="{Binding ImportSalesCommand}"/>
               </WrapPanel>
             </StackPanel>
           </Border>
           <WrapPanel ItemSpacing="8" LineSpacing="6" IsVisible="{Binding !ProjectIsEmpty}">
-            <Button Content="Project setup…" Command="{Binding ProjectSetupCommand}"/>
-            <Button Content="Import sales file…" Command="{Binding ImportSalesCommand}"/>
-            <Button Content="New task…" Command="{Binding NewTaskCommand}"/>
+            <Button Classes="projectAction" Content="Import sales file…" Command="{Binding ImportSalesCommand}"/>
+            <Button Classes="projectAction" Content="New task…" Command="{Binding NewTaskCommand}"/>
           </WrapPanel>
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="Project team" FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Content="Configure team" Command="{Binding ShowTeamCommand}"/>
+            <Button Grid.Column="1" Classes="projectAction" Content="Configure team" Command="{Binding ShowTeamCommand}"/>
           </Grid>
           <ItemsControl ItemsSource="{Binding RoleRows}" AutomationProperties.Name="Assigned team">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -297,7 +418,8 @@
           </ItemsControl>
         </StackPanel>
       </ScrollViewer>
-
+        <c:CrewInspector Grid.Row="2" Grid.Column="{Binding CrewConversationColumn}" IsVisible="{Binding CrewConversationVisible}"/>
+      </Grid>
       <Grid Grid.Column="1" Margin="{DynamicResource PanePadding}" MinWidth="{DynamicResource TaskMinWidth}" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10"
             IsVisible="{Binding BoardVisible}">
         <StackPanel Spacing="3">
@@ -479,7 +601,9 @@
                       <Border Background="{DynamicResource Badge}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" IsVisible="{Binding HasBadge}">
                         <TextBlock Text="{Binding Badge}" Foreground="{DynamicResource BadgeText}" FontWeight="SemiBold" AutomationProperties.Name="Decision badge"/>
                       </Border>
-                      <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                      <SelectableTextBlock Text="{Binding ChartExcerpt}" TextWrapping="Wrap"/>
+                      <c:ChartAttachment Preview="{Binding ChartPreview}" Click="OpenChannelChart" IsVisible="{Binding HasInteractiveChart}"/>
+                      <Expander Header="Original reply and chart data" IsVisible="{Binding HasInteractiveChart}"><ScrollViewer MaxHeight="320"><SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap"/></ScrollViewer></Expander>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Spacing="6" HorizontalAlignment="Right">
                       <TextBlock Text="{Binding When}" Foreground="{DynamicResource Muted}" FontSize="12" HorizontalAlignment="Right"/>
@@ -631,6 +755,15 @@
               <TextBox Text="{Binding PriceSource, Mode=TwoWay}" PlaceholderText="Source" Width="160" AutomationProperties.Name="Price source"/>
               <Button Content="Record price" Command="{Binding SavePriceCommand}"/>
             </WrapPanel>
+            <TextBlock Text="Team recipes" FontWeight="SemiBold" Margin="0,12,0,0"/>
+            <TextBlock Text="A recipe is roles, model names and limits. It never carries keys, prices, consents, endpoints or file permissions. Paste one, preview it, edit it, then apply." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+            <TextBox Text="{Binding RecipeText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" FontFamily="Consolas, Menlo, monospace" FontSize="11" AutomationProperties.Name="Recipe text"/>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Content="Make a recipe from this team" Command="{Binding MakeRecipeCommand}"/>
+              <Button Content="Preview the recipe" Command="{Binding PreviewRecipeCommand}"/>
+              <Button Content="Apply the recipe" Command="{Binding ApplyRecipeCommand}"/>
+            </WrapPanel>
+            <SelectableTextBlock Text="{Binding RecipePreviewText}" TextWrapping="Wrap"/>
           </StackPanel>
         </ScrollViewer>
       </Grid>
@@ -808,66 +941,9 @@
         </ScrollViewer>
       </Grid>
 
-      <Grid Grid.Column="1" Margin="{DynamicResource PanePadding}" MinWidth="{DynamicResource TaskMinWidth}" RowDefinitions="Auto,*" RowSpacing="10" IsVisible="{Binding GuideVisible}">
-        <StackPanel Orientation="Horizontal" Spacing="12">
-          <TextBlock Text="Guide and settings" FontSize="24" FontWeight="SemiBold"/>
-          <Button Command="{Binding ShowBoardCommand}" Content="Back to board" VerticalAlignment="Center"/>
-        </StackPanel>
-        <ScrollViewer Grid.Row="1">
-          <StackPanel Spacing="10">
-            <TextBlock Text="{Binding DemoBanner}" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="{Binding IsDemo}"/>
-            <TextBlock Text="{Binding TutorialStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-            <TextBlock Text="Your first task" FontWeight="SemiBold"/>
-            <ItemsControl ItemsSource="{Binding GuideSteps}">
-              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:GuideStep"><TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,2"/></DataTemplate></ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Text="Going live, later" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding LiveDisclosureText}" TextWrapping="Wrap"/>
-            <Button Content="Set up a live provider…" Command="{Binding SetUpLiveCommand}" HorizontalAlignment="Left"/>
-            <TextBlock Text="Words used here" FontWeight="SemiBold"/>
-            <ItemsControl ItemsSource="{Binding VocabularyTerms}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="core:Term">
-                  <StackPanel Margin="0,4" Spacing="2">
-                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold"/>
-                    <TextBlock Text="{Binding Means}" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding Evidence}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
-                    <TextBlock Text="{Binding Example}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Text="Team recipes" FontWeight="SemiBold"/>
-            <TextBlock Text="A recipe is roles, model names and limits. It never carries keys, prices, consents, endpoints or file permissions. Paste one, preview it, edit it, then apply." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
-            <TextBox Text="{Binding RecipeText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" FontFamily="Consolas, Menlo, monospace" FontSize="11" AutomationProperties.Name="Recipe text"/>
-            <WrapPanel ItemSpacing="8" LineSpacing="8">
-              <Button Content="Make a recipe from this team" Command="{Binding MakeRecipeCommand}"/>
-              <Button Content="Preview the recipe" Command="{Binding PreviewRecipeCommand}"/>
-              <Button Content="Apply the recipe" Command="{Binding ApplyRecipeCommand}"/>
-            </WrapPanel>
-            <SelectableTextBlock Text="{Binding RecipePreviewText}" TextWrapping="Wrap"/>
-            <TextBlock Text="Appearance" FontWeight="SemiBold"/>
-            <WrapPanel ItemSpacing="8" LineSpacing="8">
-              <ComboBox ItemsSource="{Binding ThemeNames}" SelectedIndex="{Binding ThemeChoice, Mode=TwoWay}" AutomationProperties.Name="Theme" MinWidth="160"/>
-              <ComboBox ItemsSource="{Binding ScaleNames}" SelectedIndex="{Binding ScaleChoice, Mode=TwoWay}" AutomationProperties.Name="Text size" MinWidth="110"/>
-            </WrapPanel>
-            <TextBlock Text="{Binding AppearanceNote}" TextWrapping="Wrap"/>
-            <TextBlock Text="Feedback" FontWeight="SemiBold"/>
-            <TextBlock Text="A report is saved as a file on this computer so you can read it before you send it anywhere. Nothing is sent by this window." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
-            <TextBox Text="{Binding BetaText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" PlaceholderText="What happened, and what did you expect?" AutomationProperties.Name="Feedback text"/>
-            <TextBox Text="{Binding BetaRunId, Mode=TwoWay}" PlaceholderText="Run ID (filled from the selected task's latest run when there is one)" AutomationProperties.Name="Run ID"/>
-            <CheckBox IsChecked="{Binding BetaConsent, Mode=TwoWay}" Content="I agree to include this run's metadata-only diagnostics in the report when I share it"/>
-            <Button Content="Save the report on this computer" Command="{Binding SaveBetaReportCommand}" HorizontalAlignment="Left"/>
-            <TextBlock Text="{Binding BetaStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-            <TextBlock Text="What the report will contain" FontWeight="SemiBold"/>
-            <SelectableTextBlock Text="{Binding BetaPreview}" TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" FontSize="11"/>
-          </StackPanel>
-        </ScrollViewer>
-      </Grid>
-
       <Grid Grid.Column="1" Margin="{DynamicResource PanePadding}" MinWidth="{DynamicResource TaskMinWidth}" RowDefinitions="Auto,*" RowSpacing="10" IsVisible="{Binding DataVisible}">
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <TextBlock Text="Backup, restore and diagnostics" FontSize="24" FontWeight="SemiBold"/>
+          <TextBlock Text="Backup and restore" FontSize="24" FontWeight="SemiBold"/>
           <Button Command="{Binding ShowBoardCommand}" Content="Back to board" VerticalAlignment="Center"/>
         </StackPanel>
         <ScrollViewer Grid.Row="1">
@@ -875,18 +951,14 @@
             <WrapPanel ItemSpacing="8" LineSpacing="8">
               <Button Content="Export this workspace…" Command="{Binding ExportWorkspaceCommand}"/>
               <Button Content="Restore an export…" Command="{Binding RestoreWorkspaceCommand}"/>
-              <Button Content="Erase this workspace…" Command="{Binding EraseWorkspaceCommand}"/>
               <Button Content="Replay this project's history" Command="{Binding EnterReplayCommand}"/>
             </WrapPanel>
             <TextBlock Text="An export holds the database, the event log and stored outputs with a hash of each file. It never holds API keys; enter them again after restoring." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
             <TextBlock Text="{Binding DataStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-            <TextBlock Text="Run diagnostics" FontWeight="SemiBold"/>
-            <CheckBox IsChecked="{Binding DiagnosticsIncludeContent, Mode=TwoWay}" Content="Include project text (cleaned of keys, paths and headers). Off by default."/>
-            <WrapPanel ItemSpacing="8" LineSpacing="8">
-              <Button Content="Preview the report" Command="{Binding PreviewDiagnosticsCommand}"/>
-              <Button Content="Save it on this computer" Command="{Binding SaveDiagnosticsCommand}"/>
-            </WrapPanel>
-            <SelectableTextBlock Text="{Binding DiagnosticsPreview}" TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" FontSize="11" AutomationProperties.Name="Diagnostic report preview"/>
+            <Border Height="1" Background="{DynamicResource Line}" Margin="0,12"/>
+            <TextBlock Text="Erase" FontWeight="SemiBold" Foreground="{DynamicResource ErrorText}"/>
+            <TextBlock Text="Removes this workspace's database, outputs and drafts from this computer. You will be asked to type ERASE first. Export it before you erase if you might want it back." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+            <Button Content="Erase this workspace…" Command="{Binding EraseWorkspaceCommand}" HorizontalAlignment="Left"/>
           </StackPanel>
         </ScrollViewer>
       </Grid>
@@ -1021,7 +1093,7 @@
                     </Grid>
                   </DataTemplate></ListBox.ItemTemplate>
                 </ListBox>
-                <Button Content="Export a static picture (SVG)" Command="{Binding ExportVisualCommand}" HorizontalAlignment="Left"/>
+                <WrapPanel ItemSpacing="8" LineSpacing="6"><Button Content="Explore chart ↗" Command="{Binding OpenInteractiveChartCommand}"/><Button Content="Export a static picture (SVG)" Command="{Binding ExportVisualCommand}"/></WrapPanel>
                 <TextBlock Text="{Binding VisualExportStatus}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" AutomationProperties.LiveSetting="Polite"/>
               </StackPanel>
               </Panel>
@@ -1154,6 +1226,11 @@
             <Button Content="Open a workspace…" Command="{Binding OpenWorkspaceCommand}"/>
             <Button Content="Try the offline tutorial" Command="{Binding StartTutorialCommand}"/>
           </WrapPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button x:Name="WelcomeSettings" Content="Settings" Command="{Binding OpenSettingsCommand}" ToolTip.Tip="Theme and text size. Ctrl+,"/>
+            <Button Content="Getting started" Command="{Binding OpenHelpCommand}" CommandParameter="start"/>
+            <Button Content="Keyboard shortcuts" Command="{Binding OpenHelpCommand}" CommandParameter="shortcuts"/>
+          </WrapPanel>
           <StackPanel Spacing="6" IsVisible="{Binding WelcomeWorkerDown}">
             <TextBlock Text="{Binding BoardEmptyTitle}" FontSize="18" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive"/>
             <TextBlock Text="{Binding BoardEmptyText}" TextWrapping="Wrap"/>
@@ -1163,33 +1240,36 @@
           <Expander Header="Model privacy and costs"><TextBlock Text="{Binding LiveDisclosureText}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/></Expander>
         </StackPanel>
       </Border>
+      <c:AppPages x:Name="AppPagesHost" Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding AppPageVisible}"/>
     </Grid>
 
-    <Border Grid.Row="3" Background="{DynamicResource Pane}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="12,4">
+    <Border Grid.Row="3" Background="{DynamicResource Pane}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="10,2">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-        <TextBlock Text="{Binding FooterText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
-        <TextBlock Grid.Column="1" Text="{Binding ModeLabel}" Foreground="{DynamicResource BadgeText}" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding FooterText}" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+        <TextBlock Grid.Column="1" Text="{Binding ModeLabel}" Foreground="{DynamicResource Muted}" FontSize="11"/>
       </Grid>
     </Border>
 
     <Border x:Name="MenuOverlay" Grid.RowSpan="4" Background="#80000000" IsVisible="{Binding MenuOpen}" Padding="40">
-      <Border Background="{DynamicResource Pane}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="12" MaxWidth="640" VerticalAlignment="Top" HorizontalAlignment="Center" Width="560">
-        <StackPanel Spacing="8">
-          <TextBlock Text="Go to a task, agent or action" FontWeight="SemiBold"/>
-          <TextBox x:Name="MenuBox" Text="{Binding MenuQuery, Mode=TwoWay}" PlaceholderText="Type to search" AutomationProperties.Name="Search tasks, agents and actions" KeyDown="MenuKeyDown"/>
-          <ListBox x:Name="MenuList" ItemsSource="{Binding MenuEntries}" MaxHeight="320" AutomationProperties.Name="Results" KeyDown="MenuKeyDown" DoubleTapped="MenuPicked">
+      <Border Background="{DynamicResource Pane}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9" Padding="14" MaxWidth="560" VerticalAlignment="Top" HorizontalAlignment="Stretch">
+        <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="6">
+          <TextBlock Text="Command palette" FontWeight="SemiBold"/>
+          <TextBox Grid.Row="1" x:Name="MenuBox" Text="{Binding MenuQuery, Mode=TwoWay}" PlaceholderText="Search commands, tasks, or models…" AutomationProperties.Name="Search tasks, agents and actions" KeyDown="MenuKeyDown"/>
+          <ListBox Grid.Row="2" x:Name="MenuList" ItemsSource="{Binding MenuEntries}" MaxHeight="320" AutomationProperties.Name="Results" KeyDown="MenuKeyDown" Tapped="MenuPicked">
+            <ListBox.Styles><Style Selector="ListBoxItem"><Setter Property="MinHeight" Value="28"/><Setter Property="Padding" Value="7,3"/></Style></ListBox.Styles>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:MenuEntry">
-                <StackPanel>
-                  <TextBlock Text="{Binding Label}" Opacity="{Binding Opacity}"/>
-                  <TextBlock Text="{Binding Hint}" Foreground="{DynamicResource Muted}" FontSize="11"/>
-                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" ToolTip.Tip="{Binding Hint}" AutomationProperties.Name="{Binding Label}">
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Opacity="{Binding Opacity}"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Shortcut}" Foreground="{DynamicResource Muted}" FontSize="11" VerticalAlignment="Center"/>
+                </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <TextBlock Text="{Binding MenuNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
-          <TextBlock Text="Enter runs the selected result. Escape closes this and returns you to where you were." Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap"/>
-        </StackPanel>
+          <TextBlock Grid.Row="2" Text="No matches" Margin="7,8" IsVisible="{Binding !#MenuList.ItemCount}" Foreground="{DynamicResource Muted}" AutomationProperties.LiveSetting="Polite"/>
+          <TextBlock Grid.Row="3" Text="{Binding MenuNote}" TextWrapping="Wrap" IsVisible="{Binding MenuNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.LiveSetting="Assertive"/>
+          <TextBlock Grid.Row="4" Text="↑ ↓  Select     Enter  Open     Esc  Close" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap"/>
+        </Grid>
       </Border>
     </Border>
   </Grid>

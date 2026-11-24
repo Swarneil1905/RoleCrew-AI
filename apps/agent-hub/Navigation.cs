@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Collections.Concurrent;
 using LocalMind.AgentHub.Core;
 
 namespace LocalMind.AgentHub;
@@ -11,32 +12,74 @@ public sealed record SavedLayout(double ProjectsWidth = 240, double InspectorWid
 /// <summary>One file per workspace, so two workspaces keep their own pane sizes, project, view and saved filters.</summary>
 public sealed class LayoutStore(string folder)
 {
+    private static readonly ConcurrentDictionary<string, object> fileGates = new(StringComparer.OrdinalIgnoreCase);
     public static string DefaultFolder => Path.Combine(LaunchOptions.DataRoot, "layouts");
     private string FileFor(string workspaceId) => Path.Combine(folder, "layout-" + string.Concat(workspaceId.Select(c => char.IsLetterOrDigit(c) ? c : '_')) + ".json");
+    private object Gate(string workspaceId) => fileGates.GetOrAdd(Path.GetFullPath(FileFor(workspaceId)), _ => new());
 
     public bool Delete(string workspaceId)
     {
-        try { File.Delete(FileFor(workspaceId)); return true; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        lock (Gate(workspaceId))
+        {
+            // Remove the pending write too: a later load must not resurrect deleted preferences.
+            try { File.Delete(FileFor(workspaceId) + ".tmp"); File.Delete(FileFor(workspaceId)); return true; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        }
     }
 
     public SavedLayout? Load(string workspaceId)
     {
-        try { return JsonSerializer.Deserialize<SavedLayout>(File.ReadAllText(FileFor(workspaceId))); }
+        lock (Gate(workspaceId))
+        {
+            string target = FileFor(workspaceId), temp = target + ".tmp";
+            var saved = Read(target);
+            var pending = Read(temp);
+            // A complete newer temporary file is the owner's last save, even if Windows denied its replacement.
+            try
+            {
+                if (pending != null && (saved == null || File.GetLastWriteTimeUtc(temp) >= File.GetLastWriteTimeUtc(target)))
+                { Commit(temp, target); return pending; }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return saved;
+        }
+    }
+
+    private static SavedLayout? Read(string file)
+    {
+        try
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return JsonSerializer.Deserialize<SavedLayout>(stream);
+        }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static void Commit(string temp, string target)
+    {
+        for (int retry = 0; retry < 4; retry++)
+        {
+            try { File.Move(temp, target, true); return; }
+            catch (IOException) { if (retry < 3) Thread.Sleep(10 << retry); }
+            catch (UnauthorizedAccessException) { return; }
+        }
+        // Keep the complete temporary file for Load to recover; never replace the old file with a partial write.
     }
 
     /// <summary>Best effort: a layout that cannot be saved must never stop the app.</summary>
     public void Save(string workspaceId, SavedLayout layout)
     {
-        try
+        lock (Gate(workspaceId))
         {
-            Directory.CreateDirectory(folder);
-            string temp = FileFor(workspaceId) + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(layout));
-            File.Move(temp, FileFor(workspaceId), true);
+            try
+            {
+                Directory.CreateDirectory(folder);
+                string temp = FileFor(workspaceId) + ".tmp";
+                File.WriteAllText(temp, JsonSerializer.Serialize(layout));
+                Commit(temp, FileFor(workspaceId));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Keeps a saved window where it can be seen. If its monitor is gone it is centred on the primary one, shrunk to fit.</summary>

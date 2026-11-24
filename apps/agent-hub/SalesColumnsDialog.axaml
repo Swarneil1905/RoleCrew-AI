@@ -1,20 +1,24 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="LocalMind.AgentHub.SalesColumnsDialog" Title="Choose sales columns"
-        Width="520" MinWidth="360" SizeToContent="Height" WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource Canvas}">
-  <StackPanel Margin="22" Spacing="10">
-    <TextBlock Text="Choose sales columns" FontSize="23" FontWeight="SemiBold"/>
+        Width="520" MinWidth="320" SizeToContent="Height" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Pane}">
+  <Grid RowDefinitions="*,Auto" Margin="20" RowSpacing="12">
+   <ScrollViewer HorizontalScrollBarVisibility="Disabled"><StackPanel Spacing="10">
+    <TextBlock Text="Choose sales columns" FontSize="20" FontWeight="SemiBold"/>
     <TextBlock x:Name="Source" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
     <TextBlock Text="Group sales by" FontWeight="SemiBold" Margin="0,6,0,0"/>
     <ComboBox x:Name="RegionColumn" HorizontalAlignment="Stretch" PlaceholderText="Choose a region or country column"
-              AutomationProperties.Name="Region column" SelectionChanged="SelectionChanged"/>
+              AutomationProperties.Name="Column to group sales by" SelectionChanged="SelectionChanged"/>
     <TextBlock Text="Add up" FontWeight="SemiBold"/>
     <ComboBox x:Name="RevenueColumn" HorizontalAlignment="Stretch" PlaceholderText="Choose a revenue column"
-              AutomationProperties.Name="Revenue column" SelectionChanged="SelectionChanged"/>
+              AutomationProperties.Name="Column to add up" SelectionChanged="SelectionChanged"/>
+   </StackPanel></ScrollViewer>
+   <StackPanel Grid.Row="1" Spacing="8">
     <TextBlock x:Name="Problem" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button Content="Cancel" IsCancel="True" Click="Cancel"/>
-      <Button x:Name="ImportButton" Content="Import dashboard" Click="Import"/>
+      <Button x:Name="ImportButton" Classes="primary" Content="Import dashboard" IsDefault="True" Click="Import"/>
     </StackPanel>
-  </StackPanel>
+   </StackPanel>
+  </Grid>
 </Window>

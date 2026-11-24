@@ -21,7 +21,7 @@ public partial class MainWindow
         SelectAllItem.InputGesture = new(Key.A, primary);
         FindTaskItem.InputGesture = new(Key.F, primary);
         KeyBindings.Add(new KeyBinding { Gesture = FindTaskItem.InputGesture, Command = new WorkspaceCommand(
-            _ => !hub.MenuOpen && !hub.WelcomeVisible, _ => { FocusTaskSearch(); return Task.CompletedTask; }) });
+            _ => !hub.MenuOpen && !hub.AppPageVisible && !hub.WelcomeVisible, _ => { FocusTaskSearch(); return Task.CompletedTask; }) });
         EditMenu.SubmenuOpened += (_, _) =>
         {
             editTarget = lastFocus is { IsEffectivelyVisible: true, IsEnabled: true } ? lastFocus : null;

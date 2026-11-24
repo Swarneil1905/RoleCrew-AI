@@ -37,7 +37,8 @@ public partial class PromptDialog : Window
         // Enter on the task chooser submits, unless it is just opening the list.
         if (choices != null)
             AddHandler(KeyDownEvent, (_, e) => { if (e.Key == Avalonia.Input.Key.Enter && !Choices.IsDropDownOpen && OkButton.IsEnabled) { e.Handled = true; Ok(null, new RoutedEventArgs()); } }, RoutingStrategies.Tunnel);
-        Opened += (_, _) => (choices != null ? Choices : (Control)Field1).Focus();
+        if (choices != null) Choices.AutomationProperties_Name(label1); // the chooser is named for the question it answers, not for tasks
+        DialogChrome.Apply(this, 480, () => choices != null ? Choices : Field1);
     }
 
     /// <summary>Hides what is typed in the first field: for a key that must not be shown.</summary>

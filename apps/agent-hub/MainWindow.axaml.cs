@@ -22,15 +22,22 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializeWindowChrome();
         hub.PickFile = PickFileAsync;
         hub.PickFolder = PickFolderAsync;
         hub.PickSalesFile = PickSalesFileAsync;
         hub.ChooseSalesColumns = (file, headers) => new SalesColumnsDialog(file, headers).ShowDialog<SalesMapping?>(this);
         hub.Workspaces = new WorkspaceService(ConnectAsync);
         hub.ShowProjectSetup = (project, team, save) => new ProjectSetupDialog(project, team, save).ShowDialog<bool>(this);
+        hub.OpenChartWindow = artifact => new ChartStudioWindow(artifact).Show(this);
         hub.ShowNewWorkspace = () => new NewWorkspaceDialog(hub.CreateWorkspaceAsync, PickFolderAsync).ShowDialog<bool>(this).ContinueWith(_ => RestoreFocus(), TaskScheduler.FromCurrentSynchronizationContext());
         Closed += async (_, _) => { hub.StopPolling(); await hub.ReleaseWriteLockAsync(); if (worker != null) await worker.DisposeAsync(); };
         DataContext = hub;
+        CrewHomePane.SizeChanged += (_, _) => hub.SetCrewHomeWidth(CrewHomePane.Bounds.Width);
+        hub.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(HubViewModel.ProjectRequest) or nameof(HubViewModel.SelectedProject)) hub.RefreshCrewHomeHeading();
+        };
         // Another window may be writing: look for new events every couple of seconds, without any action from the user.
         hub.StartPolling(TimeSpan.FromSeconds(1));
         hub.Drafts = new DraftStore(DraftStore.DefaultFolder);
@@ -41,7 +48,7 @@ public partial class MainWindow : Window
         foreach (var splitter in new[] { ExplorerSplitter, InspectorSplitter }) { splitter.PointerReleased += (_, _) => hub.SaveLayout(); splitter.KeyUp += (_, _) => hub.SaveLayout(); }
         if (LaunchOptions.PerfFile is { } perfFile) Perf.Start(perfFile);
         Appearance.ScaleChanged += s => { ScaleHost.LayoutTransform = new Avalonia.Media.ScaleTransform(s, s); hub.SetWidth(Bounds.Width / s); };
-        Appearance.Apply(Appearance.Resolve(LaunchOptions.Theme), LaunchOptions.Scale ?? 1.0);
+        hub.InitAppearance(); // the profile's saved theme and text size, unless the command line pins them for this run
         if (LaunchOptions.Size is { } sz) { Width = sz.W; Height = sz.H; }
         if (Motion.Reduced) Styles.RemoveAt(Styles.Count - 1); // the OS asks for less movement: drop the one pulse animation
         AddHandler(KeyDownEvent, (_, _) => { if (!Perf.Enabled) return; long t = Perf.Begin(); Dispatcher.UIThread.Post(() => Perf.End("key", t), DispatcherPriority.Background); }, RoutingStrategies.Tunnel, true);
@@ -54,8 +61,8 @@ public partial class MainWindow : Window
                 Perf.Event("board_ready", Perf.SinceProcessStart());
             };
         // After Send the button that had focus disappears. Move focus to the next send action only if focus was on it or lost; never pull it from somewhere the owner went.
-        hub.SentFocusRequested += () => { var was = FocusManager?.GetFocusedElement(); bool mine = was == null || was == SendPreviewButton; Dispatcher.UIThread.Post(() => { if (mine || FocusManager?.GetFocusedElement() == null) SendToBuilderButton.Focus(); }, DispatcherPriority.Loaded); };
-        hub.PreviewShown += () => Dispatcher.UIThread.Post(() => { SendPreviewButton.BringIntoView(); SendPreviewButton.Focus(); }, DispatcherPriority.Loaded);
+        hub.SentFocusRequested += () => { if (!hub.BoardVisible) return; var was = FocusManager?.GetFocusedElement(); bool mine = was == null || was == SendPreviewButton; Dispatcher.UIThread.Post(() => { if (hub.BoardVisible && (mine || FocusManager?.GetFocusedElement() == null)) SendToBuilderButton.Focus(); }, DispatcherPriority.Loaded); };
+        hub.PreviewShown += () => Dispatcher.UIThread.Post(() => { if (!hub.BoardVisible) return; SendPreviewButton.BringIntoView(); SendPreviewButton.Focus(); }, DispatcherPriority.Loaded);
         ConfigureEditMenu();
         var keys = Shortcuts.For(OperatingSystem.IsMacOS());
         Bind(NewItem, hub.NewWorkspaceCommand, keys["New"]);
@@ -80,6 +87,7 @@ public partial class MainWindow : Window
         Bind(ProjectsItem, hub.ToggleProjectsCommand, keys["Projects"]);
         Bind(DetailsItem, hub.ToggleInspectorCommand, keys["Details"]);
         Bind(AnalystItem, hub.ToggleAnalystCommand, keys["Analyst"]);
+        Bind(SettingsItem, hub.OpenSettingsCommand, keys["Settings"], duringOverlay: true);
         Bind(BlockerItem, hub.GoToBlockerCommand, keys["Blocker"]);
         Bind(BackItem, hub.BackCommand, keys["Back"]);
         BackInboxItem.InputGesture = null;
@@ -90,7 +98,7 @@ public partial class MainWindow : Window
         ConnectionsItem.InputGesture = null;
         TeamItem.InputGesture = null;
         PlanItem.InputGesture = null;
-        Bind(MenuItemGo, hub.OpenMenuCommand, keys["Menu"]);
+        Bind(MenuItemGo, hub.OpenMenuCommand, keys["Menu"], duringOverlay: true);
         hub.WindowRestoreRequested += ApplyPlacement;
         hub.PropertyChanged += (_, e) =>
         {
@@ -164,9 +172,24 @@ public partial class MainWindow : Window
         void ApplyWelcome()
         {
             bool on = hub.WelcomeVisible;
-            foreach (var c in MainArea.Children) if (c != WelcomeHost) c.IsEnabled = !on;
-            if (on) Dispatcher.UIThread.Post(() => (hub.WelcomeWorkerDown ? WelcomeHost.GetVisualDescendants().OfType<Button>().LastOrDefault() : WelcomeStart)?.Focus(), DispatcherPriority.Loaded);
+            ApplyModalLayers();
+            if (on && !hub.AppPageVisible) Dispatcher.UIThread.Post(() => (hub.WelcomeWorkerDown ? WelcomeHost.GetVisualDescendants().OfType<Button>().LastOrDefault() : WelcomeStart)?.Focus(), DispatcherPriority.Loaded);
         }
+        // Settings and Help sit over everything, welcome included. Only the topmost layer takes focus or is read by assistive tools.
+        void ApplyModalLayers()
+        {
+            bool page = hub.AppPageVisible, welcome = hub.WelcomeVisible;
+            foreach (var c in MainArea.Children)
+                c.IsEnabled = c == AppPagesHost || (c == WelcomeHost ? !page : !(page || welcome));
+        }
+        hub.AppPageOpening += () => originFocus = lastFocus is { } f ? new(f) : null;
+        hub.AppPageClosed += restore => { ApplyModalLayers(); if (restore) RestoreOrigin(); };
+        hub.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(HubViewModel.AppPageVisible)) return;
+            ApplyModalLayers();
+            if (hub.AppPageVisible) Dispatcher.UIThread.Post(AppPagesHost.FocusStart, DispatcherPriority.Loaded);
+        };
         bool? wasWelcome = null;
         hub.PropertyChanged += (_, e) =>
         {
@@ -177,7 +200,18 @@ public partial class MainWindow : Window
             }
         };
         Opened += (_, _) => ApplyWelcome();
-        hub.DecisionFocusRequested += () => Dispatcher.UIThread.Post(() => { var accept = hub.DashboardFocused ? Dashboard.Accept : AcceptButton; accept.IsVisible = true; accept.Focus(); }, DispatcherPriority.Loaded);
+        hub.DecisionFocusRequested += () =>
+        {
+            string scope = hub.CrewScopeKey;
+            string? output = hub.Review?.OutputId;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (hub.CrewScopeKey != scope || hub.Review?.OutputId != output || !hub.CanDecide) return;
+                var accept = hub.DashboardFocused ? Dashboard.Accept : hub.InspectorVisible ? AcceptButton : null;
+                accept?.BringIntoView();
+                accept?.Focus();
+            }, DispatcherPriority.Loaded);
+        };
         hub.PromptSetPolicy = () =>
         {
             var submit = hub.FreezePolicyChange();
@@ -208,10 +242,21 @@ public partial class MainWindow : Window
     }
 
     // The same gesture object drives the hint and the binding, so they cannot disagree.
-    private void Bind(MenuItem item, ICommand command, KeyGesture gesture, object? parameter = null)
+    /// <summary>True while Settings, Help or the command palette is open. Work shortcuts must not reach the window underneath.</summary>
+    private bool OverlayOpen => hub.AppPageVisible || hub.MenuOpen;
+
+    /// <summary>A key binding whose command refuses while an overlay is open, so the key falls through to the focused text box instead. Settings and Find command stay live.</summary>
+    private sealed class OverlayGate(ICommand inner, Func<bool> open) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add => inner.CanExecuteChanged += value; remove => inner.CanExecuteChanged -= value; }
+        public bool CanExecute(object? parameter) => !open() && inner.CanExecute(parameter);
+        public void Execute(object? parameter) { if (!open()) inner.Execute(parameter); }
+    }
+
+    private void Bind(MenuItem item, ICommand command, KeyGesture gesture, object? parameter = null, bool duringOverlay = false)
     {
         item.InputGesture = gesture;
-        KeyBindings.Add(new KeyBinding { Gesture = gesture, Command = command, CommandParameter = parameter! });
+        KeyBindings.Add(new KeyBinding { Gesture = gesture, Command = duringOverlay ? command : new OverlayGate(command, () => OverlayOpen), CommandParameter = parameter! });
     }
 
     private void OnColumnSelection(ListBox list)
@@ -305,6 +350,17 @@ public partial class MainWindow : Window
     }
 
     // --- Command menu, plan graph, saved views, window placement ---------------------------------------------------------
+    private WeakReference<Control>? originFocus;
+
+    /// <summary>Back from Settings or Help: focus returns to the control that had it, or to the document when that control is gone.</summary>
+    private void RestoreOrigin() => Dispatcher.UIThread.Post(() =>
+    {
+        if (originFocus?.TryGetTarget(out var c) == true && c.IsEffectivelyVisible && c.IsEnabled && c.IsAttachedToVisualTree()) { c.Focus(); return; }
+        if (hub.DashboardFocused) Dashboard.FocusDocument();
+        else if (hub.WelcomeVisible) WelcomeStart.Focus();
+        else RestoreFocus();
+    }, DispatcherPriority.Loaded);
+
     private Control? menuReturn;
 
     private void OnMenu()
@@ -322,10 +378,26 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.Escape) { hub.CloseMenuCommand.Execute(null); e.Handled = true; }
         else if (e.Key == Key.Enter) { RunMenu(); e.Handled = true; }
+        else if (e.Key == Key.Tab)
+        {
+            // Focus stays inside the palette: search box and results take turns.
+            // Two stops, so either direction goes to the other one. With no results there is only the search box.
+            bool toList = sender == MenuBox;
+            if (toList && MenuList.ItemCount > 0) { MenuList.SelectedIndex = Math.Max(0, MenuList.SelectedIndex); (MenuList.ContainerFromIndex(MenuList.SelectedIndex) as Control ?? MenuList).Focus(); }
+            else MenuBox.Focus();
+            e.Handled = true;
+        }
         else if (e.Key == Key.Down && sender == MenuBox && MenuList.ItemCount > 0) { MenuList.SelectedIndex = Math.Max(0, MenuList.SelectedIndex); MenuList.Focus(); e.Handled = true; }
     }
 
-    private void MenuPicked(object? sender, TappedEventArgs e) => RunMenu();
+    private void MenuPicked(object? sender, TappedEventArgs e)
+    {
+        if (e.Source is Control { DataContext: MenuEntry entry })
+        {
+            hub.RunMenuEntryCommand.Execute(entry);
+            e.Handled = true;
+        }
+    }
 
     private void RunMenu()
     {
@@ -370,6 +442,23 @@ public partial class MainWindow : Window
             if (hub.SelectedTask is { } t && ColumnWith(t) is { } list && list.ContainerFromItem(t) is { } card) { card.Focus(); return; }
             (lastFocus is { IsEffectivelyVisible: true, IsEnabled: true } ? lastFocus : columns.FirstOrDefault(l => l.ItemCount > 0) ?? columns[0]).Focus();
         }, DispatcherPriority.Loaded);
+    }
+
+
+    private void SelectCrewRole(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: CrewFlowRole role })
+            hub.OpenCrewRole(role.Role);
+    }
+
+    private void OpenCrewHandoff(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: CrewFlowExchange exchange })
+        {
+            hub.SelectCrewRecipient(exchange.Target);
+            hub.OpenCrewExchange(exchange.TaskId);
+            hub.RevealCrewConversation();
+        }
     }
 
     private async void OpenOverviewTask(object? sender, RoutedEventArgs e)
@@ -437,6 +526,10 @@ public partial class MainWindow : Window
 
     private void OpenInboxItem(object? sender, RoutedEventArgs args) => hub.OpenInboxItemCommand.Execute((sender as Button)?.DataContext);
     private void OpenChannelTask(object? sender, RoutedEventArgs args) => hub.OpenChannelTaskCommand.Execute((sender as Button)?.DataContext);
+    private void OpenChannelChart(object? sender, RoutedEventArgs args)
+    {
+        if (sender is Control { DataContext: ChannelRow row }) hub.TryOpenMessageChart(row.Text, $"{row.Task} · {row.Who}");
+    }
 
     private void GoToPrerequisite(object? sender, RoutedEventArgs args) =>
         hub.GoToBlockerCommand.Execute((sender as Button)?.DataContext);

@@ -16,6 +16,11 @@ public sealed record InboxRow(InboxItem Item)
 /// <summary>One persisted event as the team channel shows it.</summary>
 public sealed record ChannelRow(ChannelMessage Message)
 {
+    public string ConversationRole => Message.RecipientRoles is { Count: > 0 } recipients ? "To " + string.Join(", ", recipients)
+        : Message.SourceRole is { } role ? (Message.ActorKind == "human" ? "To " : "Role: ") + role : "Role not recorded · shared activity";
+    public ChartMessagePreview ChartPreview { get; } = new(Message.Text);
+    public bool HasInteractiveChart => ChartPreview.Chart != null;
+    public string ChartExcerpt => ChartPreview.Excerpt;
     public bool IsAgent => Message.ActorKind == "agent";
     public bool IsHuman => Message.ActorKind == "human";
     public string Speaker => Message.ActorKind is "agent" or "human" or "system" ? Message.Actor : "Activity";
@@ -47,7 +52,7 @@ public sealed record TaskLink(TaskItem Before, TaskItem After, bool Satisfied)
 public sealed partial class HubViewModel
 {
     private string center = "board";
-    public bool OverviewVisible => IsWorkspace && ListVisible && center == "overview";
+    public bool OverviewVisible => IsWorkspace && center == "overview";
     public WorkspaceCommand ShowOverviewCommand { get; private set; } = null!;
     public IReadOnlyList<InboxRow> ProjectReviews => [.. inbox.Where(row => row.Item.ProjectId == selected?.Id)];
     public bool ProjectReviewsEmpty => !inbox.Any(row => row.Item.ProjectId == selected?.Id);
@@ -90,6 +95,7 @@ public sealed partial class HubViewModel
 
     private void SetCenter(string mode)
     {
+        CloseAppPage(restore: false); // going anywhere in the workspace closes Settings or Help; only Back and Escape return to where it opened
         expandedDashboard = null;
         center = mode;
         if (narrow) showInspector = false;
@@ -101,7 +107,7 @@ public sealed partial class HubViewModel
 
     private void InitEvidence()
     {
-        ShowOverviewCommand = new(_ => IsWorkspace, async _ => { SetCenter("overview"); await LoadTeamAsync(); });
+        ShowOverviewCommand = new(_ => IsWorkspace, async _ => { CrewHomeTab = "flow"; SetCenter("overview"); await LoadTeamAsync(); await RefreshCrewFlowAsync(); });
         ShowBoardCommand = new(_ => true, _ => { cameFromInbox = false; SetCenter("board"); return Task.CompletedTask; });
         ShowInboxCommand = new(_ => IsWorkspace, _ => { SetCenter("inbox"); return Task.CompletedTask; });
         ShowChannelCommand = new(_ => IsWorkspace, _ => { SetCenter("channel"); return Task.CompletedTask; });
@@ -284,6 +290,9 @@ public sealed partial class HubViewModel
         try { latest = await Task.Run(() => Channel.LatestSeq(file)); }
         catch (Exception ex) when (IsDataError(ex) || ex is StoreException) { return; }
         if (path != file) return;
+        // Project activity continues when no task is selected, and model streaming need not write a new event.
+        await RefreshCrewFlowAsync();
+        if (path != file) return;
         if (latest == lastEventSeq)
         {
             // Nothing new was recorded, but a running model writes progress to its attempt: keep that moving on screen.
@@ -296,6 +305,7 @@ public sealed partial class HubViewModel
         await LoadInboxAsync(0);
         await LoadQuestionsAsync();
         await RefreshPlanAsync(true);
+        if (OverviewVisible) await LoadTeamAsync();
     }
 }
 

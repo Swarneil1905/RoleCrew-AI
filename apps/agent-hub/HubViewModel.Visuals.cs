@@ -57,6 +57,8 @@ public sealed partial class HubViewModel
 
     private WorkspaceCommand[] InitVisuals()
     {
+        OpenInteractiveChartCommand = new(_ => Visual.Chart != null || Sales is { Report: not null } sale && sale.OutputId == Review?.OutputId,
+            _ => OpenInteractiveChart());
         ExportVisualCommand = new(_ => Visual.Chart != null && Review is { HasOutput: true, OutputId: not null }, _ =>
         {
             var c = Visual.Chart!; var r = Review!; string source = OutputText;
@@ -72,6 +74,6 @@ public sealed partial class HubViewModel
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { VisualExportStatus = $"The picture could not be saved ({e.Message.TrimEnd('.')}). Choose another folder or free some space, then try again."; }
             Notify(nameof(VisualExportStatus)); return Task.CompletedTask;
         });
-        return [ExportVisualCommand];
+        return [ExportVisualCommand, OpenInteractiveChartCommand];
     }
 }

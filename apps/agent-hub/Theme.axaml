@@ -1,15 +1,15 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- Shared by the board, the New workspace dialog and the gallery. Change sizes, spacing and colors here only. -->
-  <SolidColorBrush x:Key="Canvas">#101218</SolidColorBrush>
-  <SolidColorBrush x:Key="Pane">#191C26</SolidColorBrush>
-  <SolidColorBrush x:Key="Line">#42495B</SolidColorBrush>
-  <SolidColorBrush x:Key="Text">#EBEDF6</SolidColorBrush>
-  <SolidColorBrush x:Key="Muted">#AFB7CA</SolidColorBrush>
+  <SolidColorBrush x:Key="Canvas">#141517</SolidColorBrush>
+  <SolidColorBrush x:Key="Pane">#1A1B1E</SolidColorBrush>
+  <SolidColorBrush x:Key="Line">#404248</SolidColorBrush>
+  <SolidColorBrush x:Key="Text">#ECECEF</SolidColorBrush>
+  <SolidColorBrush x:Key="Muted">#AAACB5</SolidColorBrush>
   <SolidColorBrush x:Key="Badge">#263B36</SolidColorBrush>
   <SolidColorBrush x:Key="BadgeText">#A9E6CD</SolidColorBrush>
   <SolidColorBrush x:Key="Focus">#BAAEFF</SolidColorBrush>
-  <SolidColorBrush x:Key="Selected">#302D47</SolidColorBrush>
-  <SolidColorBrush x:Key="Hover">#242735</SolidColorBrush>
+  <SolidColorBrush x:Key="Selected">#34313F</SolidColorBrush>
+  <SolidColorBrush x:Key="Hover">#26272C</SolidColorBrush>
   <SolidColorBrush x:Key="ErrorText">#FFB4A8</SolidColorBrush>
   <SolidColorBrush x:Key="ErrorFill">#3D2623</SolidColorBrush>
   <SolidColorBrush x:Key="BusyFill">#2C3A22</SolidColorBrush>

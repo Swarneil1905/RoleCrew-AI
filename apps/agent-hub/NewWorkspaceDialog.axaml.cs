@@ -22,7 +22,7 @@ public partial class NewWorkspaceDialog : Window
         // The folder follows the name until the user types a folder themselves.
         NameBox.TextChanged += (_, _) => { if (!folderEdited) FolderBox.Text = Path.Combine(Root, NameBox.Text?.Trim() ?? ""); };
         FolderBox.TextChanged += (_, _) => { if (FolderBox.IsKeyboardFocusWithin) folderEdited = true; };
-        Opened += (_, _) => NameBox.Focus();
+        DialogChrome.Apply(this, 520, () => NameBox);
     }
 
     private async void Browse(object? sender, RoutedEventArgs e)

@@ -16,7 +16,7 @@ public sealed partial class HubViewModel
     public TutorialResponder? Responder => responder;
     public string TutorialFolder { get; set; } = System.IO.Path.Combine(LaunchOptions.DataRoot, "tutorial");
     public bool WelcomeVisible => !IsWorkspace && Projects.Count == 0;
-    public bool GuideVisible => ListVisible && center == "guide";
+    public bool GuideVisible => HelpStartVisible;
     public bool IsDemo => workspaceName == DemoName;
     public string DemoBanner => IsDemo ? "Demo content. This workspace was made by the offline tutorial; its model is a fixed text responder, not an AI. Nothing here is real work." : "";
     public const string LiveDisclosure = "Going live is a separate choice you make later. A cloud provider such as OpenRouter charges your own account at the price it lists for each model, and Agent Hub shows its estimate before every send. Sending a task to a cloud model transfers the handoff packet you can read in the preview (the task text and any files you include) to that provider; a local model keeps it on this computer. Nothing is sent, and no key is needed, until you add a connection, enter a key and confirm a send.";
@@ -61,8 +61,8 @@ public sealed partial class HubViewModel
             File.WriteAllText(portFile, responder.Port.ToString());
             await LoadTeamAsync();
         }
-        SetCenter("guide"); Notify(nameof(GuideVisible)); RefreshGuide();
-        SetTutorial("The tutorial workspace is open. Follow the steps below; each one turns done when the workspace shows it happened.");
+        SetCenter("board"); ShowAppPage("help", "start");
+        SetTutorial("The tutorial workspace is open. Follow the steps below, then go back to the board. Each step turns done when the workspace shows it happened.");
     }
 
     private async Task ConnectResponderAsync(WorkerClient w, string db, string project)
@@ -82,14 +82,14 @@ public sealed partial class HubViewModel
         bool draft = accepted || (selectedTask?.Id == t?.Id && Review is { HasOutput: true }); // an output revision exists for the selected task, not merely a task edit
         bool live = team?.Connections.Any(c => c.IsCloud) == true;
         void Add(string text, bool done) => GuideSteps.Add(new((done ? "Done · " : "Next · ") + text, done));
-        if (!IsDemo) { Add("Open the tutorial from the welcome screen to follow these steps on a demo task.", false); }
+        if (!IsDemo) { Add("Start the offline tutorial above to follow these steps on a demo task. Your own workspace stays as it is until you do.", false); }
         else
         {
             Add("The tutorial responder is connected as the builder (offline, no key).", hasTeam);
             Add($"Select the task “{TutorialTaskTitle}”. Arrow keys move between cards; Enter opens one.", t != null && selectedTask?.Id == t.Id || draft);
-            Add("In Task details, under Models, choose Send to the builder…. It shows exactly what would be sent. Choose Send it. (The Ask builder button above it is a separate fixed demo, not this responder.)", draft);
+            Add("Choose Review > Preview builder draft… to inspect the packet, then send the request.", draft);
             Add("Read the draft in the review panel. It is a draft until you decide.", draft);
-            Add("Decide: Ctrl+Shift+A goes to the decision to accept the revision; Ctrl+Shift+C asks for changes.", accepted);
+            Add("Decide: Review > Review decision… opens the revision for acceptance. Request changes… lets you add feedback.", accepted);
         }
         Add("Optional, later: go live with a cloud provider (see the disclosure below).", live);
         Notify(nameof(GuideSteps));
@@ -110,7 +110,7 @@ public sealed partial class HubViewModel
     public string BoardEmptyText => BoardEmptyKind switch
     {
         "worker" => "Agent Hub cannot read or save anything until its worker is back. Nothing you already saved was lost. Try again; if it keeps failing, restart Agent Hub.",
-        "empty" => "Nothing has been added to this project, and nothing is hidden. Add the first task, or open the offline tutorial from the Guide to see how a task moves.",
+        "empty" => "Nothing has been added to this project, and nothing is hidden. Add the first task, or open Help → Getting started to try the offline tutorial and see how a task moves.",
         "filtered" => $"{Tasks.Count} task(s) are hidden by the filter you set. They have not gone anywhere.",
         _ => "",
     };
@@ -177,13 +177,14 @@ public sealed partial class HubViewModel
     private int themeChoice, scaleChoice;
     public IReadOnlyList<string> ThemeNames => Appearance.ThemeNames;
     public IReadOnlyList<string> ScaleNames { get; } = ["100%", "125%", "150%", "200%"];
-    public int ThemeChoice { get => themeChoice; set { themeChoice = value; ApplyAppearance(); } }
-    public int ScaleChoice { get => scaleChoice; set { scaleChoice = value; ApplyAppearance(); } }
+    public int ThemeChoice { get => themeChoice; set { if (value < 0 || value == themeChoice) return; themeChoice = value; ApplyAppearance(persist: true); } }
+    public int ScaleChoice { get => scaleChoice; set { if (value < 0 || value == scaleChoice) return; scaleChoice = value; ApplyAppearance(persist: true); } }
     public string AppearanceNote => $"Showing the {Appearance.CurrentName} theme at {Appearance.CurrentScale * 100:0}% text size." + (Motion.Reduced ? " Windows asks for reduced motion, so animation is off." : "");
-    private void ApplyAppearance()
+    private void ApplyAppearance(bool persist)
     {
         Appearance.Apply(Appearance.Resolve(Appearance.ThemeNames[Math.Clamp(themeChoice, 0, 3)]), Appearance.Scales[Math.Clamp(scaleChoice, 0, 3)]);
-        Notify(nameof(AppearanceNote)); Notify(nameof(ThemeChoice)); Notify(nameof(ScaleChoice));
+        if (persist) SaveSettings();
+        NotifySettings();
     }
 
     // --- Feedback (AH117) -------------------------------------------------------------------------------------------------------------------
@@ -216,7 +217,7 @@ public sealed partial class HubViewModel
     private WorkspaceCommand[] InitDay8()
     {
         StartTutorialCommand = new(_ => workspaces != null, _ => Guarded(StartTutorialAsync));
-        ShowGuideCommand = new(_ => true, async _ => { if (IsWorkspace) { await LoadTeamAsync(); SetCenter("guide"); } RefreshGuide(); NotifyEmpty(); });
+        ShowGuideCommand = new(_ => true, async _ => { if (IsWorkspace) await LoadTeamAsync(); ShowAppPage("help", "start"); NotifyEmpty(); });
         SetUpLiveCommand = new(_ => IsWorkspace, _ => ShowConnectionsCommand.RunAsync());
         BoardEmptyActionCommand = new(_ => BoardEmptyVisible, _ => BoardEmptyKind switch
         {

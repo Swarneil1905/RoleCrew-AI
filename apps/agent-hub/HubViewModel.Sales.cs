@@ -8,7 +8,7 @@ namespace LocalMind.AgentHub;
 public sealed record SalesFigureRow(SalesTotal Total, int Revision, double BarLeft, double BarWidth, double Zero)
 {
     public string Region => Total.Region;
-    public string ExactValue => Total.Total.ToString(CultureInfo.InvariantCulture);
+    public string ExactValue => Total.Total.ToString("0.############################", CultureInfo.InvariantCulture);
     public string Value
     {
         get
@@ -20,7 +20,7 @@ public sealed record SalesFigureRow(SalesTotal Total, int Revision, double BarLe
     public string LargestCell { get; } = FormatCell(Total.LargestRow);
     private static string FormatCell(SalesRow row) => $"{row.RevenueCell} = {row.Revenue.ToString(CultureInfo.InvariantCulture)}";
     public string RowCount => Total.Rows.Count == 1 ? "1 row" : $"{Total.Rows.Count} rows";
-    public string AutomationName => $"{Region}: revenue {Value}, from {RowCount}, revision {Revision}";
+    public string AutomationName => $"{Region}: total {ExactValue}, from {RowCount}, revision {Revision}";
     public override string ToString() => AutomationName;
 }
 
@@ -40,6 +40,11 @@ public sealed record SalesAnswerRow(SalesAnswer A, string VerifiedFigure, SalesR
     public string Heading => $"You asked about {A.Region}: {A.Question}";
     public string Basis => $"Reply from {A.AskedOf}. Model explanation.";
     public string Answer => A.Answer;
+    public ChartMessagePreview ChartPreview { get; } = new(A.Answer);
+    public bool HasInteractiveChart => ChartPreview.Chart != null;
+    public string ChartExcerpt => ChartPreview.Excerpt;
+    public string ChartProblem => ChartPreview.Visual.Refusal ?? "";
+    public bool HasChartProblem => ChartProblem.Length > 0;
     public IReadOnlyList<SalesCellCheck> Checks => (Check ?? SalesReplyCheck.None).Cells;
     public string CheckSummary => (Check ?? SalesReplyCheck.None).Summary;
     private int CaveatAt => CheckSummary.IndexOf(" Only the cell values listed here", StringComparison.Ordinal);
@@ -65,6 +70,7 @@ public sealed partial class HubViewModel
     public string DashboardSizeAction => DashboardFocused ? "Back to task board" : "Open dashboard";
     public WorkspaceCommand DashboardSizeCommand { get; private set; } = null!;
     public WorkspaceCommand AskSalesCommand { get; private set; } = null!;
+    public WorkspaceCommand OpenSourceRowsChartCommand { get; private set; } = null!;
 
     private SalesView? Sales => evidence?.Sales;
     private SalesView? salesFor;
@@ -79,8 +85,41 @@ public sealed partial class HubViewModel
     public bool SalesTraced => Sales?.Report != null;
     public string SalesProblem => Sales?.Problem ?? "";
     public bool HasSalesProblem => SalesProblem.Length > 0;
-    public string SalesHeading => Sales is { Report: { } r } s ? $"Revenue by region · {r.FileName} · revision {s.Revision}" : "";
+    public string SalesHeading => Sales is { Report: { } r } s ? $"{r.RevenueHeader} by {r.RegionHeader} · {r.FileName} · revision {s.Revision}" : "";
     public IReadOnlyList<SalesFigureRow> SalesRows => salesRows;
+    public const int SalesPlotPageSize = 12;
+    private int salesPlotPage;
+    public int SalesPlotPage => salesPlotPage;
+    public int SalesPlotStart => salesPlotPage * SalesPlotPageSize;
+    public IReadOnlyList<SalesFigureRow> SalesPlotRows => salesRows.Skip(SalesPlotStart).Take(SalesPlotPageSize).ToArray();
+    public string SalesPlotPageLabel => salesRows.Count == 0 ? "No figures" : $"Groups {SalesPlotStart + 1}–{Math.Min(SalesPlotStart + SalesPlotPageSize, salesRows.Count)} of {salesRows.Count} · same scale on every page";
+    public bool SalesPlotHasPrevious => salesPlotPage > 0;
+    public bool SalesPlotHasNext => SalesPlotStart + SalesPlotPageSize < salesRows.Count;
+    public void SetSalesPlotPage(int page)
+    {
+        int next = Math.Clamp(page, 0, Math.Max(0, (salesRows.Count - 1) / SalesPlotPageSize));
+        if (next == salesPlotPage) return;
+        salesPlotPage = next;
+        foreach (var n in new[] { nameof(SalesPlotRows), nameof(SalesPlotPage), nameof(SalesPlotPageLabel), nameof(SalesPlotHasPrevious), nameof(SalesPlotHasNext) }) Notify(n);
+    }
+    public IReadOnlyList<string> SalesChartModes { get; } = ["Bars", "Points", "Connected comparison"];
+    private string salesChartMode = "Connected comparison";
+    public string SalesChartMode
+    {
+        get => salesChartMode;
+        set
+        {
+            if (!SalesChartModes.Contains(value) || salesChartMode == value) return;
+            salesChartMode = value;
+            foreach (var n in new[] { nameof(SalesChartMode), nameof(SalesBarsVisible), nameof(SalesPlotVisible), nameof(SalesChartCaption) }) Notify(n);
+        }
+    }
+    public bool SalesBarsVisible => SalesTraced && SalesChartMode == "Bars";
+    public bool SalesPlotVisible => SalesTraced && SalesChartMode != "Bars";
+    public string SalesChartCaption => SalesChartMode == "Connected comparison"
+        ? "Categories in alphabetical order, joined for comparison. This is not a time trend. Select a point to see its source rows."
+        : "Select a figure to see its exact total and source rows. ≈ marks a rounded display value.";
+    public string ChartAutomationName => $"{ChartHeading}. Select a figure to see its source rows.";
 
     /// <summary>The figure the owner picked. It belongs to one output: another revision, task or workspace clears it.</summary>
     public SalesFigureRow? SelectedSalesRow
@@ -92,10 +131,12 @@ public sealed partial class HubViewModel
             if (!salesRows.Contains(value) || salesPick == (Sales.OutputId, value.Region)) return;
             SalesQuestion = "";
             salesPick = (Sales.OutputId, value.Region);
+            SetSalesPlotPage(salesRows.ToList().IndexOf(value) / SalesPlotPageSize);
             NotifySalesPick();
         }
     }
     public bool HasSalesPick => SelectedSalesRow != null;
+    public bool HasSourceRowsChart => SalesTraced && SourceRows.Count > 0;
 
     public IReadOnlyList<SalesRow> SourceRows => SelectedSalesRow?.Total.Rows ?? [];
     public bool HasManySourceRows => SourceRows.Count > 8;
@@ -156,11 +197,11 @@ public sealed partial class HubViewModel
 
     // --- The dashboard view: one header, the chart above a source table, and the analyst beside them ---------------
     public string DashboardCrumb => Sales?.Report is { } r ? $"{selected?.Name}  /  Deliverables  /  {r.FileName}" : "";
-    public string DashboardTitle => Sales?.Report is { } r ? $"{r.RevenueHeader} by {r.RegionHeader.ToLowerInvariant()}" : "";
+    public string DashboardTitle => Sales?.Report is { } r ? $"{r.RevenueHeader} by {r.RegionHeader}" : "";
     public string DashboardRevision => Sales is { } s ? $"Revision {s.Revision}" : "";
     public string DashboardState => HasDecisionBadge ? (DecisionBadge.StartsWith("Accepted") ? "Accepted by you" : "Changes requested") : CanDecide ? "Waiting for your decision" : IsStale ? "Newer revision waiting" : "Not accepted";
     public bool DashboardPending => !HasDecisionBadge;
-    public string ChartHeading => Sales?.Report is { } r ? $"{r.RevenueHeader} by {r.RegionHeader.ToLowerInvariant()}" : "";
+    public string ChartHeading => Sales?.Report is { } r ? $"{r.RevenueHeader} by {r.RegionHeader}" : "";
     public string SourceHeading => SelectedSalesRow is { } row ? $"Source rows · {row.Region} · {row.RowCount}" : "Source rows";
     public string SourceDetail => Sales?.Report is { } r ? $"{r.Sheet} · group by {r.RegionHeaderCell} “{r.RegionHeader}”, sum {r.RevenueHeaderCell} “{r.RevenueHeader}”" : "";
     public string SourceRegionHeader => Sales?.Report?.RegionHeader ?? "";
@@ -195,7 +236,7 @@ public sealed partial class HubViewModel
         var hit = cell == null ? null : sourceTable.FirstOrDefault(r => r.Row.RevenueCell == cell || r.Row.RegionCell == cell);
         if (hit == null)
         {
-            if (cell != null && Sales != null && SelectedSalesRow is { } row) SetSalesStatus(Sales.OutputId, row.Region, $"{cell} is not one of the {row.Region} rows. Select the country it belongs to, then show the row.");
+            if (cell != null && Sales != null && SelectedSalesRow is { } row) SetSalesStatus(Sales.OutputId, row.Region, $"{cell} is not one of the {row.Region} rows. Select the group it belongs to, then show the row.");
             return false;
         }
         SelectedSourceRow = hit;
@@ -335,6 +376,7 @@ public sealed partial class HubViewModel
             if (salesFor?.OutputId != Sales?.OutputId)
             {
                 salesPick = null;
+                salesPlotPage = 0;
                 SalesQuestion = "";
                 draftVersion++;
             }
@@ -352,7 +394,8 @@ public sealed partial class HubViewModel
                 })];
             }
             else salesRows = [];
-            foreach (var n in new[] { nameof(SalesVisible), nameof(SalesTraced), nameof(SalesProblem), nameof(HasSalesProblem), nameof(SalesHeading), nameof(SalesRows) }) Notify(n);
+            SetSalesPlotPage(salesPlotPage);
+            foreach (var n in new[] { nameof(SalesVisible), nameof(SalesTraced), nameof(SalesProblem), nameof(HasSalesProblem), nameof(SalesHeading), nameof(SalesRows), nameof(SalesBarsVisible), nameof(SalesPlotVisible), nameof(ChartAutomationName) }) Notify(n);
         }
         SyncAnalysts();
         NotifySalesPick();
@@ -360,7 +403,7 @@ public sealed partial class HubViewModel
 
     private void NotifySalesPick()
     {
-        Notify(nameof(SelectedSalesRow)); Notify(nameof(HasSalesPick)); Notify(nameof(SalesTrace)); Notify(nameof(SourceRows)); Notify(nameof(SourceRowsLabel)); Notify(nameof(HasManySourceRows)); Notify(nameof(SalesAnswers)); Notify(nameof(HasSalesAnswers)); Notify(nameof(SalesAskStatus));
+        Notify(nameof(SelectedSalesRow)); Notify(nameof(HasSalesPick)); Notify(nameof(HasSourceRowsChart)); Notify(nameof(SalesTrace)); Notify(nameof(SourceRows)); Notify(nameof(SourceRowsLabel)); Notify(nameof(HasManySourceRows)); Notify(nameof(SalesAnswers)); Notify(nameof(HasSalesAnswers)); Notify(nameof(SalesAskStatus));
         SyncSourceTable();
         foreach (var n in new[] { nameof(SelectedFigureValue), nameof(SelectedFigureNote), nameof(SourceHeading), nameof(DashboardCrumb), nameof(DashboardTitle), nameof(DashboardRevision), nameof(DashboardState), nameof(DashboardPending), nameof(ChartHeading), nameof(SourceRegionHeader), nameof(SourceRevenueHeader), nameof(SourceDetail) }) Notify(n);
         RaiseCommands();
@@ -368,6 +411,12 @@ public sealed partial class HubViewModel
 
     private WorkspaceCommand[] InitSales()
     {
+        OpenSourceRowsChartCommand = new(_ => HasSourceRowsChart && OpenChartWindow != null, _ =>
+        {
+            if (Sales is { Report: not null } view && SelectedSalesRow is { } row)
+                OpenChartWindow?.Invoke(ChartArtifact.FromRows(view, row.Region));
+            return Task.CompletedTask;
+        });
         DashboardSizeCommand = new(_ => SalesVisible && selectedTask != null, _ =>
         {
             if (DashboardFocused) { expandedDashboard = null; if (narrow) showInspector = false; }
@@ -457,6 +506,6 @@ public sealed partial class HubViewModel
             }
             await Send();
         });
-        return [ImportSalesCommand, AskSalesCommand, DashboardSizeCommand, ToggleAnalystCommand, CopySourceRowCommand, OpenDeliverableCommand];
+        return [ImportSalesCommand, AskSalesCommand, DashboardSizeCommand, ToggleAnalystCommand, CopySourceRowCommand, OpenDeliverableCommand, OpenSourceRowsChartCommand];
     }
 }
