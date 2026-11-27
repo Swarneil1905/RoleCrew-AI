@@ -36,6 +36,7 @@ internal static class RuntimeContract
                 events.Add(stream.Current);
                 await MustReject(() => analyst.RespondAsync(permission.RequestId, ApprovalDecision.Approve, default));
             }
+            TurnContract.Verify(events, StopReason.Completed);
             Check(events is [TextDelta a, TextDelta b, PermissionRequested, ToolCallStarted started,
                 ToolCallCompleted finished, Usage { TokensIn: 8, TokensOut: 3, ReportedUsd: 0 },
                 TurnEnded { Reason: StopReason.Completed, ErrorCode: null }] &&
@@ -43,6 +44,7 @@ internal static class RuntimeContract
                 started.Args.GetProperty("amount").GetInt32() == 42 && finished.Result!.Value.GetProperty("saved").GetBoolean(),
                 "stream order, text identity, tool correlation, usage and one terminal event");
             var next = await Collect(analyst.SendAsync(new("second", "Continue"), default));
+            TurnContract.Verify(next, StopReason.Completed);
             Check(next is [TextDelta { Text: "Finished" }, Usage { ReportedUsd: null, TokensIn: null, TokensOut: null },
                 TurnEnded { Reason: StopReason.Completed }], "next turn has its own script and explicitly unknown usage");
         }
@@ -54,6 +56,7 @@ internal static class RuntimeContract
                 seen.Add(item);
                 if (item is PermissionRequested p) await denied.RespondAsync(p.RequestId, ApprovalDecision.Reject, default);
             }
+            TurnContract.Verify(seen, StopReason.Denied);
             Check(seen[^1] is TurnEnded { Reason: StopReason.Denied } && !seen.OfType<ToolCallStarted>().Any(),
                 "denying permission ends the turn before the tool");
         }
@@ -61,6 +64,7 @@ internal static class RuntimeContract
         {
             await using var session = await runtime.StartSessionAsync(new(agent), default);
             var events = await Collect(session.SendAsync(new("failure", "Run"), default));
+            TurnContract.Verify(events, StopReason.Failed);
             Check(events is [Usage { ReportedUsd: null }, TurnEnded { Reason: StopReason.Failed } end] && end.ErrorCode == code,
                 agent + " produces one typed failure and unknown usage");
         }
@@ -68,6 +72,7 @@ internal static class RuntimeContract
         var task = Collect(delayed.SendAsync(new("cancel", "Wait"), default));
         await delayed.CancelAsync(default);
         var cancelled = await task.WaitAsync(TimeSpan.FromSeconds(2));
+        TurnContract.Verify(cancelled, StopReason.Cancelled);
         Check(cancelled is [Usage, TurnEnded { Reason: StopReason.Cancelled }], "cancel wakes an in-flight turn and ends it once");
 
         await using var waiting = await runtime.StartSessionAsync(new("analyst"), default);

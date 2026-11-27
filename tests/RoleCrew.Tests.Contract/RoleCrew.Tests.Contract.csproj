@@ -7,6 +7,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../shared/TurnContract.cs" />
     <ProjectReference Include="../../src/core/RoleCrew.Runtimes.Model/RoleCrew.Runtimes.Model.csproj" />
     <ProjectReference Include="../../src/core/RoleCrew.Runtimes.Fake/RoleCrew.Runtimes.Fake.csproj" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.0.0" />

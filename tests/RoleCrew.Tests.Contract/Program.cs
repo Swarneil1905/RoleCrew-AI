@@ -17,6 +17,12 @@ IAgentRuntime Create(TimeProvider time)
     return new FakeRuntime(scripts, time, () => "fixture-" + Interlocked.Increment(ref id));
 }
 var runtime = Create(clock);
+// The shared contract must reject broken adapters even when their text looks right.
+var noUsage = new RuntimeEvent[] { new TextDelta("m", "answer"), new TurnEnded(StopReason.Completed) };
+await RuntimeContract.MustReject(() => Task.Run(() => TurnContract.Verify(noUsage, StopReason.Completed)));
+var orphanTool = new RuntimeEvent[] { new ToolCallCompleted("missing", true, null),
+    new Usage(null, null, null, null), new TurnEnded(StopReason.Completed) };
+await RuntimeContract.MustReject(() => Task.Run(() => TurnContract.Verify(orphanTool, StopReason.Completed)));
 await ModelContract.Verify();
 var ct = CancellationToken.None;
 await RuntimeContract.Verify(runtime);
