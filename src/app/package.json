@@ -5,7 +5,7 @@
   "type": "module",
   "main": "main/index.cjs",
   "scripts": {
-    "build": "esbuild renderer/index.jsx --bundle --minify --loader:.woff2=file --outfile=dist/renderer.js",
+    "build": "esbuild renderer/index.jsx --bundle --minify --loader:.woff2=file --outfile=dist/renderer.js && esbuild preload/index.cjs --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload.cjs",
     "test": "node --test ../../tests/RoleCrew.Tests.Architecture/layout.test.mjs ../../tests/design/*.test.mjs",
     "pretest:desktop": "npm run build",
     "test:desktop": "node --test ../../tests/desktop/startup.test.cjs",
