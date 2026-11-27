@@ -1,0 +1,115 @@
+using System.Text.Json;
+
+namespace RoleCrew.EventStore;
+
+public sealed partial class SqliteEventStore
+{
+    private static readonly EventActor SystemActor = new("system", null);
+
+    private string Record(DbSession db, string run, string type, object payload, EventActor actor, string? cause = null)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        var seq = Head(db, run) + 1;
+        var item = new EventData(id, type, actor, clock.GetUtcNow(), JsonSerializer.SerializeToElement(payload),
+            CausationId: cause);
+        Insert(db, run, seq, contract.Prepare(run, seq, item));
+        return id;
+    }
+
+    private void ChangeState(DbSession db, string run, string to, string reason, EventActor actor, string? cause = null)
+    {
+        var from = State(db, run);
+        if (from != to) Record(db, run, "run.state_changed", new { from, to, reason }, actor, cause);
+    }
+
+    public AttemptLease Acquire(string run, string turnId, string agentId, string previewId, TimeSpan ttl, AttemptEffect effect)
+    {
+        if (ttl <= TimeSpan.Zero || !Enum.IsDefined(effect)) throw new ArgumentOutOfRangeException();
+        return Transaction(true, db =>
+        {
+            if (State(db, run) != "running") throw new InvalidOperationException("Resume or reconcile the run before dispatch.");
+            if ((long)db.Scalar("SELECT count(*) FROM turns WHERE run_id=$p0 AND status='active' AND expires<=$p1",
+                run, Stamp(clock.GetUtcNow()))! != 0)
+                throw new InvalidOperationException("Recover expired attempts before dispatch.");
+            var expires = Stamp(clock.GetUtcNow().Add(ttl));
+            // A retried write still needs an intent record even if its caller asks for a read lease.
+            var previous = db.Query("SELECT agent,preview,may_write FROM turns WHERE run_id=$p0 AND turn_id=$p1",
+                r => (Agent: r.GetString(0), Preview: r.GetString(1), MayWrite: r.GetBoolean(2)), run, turnId);
+            if (previous.Count != 0 && (previous[0].Agent != agentId || previous[0].Preview != previewId ||
+                previous[0].MayWrite && effect == AttemptEffect.ReadOnly))
+                throw new InvalidOperationException("A retry must match its original dispatch.");
+            var leaseId = Record(db, run, "turn.started", new { turnId, agentId, leaseExpiresAt = expires, previewId }, SystemActor);
+            if (effect == AttemptEffect.MayWrite)
+                Record(db, run, "rolecrew.turn.write_intent", new { turnId, leaseId }, SystemActor, leaseId);
+            return new AttemptLease(run, turnId, leaseId);
+        });
+    }
+
+    private string RequireActive(DbSession db, AttemptLease lease)
+    {
+        var active = db.Scalar("""
+            SELECT agent FROM turns WHERE run_id=$p0 AND turn_id=$p1 AND lease_id=$p2 AND status='active' AND expires>$p3
+            """, lease.RunId, lease.TurnId, lease.LeaseId, Stamp(clock.GetUtcNow()));
+        return (string?)active ?? throw new InvalidOperationException("The attempt lease is no longer active.");
+    }
+
+    public void Complete(AttemptLease lease) => Transaction(true, db =>
+    {
+        if ((string?)db.Scalar("SELECT status FROM turns WHERE run_id=$p0 AND turn_id=$p1 AND lease_id=$p2",
+            lease.RunId,lease.TurnId,lease.LeaseId) == "completed") return 0;
+        RequireActive(db, lease);
+        Record(db, lease.RunId, "turn.completed", new { turnId = lease.TurnId, stopReason = "completed" }, SystemActor, lease.LeaseId);
+        return 0;
+    });
+
+    public void RecoverExpired() => Transaction(true, db =>
+    {
+        var expired = db.Query("""
+            SELECT run_id,turn_id,lease_id,may_write FROM turns WHERE status='active' AND expires<=$p0 ORDER BY run_id,turn_id
+            """, r => (Run: r.GetString(0), Turn: r.GetString(1), Lease: r.GetString(2), Risk: r.GetBoolean(3)), Stamp(clock.GetUtcNow()));
+        foreach (var attempt in expired)
+        {
+            var id = Interrupt(db, attempt.Run, attempt.Turn, attempt.Lease, attempt.Risk, "crash");
+            var current = State(db, attempt.Run);
+            if (current != "needs_reconciliation" && current != "cancelled")
+                ChangeState(db, attempt.Run, attempt.Risk ? "needs_reconciliation" : "paused", "attempt lease expired", SystemActor, id);
+        }
+        return 0;
+    });
+
+    private string Interrupt(DbSession db, string run, string turn, string lease, bool risk, string reason) =>
+        Record(db, run, "turn.interrupted", new { turnId = turn, reason, mayHaveWritten = risk }, SystemActor, lease);
+
+    private static EventActor Owner(string ownerId) => !string.IsNullOrWhiteSpace(ownerId)
+        ? new("user", ownerId) : throw new ArgumentException("Owner ID required.");
+
+    public void Resume(string run, string ownerId) => Transaction(true, db =>
+    {
+        if (State(db, run) != "paused") throw new InvalidOperationException("Only a paused run can resume.");
+        ChangeState(db, run, "running", "owner resumed", Owner(ownerId));
+        return 0;
+    });
+
+    public void Reconcile(AttemptLease lease, Reconciliation decision, string ownerId) => Transaction(true, db =>
+    {
+        var run = lease.RunId;
+        var owner = Owner(ownerId);
+        var choice = decision switch {
+            Reconciliation.AlreadyApplied => "already_applied", Reconciliation.Retry => "retry",
+            Reconciliation.Stop => "stop", _ => throw new ArgumentOutOfRangeException(nameof(decision))
+        };
+        var id = Record(db, run, "rolecrew.turn.reconciled", new { turnId = lease.TurnId, leaseId = lease.LeaseId,
+            decision = choice }, owner, lease.LeaseId);
+        if (State(db, run) == "cancelled") return 0;
+        if (decision == Reconciliation.Stop)
+        {
+            var active = db.Query("SELECT turn_id,lease_id,may_write FROM turns WHERE run_id=$p0 AND status='active' ORDER BY turn_id",
+                r => (Turn: r.GetString(0), Lease: r.GetString(1), Risk: r.GetBoolean(2)), run);
+            foreach (var other in active) Interrupt(db, run, other.Turn, other.Lease, other.Risk, "cancel");
+            ChangeState(db, run, "cancelled", "owner stopped recovery", owner, id);
+        }
+        else if ((long)db.Scalar("SELECT count(*) FROM turns WHERE run_id=$p0 AND status='uncertain'",run)! == 0)
+            ChangeState(db, run, "running", "owner reconciled interrupted writes", owner, id);
+        return 0;
+    });
+}

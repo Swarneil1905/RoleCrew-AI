@@ -18,6 +18,8 @@ npm start
 
 The desktop smoke test and launcher use the pinned Electron binary. Its first launch downloads that binary. The smoke test opens the React page in a disposable profile and checks renderer isolation.
 
+Run the SQLite recovery suite from the repo root with `dotnet run --project tests/RoleCrew.Tests.EventStore -c Release`. It kills a worker after a file write, opens its database in a fresh process and checks whether the write is repeated.
+
 | Path | Contents |
 |---|---|
 | `src/core/` | .NET solution for the domain, protocol, policy, engine, runtime adapters, workspace services, host and MCP shim |

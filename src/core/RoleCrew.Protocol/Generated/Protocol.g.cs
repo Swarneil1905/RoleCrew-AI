@@ -110,6 +110,24 @@ public sealed record TurnStarted
     public required string PreviewId { get; init; }
 }
 
+public sealed record TurnWriteIntent
+{
+    [JsonPropertyName("turnId")]
+    public required string TurnId { get; init; }
+    [JsonPropertyName("leaseId")]
+    public required string LeaseId { get; init; }
+}
+
+public sealed record TurnReconciled
+{
+    [JsonPropertyName("turnId")]
+    public required string TurnId { get; init; }
+    [JsonPropertyName("leaseId")]
+    public required string LeaseId { get; init; }
+    [JsonPropertyName("decision")]
+    public required string Decision { get; init; }
+}
+
 [JsonConverter(typeof(JsonStringEnumConverter<InterruptReason>))]
 public enum InterruptReason
 {
@@ -428,6 +446,8 @@ public sealed record ErrorRecorded
 [JsonDerivedType(typeof(RunCreatedEvent), "run.created")]
 [JsonDerivedType(typeof(RunStateChangedEvent), "run.state_changed")]
 [JsonDerivedType(typeof(TurnStartedEvent), "turn.started")]
+[JsonDerivedType(typeof(TurnWriteIntentEvent), "rolecrew.turn.write_intent")]
+[JsonDerivedType(typeof(TurnReconciledEvent), "rolecrew.turn.reconciled")]
 [JsonDerivedType(typeof(TurnInterruptedEvent), "turn.interrupted")]
 [JsonDerivedType(typeof(TurnCompletedEvent), "turn.completed")]
 [JsonDerivedType(typeof(MessageStartedEvent), "message.started")]
@@ -488,6 +508,18 @@ public sealed record TurnStartedEvent : WireEvent
 {
     [JsonPropertyName("payload")]
     public required TurnStarted Payload { get; init; }
+}
+
+public sealed record TurnWriteIntentEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required TurnWriteIntent Payload { get; init; }
+}
+
+public sealed record TurnReconciledEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required TurnReconciled Payload { get; init; }
 }
 
 public sealed record TurnInterruptedEvent : WireEvent
@@ -1313,6 +1345,6 @@ public sealed record RpcFailure
 
 public static class ProtocolVersion
 {
-    public const string Current = "1.0.0";
+    public const string Current = "1.1.0";
     public const string Pattern = "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?![\\s\\S])";
 }

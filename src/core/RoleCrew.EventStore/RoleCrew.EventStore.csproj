@@ -1,5 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageReference Include="JsonSchema.Net" Version="9.7.0" />
+    <EmbeddedResource Include="../../../schema/protocol.schema.json" LogicalName="wire.json" />
+    <EmbeddedResource Include="Migrations/001.sql" LogicalName="001.sql" />
+    <EmbeddedResource Include="Migrations/projections.sql" LogicalName="projections.sql" />
     <ProjectReference Include="../RoleCrew.Domain/RoleCrew.Domain.csproj" />
   </ItemGroup>
 </Project>
