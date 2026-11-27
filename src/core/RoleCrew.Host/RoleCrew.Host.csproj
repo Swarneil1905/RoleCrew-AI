@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>RoleCrew.Core</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../RoleCrew.Engine/RoleCrew.Engine.csproj" />
+    <ProjectReference Include="../RoleCrew.Protocol/RoleCrew.Protocol.csproj" />
+    <ProjectReference Include="../RoleCrew.Runtimes.Model/RoleCrew.Runtimes.Model.csproj" />
+    <ProjectReference Include="../RoleCrew.Runtimes.Codex/RoleCrew.Runtimes.Codex.csproj" />
+    <ProjectReference Include="../RoleCrew.Runtimes.Acp/RoleCrew.Runtimes.Acp.csproj" />
+    <ProjectReference Include="../RoleCrew.Runtimes.Fake/RoleCrew.Runtimes.Fake.csproj" />
+  </ItemGroup>
+</Project>

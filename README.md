@@ -2,11 +2,34 @@
 
 RoleCrew AI is a desktop multi-agent orchestrator. You build a crew from agents (API models and coding CLIs such as Claude Code, Codex and Gemini CLI), pick one main agent and its subagents, and watch, review and approve the conversation between them.
 
-## Status
+## Build the foundation
 
-The app is being rebuilt as an Electron shell with a .NET 10 core. The new layout and build steps arrive with the Phase 0 work in `docs/plan/phase-0.md`. See `docs/plan/ROADMAP.md` for the plan.
+Use Windows x64, the .NET 10 SDK and Node.js 22.12 or later in the 22 LTS line. From this checkout:
 
-The original C# and Avalonia app is frozen in [`legacy/`](legacy/README.md) as a behavior reference. Its README explains how to run it and its checks.
+```sh
+dotnet build src/core/RoleCrew.sln
+cd src/app
+npm ci
+npm run build
+npm test
+npm run test:desktop
+npm start
+```
+
+The desktop smoke test and launcher use the pinned Electron binary. Its first launch downloads that binary. The smoke test opens the React page in a disposable profile and checks renderer isolation.
+
+| Path | Contents |
+|---|---|
+| `src/core/` | .NET solution for the domain, protocol, policy, engine, runtime adapters, workspace services, host and MCP shim |
+| `src/app/` | Electron main process, sandboxed preload and React renderer |
+| `schema/` | Protocol definitions and code generation, starting with #4 |
+| `tests/` | Repository layout and desktop startup checks |
+| `docs/adr/`, `docs/specs/`, `docs/plan/`, `docs/research/` | Architecture decisions, acceptance criteria, roadmap and research |
+| `evals/` | Evaluation harness planned for #48 |
+
+This foundation opens a window titled RoleCrew AI. The host and MCP shim build as executables and report that their transports are unavailable. Core startup, protocol calls and run controls arrive in later issues.
+
+The original C# and Avalonia app is frozen in [`legacy/`](legacy/) as a behavior reference.
 
 ## Project history
 

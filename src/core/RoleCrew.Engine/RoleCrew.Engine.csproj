@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../RoleCrew.Domain/RoleCrew.Domain.csproj" />
+    <ProjectReference Include="../RoleCrew.EventStore/RoleCrew.EventStore.csproj" />
+    <ProjectReference Include="../RoleCrew.Policy/RoleCrew.Policy.csproj" />
+    <ProjectReference Include="../RoleCrew.Runtimes/RoleCrew.Runtimes.csproj" />
+    <ProjectReference Include="../RoleCrew.Workspaces/RoleCrew.Workspaces.csproj" />
+    <ProjectReference Include="../RoleCrew.Registry/RoleCrew.Registry.csproj" />
+    <ProjectReference Include="../RoleCrew.CrewMcp/RoleCrew.CrewMcp.csproj" />
+  </ItemGroup>
+</Project>
