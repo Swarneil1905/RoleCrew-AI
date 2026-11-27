@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../../schema/protocol.schema.json" LogicalName="RoleCrew.Protocol.schema.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../RoleCrew.Domain/RoleCrew.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="JsonSchema.Net" Version="9.7.0" />
+  </ItemGroup>
+</Project>

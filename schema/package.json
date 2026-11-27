@@ -1,0 +1,19 @@
+{
+  "name": "rolecrew-protocol",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "codegen": "node generate.mjs",
+    "codegen:check": "node generate.mjs --check",
+    "test": "npm run codegen:check && tsc --noEmit && dotnet build ../tests/ProtocolRoundTrip -c Release --no-restore --nologo -m:1 && node --experimental-strip-types --test test/*.ts"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2"
+  }
+}

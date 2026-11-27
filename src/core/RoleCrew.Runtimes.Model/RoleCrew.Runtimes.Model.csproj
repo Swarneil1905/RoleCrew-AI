@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../RoleCrew.Runtimes/RoleCrew.Runtimes.csproj" />
+    <ProjectReference Include="../RoleCrew.Vault/RoleCrew.Vault.csproj" />
+  </ItemGroup>
+</Project>

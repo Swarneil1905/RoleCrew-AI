@@ -9,6 +9,6 @@ artifacts/
 .env.*
 *.user
 *.pfx
-apps/agent-hub/CLAUDE.md
+legacy/agent-hub/CLAUDE.md
 docs/agent-hub/
 docs/prototypes/**/RESEARCH.md

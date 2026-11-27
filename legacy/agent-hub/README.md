@@ -6,8 +6,8 @@ Requires the .NET 10 SDK. This is a native Avalonia application with compiled XA
 
 From the repository root:
 
-    dotnet run --project apps/agent-hub
-    dotnet run --project apps/agent-hub-checks -c Release
+    dotnet run --project legacy/agent-hub
+    dotnet run --project legacy/agent-hub-checks -c Release
 
 Choose **File → Open project file…** (Ctrl+O), then a LocalMind `projects.db` file, or pass its path after `--` on the run command. Prefer a backup made with SQLite's backup facility if the original profile is in use. The pilot opens the selected file in read-only mode and does not migrate it. **File → Refresh** (F5) reloads it and keeps the selected task if it still exists.
 
@@ -36,11 +36,11 @@ Layout: at 920 DIPs or wider, Task details sits beside the list. Below that it o
 
 1. Write a disposable database. It is a synthetic fixture, not your profile:
 
-        dotnet run --project apps/agent-hub-checks -- --fixture outputs/agent-hub-planning/smoke/demo.db
+        dotnet run --project legacy/agent-hub-checks -- --fixture outputs/agent-hub-planning/smoke/demo.db
 
 2. Start the app on it:
 
-        dotnet run --project apps/agent-hub -- outputs/agent-hub-planning/smoke/demo.db
+        dotnet run --project legacy/agent-hub -- outputs/agent-hub-planning/smoke/demo.db
 
 3. Expect project **Launch** and three tasks: Review (open), Review (cancelled), Approve revision (open, "Requires Review (open) · 1 more unresolved"). Task details says "Select a task…".
 4. Press F10, Right, Right, Down. The Go menu opens with **Blocker** and **Back** greyed out. Press Escape: the menu closes and focus returns to the control you were on.
@@ -49,7 +49,7 @@ Layout: at 920 DIPs or wider, Task details sits beside the list. Below that it o
 7. Press Ctrl+I. The details pane closes and the list widens. Press Ctrl+I again to bring it back.
 8. Shrink the window below about 920 DIPs wide. The details pane closes by itself; the **Task details** button brings it back in place of the list.
 
-Run the automated checks with `dotnet run --project apps/agent-hub-checks -c Debug` (no arguments). They exit non-zero on the first failed check.
+Run the automated checks with `dotnet run --project legacy/agent-hub-checks -c Debug` (no arguments). They exit non-zero on the first failed check.
 
 ## Verified and not verified (Windows 11, 125% display scale, 2026-11-18)
 

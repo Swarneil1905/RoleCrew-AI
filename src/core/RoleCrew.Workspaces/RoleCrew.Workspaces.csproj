@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../RoleCrew.Domain/RoleCrew.Domain.csproj" />
+  </ItemGroup>
+</Project>
