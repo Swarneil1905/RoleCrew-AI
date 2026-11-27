@@ -30,7 +30,7 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
         HttpMessageHandler? handler = null)
     {
         var credentials = new ProfileCredentials(profilePath);
-        return new(config, ct => { ct.ThrowIfCancellationRequested(); return ValueTask.FromResult(credentials.Read(connectionId)); }, handler, credentials.Scrub);
+        return new(config, ct => { ct.ThrowIfCancellationRequested(); return ValueTask.FromResult(credentials.Read(connectionId)); }, handler, snapshotSecrets: credentials.SnapshotSecrets);
     }
 
     private readonly ProviderConfiguration config;
@@ -39,9 +39,10 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
     private readonly HttpClient http;
     private readonly Func<CancellationToken, ValueTask<string?>> resolveApiKey;
     private readonly Func<string, string> scrub;
+    private readonly Func<IReadOnlyList<string>> snapshotSecrets;
 
     public ModelRuntime(ProviderConfiguration config, Func<CancellationToken, ValueTask<string?>> resolveApiKey,
-        HttpMessageHandler? handler = null, Func<string, string>? scrub = null)
+        HttpMessageHandler? handler = null, Func<string, string>? scrub = null, Func<IReadOnlyList<string>>? snapshotSecrets = null)
     {
         this.config = config;
         provider = ModelProviders.All.SingleOrDefault(x => x.Id == config.ProviderId)
@@ -53,6 +54,7 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             throw new ArgumentException("Use HTTPS for cloud providers and an endpoint without credentials, query or fragment.", nameof(config));
         this.resolveApiKey = resolveApiKey;
         this.scrub = scrub ?? (text => text);
+        this.snapshotSecrets = snapshotSecrets ?? (() => []);
         // Redirects must never forward the credential to a different origin.
         http = new HttpClient(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(5) })
             { Timeout = Timeout.InfiniteTimeSpan };
@@ -72,7 +74,7 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             return new(response.IsSuccessStatusCode);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or ProviderFailure) { return new(false); }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or ProviderFailure || CredentialFailure(e)) { return new(false); }
     }
 
     public Task<IAgentSession> StartSessionAsync(SessionStart start, CancellationToken ct)
@@ -80,6 +82,9 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
         ct.ThrowIfCancellationRequested();
         return Task.FromResult<IAgentSession>(new Session(this));
     }
+
+    private static bool CredentialFailure(Exception e) => e is System.ComponentModel.Win32Exception or
+        UnauthorizedAccessException or System.Security.SecurityException or PlatformNotSupportedException or InvalidDataException;
 
     private async Task<HttpRequestMessage> Request(HttpMethod method, string path, JsonObject? body, CancellationToken ct, string? key = null)
     {
@@ -158,9 +163,23 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
 
         private async IAsyncEnumerable<RuntimeEvent> Generate(TurnInput input, TurnState state, [EnumeratorCancellation] CancellationToken ct)
         {
-            var key = owner.provider.Id == "ollama" ? null : await owner.resolveApiKey(ct);
-            string Scrub(string text) => owner.scrub(string.IsNullOrEmpty(key) ? text : text.Replace(key, "[REDACTED]", StringComparison.Ordinal));
+            string? key;
+            string[] secrets;
+            try
+            {
+                key = owner.provider.Id == "ollama" ? null : await owner.resolveApiKey(ct);
+                if (owner.provider.Id != "ollama" && string.IsNullOrEmpty(key)) throw new ProviderFailure("provider.auth");
+                secrets = owner.snapshotSecrets().Append(key).Where(x => !string.IsNullOrEmpty(x)).Select(x => x!)
+                    .Distinct(StringComparer.Ordinal).OrderByDescending(x => x.Length).ToArray();
+            }
+            catch (Exception e) when (CredentialFailure(e)) { throw new ProviderFailure("provider.auth"); }
+            string Scrub(string text)
+            {
+                var redactor = new SecretStream(secrets);
+                return owner.scrub(redactor.Append(text) + redactor.Finish());
+            }
             state.Scrub = Scrub;
+            state.Id = Scrub(state.Id);
             var messages = new JsonArray();
             foreach (var (role, text) in history.Append(("user", input.Text)))
                 messages.Add(new JsonObject { ["role"] = role, ["content"] = Scrub(text) });
@@ -178,7 +197,7 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
                 429 => "provider.rate_limited", 400 or 413 or 422 => "provider.unsupported", _ => "provider.error"
             });
             using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct));
-            var redactor = new SecretStream(key);
+            var redactor = new SecretStream(secrets);
             var answer = new StringBuilder();
             await foreach (var frame in Frames(reader, owner.provider.Family == "ollama", ct))
             {
@@ -187,13 +206,13 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
                 var piece = Parse(json, state, owner.provider.Family);
                 if (piece != null)
                 {
-                    var safe = Scrub(redactor.Append(piece));
+                    var safe = owner.scrub(redactor.Append(piece));
                     if (safe.Length > 0) { answer.Append(safe); yield return new TextDelta(state.Id, safe); }
                 }
                 if (state.Done) break;
             }
             if (!state.Done) throw new ProviderFailure("provider.unreachable");
-            var tail = Scrub(redactor.Finish());
+            var tail = owner.scrub(redactor.Finish());
             if (tail.Length > 0) { answer.Append(tail); yield return new TextDelta(state.Id, tail); }
             history.Add(("user", Scrub(input.Text)));
             history.Add(("assistant", answer.ToString()));
@@ -272,21 +291,37 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
     }
     private sealed class ProviderFailure(string code) : Exception(code) { public string Code { get; } = code; }
 
-    // Keep a credential prefix between chunks so splitting a key never bypasses redaction.
-    private sealed class SecretStream(string? secret)
+    // Retain only a possible secret prefix (at most longest-key-length minus one).
+    // Longer overlapping keys must be resolved before emitting a shorter match.
+    private sealed class SecretStream(IReadOnlyList<string> secrets)
     {
         private string pending = "";
         public string Append(string text)
         {
-            if (string.IsNullOrEmpty(secret)) return text;
             pending += text;
-            pending = pending.Replace(secret, "[REDACTED]", StringComparison.Ordinal);
-            var held = Math.Min(secret.Length - 1, pending.Length);
-            while (held > 0 && !secret.StartsWith(pending[^held..], StringComparison.Ordinal)) held--;
-            var safe = pending[..(pending.Length - held)];
-            pending = pending[(pending.Length - held)..];
-            return safe;
+            return Drain(false);
         }
-        public string Finish() { var result = pending; pending = ""; return result; }
+        private string Drain(bool final)
+        {
+            var safe = new StringBuilder();
+            int offset = 0;
+            while (offset < pending.Length)
+            {
+                var remaining = pending.AsSpan(offset);
+                string? match = null;
+                bool prefix = false;
+                foreach (var secret in secrets)
+                {
+                    if (remaining.StartsWith(secret, StringComparison.Ordinal)) { match ??= secret; }
+                    else if (secret.AsSpan().StartsWith(remaining, StringComparison.Ordinal)) prefix = true;
+                }
+                if (prefix && !final) break;
+                if (match != null) { safe.Append("[REDACTED]"); offset += match.Length; }
+                else safe.Append(pending[offset++]);
+            }
+            pending = pending[offset..];
+            return safe.ToString();
+        }
+        public string Finish() => Drain(true);
     }
 }

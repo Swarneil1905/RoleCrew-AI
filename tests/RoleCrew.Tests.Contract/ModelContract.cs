@@ -100,8 +100,35 @@ internal static class ModelContract
             await using var session = await runtime.StartSessionAsync(new("agent"), default);
             await Collect(session, "Pasted fixture-secret and other-fixture-secret");
             RuntimeContract.Check(!fixture.Body!.Contains("fixture-secret") && fixture.Key == "fixture-secret", "profile factory resolves auth and scrubs all profile credentials from prompts");
+            foreach (var provider in ModelProviders.All)
+            {
+                credentials.Write("secondary", "secondary-profile-value");
+                var wire = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", provider.Family + ".stream"))
+                    .Replace("Profit €", "safe secondary-pro").Replace("42", "file-value fixture-secret tail")
+                    .Replace("test-model", "secondary-profile-value");
+                using var protectedRuntime = ModelRuntime.ForProfile(new(provider.Id, "test-model"), profile, "primary", new FixtureHandler(wire));
+                await using var protectedSession = await protectedRuntime.StartSessionAsync(new("agent"), default);
+                await using var chunks = protectedSession.SendAsync(new("redaction", "Review"), default).GetAsyncEnumerator();
+                RuntimeContract.Check(await chunks.MoveNextAsync() && chunks.Current is TextDelta { Text: "safe " }, provider.Id + " safe prefix streams without waiting for completion");
+                var redacted = new List<RuntimeEvent> { chunks.Current };
+                credentials.Delete("secondary");
+                while (await chunks.MoveNextAsync()) redacted.Add(chunks.Current);
+                RuntimeContract.Check(string.Concat(redacted.OfType<TextDelta>().Select(x => x.Text)) == "safe [REDACTED] [REDACTED] tail" &&
+                    redacted.OfType<Usage>().Single().ReportedModel == "[REDACTED]", provider.Id + " all profile keys redacted across chunks using stable turn snapshot");
+            }
         }
         finally { credentials.Delete("primary"); credentials.Delete("secondary"); }
+        foreach (var provider in new[] { "ollama", "openai" })
+        foreach (var failure in new Exception[] { new System.ComponentModel.Win32Exception(5), new UnauthorizedAccessException("synthetic key"), new InvalidDataException("synthetic key") })
+        {
+            var fixture = new FixtureHandler("");
+            using var runtime = new ModelRuntime(new(provider, "test-model"), _ => ValueTask.FromResult<string?>("fixture-secret"), fixture,
+                snapshotSecrets: () => throw failure);
+            await using var session = await runtime.StartSessionAsync(new("agent"), default);
+            var events = await Collect(session);
+            RuntimeContract.Check(events is [Usage, TurnEnded { ErrorCode: "provider.auth" }] && fixture.Path == null,
+                provider + " vault " + failure.GetType().Name + " fails closed before HTTP");
+        }
     }
 
     private static async Task<List<RuntimeEvent>> Collect(IAgentSession session, string text = "Review", CancellationToken ct = default)
