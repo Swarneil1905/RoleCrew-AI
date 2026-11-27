@@ -7,6 +7,13 @@ const timeout = setTimeout(() => app.exit(1), 25000);
 const requests = [];
 const runs = [];
 const transport = new EventEmitter();
+const preview = { previewId: 'preview-1', agentId: 'Analyst', provider: 'ollama', model: 'test-model',
+  endpoint: 'http://localhost:11434', packet: '  owner-entered test prompt\nsecond line <&>',
+  consentScope: 'exact-test-consent', estTokensIn: 6, estTokensOut: 10, estUsd: null };
+const event = (seq, type, payload) => ({ seq, type, payload, actor: { kind: 'system' }, at: '2026-11-27T14:00:00Z' });
+function emitEvents(events) {
+  transport.emit('batch', { method: 'events.batch', params: { runId: 'test-run', events } });
+}
 transport.request = async (method, params) => {
   requests.push({ method, params });
   if (method === 'runs.list') return { runs };
@@ -14,8 +21,16 @@ transport.request = async (method, params) => {
     const run = { runId: 'test-run', crewId: params.crewId, goal: params.goal, state: 'awaiting_approval', lastSeq: 2 };
     runs.push(run); return run;
   }
-  if (method === 'preview.get') return { previewId: 'preview-1', provider: 'ollama', model: 'test-model', endpoint: 'http://localhost:11434', packet: 'owner-entered test prompt', consentScope: 'exact-test-consent', estTokensIn: 6, estTokensOut: 10, estUsd: null };
-  if (method === 'approvals.decide') { runs[0].state = 'running'; return {}; }
+  if (method === 'events.subscribe') {
+    if (params.runId === 'test-run') emitEvents([event(1, 'rolecrew.dispatch.previewed', preview)]);
+    return { subscriptionId: params.runId };
+  }
+  if (method === 'events.unsubscribe') return {};
+  if (method === 'approvals.decide') {
+    runs[0].state = 'running';
+    emitEvents([event(2, 'run.state_changed', { from: 'awaiting_approval', to: 'running', reason: 'Owner approved' })]);
+    return {};
+  }
   if (['runs.pause', 'runs.resume', 'runs.stop'].includes(method)) {
     const run = runs.find(run => run.runId === params.runId);
     run.state = { 'runs.pause': 'paused', 'runs.resume': 'running', 'runs.stop': 'cancelled' }[method];
@@ -69,11 +84,20 @@ app.once('browser-window-created', (_event, window) => {
       await key('b', true);
       assert.equal(await js(`!!document.querySelector('.sidebar')`), true, 'Typing must not trigger Workbench shortcuts');
       await click('Preview run →');
-      await until(`!!document.querySelector('.dispatch-preview pre')`);
-      assert.equal(await js(`document.querySelector('.dispatch-preview pre').textContent`), 'owner-entered test prompt');
-      assert.match(await js(`document.querySelector('.dispatch-preview').textContent`), /Price unknown/);
-      await click('Approve and start');
-      await until(`!document.querySelector('.dispatch-preview')`);
+      await until(`!!document.querySelector('.thread-row .approval-card')`);
+      assert.match(await js(`document.querySelector('.approval-card').textContent`), /Price unknown/);
+      await js(`document.querySelector('[data-packet]').focus()`);
+      await click('Show what will be sent');
+      await until(`!!document.querySelector('dialog[open] pre')`);
+      assert.equal(await js(`document.querySelector('dialog pre').textContent`), preview.packet);
+      assert.match(await js(`document.querySelector('dialog').textContent`), /contains text only/);
+      await key('Enter', true);
+      assert.equal(requests.some(request => request.method === 'approvals.decide'), false);
+      await click('Close');
+      await until(`document.activeElement.matches('[data-packet]')`);
+      await js(`document.querySelector('.approval-card').closest('article').focus()`);
+      await key('Enter', true);
+      await until(`document.querySelector('.approval-card').textContent.includes('Approved')`);
       assert.deepEqual(requests.find(request => request.method === 'approvals.decide').params, { approvalId: 'preview-1', decision: 'approve', note: 'exact-test-consent' });
       await click('Pause'); await until(`document.querySelector('.run-heading').textContent.includes('Paused')`);
       await click('Resume'); await until(`document.querySelector('.run-heading').textContent.includes('Running')`);

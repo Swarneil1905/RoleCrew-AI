@@ -22,10 +22,22 @@ test('Electron thread scrolls 10,000 rows, filters and expands recorded calls', 
       function add(type,payload) { history.append([{seq:++seq, at:'2026-11-27T14:00:00Z', actor:{kind:'user'},type,payload}]); }
       for(let i=0;i<10000;i++) add('message.user_posted',{text:'Entry '+i,to:'all'});
       add('tool.started',{toolCallId:'read1',name:'read_file',turnId:'turn1',argsDigest:'document-input'});
+      window.decisions = [];
       function App() {
         const [revision,update]=useState(0);
         window.appendActivity = () => {add('message.user_posted',{text:'Later entry',to:'all'});update(v=>v+1);};
-        return <ThreadLog history={history} revision={revision}/>;
+        window.ask = id => {
+          const previewId = 'packet-' + id;
+          add('rolecrew.dispatch.previewed', { previewId, packet:'Analyze returns', consentScope:'scope-'+id, provider:'ollama', model:'local' });
+          add('rolecrew.approval.decided', { approvalId:previewId, decision:'approve' });
+          add('rolecrew.approval.requested', { approvalId:id, turnId:'t', previewId, agentId:'Analyst', kind:'write',
+            detail:'Write report '+id, files:['reports/output.csv'], rule:'Review file writes', savableRuleId:'rule-'+id });
+          update(v=>v+1);
+        };
+        return <ThreadLog history={history} revision={revision} onDecision={async params=>{
+          window.decisions.push(params);
+          add('rolecrew.approval.decided',params);update(v=>v+1);
+        }}/>;
       }
       createRoot(document.getElementById('root')).render(<App/>);
     `, loader:'jsx',resolveDir:renderer }, bundle:true, outfile:path.join(folder,'fixture.js'), loader:{'.woff2':'file'} });

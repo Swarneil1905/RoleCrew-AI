@@ -7,6 +7,7 @@ export class ThreadHistory {
   streaming = new Map();
   lastSeq = 0;
   dispatchDecision = null;
+  lastApprovalSeq = 0;
 
   visible(filter) {
     if (filter === 'All') return this.rows;
@@ -54,6 +55,13 @@ export class ThreadHistory {
               this.dispatchDecision.note = p.reason;
             }
             Object.assign(this.row(event, 'state'), { text: p.reason, state: p.to.replaceAll('_', ' ') });
+            if (['paused','cancelled','failed','completed','needs_reconciliation'].includes(p.to)) {
+              for (const row of this.visible('Needs you')) {
+                row.pending = false;
+                row.state = 'Closed';
+                row.note = p.reason;
+              }
+            }
             if (!['paused','cancelled','failed','needs_reconciliation'].includes(p.to)) break;
           }
           for (const [key, turnId] of this.streaming) {
@@ -83,7 +91,12 @@ export class ThreadHistory {
         case 'rolecrew.approval.requested':
         case 'rolecrew.approval.decided': {
           const row = this.row(event, 'decision', p.approvalId);
-          if (event.type.endsWith('requested')) Object.assign(row, { text: p.detail, state: 'Needs you', pending: true, rule: p.rule });
+          if (event.type.endsWith('requested')) this.lastApprovalSeq = event.seq;
+          if (event.type.endsWith('requested')) Object.assign(row, {
+            approvalId: p.approvalId, actor: p.agentId || row.actor, request: p,
+            preview: this.indexed.get('decision:' + p.previewId)?.preview ?? row.preview,
+            text: p.detail, state: 'Needs you', pending: true, rule: p.rule
+          });
           else Object.assign(row, { state: p.decision, pending: false, note: p.note });
           break;
         }
@@ -91,7 +104,9 @@ export class ThreadHistory {
           if (p.section === 'decisions') Object.assign(this.row(event, 'decision'), { text: p.value, state: p.op });
           break;
         case 'rolecrew.dispatch.previewed':
+          this.lastApprovalSeq = event.seq;
           this.dispatchDecision = Object.assign(this.row(event, 'decision', p.previewId), {
+            approvalId: p.previewId, actor: p.agentId || event.actor.id || event.actor.kind, preview: p, rule: p.rule,
             text: 'Dispatch to ' + p.provider + ' / ' + p.model, state: 'Needs you', pending: true
           });
           break;
