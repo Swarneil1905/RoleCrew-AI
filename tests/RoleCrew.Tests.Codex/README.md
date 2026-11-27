@@ -41,3 +41,9 @@ cancelled/failed sessions cannot be reused. Completed sessions support another
 turn. Stderr is drained without retaining logs or secrets. Missing token/model/cost
 information remains null. Codex's pending `item/started` precedes its approval
 request; it describes proposed work, not permission to execute it.
+
+Token receipts subtract the prior turn's cumulative `tokenUsage.total` baseline
+from the latest total, so multiple model calls in a tool loop are included.
+Missing counts invalidate that counter's baseline until a later total restores
+it; receipts remain null when a turn cannot be isolated honestly. Tests include
+multiple updates, subsequent turns, a missing receipt, and partial token counts.

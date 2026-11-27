@@ -37,6 +37,19 @@ foreach (var deny in new[] { false, true })
 }
 await using (var session = await runtime.StartSessionAsync(new("agent"), default))
 {
+    foreach (var (scenario, expectedIn, expectedOut) in new (string, int?, int?)[]
+        { ("usage", 25, 7), ("usage", 25, 7), ("usage-missing", null, null), ("usage", null, null),
+          ("usage", 25, 7), ("usage-partial", 25, null), ("usage", 25, null), ("usage", 25, 7) })
+    {
+        var events = new List<RuntimeEvent>();
+        await foreach (var e in session.SendAsync(new("usage-turn", scenario), default)) events.Add(e);
+        TurnContract.Verify(events, StopReason.Completed);
+        var usage = events.OfType<Usage>().Single();
+        Check(usage.TokensIn == expectedIn && usage.TokensOut == expectedOut, "cumulative usage delta across tool loops and turns");
+    }
+}
+await using (var session = await runtime.StartSessionAsync(new("agent"), default))
+{
     await using var stream = session.SendAsync(new("cancel", "wait"), default).GetAsyncEnumerator();
     var rest = new List<RuntimeEvent>();
     while (await stream.MoveNextAsync()) { rest.Add(stream.Current); if (stream.Current is PermissionRequested) break; }
@@ -99,6 +112,8 @@ static async Task Peer()
 {
     object? approval = null;
     string scenario = "";
+    var totalIn = 0;
+    var totalOut = 0;
     while (await Console.In.ReadLineAsync() is { } line)
     {
         var m = JsonDocument.Parse(line).RootElement;
@@ -108,7 +123,8 @@ static async Task Peer()
             var decision = m.GetProperty("result").GetProperty("decision").GetString();
             Check(decision is "accept" or "decline", "one-time approval only");
             await Emit(new { method = "item/completed", @params = new { threadId = "thread", turnId = "turn", item = new { type = scenario == "file" ? "fileChange" : "commandExecution", id = "command", status = decision == "accept" ? "completed" : "declined", exitCode = decision == "accept" ? 0 : (int?)null } } });
-            await Emit(new { method = "thread/tokenUsage/updated", @params = new { threadId = "thread", turnId = "turn", tokenUsage = new { last = new { inputTokens = 9, outputTokens = 4 } } } });
+            totalIn += 9; totalOut += 4;
+            await Emit(new { method = "thread/tokenUsage/updated", @params = new { threadId = "thread", turnId = "turn", tokenUsage = new { last = new { inputTokens = 9, outputTokens = 4 }, total = new { inputTokens = totalIn, outputTokens = totalOut } } } });
             await Emit(new { method = "turn/completed", @params = new { threadId = "thread", turn = new { id = "turn", status = "completed" } } });
             continue;
         }
@@ -126,6 +142,17 @@ static async Task Peer()
             case "turn/start":
                 scenario = m.GetProperty("params").GetProperty("input")[0].GetProperty("text").GetString()!;
                 await Emit(new { id, result = new { turn = new { id = "turn" } } });
+                if (scenario.StartsWith("usage"))
+                {
+                    foreach (var (input, output) in new[] { (10, 3), (15, 4) })
+                    {
+                        totalIn += input; totalOut += output;
+                        if (scenario != "usage-missing")
+                            await Emit(new { method = "thread/tokenUsage/updated", @params = new { threadId = "thread", turnId = "turn", tokenUsage = new { last = new { inputTokens = input, outputTokens = output }, total = new { inputTokens = totalIn, outputTokens = scenario == "usage-partial" ? (int?)null : totalOut } } } });
+                    }
+                    await Emit(new { method = "turn/completed", @params = new { threadId = "thread", turn = new { id = "turn", status = "completed" } } });
+                    continue;
+                }
                 if (scenario == "crash") return;
                 if (scenario == "malformed") { await Console.Out.WriteLineAsync("not json"); await Console.Out.FlushAsync(); continue; }
                 if (scenario == "limited") { await Emit(new { method = "turn/completed", @params = new { threadId = "thread", turn = new { id = "turn", status = "failed", error = new { codexErrorInfo = "rateLimitExceeded" } } } }); continue; }

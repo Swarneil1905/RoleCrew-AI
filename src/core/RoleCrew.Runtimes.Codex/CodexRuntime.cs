@@ -133,6 +133,8 @@ internal sealed class CodexSession(CodexConnection rpc, string threadId) : IAgen
     private bool disposed;
     private bool unusable;
     private volatile bool denied;
+    private long? priorInputTokens = 0;
+    private long? priorOutputTokens = 0;
 
     public async IAsyncEnumerable<RuntimeEvent> SendAsync(TurnInput input, [EnumeratorCancellation] CancellationToken ct)
     {
@@ -156,6 +158,7 @@ internal sealed class CodexSession(CodexConnection rpc, string threadId) : IAgen
     {
         var reason = StopReason.Failed; string? error = null;
         Usage usage = new(null, null, null, null);
+        long? totalInputTokens = null, totalOutputTokens = null;
         var items = new Dictionary<string, JsonElement>();
         try
         {
@@ -218,8 +221,13 @@ internal sealed class CodexSession(CodexConnection rpc, string threadId) : IAgen
                         }
                         break;
                     case "thread/tokenUsage/updated":
-                        var tokens = p.GetProperty("tokenUsage").GetProperty("last");
-                        usage = new(tokens.GetProperty("inputTokens").GetInt32(), tokens.GetProperty("outputTokens").GetInt32(), null, null); break;
+                        // `last` is one model call; `total` includes every call in this thread.
+                        var info = p.GetProperty("tokenUsage");
+                        var tokens = info.TryGetProperty("total", out var total) ? total : default;
+                        totalInputTokens = TokenCount(tokens, "inputTokens");
+                        totalOutputTokens = TokenCount(tokens, "outputTokens");
+                        usage = new(TokenDelta(totalInputTokens, priorInputTokens), TokenDelta(totalOutputTokens, priorOutputTokens), null, null);
+                        break;
                     case "turn/completed":
                         var ended = p.GetProperty("turn");
                         if (ended.GetProperty("id").GetString() != turnId) break;
@@ -238,6 +246,9 @@ internal sealed class CodexSession(CodexConnection rpc, string threadId) : IAgen
         catch (Exception e) { reason = StopReason.Failed; error = e is JsonException or KeyNotFoundException or InvalidOperationException ? "runtime.protocol" : "provider.unreachable"; }
         finally
         {
+            // A missing final total makes the next turn's baseline unknown, not zero.
+            priorInputTokens = totalInputTokens;
+            priorOutputTokens = totalOutputTokens;
             lock (gate) approvals.Clear();
             if (reason == StopReason.Cancelled && turnId != null)
             {
@@ -254,6 +265,14 @@ internal sealed class CodexSession(CodexConnection rpc, string threadId) : IAgen
             finally { output.TryWrite(usage); output.TryWrite(new TurnEnded(reason, error)); output.TryComplete(); }
         }
     }
+    private static long? TokenCount(JsonElement total, string name) =>
+        total.ValueKind == JsonValueKind.Object && total.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var count) && count >= 0 ? count : null;
+
+    private static int? TokenDelta(long? total, long? baseline) =>
+        total is { } current && baseline is { } prior && current >= prior && current - prior <= int.MaxValue
+            ? (int)(current - prior) : null;
+
     public async Task RespondAsync(string requestId, ApprovalDecision decision, CancellationToken ct)
     {
         JsonElement id;
