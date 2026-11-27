@@ -10,15 +10,25 @@ internal static class ModelContract
         RuntimeContract.Check(ModelProviders.All.Select(x => x.Id).SequenceEqual(new[] { "ollama", "openrouter", "openai", "anthropic", "gemini", "deepseek", "kimi" }), "all seven adapters registered");
         foreach (var provider in ModelProviders.All)
         {
-            var wire = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", provider.Family + ".stream"));
+            var wire = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", provider.Id + ".stream"));
             var handler = new FixtureHandler(wire);
             using var runtime = new ModelRuntime(new(provider.Id, "test-model"), _ => ValueTask.FromResult<string?>("fixture-secret"), handler);
             await using var session = await runtime.StartSessionAsync(new("agent"), default);
             var events = await Collect(session);
             RuntimeContract.Check(string.Concat(events.OfType<TextDelta>().Select(x => x.Text)) == "Profit €42" &&
                 events.OfType<TextDelta>().Select(x => x.MessageId).Distinct().Count() == 1 &&
-                events[^2] is Usage { TokensIn: 8, TokensOut: 3, ReportedModel: "test-model" } &&
+                events[^2] is Usage usage && usage.TokensIn == (provider.Id is "gemini" or "openrouter" ? null : 8) &&
+                usage.TokensOut == (provider.Id is "gemini" or "openrouter" ? null : 3) &&
+                usage.ReportedModel == (provider.Id == "gemini" ? null : "test-model") &&
+                usage.ReportedUsd == (provider.Id == "openrouter" ? 0.0000123m : null) &&
                 events[^1] is TurnEnded { Reason: StopReason.Completed }, provider.Id + " fixture streaming and usage");
+            if (provider.Id is "deepseek" or "kimi")
+            {
+                await Collect(session);
+                RuntimeContract.Check(!string.Join("", events).Contains("synthetic-reasoning-marker") && !handler.Body!.Contains("synthetic-reasoning-marker"), provider.Id + " reasoning metadata is excluded from text events and history");
+            }
+            if (provider.Id == "openrouter")
+                RuntimeContract.Check(events.OfType<Usage>().Single() is { TokensIn: null, TokensOut: null, ReportedUsd: 0.0000123m }, "OpenRouter reported cost is retained without inventing a token split");
             RuntimeContract.Check(!handler.Body!.Contains("fixture-secret") && !string.Join("", events).Contains("fixture-secret"), provider.Id + " secret excluded from prompt and events");
             RuntimeContract.Check(handler.Key == (provider.Id == "ollama" ? null : "fixture-secret"), provider.Id + " scoped authentication");
             RuntimeContract.Check(handler.Path!.EndsWith(provider.Family switch { "ollama" => "/api/chat", "anthropic" => "/messages", _ => "/chat/completions" }), provider.Id + " endpoint route");
@@ -65,7 +75,7 @@ internal static class ModelContract
             };
             events = await Collect(session);
             RuntimeContract.Check(events is [Usage { TokensIn: null, TokensOut: null, ReportedUsd: null, ReportedModel: null }, TurnEnded { Reason: StopReason.Completed }], provider.Id + " unknown usage remains unknown");
-            handler.Wire = provider.Family == "ollama" ? wire.Split('\n')[0] + "\n" : string.Join("\n", wire.Split('\n').Take(provider.Family == "anthropic" ? 6 : 2)) + "\n\n";
+            handler.Wire = wire[..wire.IndexOf('\n', wire.IndexOf("Profit €", StringComparison.Ordinal))] + "\n\n";
             events = await Collect(session);
             RuntimeContract.Check(events.OfType<TextDelta>().Any() && events[^1] is TurnEnded { ErrorCode: "provider.unreachable" } && events.OfType<TurnEnded>().Count() == 1, provider.Id + " partial output survives dropped stream");
             handler.ThrowNetwork = true;
@@ -103,7 +113,7 @@ internal static class ModelContract
             foreach (var provider in ModelProviders.All)
             {
                 credentials.Write("secondary", "secondary-profile-value");
-                var wire = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", provider.Family + ".stream"))
+                var wire = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", provider.Id + ".stream"))
                     .Replace("Profit €", "safe secondary-pro").Replace("42", "file-value fixture-secret tail")
                     .Replace("test-model", "secondary-profile-value");
                 using var protectedRuntime = ModelRuntime.ForProfile(new(provider.Id, "test-model"), profile, "primary", new FixtureHandler(wire));
@@ -114,7 +124,7 @@ internal static class ModelContract
                 credentials.Delete("secondary");
                 while (await chunks.MoveNextAsync()) redacted.Add(chunks.Current);
                 RuntimeContract.Check(string.Concat(redacted.OfType<TextDelta>().Select(x => x.Text)) == "safe [REDACTED] [REDACTED] tail" &&
-                    redacted.OfType<Usage>().Single().ReportedModel == "[REDACTED]", provider.Id + " all profile keys redacted across chunks using stable turn snapshot");
+                    redacted.OfType<Usage>().Single().ReportedModel == (provider.Id == "gemini" ? null : "[REDACTED]"), provider.Id + " all profile keys redacted across chunks using stable turn snapshot");
             }
         }
         finally { credentials.Delete("primary"); credentials.Delete("secondary"); }
