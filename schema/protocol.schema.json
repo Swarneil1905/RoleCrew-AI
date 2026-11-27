@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:rolecrew:protocol:1.0.0",
+  "$id": "urn:rolecrew:protocol:1.1.0",
   "title": "RoleCrew desktop protocol",
   "oneOf": [
     {"$ref": "#/$defs/RpcRequest"},
@@ -20,7 +20,7 @@
       "type": "string",
       "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?![\\s\\S])"
     },
-    "CurrentVersion": {"const": "1.0.0"},
+    "CurrentVersion": {"const": "1.1.0"},
     "ActorKind": {"type": "string", "enum": ["user", "agent", "system"]},
     "Actor": {
       "type": "object",
@@ -103,6 +103,19 @@
       },
       "required": ["turnId", "agentId", "leaseExpiresAt", "previewId"],
       "additionalProperties": false
+    },
+    "TurnWriteIntent": {
+      "type": "object",
+      "properties": {"turnId": {"type": "string", "minLength": 1}, "leaseId": {"type": "string", "minLength": 1}},
+      "required": ["turnId", "leaseId"], "additionalProperties": false
+    },
+    "TurnReconciled": {
+      "type": "object",
+      "properties": {
+        "turnId": {"type": "string", "minLength": 1}, "leaseId": {"type": "string", "minLength": 1},
+        "decision": {"type": "string", "enum": ["already_applied", "retry", "stop"]}
+      },
+      "required": ["turnId", "leaseId", "decision"], "additionalProperties": false
     },
     "InterruptReason": {"type": "string", "enum": ["crash", "cancel", "timeout"]},
     "TurnInterrupted": {
@@ -372,6 +385,8 @@
           "properties": {"type": {"const": "run.state_changed"}, "payload": {"$ref": "#/$defs/RunStateChanged"}}
         },
         {"properties": {"type": {"const": "turn.started"}, "payload": {"$ref": "#/$defs/TurnStarted"}}},
+        {"properties": {"type": {"const": "rolecrew.turn.write_intent"}, "payload": {"$ref": "#/$defs/TurnWriteIntent"}}},
+        {"properties": {"type": {"const": "rolecrew.turn.reconciled"}, "payload": {"$ref": "#/$defs/TurnReconciled"}}},
         {
           "properties": {"type": {"const": "turn.interrupted"}, "payload": {"$ref": "#/$defs/TurnInterrupted"}}
         },

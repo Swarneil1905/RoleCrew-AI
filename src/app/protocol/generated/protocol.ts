@@ -8,7 +8,7 @@ export type UtcTimestamp = string;
 
 export type SemanticVersion = string;
 
-export type CurrentVersion = "1.0.0";
+export type CurrentVersion = "1.1.0";
 
 export type ActorKind = "user" | "agent" | "system";
 
@@ -55,6 +55,17 @@ export interface TurnStarted {
   parentTurnId?: string | null;
   leaseExpiresAt: UtcTimestamp;
   previewId: string;
+}
+
+export interface TurnWriteIntent {
+  turnId: string;
+  leaseId: string;
+}
+
+export interface TurnReconciled {
+  turnId: string;
+  leaseId: string;
+  decision: "already_applied" | "retry" | "stop";
 }
 
 export type InterruptReason = "crash" | "cancel" | "timeout";
@@ -249,6 +260,16 @@ export interface TurnStartedEvent extends WireEventFields {
   payload: TurnStarted;
 }
 
+export interface TurnWriteIntentEvent extends WireEventFields {
+  type: "rolecrew.turn.write_intent";
+  payload: TurnWriteIntent;
+}
+
+export interface TurnReconciledEvent extends WireEventFields {
+  type: "rolecrew.turn.reconciled";
+  payload: TurnReconciled;
+}
+
 export interface TurnInterruptedEvent extends WireEventFields {
   type: "turn.interrupted";
   payload: TurnInterrupted;
@@ -373,6 +394,8 @@ export type WireEvent =
   | RunCreatedEvent
   | RunStateChangedEvent
   | TurnStartedEvent
+  | TurnWriteIntentEvent
+  | TurnReconciledEvent
   | TurnInterruptedEvent
   | TurnCompletedEvent
   | MessageStartedEvent
@@ -925,5 +948,5 @@ export interface RpcFailure {
   error: RpcError;
 }
 
-export const protocolVersion = "1.0.0" as const;
+export const protocolVersion = "1.1.0" as const;
 export const versionPattern = "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?![\\s\\S])";

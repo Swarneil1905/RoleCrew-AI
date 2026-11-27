@@ -69,6 +69,11 @@ test('both validators agree on the handshake, RPC correlation and the event cata
   ];
   check('all seven event families', 'batch', batch(...samples.map((e, i) => ({ ...e, seq: i + 1 }))), true);
   check('unknown price', 'batch', batch(event('rolecrew.usage.recorded', { turnId: 'turn', tokensIn: 1, tokensOut: 0, usd: null, priceStatus: 'unknown' })), true);
+  check('durable write intent', 'batch', batch(event('rolecrew.turn.write_intent', { turnId: 'turn', leaseId: 'attempt' })), true);
+  check('owner resolved write', 'batch', batch(event('rolecrew.turn.reconciled', {
+    turnId: 'turn', leaseId: 'attempt', decision: 'already_applied' })), true);
+  check('unknown resolution', 'batch', batch(event('rolecrew.turn.reconciled', {
+    turnId: 'turn', leaseId: 'attempt', decision: 'guess' })), false);
   check('unknown price cannot claim a zero cost', 'batch', batch(event('rolecrew.usage.recorded', { turnId: 'turn', tokensIn: 1, tokensOut: 0, usd: '0', priceStatus: 'unknown' })), false);
   check('known price must carry a decimal amount', 'batch', batch(event('rolecrew.usage.recorded', { turnId: 'turn', tokensIn: 1, tokensOut: 0, usd: null, priceStatus: 'known' })), false);
   check('wrong payload for discriminator', 'batch', batch(event('message.delta', { approvalId: 'a' })), false);
