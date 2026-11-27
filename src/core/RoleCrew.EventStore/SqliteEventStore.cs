@@ -12,11 +12,11 @@ public sealed partial class SqliteEventStore
     private readonly Func<string> nextEventId;
 
     public SqliteEventStore(string databasePath, TimeProvider? clock = null, IEnumerable<string>? knownSecrets = null,
-        Func<string>? nextEventId = null)
+        Func<string>? nextEventId = null, Func<string, string>? redact = null)
     {
         this.clock = clock ?? TimeProvider.System;
         this.nextEventId = nextEventId ?? (() => Guid.NewGuid().ToString("N"));
-        contract = new EventContract(knownSecrets);
+        contract = new EventContract(knownSecrets, redact);
         connectionString = new SqliteConnectionStringBuilder {
             DataSource = Path.GetFullPath(databasePath), ForeignKeys = true, Pooling = false
         }.ToString();

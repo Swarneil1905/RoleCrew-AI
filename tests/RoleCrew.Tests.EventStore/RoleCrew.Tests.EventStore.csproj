@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/core/RoleCrew.EventStore/RoleCrew.EventStore.csproj" />
+    <ProjectReference Include="../../src/core/RoleCrew.Runtimes.Model/RoleCrew.Runtimes.Model.csproj" />
   </ItemGroup>
 </Project>

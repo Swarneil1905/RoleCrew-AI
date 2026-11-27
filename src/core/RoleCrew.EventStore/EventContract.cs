@@ -5,7 +5,7 @@ using Json.Schema;
 
 namespace RoleCrew.EventStore;
 
-internal sealed class EventContract(IEnumerable<string>? knownSecrets)
+internal sealed class EventContract(IEnumerable<string>? knownSecrets, Func<string, string>? redact)
 {
     private readonly string[] secrets = (knownSecrets ?? []).Where(s => !string.IsNullOrEmpty(s))
         .Distinct().OrderByDescending(s => s.Length).ToArray();
@@ -35,7 +35,7 @@ internal sealed class EventContract(IEnumerable<string>? knownSecrets)
     private string Scrub(string text)
     {
         foreach (var secret in secrets) text = text.Replace(secret, "[REDACTED]", StringComparison.Ordinal);
-        return Credential.Replace(text, "[REDACTED]");
+        return Credential.Replace(redact?.Invoke(text) ?? text, "[REDACTED]");
     }
 
     private void CheckId(string? id)

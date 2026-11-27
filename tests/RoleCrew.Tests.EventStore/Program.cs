@@ -41,6 +41,7 @@ internal static partial class Program
         using var temp = new TemporaryFolder();
         Journal(temp.Path);
         EdgeCases();
+        ProfileVault();
         using var crash = new TemporaryFolder();
         using (var child = Child("worker", crash.Path))
         {
