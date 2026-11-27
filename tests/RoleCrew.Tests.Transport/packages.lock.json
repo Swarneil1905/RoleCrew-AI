@@ -92,6 +92,7 @@
         "dependencies": {
           "RoleCrew.Engine": "[1.0.0, )",
           "RoleCrew.Protocol": "[1.0.0, )",
+          "RoleCrew.Runtimes": "[1.0.0, )",
           "RoleCrew.Runtimes.Acp": "[1.0.0, )",
           "RoleCrew.Runtimes.Codex": "[1.0.0, )",
           "RoleCrew.Runtimes.Fake": "[1.0.0, )",
