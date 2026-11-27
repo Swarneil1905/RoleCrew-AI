@@ -20,5 +20,16 @@ function corePath(app) {
     ? path.join(process.resourcesPath, 'core', 'RoleCrew.Core.exe')
     : path.resolve(__dirname, '../../core/RoleCrew.Host/bin/Release/net10.0/RoleCrew.Core.exe');
 }
-module.exports = { spawnCore, corePath };
+function desktopSupervisor(app, publish, launch = spawnCore) {
+  const { CoreSupervisor } = require('./core-supervisor.cjs');
+  const { PipeClient } = require('./pipe-client.cjs');
+  return new CoreSupervisor({
+    profilePath: app.getPath('userData'),
+    spawnCore: () => launch(corePath(app)),
+    connect: ({ pipeName, launchToken }) => PipeClient.connect('\\\\.\\pipe\\' + pipeName, launchToken),
+    publish
+  });
+}
+
+module.exports = { spawnCore, desktopSupervisor };
 

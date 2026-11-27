@@ -36,6 +36,13 @@ internal static partial class Program
 
     private static async Task Main(string[] args)
     {
+        if (args is ["seed-desktop", var profile])
+        {
+            var db = new SqliteEventStore(Path.Combine(profile, "events.db"));
+            db.Append(Run, 0, Creation());
+            db.Append(Run, 2, Event("saved", "message.user_posted", new { to = "all", text = "Saved before restart" }));
+            return;
+        }
         if (args is ["worker", var dir]) { await Worker(dir); return; }
         if (args is ["recover", var folder]) { Restart(folder); return; }
         using var temp = new TemporaryFolder();
