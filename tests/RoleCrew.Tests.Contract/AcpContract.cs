@@ -24,7 +24,7 @@ internal static class AcpContract
             finally { File.Delete(manifest); Directory.Delete(packageDirectory); }
             var runtime = new AcpRuntime(new("node", [Path.Combine(cwd, "fixtures", "acp-agent.cjs"), provider], cwd));
             RuntimeContract.Check((await runtime.ProbeAsync(default)).Available, "ACP initialization probe");
-            foreach (var mode in new[] { "normal", "deny", "cancel", "error", "malformed", "unsafe", "exit", "wrong-session", "orphan" })
+            foreach (var mode in new[] { "minimal-permission", "partial", "normal", "deny", "cancel", "error", "malformed", "unsafe", "exit", "wrong-session", "orphan" })
             {
                 if (mode == "orphan" && !OperatingSystem.IsWindows()) continue;
                 await using var session = await runtime.StartSessionAsync(new("agent"), default);
@@ -34,15 +34,24 @@ internal static class AcpContract
                     events.Add(item);
                     if (item is PermissionRequested permission)
                     {
+                        if (mode == "minimal-permission") RuntimeContract.Check(permission.Detail == "Agent operation" && permission.Paths.Count == 0 && permission.Kind == PermissionKind.EveryStep, "ACP partial permission has a safe descriptive fallback");
+                        if (mode == "partial") RuntimeContract.Check(permission.Detail == "Write final report" && permission.Paths.SequenceEqual(new[] { "final.md" }) && permission.Kind == PermissionKind.Write, "ACP permission inherits accumulated metadata and ignores null patches");
                         await RuntimeContract.MustReject(() => session.RespondAsync("unknown", ApprovalDecision.Approve, default));
                         if (mode == "cancel") await session.CancelAsync(default);
                         else await session.RespondAsync(permission.RequestId, mode == "deny" ? ApprovalDecision.Reject : ApprovalDecision.Approve, default);
                         await RuntimeContract.MustReject(() => session.RespondAsync(permission.RequestId, ApprovalDecision.Approve, default));
                     }
                 }
-                var reason = mode switch { "normal" => StopReason.Completed, "deny" or "unsafe" => StopReason.Denied, "cancel" => StopReason.Cancelled, _ => StopReason.Failed };
+                var reason = mode switch { "normal" or "partial" or "minimal-permission" => StopReason.Completed, "deny" or "unsafe" => StopReason.Denied, "cancel" => StopReason.Cancelled, _ => StopReason.Failed };
                 TurnContract.Verify(events, reason);
                 RuntimeContract.Check(events.Count(x => x is TurnEnded) == 1 && events[^1] is TurnEnded end && end.Reason == reason && events[^2] is Usage { ReportedUsd: null }, "ACP terminal " + mode);
+                if (mode == "partial")
+                {
+                    var tool = events.OfType<ToolCallStarted>().Single();
+                    var done = events.OfType<ToolCallCompleted>().Single();
+                    RuntimeContract.Check(tool.Name == "Write final report" && tool.Args.GetProperty("amount").GetInt32() == 42 && tool.Args.GetProperty("path").GetString() == "final.md", "ACP split title and input survive status-only updates");
+                    RuntimeContract.Check(done.ToolCallId == tool.ToolCallId && done.Ok && done.Result!.Value.GetProperty("saved").GetBoolean(), "ACP split output survives null and completion-only updates");
+                }
                 if (mode == "normal")
                 {
                     RuntimeContract.Check(events.OfType<TextDelta>().Select(x => x.Text).SequenceEqual(new[] { "Hello ", "world" }), "ACP text chunks");

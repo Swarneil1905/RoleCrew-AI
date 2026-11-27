@@ -23,13 +23,27 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
       return process.exit(0);
     }
     if (mode === 'wrong-session') return send({method:'session/update',params:{sessionId:'other',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'wrong'}}}});
+    if (mode === 'partial') {
+      update({sessionUpdate:'tool_call',toolCallId:'tool-1',title:'Preparing',kind:'read',status:'pending'});
+      update({sessionUpdate:'tool_call_update',toolCallId:'tool-1',title:'Write final report',kind:'edit',locations:[{path:'final.md'}],rawInput:{path:'final.md',amount:42}});
+      update({sessionUpdate:'tool_call_update',toolCallId:'tool-1',title:null,kind:null,status:null,locations:null,rawInput:null});
+    }
     send({ id: 'permission-1', method: 'session/request_permission', params: {
-      sessionId: 's1', toolCall: { toolCallId: 'tool-1', title: 'Write report', kind: 'edit', locations: [{path:'report.md'}] },
+      sessionId: 's1', toolCall: mode === 'partial' || mode === 'minimal-permission'
+        ? {toolCallId:'tool-1',locations:null}
+        : { toolCallId: 'tool-1', title: 'Write report', kind: 'edit', locations: [{path:'report.md'}] },
       options: [{optionId:'persistent',kind:'allow_always',name:'Always'}, ...(mode === 'unsafe' ? [] : [{optionId:'one',kind:'allow_once',name:'Once'}])]
     }});
   } else if (m.id === 'permission-1') {
     if (m.result.outcome.outcome === 'selected') {
       if (m.result.outcome.optionId !== 'one') process.exit(4);
+      if (mode === 'partial') {
+        update({sessionUpdate:'tool_call_update',toolCallId:'tool-1',status:'in_progress'});
+        update({sessionUpdate:'tool_call_update',toolCallId:'tool-1',rawOutput:{saved:true}});
+        update({sessionUpdate:'tool_call_update',toolCallId:'tool-1',rawOutput:null,status:null});
+        update({sessionUpdate:'tool_call_update',toolCallId:'tool-1',status:'completed'});
+        return send({id:prompt,result:{stopReason:'end_turn'}});
+      }
       update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'Hello '}});
       update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'world'}});
       update({sessionUpdate:'tool_call',toolCallId:'tool-1',title:'Write report',kind:'edit',status:'in_progress',rawInput:{path:'report.md'}});

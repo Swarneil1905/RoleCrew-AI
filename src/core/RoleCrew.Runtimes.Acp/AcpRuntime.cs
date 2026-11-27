@@ -152,7 +152,8 @@ public sealed class AcpRuntime(AcpLaunch launch) : IAgentRuntime
         {
             var reason = StopReason.Completed;
             string? error = null;
-            var tools = new Dictionary<string, JsonElement>();
+            var tools = new Dictionary<string, ToolState>();
+            var announced = new HashSet<string>();
             var started = new HashSet<string>();
             var finished = new HashSet<string>();
             bool denied = false;
@@ -177,7 +178,10 @@ public sealed class AcpRuntime(AcpLaunch launch) : IAgentRuntime
                     if (method.GetString() == "session/request_permission")
                     {
                         var request = message.GetProperty("id");
-                        var tool = p.GetProperty("toolCall");
+                        var patch = p.GetProperty("toolCall");
+                        var permissionToolId = patch.GetProperty("toolCallId").GetString() ?? throw new JsonException();
+                        if (!tools.TryGetValue(permissionToolId, out var tool)) tools.Add(permissionToolId, tool = new ToolState());
+                        tool.Apply(patch);
                         var option = p.GetProperty("options").EnumerateArray().FirstOrDefault(x => x.GetProperty("kind").GetString() == "allow_once");
                         ApprovalDecision decision = ApprovalDecision.Reject;
                         if (option.ValueKind != JsonValueKind.Undefined)
@@ -185,10 +189,9 @@ public sealed class AcpRuntime(AcpLaunch launch) : IAgentRuntime
                             var pending = new TaskCompletionSource<ApprovalDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
                             var key = Guid.NewGuid().ToString("N");
                             lock (gate) { permission = pending; permissionId = key; }
-                            var paths = tool.TryGetProperty("locations", out var locations) ? locations.EnumerateArray().Select(x => x.GetProperty("path").GetString()!).ToArray() : [];
-                            var kind = (tool.TryGetProperty("kind", out var k) ? k.GetString() : null) switch
+                            var kind = tool.Kind switch
                             { "edit" => PermissionKind.Write, "execute" => PermissionKind.Command, _ => PermissionKind.EveryStep };
-                            await events.WriteAsync(new PermissionRequested(key, kind, tool.GetProperty("title").GetString() ?? "Agent operation", paths), ct);
+                            await events.WriteAsync(new PermissionRequested(key, kind, tool.Title, tool.Paths), ct);
                             try { decision = await pending.Task.WaitAsync(ct); }
                             finally { lock (gate) { permission = null; permissionId = null; } }
                         }
@@ -207,16 +210,21 @@ public sealed class AcpRuntime(AcpLaunch launch) : IAgentRuntime
                         case "tool_call":
                         case "tool_call_update":
                             var toolId = update.GetProperty("toolCallId").GetString() ?? throw new JsonException();
-                            if (update.GetProperty("sessionUpdate").GetString() == "tool_call" && !tools.TryAdd(toolId, update)) throw new JsonException();
-                            if (!tools.TryGetValue(toolId, out var original) || finished.Contains(toolId)) throw new JsonException();
-                            var status = update.TryGetProperty("status", out var s) ? s.GetString() : "pending";
+                            if (update.GetProperty("sessionUpdate").GetString() == "tool_call")
+                            {
+                                if (!announced.Add(toolId)) throw new JsonException();
+                                if (!tools.ContainsKey(toolId)) tools.Add(toolId, new ToolState());
+                            }
+                            if (!tools.TryGetValue(toolId, out var state) || finished.Contains(toolId)) throw new JsonException();
+                            state.Apply(update);
+                            var status = state.Status;
                             if (status is not ("pending" or "in_progress" or "completed" or "failed")) throw new JsonException();
                             if (status != "pending" && started.Add(toolId))
-                                await events.WriteAsync(new ToolCallStarted(toolId, original.GetProperty("title").GetString()!, update.TryGetProperty("rawInput", out var args) || original.TryGetProperty("rawInput", out args) ? args : JsonSerializer.SerializeToElement(new { })), ct);
+                                await events.WriteAsync(new ToolCallStarted(toolId, state.Title, state.Input ?? JsonSerializer.SerializeToElement(new { })), ct);
                             if (status is "completed" or "failed")
                             {
                                 finished.Add(toolId);
-                                await events.WriteAsync(new ToolCallCompleted(toolId, status == "completed", update.TryGetProperty("rawOutput", out var result) ? result : null), ct);
+                                await events.WriteAsync(new ToolCallCompleted(toolId, status == "completed", state.Output), ct);
                             }
                             break;
                     }
@@ -238,6 +246,32 @@ public sealed class AcpRuntime(AcpLaunch launch) : IAgentRuntime
                 await events.WriteAsync(new Usage(null, null, null, null));
                 await events.WriteAsync(new TurnEnded(reason, error));
                 events.TryComplete();
+            }
+        }
+        private sealed class ToolState
+        {
+            internal string Title = "Agent operation";
+            internal string? Kind;
+            internal string Status = "pending";
+            internal string[] Paths = [];
+            internal JsonElement? Input, Output;
+
+            internal void Apply(JsonElement patch)
+            {
+                // ACP v1 nullable updates leave existing values unchanged; arrays replace collections.
+                foreach (var field in patch.EnumerateObject())
+                {
+                    if (field.Value.ValueKind == JsonValueKind.Null) continue;
+                    switch (field.Name)
+                    {
+                        case "title": Title = field.Value.GetString()!; break;
+                        case "kind": Kind = field.Value.GetString(); break;
+                        case "status": Status = field.Value.GetString()!; break;
+                        case "locations": Paths = field.Value.EnumerateArray().Select(x => x.GetProperty("path").GetString()!).ToArray(); break;
+                        case "rawInput": Input = field.Value; break;
+                        case "rawOutput": Output = field.Value; break;
+                    }
+                }
             }
         }
         public Task RespondAsync(string requestId, ApprovalDecision decision, CancellationToken ct)
