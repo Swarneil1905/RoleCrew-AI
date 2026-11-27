@@ -6,6 +6,7 @@ export class ThreadHistory {
   indexed = new Map();
   streaming = new Map();
   lastSeq = 0;
+  dispatchDecision = null;
 
   visible(filter) {
     if (filter === 'All') return this.rows;
@@ -47,6 +48,11 @@ export class ThreadHistory {
         case 'turn.interrupted':
         case 'run.state_changed': {
           if (event.type === 'run.state_changed') {
+            if (this.dispatchDecision?.pending && p.from === 'awaiting_approval') {
+              this.dispatchDecision.pending = false;
+              this.dispatchDecision.state = p.to === 'running' ? 'Approved' : p.to.replaceAll('_', ' ');
+              this.dispatchDecision.note = p.reason;
+            }
             Object.assign(this.row(event, 'state'), { text: p.reason, state: p.to.replaceAll('_', ' ') });
             if (!['paused','cancelled','failed','needs_reconciliation'].includes(p.to)) break;
           }
@@ -84,8 +90,10 @@ export class ThreadHistory {
         case 'rolecrew.ledger.updated':
           if (p.section === 'decisions') Object.assign(this.row(event, 'decision'), { text: p.value, state: p.op });
           break;
-        case 'run.created':
-          Object.assign(this.row(event, 'brief'), { actor: 'Run brief', text: p.goal });
+        case 'rolecrew.dispatch.previewed':
+          this.dispatchDecision = Object.assign(this.row(event, 'decision', p.previewId), {
+            text: 'Dispatch to ' + p.provider + ' / ' + p.model, state: 'Needs you', pending: true
+          });
           break;
       }
     }

@@ -48,3 +48,13 @@ test('10,000 distinct messages remain addressable and streaming keeps the same r
   assert.equal(history.visible('All')[9999].text, 'Entry 9999');
   assert.equal(history.rows.length, 10000);
 });
+
+test('production dispatch previews enter Needs you and the owner decision survives replay', () => {
+  const { history, record } = fixture();
+  history.append([record('rolecrew.dispatch.previewed', { previewId:'p', provider:'ollama', model:'local' }),
+    record('run.state_changed', {from:'planned', to:'awaiting_approval', reason:'Preview ready'})]);
+  assert.equal(history.visible('Needs you')[0].text, 'Dispatch to ollama / local');
+  history.append([record('run.state_changed', { from:'awaiting_approval', to:'running', reason:'Owner approved' })]);
+  assert.equal(history.visible('Needs you').length, 0);
+  assert.equal(history.visible('Decisions')[0].state, 'Approved');
+});
