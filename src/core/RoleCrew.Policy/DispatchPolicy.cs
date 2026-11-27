@@ -29,7 +29,7 @@ public sealed class DispatchPolicy(IDispatchLedger ledger)
 
     public DispatchPreview GetPreview(string previewId) => ledger.GetPreview(previewId);
     public DispatchPreview Authorize(string previewId, string consentScope) => ledger.Reserve(previewId, consentScope);
-    public void Settle(string previewId, long tokensIn, long tokensOut, decimal? actualUsd) =>
+    public void Settle(string previewId, long? tokensIn, long? tokensOut, decimal? actualUsd) =>
         ledger.Settle(previewId, tokensIn, tokensOut, actualUsd);
 
     private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));

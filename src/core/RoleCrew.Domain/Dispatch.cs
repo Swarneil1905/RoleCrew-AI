@@ -12,5 +12,5 @@ public interface IDispatchLedger
     void SavePreview(DispatchPreview preview);
     DispatchPreview GetPreview(string previewId);
     DispatchPreview Reserve(string previewId, string consentScope);
-    void Settle(string previewId, long tokensIn, long tokensOut, decimal? actualUsd);
+    void Settle(string previewId, long? tokensIn, long? tokensOut, decimal? actualUsd);
 }

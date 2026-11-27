@@ -47,6 +47,11 @@ try
     policy.Settle(missing.PreviewId, 0, 0, null);
     var afterMissing = restart.Prepare(Request("missing", "missing-crew") with { MaxOutputTokens = 500 });
     Denied(() => restart.Authorize(afterMissing.PreviewId, afterMissing.ConsentScope));
+    restart.Settle(missing.PreviewId, null, null, 0);
+    Denied(() => restart.Authorize(afterMissing.PreviewId, afterMissing.ConsentScope));
+    restart.Settle(missing.PreviewId, 4, 8, 0.01m);
+    restart.Authorize(afterMissing.PreviewId, afterMissing.ConsentScope);
+    Denied(() => restart.Settle(missing.PreviewId, 4, 8, 0.01m));
     var runCandidates = Enumerable.Range(0, 8).Select(i => policy.Prepare(Request("same-run", "same-crew") with
         { MaxOutputTokens = 500, CrewBudget = new(100, 10000) })).ToArray();
     winners = 0;

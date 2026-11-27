@@ -67,7 +67,7 @@ public sealed partial class SqliteEventStore : IDispatchLedger
         }
     });
 
-    public void Settle(string previewId, long tokensIn, long tokensOut, decimal? actualUsd)
+    public void Settle(string previewId, long? tokensIn, long? tokensOut, decimal? actualUsd)
     {
         if (tokensIn < 0 || tokensOut < 0 || actualUsd < 0) throw new ArgumentOutOfRangeException(nameof(actualUsd));
         Transaction(true, db =>
@@ -75,10 +75,20 @@ public sealed partial class SqliteEventStore : IDispatchLedger
             var preview = ReadPreview(db, previewId);
             if (!Equals(db.Scalar("SELECT status FROM dispatch_previews WHERE id=$p0", previewId), "reserved"))
                 throw new InvalidOperationException("Only a reserved dispatch can be settled once.");
-            // Unknown/cancelled provider usage keeps the full reservation across restart.
+            // Keep incomplete receipts open for reconciliation. Neither a local
+            // zero price nor a missing token count releases the reserved budget.
+            var complete = actualUsd.HasValue && tokensIn.HasValue && tokensOut.HasValue;
             var charged = actualUsd ?? preview.EstUsd!.Value;
-            var tokens = actualUsd.HasValue ? checked(tokensIn + tokensOut) : Math.Max(checked(tokensIn + tokensOut), checked(preview.EstTokensIn + preview.EstTokensOut));
-            db.Execute("UPDATE dispatch_previews SET status='settled',usd=$p1,tokens=$p2 WHERE id=$p0", previewId, Money(charged), tokens);
+            var tokens = checked((tokensIn ?? preview.EstTokensIn) + (tokensOut ?? preview.EstTokensOut));
+            if (!complete)
+            {
+                var hold = db.Query("SELECT usd,tokens FROM dispatch_previews WHERE id=$p0",
+                    r => (Usd: decimal.Parse(r.GetString(0), CultureInfo.InvariantCulture), Tokens: r.GetInt64(1)), previewId).Single();
+                charged = Math.Max(charged, hold.Usd);
+                tokens = Math.Max(tokens, hold.Tokens);
+            }
+            db.Execute("UPDATE dispatch_previews SET status=$p1,usd=$p2,tokens=$p3 WHERE id=$p0",
+                previewId, complete ? "settled" : "reserved", Money(charged), tokens);
             return 0;
         });
     }
