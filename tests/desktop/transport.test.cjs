@@ -61,6 +61,8 @@ test('real Host bootstraps privately and exits when stdin closes', options, asyn
   const client = await PipeClient.connect(pipePath, 'x'.repeat(64));
   t.after(() => client.close());
   assert.deepEqual(await client.request('system.ping', {}), {});
+  await assert.rejects(client.request('events.subscribe', { runId: 'empty', afterSeq: 1 }), error => error.code === -32602);
+  assert.deepEqual(await client.request('system.ping', {}), {});
   const exited = once(child, 'exit');
   child.stdin.end();
   assert.equal((await exited)[0], 0);

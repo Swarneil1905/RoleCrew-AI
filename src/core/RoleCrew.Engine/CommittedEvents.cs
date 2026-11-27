@@ -8,6 +8,7 @@ namespace RoleCrew.Engine;
 public sealed class CommittedEvents(string profilePath)
 {
     private readonly SqliteEventStore store = new(Path.Combine(profilePath, "events.db"));
+    public long LastSequence(string run) => store.LastSequence(run);
     public async IAsyncEnumerable<JsonElement> ReadAsync(string run, long after,
         [EnumeratorCancellation] CancellationToken ct)
     {

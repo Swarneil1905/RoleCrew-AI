@@ -8,7 +8,7 @@ using RoleCrew.Protocol;
 namespace RoleCrew.Host;
 
 public sealed class PipeRpcServer(string pipeName, string launchToken, RpcServerStub handler,
-    Func<string, long, CancellationToken, IAsyncEnumerable<WireEvent>> readEvents)
+    Func<string, long, CancellationToken, IAsyncEnumerable<WireEvent>> readEvents, Func<string, long> lastSequence)
 {
     public async Task RunAsync(CancellationToken ct, Action? ready = null)
     {
@@ -96,6 +96,8 @@ public sealed class PipeRpcServer(string pipeName, string launchToken, RpcServer
                         if (string.IsNullOrWhiteSpace(subscribe.Params.RunId)) { await Failure(id, -32602, "A runId is required for a sequence cursor."); break; }
                         if (subscriptions.Count >= 32 || subscriptions.Values.Any(s => s.Run == subscribe.Params.RunId))
                         { await Failure(id, -32602, "Subscription limit or duplicate run subscription."); break; }
+                        if (subscribe.Params.AfterSeq > lastSequence(subscribe.Params.RunId))
+                        { await Failure(id, -32602, "Cursor is ahead of the committed history."); break; }
                         var key = Guid.NewGuid().ToString("N");
                         var source = CancellationTokenSource.CreateLinkedTokenSource(ct);
                         await Success(request.Id, new Subscription { SubscriptionId = key });
