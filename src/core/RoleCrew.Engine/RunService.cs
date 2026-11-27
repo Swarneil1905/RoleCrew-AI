@@ -14,7 +14,7 @@ public sealed record RunView(string RunId, string CrewId, string Goal, string St
 public sealed record ModelSelection(string Provider, string Model, string Endpoint, int MaxOutputTokens);
 
 // Host owns profile exclusivity; each dispatch has one supervised, cancellable task.
-public sealed class RunService : IDisposable
+public sealed partial class RunService : IDisposable
 {
     private readonly SqliteEventStore store;
     private readonly DispatchPolicy policy;
@@ -49,12 +49,17 @@ public sealed class RunService : IDisposable
         {
             var preview = policy.Prepare(new(run, crewId, "assistant", "ollama", crewId[7..], "http://localhost:11434", goal,
                 4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens)));
-            WritePreview(preview);
-            store.Transition(run, "planned", "awaiting_approval", "Review the dispatch preview before sending.");
+            lock (gate)
+            {
+                var approval = DispatchApproval(preview, workspace);
+                store.PublishDispatch(run, PreviewPayload(preview), approval, "planned");
+                var rule = approval.GetProperty("savableRuleId").GetString()!;
+                if (store.HasCrewRule(rule)) Launch(preview, preview.ConsentScope, approval, rule, automatic: true);
+            }
         }
         catch
         {
-            store.Transition(run, "planned", "failed", "Dispatch preparation failed.");
+            if (Get(run).State == "planned") store.Transition(run, "planned", "failed", "Dispatch preparation failed.");
             throw;
         }
         return Get(run);
@@ -72,33 +77,20 @@ public sealed class RunService : IDisposable
 
     public JsonElement PreviewJson(string id) => PreviewPayload(Preview(id));
 
-    public void Approve(string previewId, string consentScope)
+    public void Approve(string previewId, string consentScope) => Decide(previewId, "approve", null, consentScope, null);
+
+    private void Launch(DispatchPreview preview, string consentScope, JsonElement approval, string? rule, bool automatic)
     {
-        lock (gate)
-        {
-            var preview = policy.GetPreview(previewId);
-            var run = preview.Request.RunId;
-            if (Get(run).State != "awaiting_approval" || Preview(run).PreviewId != previewId)
-                throw new InvalidOperationException("Run is not awaiting dispatch consent.");
-            preview = store.AuthorizeRun(previewId, consentScope);
-            var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-            cancellations[run] = cancellation;
-            var execution = Task.Run(() => ExecuteAsync(preview, cancellation.Token));
-            tasks[run] = execution;
-            _ = ExpireAsync(run, cancellation, execution);
-        }
+        var run = preview.Request.RunId;
+        preview = store.ApproveDispatch(preview.PreviewId, consentScope, approval, rule, automatic);
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        cancellations[run] = cancellation;
+        var execution = Task.Run(() => ExecuteAsync(preview, cancellation.Token));
+        tasks[run] = execution;
+        _ = ExpireAsync(run, cancellation, execution);
     }
 
-    public void Reject(string previewId)
-    {
-        lock (gate)
-        {
-            var preview = policy.GetPreview(previewId);
-            if (Preview(preview.Request.RunId).PreviewId != previewId)
-                throw new InvalidOperationException("Dispatch preview is no longer current.");
-            store.Transition(preview.Request.RunId, "awaiting_approval", "cancelled", "Owner rejected dispatch.");
-        }
-    }
+    public void Reject(string previewId) => Decide(previewId, "reject", null, null, null);
 
     public Task WaitAsync(string run) => tasks.TryGetValue(run, out var task) ? task : Task.CompletedTask;
     public Task<RunView> PauseAsync(string run) => InterruptAsync(run, false);
@@ -128,8 +120,7 @@ public sealed class RunService : IDisposable
         {
             if (Get(run).State != "paused") throw new InvalidOperationException("Only a paused run can resume.");
             var preview = policy.Prepare(Preview(run).Request);
-            WritePreview(preview);
-            store.ResumeForApproval(run, "owner");
+            store.PublishDispatch(run, PreviewPayload(preview), DispatchApproval(preview, Workspace(run)), "paused");
             return Get(run);
         }
     }
@@ -141,7 +132,7 @@ public sealed class RunService : IDisposable
         {
             lock (gate)
             {
-                if (cancellations.GetValueOrDefault(run) != source || Get(run).State != "running") return;
+                if (cancellations.GetValueOrDefault(run) != source || Get(run).State is not ("running" or "awaiting_approval")) return;
                 store.InterruptRun(run, "owner", false);
                 _ = source.CancelAsync();
             }
@@ -173,6 +164,11 @@ public sealed class RunService : IDisposable
             await using var session = await runtime.StartSessionAsync(new(request.AgentId), ct);
             await foreach (var item in session.SendAsync(new(lease.TurnId, request.Packet), ct).WithCancellation(ct))
             {
+                if (item is PermissionRequested permission && !ended)
+                {
+                    await HandlePermission(lease, preview, permission, session, ct);
+                    continue;
+                }
                 lock (gate)
                 {
                     ct.ThrowIfCancellationRequested();
@@ -200,6 +196,7 @@ public sealed class RunService : IDisposable
                             ended = true;
                             break;
                         case TurnEnded { Reason: StopReason.Cancelled }:
+                        case TurnEnded { Reason: StopReason.Denied }:
                             throw new OperationCanceledException(ct);
                         case TurnEnded stop:
                             failure = stop.ErrorCode ?? "runtime.interrupted";
@@ -223,6 +220,7 @@ public sealed class RunService : IDisposable
             lock (gate)
             {
                 if (ct.IsCancellationRequested) return;
+                if (lease != null && store.FenceFailedWriter(lease)) return;
                 var cancelled = error is OperationCanceledException;
                 if (lease != null) store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failure, cancelled);
                 if (Get(run).State == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
@@ -231,8 +229,6 @@ public sealed class RunService : IDisposable
         finally { (runtime as IDisposable)?.Dispose(); }
     }
 
-    private void WritePreview(DispatchPreview preview) =>
-        Write(preview.Request.RunId, "rolecrew.dispatch.previewed", PreviewPayload(preview));
     private static JsonElement PreviewPayload(DispatchPreview preview)
     {
         var p = preview.Request;

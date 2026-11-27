@@ -143,7 +143,12 @@ export interface LedgerUpdated {
 
 export interface ApprovalRequested {
   approvalId: string;
-  turnId: string;
+  turnId?: string | null;
+  agentId?: string | null;
+  previewId?: string | null;
+  files?: Array<string> | null;
+  estUsd?: string | null;
+  savableRuleId?: string | null;
   kind: ApprovalKind;
   detail: string;
   rule: string | null;
@@ -502,7 +507,13 @@ export interface WorkspaceStatus {
 export interface PendingApproval {
   approvalId: string;
   runId: string;
-  turnId: string;
+  turnId?: string | null;
+  rule?: string | null;
+  agentId?: string | null;
+  previewId?: string | null;
+  files?: Array<string> | null;
+  estUsd?: string | null;
+  savableRuleId?: string | null;
   kind: ApprovalKind;
   detail: string;
 }
@@ -598,6 +609,8 @@ export interface ApprovalList {
 export interface DecideApproval {
   approvalId: string;
   decision: ApprovalDecision;
+  consentScope?: string | null;
+  alwaysAllowRuleId?: string | null;
   note?: string | null;
 }
 

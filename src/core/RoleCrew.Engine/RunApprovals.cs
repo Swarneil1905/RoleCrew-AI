@@ -1,0 +1,107 @@
+using System.Globalization;
+using System.Text.Json;
+using RoleCrew.Domain;
+using RoleCrew.EventStore;
+using RoleCrew.Runtimes;
+
+namespace RoleCrew.Engine;
+
+public sealed partial class RunService
+{
+    private sealed record Pending(AttemptLease Lease, TaskCompletionSource<ApprovalDecision> Reply);
+    private readonly Dictionary<string, Pending> pending = new();
+
+    private string Workspace(string run) => store.Read(run).First().Data.Payload.GetProperty("workspace").GetString()!;
+
+    private static JsonElement DispatchApproval(DispatchPreview preview, string workspace)
+    {
+        var p = preview.Request;
+        // The packet, target, pricing and budget must all match. The random single-use
+        // preview id and run id do not participate in this reusable owner grant.
+        var rule = Digest(JsonSerializer.Serialize(new { p.CrewId, workspace, p.AgentId, p.Provider, p.Model,
+            p.Endpoint, preview.PacketHash, p.MaxOutputTokens, p.InputUsdPerMillion, p.OutputUsdPerMillion,
+            p.RunBudget, p.CrewBudget }));
+        return JsonSerializer.SerializeToElement(new { approvalId = preview.PreviewId, previewId = preview.PreviewId,
+            agentId = p.AgentId, kind = "every_step", detail = $"Send the instruction to {p.Model}",
+            files = Array.Empty<string>(), estUsd = preview.EstUsd?.ToString(CultureInfo.InvariantCulture),
+            rule = "Review this packet and destination before dispatch.", savableRuleId = rule });
+    }
+
+    public IReadOnlyList<JsonElement> PendingApprovals(string run)
+    {
+        lock (gate)
+        {
+            var rows = store.PendingApprovals(run);
+            if (rows.Count != 0 || Get(run).State != "awaiting_approval") return rows;
+            // Older databases can have a pending preview without an approval request event.
+            var preview = Preview(run);
+            return [DispatchApproval(preview, Workspace(run))];
+        }
+    }
+
+    public void Decide(string id, string decision, string? note, string? consentScope, string? alwaysAllowRuleId)
+    {
+        if (decision is not ("approve" or "reject" or "edit") ||
+            (decision != "approve" && alwaysAllowRuleId != null) || note?.Length > 100000 ||
+            (decision == "edit" && string.IsNullOrWhiteSpace(note)))
+            throw new ArgumentException("Choose a decision and enter the replacement instruction when editing.");
+        lock (gate)
+        {
+            if (pending.TryGetValue(id, out var runtime))
+            {
+                if (alwaysAllowRuleId != null) throw new InvalidOperationException("This operation requires a one-time decision.");
+                if (decision == "edit") Replace(id, note!, Preview(runtime.Lease.RunId), runtime.Lease);
+                else
+                {
+                    store.DecideRuntimeApproval(runtime.Lease, id, decision == "approve", note);
+                    runtime.Reply.SetResult(decision == "approve" ? ApprovalDecision.Approve : ApprovalDecision.Reject);
+                }
+                pending.Remove(id);
+                return;
+            }
+
+            var preview = policy.GetPreview(id);
+            var run = preview.Request.RunId;
+            if (Get(run).State != "awaiting_approval" || Preview(run).PreviewId != id || pending.Values.Any(x => x.Lease.RunId == run))
+                throw new InvalidOperationException("This dispatch is no longer awaiting consent.");
+            var approval = DispatchApproval(preview, Workspace(run));
+            switch (decision)
+            {
+                case "approve": Launch(preview, consentScope ?? note ?? "", approval, alwaysAllowRuleId, automatic: false); break;
+                case "reject": store.RejectDispatch(run, id, approval, note); break;
+                case "edit": Replace(id, note!, preview, null); break;
+            }
+        }
+    }
+
+    private void Replace(string id, string instruction, DispatchPreview previous, AttemptLease? lease)
+    {
+        var run = previous.Request.RunId;
+        var workspace = Workspace(run);
+        var next = policy.Prepare(previous.Request with { Packet = instruction });
+        store.EditApproval(run, id, instruction, lease, DispatchApproval(previous, workspace), PreviewPayload(next), DispatchApproval(next, workspace));
+        if (lease != null) _ = cancellations[run].CancelAsync();
+    }
+
+    private async Task HandlePermission(AttemptLease lease, DispatchPreview preview, PermissionRequested eventData,
+        IAgentSession session, CancellationToken ct)
+    {
+        var id = Guid.NewGuid().ToString("N"); // Runtime request identifiers may be reused across sessions.
+        var reply = new TaskCompletionSource<ApprovalDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var kind = eventData.Kind == PermissionKind.EveryStep ? "every_step" : eventData.Kind.ToString().ToLowerInvariant();
+        lock (gate)
+        {
+            ct.ThrowIfCancellationRequested();
+            store.RequestRuntimeApproval(lease, JsonSerializer.SerializeToElement(new { approvalId = id, turnId = lease.TurnId,
+                agentId = preview.Request.AgentId, previewId = preview.PreviewId, kind, detail = eventData.Detail,
+                files = eventData.Paths, estUsd = (string?)null, rule = "The runtime requires permission for this operation." }));
+            pending.Add(id, new(lease, reply));
+        }
+        try
+        {
+            var answer = await reply.Task.WaitAsync(ct);
+            await session.RespondAsync(eventData.RequestId, answer, ct);
+        }
+        finally { lock (gate) pending.Remove(id); }
+    }
+}
