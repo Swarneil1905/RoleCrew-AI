@@ -1,0 +1,141 @@
+using System.Text.Json;
+using RoleCrew.Runtimes;
+using RoleCrew.Runtimes.Codex;
+
+if (args.Contains("--peer")) { await Peer(); return; }
+if (args.Length == 2 && args[0] == "--live")
+{
+    var live = new CodexRuntime(new(args[1], Environment.CurrentDirectory));
+    var probe = await live.ProbeAsync(default);
+    Check(probe.Available, "real initialization");
+    await using var liveSession = await live.StartSessionAsync(new("probe"), default);
+    Console.WriteLine("PASS real initialize + initialized + read-only thread/start: " + probe.Version);
+    return;
+}
+var options = new CodexRuntimeOptions("dotnet", Environment.CurrentDirectory,
+    [typeof(Program).Assembly.Location, "--peer"]);
+var runtime = new CodexRuntime(options);
+Check((await runtime.ProbeAsync(default)).Version!.Contains("0.171.0-alpha.13.2"), "captured initialize reply");
+foreach (var deny in new[] { false, true })
+{
+    await using var session = await runtime.StartSessionAsync(new("agent"), default);
+    var events = new List<RuntimeEvent>();
+    await foreach (var e in session.SendAsync(new("turn", "hello"), default))
+    {
+        events.Add(e);
+        if (e is PermissionRequested p)
+        {
+            await Reject(() => session.RespondAsync("unknown", ApprovalDecision.Approve, default));
+            await session.RespondAsync(p.RequestId, deny ? ApprovalDecision.Reject : ApprovalDecision.Approve, default);
+            await Reject(() => session.RespondAsync(p.RequestId, ApprovalDecision.Approve, default));
+        }
+    }
+    Check(events.OfType<TextDelta>().Single().Text == "hello €", "text");
+    Check(events.OfType<TurnEnded>().Single().Reason == (deny ? StopReason.Denied : StopReason.Completed), "terminal");
+    Check(events.OfType<Usage>().Single().ReportedUsd is null, "unknown cost");
+    TurnContract.Verify(events, deny ? StopReason.Denied : StopReason.Completed);
+}
+await using (var session = await runtime.StartSessionAsync(new("agent"), default))
+{
+    await using var stream = session.SendAsync(new("cancel", "wait"), default).GetAsyncEnumerator();
+    var rest = new List<RuntimeEvent>();
+    while (await stream.MoveNextAsync()) { rest.Add(stream.Current); if (stream.Current is PermissionRequested) break; }
+    Check(rest.Last() is PermissionRequested, "permission arrives");
+    await Reject(async () => { await foreach (var e in session.SendAsync(new("overlap", "hello"), default)) { } });
+    await session.CancelAsync(default);
+    while (await stream.MoveNextAsync()) rest.Add(stream.Current);
+    Check(rest.OfType<TurnEnded>().Single().Reason == StopReason.Cancelled, "cancel");
+    TurnContract.Verify(rest, StopReason.Cancelled);
+}
+await using (var session = await runtime.StartSessionAsync(new("agent"), default))
+{
+    for (var i = 0; i < 2; i++)
+    {
+        var events = new List<RuntimeEvent>();
+        await foreach (var e in session.SendAsync(new("file-" + i, "file"), default))
+        {
+            events.Add(e);
+            if (e is PermissionRequested p)
+            {
+                Check(p.Kind == PermissionKind.Write && p.Paths.SequenceEqual(new[] { "reports/result.txt" }), "file scope");
+                await session.RespondAsync(p.RequestId, ApprovalDecision.Approve, default);
+            }
+        }
+        TurnContract.Verify(events, StopReason.Completed);
+    }
+}
+await using (var session = await runtime.StartSessionAsync(new("agent"), default))
+{
+    using var cancellation = new CancellationTokenSource();
+    var events = new List<RuntimeEvent>();
+    await foreach (var e in session.SendAsync(new("token", "hello"), cancellation.Token))
+    {
+        events.Add(e);
+        if (e is PermissionRequested) cancellation.Cancel();
+    }
+    TurnContract.Verify(events, StopReason.Cancelled);
+}
+foreach (var scenario in new[] { "malformed", "crash", "limited", "unsupported" })
+{
+    await using var session = await runtime.StartSessionAsync(new("agent"), default);
+    var events = new List<RuntimeEvent>();
+    await foreach (var e in session.SendAsync(new("failure", scenario), default)) events.Add(e);
+    TurnContract.Verify(events, StopReason.Failed);
+    Check(events.OfType<TurnEnded>().Single().ErrorCode == (scenario == "limited" ? "provider.rate_limited" : scenario is "malformed" or "unsupported" ? "runtime.protocol" : "provider.unreachable"), scenario);
+}
+await using (var session = await runtime.StartSessionAsync(new("agent"), default))
+{
+    await using var stream = session.SendAsync(new("dispose", "pid"), default).GetAsyncEnumerator();
+    Check(await stream.MoveNextAsync() && stream.Current is TextDelta, "child identifies itself");
+    using var child = System.Diagnostics.Process.GetProcessById(int.Parse(((TextDelta)stream.Current).Text));
+    await session.DisposeAsync();
+    await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+    Check(child.HasExited, "disposal reaps the supervised child");
+}
+Console.WriteLine("PASS Codex protocol subprocess tests");
+static void Check(bool value, string label) { if (!value) throw new Exception(label); }
+static async Task Reject(Func<Task> action) { try { await action(); } catch (InvalidOperationException) { return; } throw new Exception("Expected rejection"); }
+static async Task Peer()
+{
+    object? approval = null;
+    string scenario = "";
+    while (await Console.In.ReadLineAsync() is { } line)
+    {
+        var m = JsonDocument.Parse(line).RootElement;
+        if (!m.TryGetProperty("method", out var method))
+        {
+            Check(m.GetProperty("id").GetInt32() == 700, "approval correlation");
+            var decision = m.GetProperty("result").GetProperty("decision").GetString();
+            Check(decision is "accept" or "decline", "one-time approval only");
+            await Emit(new { method = "item/completed", @params = new { threadId = "thread", turnId = "turn", item = new { type = scenario == "file" ? "fileChange" : "commandExecution", id = "command", status = decision == "accept" ? "completed" : "declined", exitCode = decision == "accept" ? 0 : (int?)null } } });
+            await Emit(new { method = "thread/tokenUsage/updated", @params = new { threadId = "thread", turnId = "turn", tokenUsage = new { last = new { inputTokens = 9, outputTokens = 4 } } } });
+            await Emit(new { method = "turn/completed", @params = new { threadId = "thread", turn = new { id = "turn", status = "completed" } } });
+            continue;
+        }
+        var id = m.TryGetProperty("id", out var ident) ? ident.Clone() : default;
+        switch (method.GetString())
+        {
+            case "initialize":
+                var captured = JsonDocument.Parse(File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "fixtures", "initialize.ndjson"))[1]);
+                await Emit(new { id, result = captured.RootElement.GetProperty("result") }); break;
+            case "thread/start":
+                var p = m.GetProperty("params");
+                Check(p.GetProperty("sandbox").GetString() == "read-only", "read-only default");
+                Check(p.GetProperty("approvalsReviewer").GetString() == "user", "human approval");
+                await Emit(new { id, result = new { thread = new { id = "thread" } } }); break;
+            case "turn/start":
+                scenario = m.GetProperty("params").GetProperty("input")[0].GetProperty("text").GetString()!;
+                await Emit(new { id, result = new { turn = new { id = "turn" } } });
+                if (scenario == "crash") return;
+                if (scenario == "malformed") { await Console.Out.WriteLineAsync("not json"); await Console.Out.FlushAsync(); continue; }
+                if (scenario == "limited") { await Emit(new { method = "turn/completed", @params = new { threadId = "thread", turn = new { id = "turn", status = "failed", error = new { codexErrorInfo = "rateLimitExceeded" } } } }); continue; }
+                if (scenario == "unsupported") { await Emit(new { id = 700, method = "unsupported/request", @params = new { threadId = "thread", turnId = "turn" } }); continue; }
+                await Emit(new { method = "item/agentMessage/delta", @params = new { threadId = "thread", turnId = "turn", itemId = "message", delta = scenario == "pid" ? Environment.ProcessId.ToString() : "hello €" } });
+                await Emit(new { method = "item/started", @params = new { threadId = "thread", turnId = "turn", item = new { type = scenario == "file" ? "fileChange" : "commandExecution", id = "command", command = "echo hello", status = "inProgress", changes = new[] { new { path = "reports/result.txt", diff = "+result" } } } } });
+                approval = new { id = 700, method = scenario == "file" ? "item/fileChange/requestApproval" : "item/commandExecution/requestApproval", @params = new { threadId = "thread", turnId = "turn", itemId = "command", command = "echo hello", cwd = Environment.CurrentDirectory } };
+                await Emit(approval); break;
+            case "turn/interrupt": await Emit(new { id, result = new { } }); break;
+        }
+    }
+}
+static async Task Emit(object value) { await Console.Out.WriteLineAsync(JsonSerializer.Serialize(value)); await Console.Out.FlushAsync(); }

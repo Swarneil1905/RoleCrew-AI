@@ -1,0 +1,3 @@
+{"id":1,"method":"initialize","params":{"clientInfo":{"name":"rolecrew","title":"RoleCrew AI","version":"0.1.0"}}}
+{"id":1,"result":{"userAgent":"Codex Desktop/0.171.0-alpha.13.2 (Windows 10.0.26300; x86_64) dumb (rolecrew; 0.1.0)","codexHome":"<CODEX_HOME>","platformFamily":"windows","platformOs":"windows"}}
+{"method":"initialized","params":{}}
