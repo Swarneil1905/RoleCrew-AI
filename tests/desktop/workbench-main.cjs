@@ -110,11 +110,15 @@ app.once('browser-window-created', (_event, window) => {
       await click('Output');
       transport.emit('batch', {params:{runId:'second-run', events:[
         {seq:8, at:new Date().toISOString(), actor:{kind:'agent',id:'builder'},type:'tool.completed',
-          payload:{turnId:'t',toolCallId:'build',name:'Build',ok:true,resultDigest:'receipt',text:'Compile source\n12 tests passed'}}
+          payload:{turnId:'t',toolCallId:'build',name:'Build',ok:true,resultDigest:'receipt',text:'Compile source\n12 checks passed'}}
       ]}});
-      await until(`document.querySelector('.agent-output pre')?.textContent.includes('12 tests passed')`);
-      await js(`const search=document.querySelector('[aria-label="Search output"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(search,'test'); search.dispatchEvent(new Event('input',{bubbles:true}));`);
-      await until(`document.querySelector('.agent-output pre')?.textContent==='12 tests passed'`);
+      await until(`document.querySelector('.agent-output pre')?.textContent.includes('12 checks passed')`);
+      await js(`document.querySelector('[aria-label="Search output"]').focus()`);
+      contents.sendInputEvent({ type:'keyDown', keyCode:'K' });
+      contents.sendInputEvent({ type:'char', keyCode:'k' });
+      contents.sendInputEvent({ type:'keyUp', keyCode:'K' });
+      await until(`document.activeElement.matches('[aria-label="Search output"]') && document.activeElement.value === 'k'`);
+      await until(`document.querySelector('.agent-output pre')?.textContent==='12 checks passed'`);
       // Use a disposable clipboard for the local walkthrough. Hosted Windows exercises the OS clipboard.
       if (!process.env.GITHUB_ACTIONS) await js(`document.execCommand = command => {
         if (command !== 'copy') throw new Error(command);
@@ -124,7 +128,7 @@ app.once('browser-window-created', (_event, window) => {
       }; undefined`);
       await contents.executeJavaScript("[...document.querySelectorAll('button')].find(b=>b.textContent==='Copy matches').click()", true);
       await until(`document.querySelector('.output-controls [role=status]')?.textContent==='Copied.'`);
-      assert.equal(process.env.GITHUB_ACTIONS ? require('electron').clipboard.readText() : await js('window.testCopied'), '12 tests passed');
+      assert.equal(process.env.GITHUB_ACTIONS ? require('electron').clipboard.readText() : await js('window.testCopied'), '12 checks passed');
       await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
       await key('w', true);
       await until(`document.querySelector('main h1')?.textContent==='RoleCrew AI'`);

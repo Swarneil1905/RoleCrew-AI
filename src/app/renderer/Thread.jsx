@@ -125,7 +125,7 @@ export function ThreadLog({ history, revision, error, retry }) {
       }}>{label}</button>)}</div>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
     <div className="thread-viewport" role="log" aria-label="Run events" aria-live="off" tabIndex={0} ref={viewport}
-      onKeyDown={navigate} onScroll={e => {
+      onKeyDown={e => { if (e.currentTarget.contains(e.target)) navigate(e); }} onScroll={e => {
         const el = e.currentTarget;
         following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
         if (following.current) setNewActivity(false);
