@@ -2,6 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readLayout, clampLayout, closeTab, runState } from '../../src/app/renderer/workbench-state.js';
 
+test('a fresh or invalid profile follows the system, explicit saved themes survive', () => {
+  assert.equal(readLayout(null).theme, 'system');
+  assert.equal(clampLayout({ theme: 'unknown' }).theme, 'system');
+  for (const theme of ['dark', 'light', 'system']) {
+    assert.equal(readLayout(JSON.stringify({ version: 1, theme })).theme, theme);
+  }
+});
+
 test('layout recovery ignores corrupt, stale, or out-of-range profile data', () => {
   assert.equal(readLayout('{broken').sidebarWidth, 260);
   assert.equal(readLayout('{"version":9,"sidebarWidth":999}').sidebarWidth, 260);
