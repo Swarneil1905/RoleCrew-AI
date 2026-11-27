@@ -180,6 +180,9 @@ export interface DispatchPreviewed {
   provider: string;
   model: string;
   packetHash: string;
+  packet?: string | null;
+  endpoint?: string | null;
+  consentScope?: string | null;
   estTokensIn: number;
   estTokensOut: number;
   estUsd: Usd | null;

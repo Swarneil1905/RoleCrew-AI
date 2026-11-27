@@ -344,6 +344,12 @@ public sealed record DispatchPreviewed
     public required string Model { get; init; }
     [JsonPropertyName("packetHash")]
     public required string PacketHash { get; init; }
+    [JsonPropertyName("packet")]
+    public string? Packet { get; init; }
+    [JsonPropertyName("endpoint")]
+    public string? Endpoint { get; init; }
+    [JsonPropertyName("consentScope")]
+    public string? ConsentScope { get; init; }
     [JsonPropertyName("estTokensIn")]
     public required long EstTokensIn { get; init; }
     [JsonPropertyName("estTokensOut")]
