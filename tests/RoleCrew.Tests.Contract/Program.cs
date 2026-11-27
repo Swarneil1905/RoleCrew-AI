@@ -1,0 +1,46 @@
+using System.Text.Json;
+using Microsoft.Extensions.Time.Testing;
+using RoleCrew.Runtimes;
+using RoleCrew.Runtimes.Fake;
+
+var scripts = new Dictionary<string, string> {
+    ["analyst"] = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "analyst.yaml")),
+    ["delayed"] = "turns: [[{delayMs: 60000}, {text: ready}]]",
+    ["timeout"] = "turns: [[{error: timeout}]]",
+    ["limited"] = "turns: [[{error: 429}]]",
+    ["bad-tool"] = """turns: [[{tool: {name: total, args: 'not-json'}}]]"""
+};
+var clock = new FakeTimeProvider();
+IAgentRuntime Create(TimeProvider time)
+{
+    int id = 0;
+    return new FakeRuntime(scripts, time, () => "fixture-" + Interlocked.Increment(ref id));
+}
+var runtime = Create(clock);
+var ct = CancellationToken.None;
+await RuntimeContract.Verify(runtime);
+await using (var session = await runtime.StartSessionAsync(new("delayed"), ct))
+{
+    await using var stream = session.SendAsync(new("t1", "Wait"), ct).GetAsyncEnumerator();
+    var pending = stream.MoveNextAsync().AsTask();
+    RuntimeContract.Check(!pending.IsCompleted, "the script waits on the injected clock");
+    clock.Advance(TimeSpan.FromSeconds(59));
+    RuntimeContract.Check(!pending.IsCompleted, "the clock does not release the step early");
+    clock.Advance(TimeSpan.FromSeconds(1));
+    RuntimeContract.Check(await pending.WaitAsync(TimeSpan.FromSeconds(2)) && stream.Current is TextDelta { Text: "ready" },
+        "advancing the clock releases the step without wall-clock sleep");
+}
+var first = await Transcript(Create(new FakeTimeProvider()));
+var second = await Transcript(Create(new FakeTimeProvider()));
+RuntimeContract.Check(first == second && first.Contains("fixture-1"), "fresh clocks and ID sequences reproduce the transcript");
+static async Task<string> Transcript(IAgentRuntime runtime)
+{
+    var result = new List<string>();
+    await using var session = await runtime.StartSessionAsync(new("analyst"), default);
+    await foreach (var item in session.SendAsync(new("turn", "Review"), default))
+    {
+        result.Add(JsonSerializer.Serialize(item, item.GetType()));
+        if (item is PermissionRequested request) await session.RespondAsync(request.RequestId, ApprovalDecision.Approve, default);
+    }
+    return string.Join("\n", result);
+}

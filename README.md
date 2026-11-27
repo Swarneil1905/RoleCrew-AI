@@ -18,6 +18,8 @@ npm start
 
 The desktop smoke test and launcher use the pinned Electron binary. Its first launch downloads that binary. The smoke test opens the React page in a disposable profile and checks renderer isolation.
 
+Run the scripted agent contract with `dotnet run --project tests/RoleCrew.Tests.Contract -c Release`. Each fake agent has a YAML script with one step list per turn. The [analyst fixture](tests/RoleCrew.Tests.Contract/fixtures/analyst.yaml) streams a reply, requests permission and reports a simulated tool result. The adapter takes a clock and an ID generator from its caller. Tools and provider failures run entirely in memory.
+
 Run the SQLite recovery suite from the repo root with `dotnet run --project tests/RoleCrew.Tests.EventStore -c Release`. It kills a worker after a file write, opens its database in a fresh process and checks whether the write is repeated.
 
 | Path | Contents |

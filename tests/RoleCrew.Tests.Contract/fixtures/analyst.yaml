@@ -1,0 +1,13 @@
+turns:
+  - - text: "Profit "
+    - text: "€42"
+    - permission:
+        kind: write
+        detail: Save report
+        paths: [reports/sales.md]
+    - tool:
+        name: save_report
+        args: '{"amount":42}'
+        result: '{"saved":true}'
+    - usage: {tokensIn: 8, tokensOut: 3, usd: 0}
+  - - text: Finished
