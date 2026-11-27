@@ -30,7 +30,8 @@ try {
         'tests/RoleCrew.Tests.Contract/RoleCrew.Tests.Contract.csproj',
         'tests/RoleCrew.Tests.Golden/RoleCrew.Tests.Golden.csproj',
         'tests/RoleCrew.Tests.EventStore/RoleCrew.Tests.EventStore.csproj',
-        'tests/RoleCrew.Tests.Transport/RoleCrew.Tests.Transport.csproj'
+        'tests/RoleCrew.Tests.Transport/RoleCrew.Tests.Transport.csproj',
+        'tests/RoleCrew.Tests.Policy/RoleCrew.Tests.Policy.csproj'
     )
     foreach ($project in $projects) {
         Invoke-Check dotnet @('restore', $project, '--locked-mode', '-p:RestorePackagesWithLockFile=true', '-m:1')
@@ -54,5 +55,6 @@ try {
     foreach ($project in $projects[2..4]) {
         Invoke-Check dotnet @('run', '--project', $project, '-c', 'Release', '--no-build', '--no-restore')
     }
+    Invoke-Check dotnet @('run', '--project', 'tests/RoleCrew.Tests.Policy/RoleCrew.Tests.Policy.csproj', '-c', 'Release', '--no-build', '--no-restore')
 }
 finally { Pop-Location }

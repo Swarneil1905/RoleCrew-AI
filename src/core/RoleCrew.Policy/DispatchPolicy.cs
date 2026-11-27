@@ -1,0 +1,36 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using RoleCrew.Domain;
+
+namespace RoleCrew.Policy;
+
+public sealed class DispatchPolicy(IDispatchLedger ledger)
+{
+    public DispatchPreview Prepare(DispatchRequest request)
+    {
+        if (new[] { request.RunId, request.CrewId, request.AgentId, request.Provider, request.Model, request.Endpoint }
+                .Any(string.IsNullOrWhiteSpace) || request.Packet == null || request.MaxOutputTokens <= 0 ||
+            request.InputUsdPerMillion < 0 || request.OutputUsdPerMillion < 0 ||
+            request.RunBudget.MaxUsd < 0 || request.CrewBudget.MaxUsd < 0 ||
+            request.RunBudget.MaxTokens < 0 || request.CrewBudget.MaxTokens < 0)
+            throw new ArgumentException("A destination, packet, output cap and nonnegative budgets/prices are required.");
+        // UTF-8 byte count plus message framing is a conservative text-token bound, not chars/4.
+        long input = checked(Encoding.UTF8.GetByteCount(request.Packet) + 64L);
+        decimal? cost = request.InputUsdPerMillion.HasValue && request.OutputUsdPerMillion.HasValue
+            ? checked((input * request.InputUsdPerMillion.Value + request.MaxOutputTokens * request.OutputUsdPerMillion.Value) / 1_000_000m)
+            : null;
+        var id = Guid.NewGuid().ToString("N");
+        var preview = new DispatchPreview(id, request, Hash(request.Packet), input, request.MaxOutputTokens, cost,
+            Hash(JsonSerializer.Serialize(new { id, request, input, cost })), cost.HasValue ? "known" : "unknown");
+        ledger.SavePreview(preview);
+        return preview;
+    }
+
+    public DispatchPreview GetPreview(string previewId) => ledger.GetPreview(previewId);
+    public DispatchPreview Authorize(string previewId, string consentScope) => ledger.Reserve(previewId, consentScope);
+    public void Settle(string previewId, long tokensIn, long tokensOut, decimal? actualUsd) =>
+        ledger.Settle(previewId, tokensIn, tokensOut, actualUsd);
+
+    private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+}
