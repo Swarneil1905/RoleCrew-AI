@@ -60,6 +60,7 @@ internal static partial class Program
         if (args is ["recover", var folder]) { Restart(folder); return; }
         using var temp = new TemporaryFolder();
         Journal(temp.Path);
+        StateMachineChecks();
         EdgeCases();
         ProfileVault();
         using (var shutdown = new TemporaryFolder())

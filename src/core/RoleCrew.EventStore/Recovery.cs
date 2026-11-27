@@ -19,6 +19,7 @@ public sealed partial class SqliteEventStore
     private void ChangeState(DbSession db, string run, string to, string reason, EventActor actor, string? cause = null)
     {
         var from = State(db, run);
+        if (from != to) RunStateMachine.Require(from, to);
         if (from != to) Record(db, run, "run.state_changed", new { from, to, reason }, actor, cause);
     }
 
@@ -95,9 +96,10 @@ public sealed partial class SqliteEventStore
                 ChangeState(db, attempt.Run, attempt.Risk ? "needs_reconciliation" : "paused",
                     shuttingDown ? "core shutting down" : "previous core stopped", SystemActor, cause);
         }
-        if (shuttingDown)
-            foreach (var run in db.Query("SELECT run_id FROM runs WHERE state IN ('running','awaiting_approval')", r => r.GetString(0)))
-                ChangeState(db, run, "paused", "core shutting down", SystemActor);
+        foreach (var run in db.Query(shuttingDown
+            ? "SELECT run_id FROM runs WHERE state IN ('running','awaiting_approval')"
+            : "SELECT run_id FROM runs WHERE state='running'", r => r.GetString(0)))
+            ChangeState(db, run, "paused", shuttingDown ? "core shutting down" : "previous core stopped", SystemActor);
         return 0;
     });
 

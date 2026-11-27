@@ -87,6 +87,18 @@
         "resolved": "16.3.0",
         "contentHash": "SgMOdxbz8X65z8hraIs6hOEdnkH6hESTAIUa7viEngHOYaH+6q5XJmwr1+yb9vJpNQ19hCQY69xbFsLtXpobQA=="
       },
+      "RoleCrew.Core": {
+        "type": "Project",
+        "dependencies": {
+          "RoleCrew.Engine": "[1.0.0, )",
+          "RoleCrew.Protocol": "[1.0.0, )",
+          "RoleCrew.Runtimes": "[1.0.0, )",
+          "RoleCrew.Runtimes.Acp": "[1.0.0, )",
+          "RoleCrew.Runtimes.Codex": "[1.0.0, )",
+          "RoleCrew.Runtimes.Fake": "[1.0.0, )",
+          "RoleCrew.Runtimes.Model": "[1.0.0, )"
+        }
+      },
       "rolecrew.crewmcp": {
         "type": "Project",
         "dependencies": {
@@ -123,6 +135,13 @@
           "RoleCrew.Domain": "[1.0.0, )"
         }
       },
+      "rolecrew.protocol": {
+        "type": "Project",
+        "dependencies": {
+          "JsonSchema.Net": "[9.7.0, )",
+          "RoleCrew.Domain": "[1.0.0, )"
+        }
+      },
       "rolecrew.registry": {
         "type": "Project",
         "dependencies": {
@@ -135,12 +154,34 @@
           "RoleCrew.Domain": "[1.0.0, )"
         }
       },
+      "rolecrew.runtimes.acp": {
+        "type": "Project",
+        "dependencies": {
+          "RoleCrew.Runtimes": "[1.0.0, )"
+        }
+      },
+      "rolecrew.runtimes.codex": {
+        "type": "Project",
+        "dependencies": {
+          "RoleCrew.Runtimes": "[1.0.0, )"
+        }
+      },
       "rolecrew.runtimes.fake": {
         "type": "Project",
         "dependencies": {
           "RoleCrew.Runtimes": "[1.0.0, )",
           "YamlDotNet": "[16.3.0, )"
         }
+      },
+      "rolecrew.runtimes.model": {
+        "type": "Project",
+        "dependencies": {
+          "RoleCrew.Runtimes": "[1.0.0, )",
+          "RoleCrew.Vault": "[1.0.0, )"
+        }
+      },
+      "rolecrew.vault": {
+        "type": "Project"
       },
       "rolecrew.workspaces": {
         "type": "Project",

@@ -1,0 +1,177 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using RoleCrew.Domain;
+using RoleCrew.EventStore;
+using RoleCrew.Policy;
+using RoleCrew.Runtimes;
+
+namespace RoleCrew.Engine;
+
+public sealed record RunView(string RunId, string CrewId, string Goal, string State, long LastSeq);
+public sealed record ModelSelection(string Provider, string Model, string Endpoint, int MaxOutputTokens);
+
+// Host owns profile exclusivity; each dispatch has one supervised, cancellable task.
+public sealed class RunService : IDisposable
+{
+    private readonly SqliteEventStore store;
+    private readonly DispatchPolicy policy;
+    private readonly Func<ModelSelection, IAgentRuntime> runtimeFactory;
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly ConcurrentDictionary<string, Task> tasks = new();
+    private readonly object gate = new();
+
+    public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null)
+    {
+        store = new(Path.Combine(profilePath, "events.db"), redact: redact);
+        policy = new(store);
+        this.runtimeFactory = runtimeFactory;
+    }
+
+    public RunView Start(string crewId, string workspace, string goal, long maxTokens = 16000, decimal maxUsd = 0)
+    {
+        if (!crewId.StartsWith("ollama:", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(crewId[7..]))
+            throw new ArgumentException("Choose a local Ollama crew using ollama:<model>.");
+        if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
+            throw new ArgumentException("Workspace, goal and a positive token budget are required.");
+        var run = Guid.NewGuid().ToString("N");
+        Write(run, "run.created", new { crewId, crewSnapshotHash = Digest(crewId), goal, workspace });
+        Write(run, "message.user_posted", new { to = new[] { "assistant" }, text = goal }, new("user", "owner"));
+        try
+        {
+            var preview = policy.Prepare(new(run, crewId, "assistant", "ollama", crewId[7..], "http://localhost:11434", goal,
+                4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens)));
+            WritePreview(preview);
+            store.Transition(run, "planned", "awaiting_approval", "Review the dispatch preview before sending.");
+        }
+        catch
+        {
+            store.Transition(run, "planned", "failed", "Dispatch preparation failed.");
+            throw;
+        }
+        return Get(run);
+    }
+
+    public RunView Get(string run)
+    {
+        var snapshot = store.Snapshot(run);
+        var created = store.Read(run).First(e => e.Data.Type == "run.created").Data.Payload;
+        return new(run, created.GetProperty("crewId").GetString()!, created.GetProperty("goal").GetString()!, snapshot.State, snapshot.LastSeq);
+    }
+    public IReadOnlyList<RunView> List() => store.ListRuns().Select(Get).ToArray();
+    public DispatchPreview Preview(string id)
+    {
+        var events = store.Read(id);
+        var preview = events.LastOrDefault(e => e.Data.Type == "rolecrew.dispatch.previewed");
+        return policy.GetPreview(preview?.Data.Payload.GetProperty("previewId").GetString() ?? id);
+    }
+
+    public JsonElement PreviewJson(string id) => PreviewPayload(Preview(id));
+
+    public void Approve(string previewId, string consentScope)
+    {
+        lock (gate)
+        {
+            var preview = policy.GetPreview(previewId);
+            var run = preview.Request.RunId;
+            if (Get(run).State != "awaiting_approval" || tasks.ContainsKey(run))
+                throw new InvalidOperationException("Run is not awaiting dispatch consent.");
+            preview = policy.Authorize(previewId, consentScope);
+            store.Transition(run, "awaiting_approval", "running", "Owner approved the exact dispatch preview.");
+            tasks[run] = Task.Run(() => ExecuteAsync(preview, lifetime.Token));
+        }
+    }
+
+    public void Reject(string previewId)
+    {
+        lock (gate)
+        {
+            var preview = policy.GetPreview(previewId);
+            store.Transition(preview.Request.RunId, "awaiting_approval", "cancelled", "Owner rejected dispatch.");
+        }
+    }
+
+    public Task WaitAsync(string run) => tasks.TryGetValue(run, out var task) ? task : Task.CompletedTask;
+    public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }
+
+    private async Task ExecuteAsync(DispatchPreview preview, CancellationToken ct)
+    {
+        var request = preview.Request;
+        var run = request.RunId;
+        AttemptLease? lease = null;
+        IAgentRuntime? runtime = null;
+        string? message = null;
+        bool ended = false;
+        string failure = "runtime.protocol";
+        try
+        {
+            lease = store.Acquire(run, Guid.NewGuid().ToString("N"), request.AgentId, preview.PreviewId, TimeSpan.FromMinutes(10), AttemptEffect.ReadOnly);
+            runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
+            await using var session = await runtime.StartSessionAsync(new(request.AgentId), ct);
+            await foreach (var item in session.SendAsync(new(lease.TurnId, request.Packet), ct).WithCancellation(ct))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (ended) throw new InvalidOperationException("Runtime emitted after turn end.");
+                switch (item)
+                {
+                    case TextDelta delta:
+                        if (message != delta.MessageId)
+                        {
+                            if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message });
+                            message = delta.MessageId;
+                            WriteTurn(lease, "message.started", new { turnId = lease.TurnId, messageId = message });
+                        }
+                        WriteTurn(lease, "message.delta", new { turnId = lease.TurnId, messageId = message, text = delta.Text });
+                        break;
+                    case RoleCrew.Runtimes.Usage usage:
+                        policy.Settle(preview.PreviewId, usage.TokensIn, usage.TokensOut, usage.ReportedUsd ?? 0);
+                        if (usage.TokensIn.HasValue && usage.TokensOut.HasValue)
+                        {
+                            WriteTurn(lease, "rolecrew.usage.recorded", new { turnId = lease.TurnId, tokensIn = usage.TokensIn, tokensOut = usage.TokensOut,
+                                usd = "0", priceStatus = "known" });
+                        }
+                        break;
+                    case TurnEnded { Reason: StopReason.Completed }:
+                        ended = true;
+                        break;
+                    case TurnEnded { Reason: StopReason.Cancelled }:
+                        throw new OperationCanceledException(ct);
+                    case TurnEnded stop:
+                        failure = stop.ErrorCode ?? "runtime.interrupted";
+                        throw new InvalidOperationException("Runtime failed.");
+                    default:
+                        throw new InvalidOperationException("Only text output is supported by this crew.");
+                }
+            }
+            if (!ended) throw new InvalidOperationException("Runtime ended without a terminal event.");
+            if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message });
+            store.Complete(lease);
+            store.Transition(run, "running", "completed", "Assistant completed its reply.");
+        }
+        catch (Exception error)
+        {
+            var cancelled = error is OperationCanceledException;
+            if (lease != null) store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failure, cancelled);
+            if (Get(run).State == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
+        }
+        finally { (runtime as IDisposable)?.Dispose(); }
+    }
+
+    private void WritePreview(DispatchPreview preview) =>
+        Write(preview.Request.RunId, "rolecrew.dispatch.previewed", PreviewPayload(preview));
+    private static JsonElement PreviewPayload(DispatchPreview preview)
+    {
+        var p = preview.Request;
+        return JsonSerializer.SerializeToElement(new { previewId = preview.PreviewId, agentId = p.AgentId, provider = p.Provider, model = p.Model,
+            packetHash = preview.PacketHash, estTokensIn = preview.EstTokensIn, estTokensOut = preview.EstTokensOut,
+            estUsd = preview.EstUsd?.ToString(CultureInfo.InvariantCulture), consent = "Review required", rule = (string?)null,
+            packet = p.Packet, endpoint = p.Endpoint, consentScope = preview.ConsentScope });
+    }
+    private void Write(string run, string type, object payload, EventActor? actor = null) =>
+        store.Append(run, store.LastSequence(run), new EventData(Guid.NewGuid().ToString("N"), type, actor ?? new("system", null), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(payload)));
+    private void WriteTurn(AttemptLease lease, string type, object payload) =>
+        store.AppendTurn(lease, store.LastSequence(lease.RunId), new EventData(Guid.NewGuid().ToString("N"), type, new("agent", "assistant"), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(payload), CausationId: lease.LeaseId));
+    private static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+}
