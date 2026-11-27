@@ -190,6 +190,14 @@ public sealed partial class RunService : IDisposable
                             }
                             WriteTurn(lease, "message.delta", new { turnId = lease.TurnId, messageId = message, text = delta.Text });
                             break;
+                        case FilePatch change:
+                            WriteTurn(lease, "rolecrew.workspace.diff_updated", new {
+                                proposalId = change.ProposalId == null ? null : lease.TurnId + "/" + change.ProposalId,
+                                state = change.State,
+                                files = new[] { new { path = change.Path, added = change.Added, removed = change.Removed, patch = change.Patch } },
+                                added = change.Added, removed = change.Removed
+                            });
+                            break;
                         case RoleCrew.Runtimes.Usage usage:
                             policy.Settle(preview.PreviewId, usage.TokensIn, usage.TokensOut, usage.ReportedUsd ?? 0);
                             if (usage.TokensIn.HasValue && usage.TokensOut.HasValue)

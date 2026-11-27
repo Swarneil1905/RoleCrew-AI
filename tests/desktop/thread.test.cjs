@@ -19,6 +19,9 @@ test('Electron thread scrolls 10,000 rows, filters and expands recorded calls', 
       import '../design/styles.css';
       const history = new ThreadHistory();
       let seq = 0;
+      add('rolecrew.workspace.diff_updated',{proposalId:'t/review',state:'proposed',files:[
+        {path:'reports/a.txt',added:1,removed:1,patch:'@@ -40 +80 @@\\n-old\\n+new'},
+        {path:'reports/b.txt',added:2,removed:0}],added:3,removed:1});
       function add(type,payload) { history.append([{seq:++seq, at:'2026-11-27T14:00:00Z', actor:{kind:'user'},type,payload}]); }
       for(let i=0;i<10000;i++) add('message.user_posted',{text:'Entry '+i,to:'all'});
       add('tool.started',{toolCallId:'read1',name:'read_file',turnId:'turn1',argsDigest:'document-input'});

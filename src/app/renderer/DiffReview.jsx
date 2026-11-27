@@ -1,0 +1,67 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { parsePatch, splitLines } from './diff-model.mjs';
+import './diff.css';
+
+const labels = { proposed: 'Proposed', applied: 'Applied', rejected: 'Rejected', failed: 'Failed', recorded: 'Recorded' };
+const sign = { add: '+', del: '−', context: ' ' };
+const describe = { add: 'Added', del: 'Removed', context: 'Context' };
+function Line({ row, side }) {
+  if (!row) return <td className="diff-blank" />;
+  const num = side === 'before' ? row.left : row.right;
+  return <td className={'diff-line diff-' + row.kind}>
+    <span className="sr-only">{describe[row.kind]} </span>
+    {side === 'both' ? <><span className="line-no">{row.left}</span><span className="line-no">{row.right}</span></> : <span className="line-no">{num}</span>}
+    <span className="line-sign" aria-hidden="true">{sign[row.kind]}</span><code>{row.text}</code>
+  </td>;
+}
+
+export function DiffReview({ proposals, close }) {
+  const [selected, select] = useState(() => [...proposals.keys()].at(-1));
+  const [path, setPath] = useState(null);
+  const [mode, setMode] = useState('Inline');
+  const viewport = useRef(null), closeButton = useRef(null);
+  const proposal = proposals.get(selected) ?? [...proposals.values()].at(-1);
+  const files = proposal ? [...proposal.files.values()] : [];
+  const file = proposal?.files.get(path) ?? files[0];
+  const lines = useMemo(() => parsePatch(file?.patch ?? ''), [file?.patch]);
+  const pairs = useMemo(() => mode === 'Side by side' ? splitLines(lines) : [], [lines, mode]);
+  useEffect(() => { closeButton.current?.focus(); }, []);
+  useEffect(() => { if (viewport.current) viewport.current.scrollTop = 0; }, [file?.path, proposal?.id]);
+  function navigate(event) {
+    if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+    if (!event.altKey || !['ArrowDown','ArrowUp'].includes(event.key) || !files.length) return;
+    event.preventDefault();
+    const next = files.indexOf(file) + (event.key === 'ArrowDown' ? 1 : -1);
+    setPath(files[Math.max(0, Math.min(files.length - 1, next))].path);
+  }
+  function changeMode(next) {
+    if (mode === next) return;
+    const el = viewport.current;
+    const ratio = el ? el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight) : 0;
+    setMode(next);
+    requestAnimationFrame(() => { if (el) el.scrollTop = ratio * (el.scrollHeight - el.clientHeight); });
+  }
+  return <aside className="diff-review" aria-label="File changes" onKeyDown={navigate}>
+    <header><h2>File changes</h2><button ref={closeButton} aria-label="Close file changes" onClick={close}>×</button></header>
+    {!proposal ? <p>No file changes recorded for this run.</p> : <>
+      <div className="diff-controls"><label>Change set <select value={proposal.id} onChange={e => { select(e.target.value); setPath(null); }}>
+        {[...proposals.values()].map((p,i) => <option key={p.id} value={p.id}>{i+1} · {p.actor} · {labels[p.state]}</option>)}
+      </select></label>
+      {file && <label>File <select aria-keyshortcuts="Alt+ArrowDown Alt+ArrowUp" value={file.path} onChange={e => setPath(e.target.value)}>
+        {files.map(f => <option key={f.path} value={f.path}>{f.path} (+{f.added} −{f.removed})</option>)}
+      </select></label>}</div>
+      {!file ? <p>This change set contains no file changes.</p> : <>
+        <div className="diff-toolbar"><span role="status">{file.path} <b className="diff-count-add">+{file.added}</b> <b className="diff-count-del">−{file.removed}</b></span>
+          <div role="group" aria-label="Diff layout">{['Inline','Side by side'].map(value => <button key={value} aria-pressed={mode === value}
+            disabled={file.patch == null} title={file.patch == null ? 'Patch text unavailable' : value} onClick={() => changeMode(value)}>{value}</button>)}</div></div>
+        <div className="diff-viewport" ref={viewport} tabIndex={0} aria-label="Patch lines">
+          {file.patch == null ? <p>Only the change counts were recorded for this file.</p> : !lines.length ? <p>No changed lines.</p> :
+            <table aria-label={mode + ' patch'}><thead><tr>{(mode === 'Inline' ? ['Before / After'] : ['Before','After']).map(title => <th scope="col" key={title}>{title}</th>)}</tr></thead><tbody>
+            {mode === 'Inline' ? lines.map((row,i) => <tr key={i}>{row.kind === 'meta' ? <td className="diff-marker">{row.text}</td> : <Line row={row} side="both"/>}</tr>) :
+              pairs.map((pair,i) => <tr key={i}>{pair.meta ? <td colSpan={2} className="diff-marker">{pair.meta.text}</td> : <><Line row={pair.before} side="before"/><Line row={pair.after} side="after"/></>}</tr>)}
+          </tbody></table>}</div>
+      </>}
+      {proposal.branch && <p>Changes stay on branch {proposal.branch}.</p>}
+    </>}
+  </aside>;
+}

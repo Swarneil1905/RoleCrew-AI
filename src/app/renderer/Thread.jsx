@@ -3,6 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { filters, ThreadHistory } from './thread-model.mjs';
 import { ApprovalRow, PacketSheet } from './ApprovalRow.jsx';
 import './thread.css';
+import { DiffReview } from './DiffReview.jsx';
 
 // The desktop owns one subscription per run. Serialize registration and release
 // for that run when a tab closes and reopens during an outstanding IPC request.
@@ -69,6 +70,8 @@ function Row({ row, expanded, toggle, approval }) {
 
 export function ThreadLog({ history, revision, error, retry, onDecision }) {
   const [filter, setFilter] = useState('All');
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const reviewButton = useRef(null);
   const [expanded, setExpanded] = useState(new Set());
   const [newActivity, setNewActivity] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -162,12 +165,14 @@ export function ThreadLog({ history, revision, error, retry, onDecision }) {
     const node = viewport.current.querySelector('[data-index="' + target + '"]');
     if (node) { node.focus({ preventScroll:true }); pendingFocus.current = null; }
   }
-  return <section className="run-thread" aria-label="Conversation thread">
+  return <section className={'run-thread' + (reviewOpen ? ' reviewing-diff' : '')} aria-label="Conversation thread">
     <span className="thread-announcement" role="status">{announcement}</span>
     <div className="thread-filters" role="group" aria-label="Filter thread">{filters.map(label =>
       <button key={label} type="button" aria-pressed={filter === label} onClick={() => {
         following.current = true; setNewActivity(false); setFilter(label);
-      }}>{label}</button>)}</div>
+      }}>{label}</button>)}
+      <button className="diff-trigger" ref={reviewButton} aria-pressed={reviewOpen}
+        onClick={() => setReviewOpen(previous => !previous)}>Changes{history.diffs.size > 0 && ' · ' + history.diffs.size}</button></div>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
     <span className="thread-announcement" role="alert">{approvalNotice}</span>
     <div className="thread-viewport" role="log" aria-label="Run events" aria-live="off" tabIndex={0} ref={viewport}
@@ -188,5 +193,6 @@ export function ThreadLog({ history, revision, error, retry, onDecision }) {
     </div>
     {sheet && <PacketSheet row={sheet.row} onClose={closeSheet} />}
     {newActivity && <button className="thread-follow" onClick={() => { following.current = true; viewport.current.scrollTop = viewport.current.scrollHeight; setNewActivity(false); }}>New activity ↓</button>}
+    {reviewOpen && <DiffReview proposals={history.diffs} close={() => { setReviewOpen(false); reviewButton.current?.focus(); }} />}
   </section>;
 }

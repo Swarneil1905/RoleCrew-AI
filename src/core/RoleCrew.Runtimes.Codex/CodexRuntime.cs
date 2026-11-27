@@ -203,20 +203,18 @@ internal sealed class CodexSession(CodexConnection rpc, string threadId) : IAgen
                             {
                                 if (!items.TryAdd(id, item.Clone())) throw new JsonException("Duplicate item.");
                                 output.TryWrite(new ToolCallStarted(id, type, item.Clone()));
+                                if (type == "fileChange" && item.TryGetProperty("changes", out var proposals))
+                                    foreach (var change in CodexPatch.Read(proposals, id, "proposed")) output.TryWrite(change);
                             }
                             else
                             {
-                                if (!items.Remove(id)) throw new JsonException("Unknown item completion.");
-                                var ok = item.GetProperty("status").GetString() == "completed";
+                                if (!items.Remove(id, out var original)) throw new JsonException("Unknown item completion.");
+                                var status = item.GetProperty("status").GetString();
+                                var ok = status == "completed";
                                 output.TryWrite(new ToolCallCompleted(id, ok, item.Clone()));
-                                if (ok && type == "fileChange" && item.TryGetProperty("changes", out var changedFiles))
-                                    foreach (var changed in changedFiles.EnumerateArray())
-                                    {
-                                        var lines = changed.GetProperty("diff").GetString()!.Split('\n');
-                                        output.TryWrite(new FileChanged(changed.GetProperty("path").GetString()!,
-                                            lines.Count(l => l.StartsWith('+') && !l.StartsWith("+++")),
-                                            lines.Count(l => l.StartsWith('-') && !l.StartsWith("---"))));
-                                    }
+                                if (type == "fileChange" && (item.TryGetProperty("changes", out var files) || original.TryGetProperty("changes", out files)))
+                                    foreach (var change in CodexPatch.Read(files, id, ok ? "applied" : status == "declined" ? "rejected" : "failed"))
+                                        output.TryWrite(change);
                             }
                         }
                         break;

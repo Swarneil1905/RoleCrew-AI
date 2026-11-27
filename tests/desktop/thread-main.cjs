@@ -74,6 +74,15 @@ app.whenReady().then(async () => {
     await until("window.decisions.length === 4");
     assert.deepEqual(await evaluate('window.decisions[3]'), {approvalId:'packet-legacy',decision:'reject'});
     console.log('Bounded thread verified');
+    await evaluate("document.querySelector('.diff-trigger').click()");
+    await until("document.querySelector('.diff-viewport table')?.getAttribute('aria-label')==='Inline patch' && document.body.innerText.includes('reports/a.txt')");
+    assert.ok(await evaluate("document.querySelector('.diff-del').textContent.includes('40') && document.querySelector('.diff-add').textContent.includes('80')"));
+    await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Side by side').click()");
+    await until("document.querySelector('.diff-review thead').textContent==='BeforeAfter'");
+    await evaluate("document.querySelector('.diff-review select').dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,altKey:true,key:'ArrowDown'}))");
+    await until("document.body.innerText.includes('Only the change counts were recorded')");
+    await evaluate("document.querySelector('.diff-review header button').click()");
+    assert.equal(await evaluate("document.activeElement.className"),'diff-trigger');
     app.exit(0);
   } catch(error) {
     console.error(error);

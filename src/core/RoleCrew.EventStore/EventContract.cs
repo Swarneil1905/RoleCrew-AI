@@ -67,6 +67,7 @@ internal sealed class EventContract(IEnumerable<string>? knownSecrets, Func<stri
                 return new JsonArray(element.EnumerateArray().Select(child => Clean(child, field)).ToArray());
             case JsonValueKind.String:
                 var value = element.GetString()!;
+                if (field == "patch") return JsonValue.Create(Scrub(value));
                 if (field is "text" or "detail" or "goal" or "value" or "message" or "note" or "reason"
                     or "recovery" or "task" or "consent" or "stopReason" or "summary")
                     return JsonValue.Create(Scrub(value));

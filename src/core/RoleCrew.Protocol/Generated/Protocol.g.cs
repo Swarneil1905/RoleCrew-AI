@@ -58,6 +58,8 @@ public enum ApprovalDecision
 
 public sealed record FileChange
 {
+    [JsonPropertyName("patch")]
+    public string? Patch { get; init; }
     [JsonPropertyName("path")]
     public required string Path { get; init; }
     [JsonPropertyName("added")]
@@ -420,6 +422,10 @@ public sealed record LeaseReleased
 
 public sealed record WorkspaceDiffUpdated
 {
+    [JsonPropertyName("proposalId")]
+    public string? ProposalId { get; init; }
+    [JsonPropertyName("state")]
+    public string? State { get; init; }
     [JsonPropertyName("files")]
     public required IReadOnlyList<FileChange> Files { get; init; }
     [JsonPropertyName("added")]
