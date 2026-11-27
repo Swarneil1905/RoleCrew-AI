@@ -7,8 +7,10 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/core/RoleCrew.Runtimes.Model/RoleCrew.Runtimes.Model.csproj" />
     <ProjectReference Include="../../src/core/RoleCrew.Runtimes.Fake/RoleCrew.Runtimes.Fake.csproj" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.0.0" />
     <None Update="fixtures/*.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="fixtures/*.stream" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

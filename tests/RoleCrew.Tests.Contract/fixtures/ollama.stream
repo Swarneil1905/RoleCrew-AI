@@ -1,0 +1,2 @@
+{"model":"test-model","message":{"content":"Profit €"},"done":false}
+{"message":{"content":"42"},"done":true,"prompt_eval_count":8,"eval_count":3}
