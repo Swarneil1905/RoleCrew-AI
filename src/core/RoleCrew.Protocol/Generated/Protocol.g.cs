@@ -210,6 +210,8 @@ public sealed record ToolCompleted
     public required string Name { get; init; }
     [JsonPropertyName("resultDigest")]
     public required string ResultDigest { get; init; }
+    [JsonPropertyName("text")]
+    public string? Text { get; init; }
     [JsonPropertyName("ok")]
     public required bool Ok { get; init; }
 }

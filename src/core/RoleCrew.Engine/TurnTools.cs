@@ -19,7 +19,8 @@ internal sealed class TurnTools(string turnId)
             case ToolCallCompleted end:
                 if (!open.Remove(end.ToolCallId, out var name)) throw new InvalidOperationException("Unexpected tool completion.");
                 return ("tool.completed", new { turnId, toolCallId = end.ToolCallId, name, ok = end.Ok,
-                    resultDigest = Digest(end.Result?.GetRawText() ?? "null") });
+                    resultDigest = Digest(end.Result?.GetRawText() ?? "null"),
+                    text = end.TerminalText is { Length: > 32768 } ? "[Output exceeds 32,768 characters.]" : end.TerminalText });
             default: return null;
         }
     }
