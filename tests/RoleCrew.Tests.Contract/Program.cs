@@ -17,10 +17,10 @@ IAgentRuntime Create(TimeProvider time)
     return new FakeRuntime(scripts, time, () => "fixture-" + Interlocked.Increment(ref id));
 }
 var runtime = Create(clock);
-await AcpContract.Verify();
 await ModelContract.Verify();
 var ct = CancellationToken.None;
 await RuntimeContract.Verify(runtime);
+await AcpContract.Verify();
 await using (var session = await runtime.StartSessionAsync(new("delayed"), ct))
 {
     await using var stream = session.SendAsync(new("t1", "Wait"), ct).GetAsyncEnumerator();
