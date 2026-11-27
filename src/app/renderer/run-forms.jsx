@@ -50,7 +50,7 @@ export function RunPreview({ run, client, refresh }) {
     if (busy || !preview?.packet || !preview?.consentScope) return;
     setBusy(true); setError('');
     try {
-      await client.request('approvals.decide', { runId: run.runId, approvalId: preview.previewId, decision: 'approve', note: preview.consentScope });
+      await client.request('approvals.decide', { approvalId: preview.previewId, decision: 'approve', note: preview.consentScope });
       await refresh();
     } catch (error) { setError(errorText(error)); }
     finally { setBusy(false); }
@@ -85,19 +85,21 @@ export function RunControls({ run, client, refresh }) {
     {error && <p role="alert" className="error">{error}</p>}</div>;
 }
 export function Connections({ client }) {
-  const [checks, setChecks] = useState(null);
+  const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function test() {
     setBusy(true); setError('');
-    try { const result = await client.request('system.checks', {}); setChecks(result.checks); }
-    catch (error) { setError(errorText(error)); }
+    try { await client.request('system.ping', {}); setConnected(true); }
+    catch (error) { setConnected(false); setError(errorText(error)); }
     finally { setBusy(false); }
   }
   return <div className="detail-content"><div className="eyebrow">ENVIRONMENT</div><h1>Connections</h1>
-    <p>Check the local services available to RoleCrew.</p><button onClick={test} disabled={busy} aria-busy={busy}>Test connections</button>
+    <p>Check the connection between this desktop and the local core.</p><button onClick={test} disabled={busy} aria-busy={busy}>Test core connection</button>
     {error && <p role="alert" className="error">{error}</p>}
-    {checks?.map(check => <div className="connection-row" key={check.name}><Icon name={check.available ? 'done' : 'waiting'} /><strong>{check.name}</strong><span>{check.detail}</span></div>)}
+    {connected && <div className="connection-row" role="status"><Icon name="done" /><strong>Core connected</strong><span>The local core responded.</span></div>}
+    <div className="connection-row"><Icon name="idle" /><strong>Ollama · Not checked</strong><span>Ollama reachability is checked when an approved run is dispatched.</span></div>
   </div>;
 }
+
 

@@ -19,7 +19,7 @@ transport.request = async (method, params) => {
   if (method === 'runs.pause') { runs[0].state = 'paused'; return runs[0]; }
   if (method === 'runs.resume') { runs[0].state = 'running'; return runs[0]; }
   if (method === 'runs.stop') { runs[0].state = 'cancelled'; return runs[0]; }
-  if (method === 'system.checks') return { checks: [{ name: 'Test service', available: true, detail: 'Test transport connected' }] };
+  if (method === 'system.ping') return {};
   throw new Error(`Unexpected test request: ${method}`);
 };
 const { startShell, setProtocolClient } = require('../../src/app/main/index.cjs');
@@ -45,6 +45,8 @@ app.once('browser-window-created', (_event, window) => {
       await key('ArrowRight');
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='276'`);
       assert.equal(await js(`JSON.parse(localStorage.getItem('rolecrew.workbench.layout.v1')).sidebarWidth`), 276);
+      contents.reload();
+      await until(`document.querySelector('[aria-label="Resize sidebar"]')?.getAttribute('aria-valuenow')==='276'`);
       await js(`document.querySelector('[aria-label="Resize bottom panel"]').focus()`);
       await key('End');
       assert.equal(await js(`Number(document.querySelector('[aria-label="Resize bottom panel"]').getAttribute('aria-valuenow'))`), await js('Math.round(innerHeight/2)'));
@@ -64,7 +66,7 @@ app.once('browser-window-created', (_event, window) => {
       assert.match(await js(`document.querySelector('.dispatch-preview').textContent`), /Price unknown/);
       await click('Approve and start');
       await until(`!document.querySelector('.dispatch-preview')`);
-      assert.deepEqual(requests.find(request => request.method === 'approvals.decide').params, { runId: 'test-run', approvalId: 'preview-1', decision: 'approve', note: 'exact-test-consent' });
+      assert.deepEqual(requests.find(request => request.method === 'approvals.decide').params, { approvalId: 'preview-1', decision: 'approve', note: 'exact-test-consent' });
       await click('Pause'); await until(`document.querySelector('.run-heading').textContent.includes('Paused')`);
       await click('Resume'); await until(`document.querySelector('.run-heading').textContent.includes('Running')`);
       await click('Stop run'); await click('Keep running');
@@ -76,15 +78,28 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('[aria-label="Settings"]').click()`);
       await js(`const select=document.querySelector('select');select.value='light';select.dispatchEvent(new Event('change',{bubbles:true}))`);
       await until(`document.documentElement.dataset.theme==='light'`);
+      window.setSize(1920, 1080);
+      await until(`innerWidth>1600`);
+      writeFileSync(path.join(screenshotDir, 'light-1920.png'), (await contents.capturePage()).toPNG());
+      window.setSize(1024, 640);
+      await until(`innerWidth<1100`);
+      assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false, 'Compact window must not overflow');
+      contents.setZoomFactor(2);
+      await until(`innerWidth<600`);
+      assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false, '200% zoom must not overflow');
+      contents.setZoomFactor(1);
+      await until(`innerWidth>900`);
       await click('Reset layout');
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='260'`);
       await js(`document.querySelector('[aria-label="Connections"]').click()`);
-      await click('Test connections');
-      await until(`document.querySelector('.connection-row')?.textContent.includes('Test service')`);
+      await click('Test core connection');
+      await until(`document.querySelector('.connection-row[role=status]')?.textContent.includes('Core connected')`);
       assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false);
       console.log('Workbench interactions verified'); clearTimeout(timeout); app.exit(0);
     } catch (error) { console.error(error); app.exit(1); }
   });
 });
 startShell();
+
+
 
