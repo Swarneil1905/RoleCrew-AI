@@ -11,7 +11,7 @@
       <_Edge Include="Runtimes" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Runtimes.Model' Or '$(MSBuildProjectName)' == 'RoleCrew.Runtimes.Codex' Or '$(MSBuildProjectName)' == 'RoleCrew.Runtimes.Acp' Or '$(MSBuildProjectName)' == 'RoleCrew.Runtimes.Fake'" />
       <_Edge Include="Vault" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Runtimes.Model'" />
       <_Edge Include="Domain;EventStore;Policy;Runtimes;Workspaces;Registry;CrewMcp" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Engine'" />
-      <_Edge Include="Engine;Protocol;Runtimes.Model;Runtimes.Codex;Runtimes.Acp;Runtimes.Fake" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Host'" />
+      <_Edge Include="Engine;Protocol;Runtimes;Runtimes.Model;Runtimes.Codex;Runtimes.Acp;Runtimes.Fake" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Host'" />
       <_AllowedProject Include="@(_Edge->'$(MSBuildThisFileDirectory)RoleCrew.%(Identity)/RoleCrew.%(Identity).csproj')" />
       <_BadProject Include="@(ProjectReference)" />
       <_BadProject Remove="@(_AllowedProject)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />

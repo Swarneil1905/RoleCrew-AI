@@ -39,14 +39,17 @@ internal static partial class Program
         if (args is ["fixture-lease", var targetProfile])
         {
             var db = new SqliteEventStore(Path.Combine(targetProfile, "events.db"));
+            if (db.Snapshot(Run).State == "paused") db.Resume(Run, "fixture-owner");
             db.Acquire(Run, "interrupted", "engineer", "fixture", TimeSpan.FromHours(1), AttemptEffect.MayWrite);
+            Console.WriteLine(db.LastSequence(Run));
             return;
         }
         if (args is ["verify-fence", var recoveredProfile])
         {
             var db = new SqliteEventStore(Path.Combine(recoveredProfile, "events.db"));
-            Check(db.Snapshot(Run).State == "needs_reconciliation" && db.Snapshot(Run).Turns.Single().Status == "uncertain",
-                "replacement fenced the unexpired write under exclusive profile ownership");
+            if (db.Snapshot(Run).State != "needs_reconciliation" || db.Snapshot(Run).Turns.Single().Status != "uncertain")
+                throw new InvalidOperationException("Replacement did not fence the unexpired write.");
+            Console.WriteLine(db.LastSequence(Run));
             return;
         }
         if (args is ["seed-desktop", var profile])
@@ -60,6 +63,8 @@ internal static partial class Program
         if (args is ["recover", var folder]) { Restart(folder); return; }
         using var temp = new TemporaryFolder();
         Journal(temp.Path);
+        RunInterruptions();
+        StateMachineChecks();
         EdgeCases();
         ProfileVault();
         using (var shutdown = new TemporaryFolder())
@@ -206,3 +211,4 @@ internal static partial class Program
         public void Dispose() { SqliteConnection.ClearAllPools(); Directory.Delete(Path, true); }
     }
 }
+

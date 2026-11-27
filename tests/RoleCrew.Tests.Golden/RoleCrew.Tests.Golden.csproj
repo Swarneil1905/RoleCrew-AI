@@ -7,6 +7,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/core/RoleCrew.Host/RoleCrew.Host.csproj" />
     <ProjectReference Include="../../src/core/RoleCrew.Engine/RoleCrew.Engine.csproj" />
     <ProjectReference Include="../../src/core/RoleCrew.Runtimes.Fake/RoleCrew.Runtimes.Fake.csproj" />
     <None Update="fixtures/*.yaml" CopyToOutputDirectory="PreserveNewest" />

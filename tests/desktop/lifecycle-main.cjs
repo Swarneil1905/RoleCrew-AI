@@ -19,16 +19,20 @@ process.on('message', async command => {
   if (command === 'quit') app.quit();
   if (command === 'follow') {
     const contents = BrowserWindow.getAllWindows()[0].webContents;
-    await contents.executeJavaScript(`
+    const cursor = await contents.executeJavaScript(`
+      (async () => {
+      const run = await window.rolecrew.request('runs.get', { runId: 'sales' });
       window.recoverySeen = new Promise(resolve => {
         const unsubscribe = window.rolecrew.subscribe(batch => {
           const update = batch.params.events.find(item => item.type === 'run.state_changed' && item.payload.to === 'needs_reconciliation');
           if (update) { unsubscribe(); resolve(update.seq); }
         });
       });
-      window.rolecrew.request('events.subscribe', { runId: 'sales', afterSeq: 3 }).then(sub => { window.followedRun = sub; });
+      window.followedRun = await window.rolecrew.request('events.subscribe', { runId: 'sales', afterSeq: run.lastSeq });
+      return run.lastSeq;
+      })()
     `);
-    process.send('following');
+    process.send({ followingAt: cursor });
     return;
   }
   if (command === 'await-recovery') {

@@ -35,7 +35,20 @@ public sealed partial class SqliteEventStore : IDispatchLedger
         JsonSerializer.Deserialize<DispatchPreview>((string?)db.Scalar("SELECT preview FROM dispatch_previews WHERE id=$p0", id)
             ?? throw new InvalidOperationException("Unknown dispatch preview."))!;
 
-    public DispatchPreview Reserve(string previewId, string consentScope) => Transaction(true, db =>
+    public DispatchPreview Reserve(string previewId, string consentScope) =>
+        Transaction(true, db => Reserve(db, previewId, consentScope));
+
+    public DispatchPreview AuthorizeRun(string previewId, string consentScope) => Transaction(true, db =>
+    {
+        var preview = Reserve(db, previewId, consentScope);
+        var run = preview.Request.RunId;
+        if (State(db, run) != "awaiting_approval")
+            throw new InvalidOperationException("This run is no longer awaiting approval.");
+        ChangeState(db, run, "running", "Owner approved the exact dispatch preview.", Owner("owner"));
+        return preview;
+    });
+
+    private static DispatchPreview Reserve(DbSession db, string previewId, string consentScope)
     {
         db.Execute(DispatchTables);
         var preview = ReadPreview(db, previewId);
@@ -71,7 +84,7 @@ public sealed partial class SqliteEventStore : IDispatchLedger
             db.Execute("INSERT OR IGNORE INTO dispatch_limits(scope,id,usd,tokens) VALUES($p0,$p1,$p2,$p3)",
                 scope, id, Money(budget.MaxUsd), budget.MaxTokens);
         }
-    });
+    }
 
     public void Settle(string previewId, long? tokensIn, long? tokensOut, decimal? actualUsd)
     {

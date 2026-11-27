@@ -27,7 +27,9 @@ try
         await foreach (var json in journal.ReadAsync(run, after, ct))
             yield return json.Deserialize<WireEvent>(ProtocolWire.Options)!;
     }
-    var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken, new HostMethods(stop, credentials), Read, journal.LastSequence);
+    using var runs = new RunService(bootstrap.profilePath, selection => ModelRuntime.ForProfile(
+        new(selection.Provider, selection.Model, selection.Endpoint, selection.MaxOutputTokens), bootstrap.profilePath, selection.Provider), credentials.Scrub);
+    var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken, new HostMethods(stop, credentials, runs), Read, journal.LastSequence);
     var serving = server.RunAsync(stop.Token, () => Console.WriteLine("READY"));
     var eof = Task.Run(async () => { while (await Console.In.ReadLineAsync() != null) { } await stop.CancelAsync(); });
     try { await serving; }
@@ -38,18 +40,3 @@ catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 
 catch { Console.Error.WriteLine("Core startup or transport failed."); return 1; }
 
 internal sealed record Bootstrap(string pipeName, string launchToken, string profilePath);
-internal sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials credentials) : RpcServerStub
-{
-    public override Task<Empty> ConnectionsSetKeyAsync(SetConnectionKey parameters, CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        credentials.Write(parameters.ConnectionId, parameters.Key);
-        return Task.FromResult(new Empty());
-    }
-    public override Task<Empty> SystemShutdownAsync(Empty parameters, CancellationToken ct)
-    {
-        // Allow the shutdown acknowledgement to flush before closing the pipe.
-        stop.CancelAfter(100);
-        return Task.FromResult(new Empty());
-    }
-}
