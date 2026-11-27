@@ -1,0 +1,24 @@
+'use strict';
+const { spawn } = require('node:child_process');
+const path = require('node:path');
+const { containCore } = require('./windows-job.cjs');
+
+function spawnCore(executable) {
+  const child = spawn(executable, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+  try {
+    // The host waits for bootstrap on stdin before opening the database or spawning agents.
+    containCore(child);
+  } catch (error) {
+    child.kill();
+    throw error;
+  }
+  return child;
+}
+
+function corePath(app) {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'core', 'RoleCrew.Core.exe')
+    : path.resolve(__dirname, '../../core/RoleCrew.Host/bin/Release/net10.0/RoleCrew.Core.exe');
+}
+module.exports = { spawnCore, corePath };
+
