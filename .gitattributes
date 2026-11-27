@@ -1,0 +1,3 @@
+# Match the protocol generator's output on Windows and Unix.
+/src/app/protocol/generated/protocol.ts text eol=lf
+/src/core/RoleCrew.Protocol/Generated/Protocol.g.cs text eol=lf

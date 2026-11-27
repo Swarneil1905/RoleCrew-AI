@@ -6,7 +6,9 @@
   "main": "main/index.cjs",
   "scripts": {
     "build": "esbuild renderer/index.jsx --bundle --minify --outfile=dist/renderer.js",
-    "test": "node --test ../../tests/RoleCrew.Tests.Architecture/layout.test.mjs",
+    "lint:renderer": "node scripts/lint-renderer.mjs",
+    "prebuild": "npm run lint:renderer",
+    "test": "npm run lint:renderer && node --test ../../tests/RoleCrew.Tests.Architecture/*.test.mjs",
     "pretest:desktop": "npm run build",
     "test:desktop": "node --test ../../tests/desktop/startup.test.cjs",
     "prestart": "npm run build",
@@ -17,6 +19,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@babel/parser": "7.29.15",
     "electron": "45.5.0",
     "esbuild": "0.28.2"
   }
