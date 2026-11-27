@@ -1,0 +1,1010 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:rolecrew:protocol:1.0.0",
+  "title": "RoleCrew desktop protocol",
+  "oneOf": [
+    {"$ref": "#/$defs/RpcRequest"},
+    {"$ref": "#/$defs/RpcSuccess"},
+    {"$ref": "#/$defs/RpcFailure"},
+    {"$ref": "#/$defs/EventsBatch"}
+  ],
+  "$defs": {
+    "Empty": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+    "Usd": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,17})(\\.[0-9]{1,9})?(?![\\s\\S])"},
+    "UtcTimestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,7})?(?:Z|\\+00:00)(?![\\s\\S])"
+    },
+    "SemanticVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?![\\s\\S])"
+    },
+    "CurrentVersion": {"const": "1.0.0"},
+    "ActorKind": {"type": "string", "enum": ["user", "agent", "system"]},
+    "Actor": {
+      "type": "object",
+      "properties": {
+        "kind": {"$ref": "#/$defs/ActorKind"},
+        "id": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
+      },
+      "required": ["kind"],
+      "additionalProperties": false
+    },
+    "RunState": {
+      "type": "string",
+      "enum": [
+        "planned",
+        "running",
+        "awaiting_approval",
+        "paused",
+        "needs_reconciliation",
+        "completed",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "ApprovalKind": {"type": "string", "enum": ["write", "command", "spawn", "budget", "every_step"]},
+    "ApprovalDecision": {"type": "string", "enum": ["approve", "reject", "edit"]},
+    "Recipients": {
+      "oneOf": [
+        {"const": "all"},
+        {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "uniqueItems": true}
+      ]
+    },
+    "FileChange": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "added": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "removed": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+      },
+      "required": ["path", "added", "removed"],
+      "additionalProperties": false
+    },
+    "Budget": {
+      "type": "object",
+      "properties": {
+        "maxUsd": {"anyOf": [{"$ref": "#/$defs/Usd"},{"type": "null"}]},
+        "maxTokens": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991},{"type": "null"}]}
+      },
+      "required": ["maxUsd", "maxTokens"],
+      "additionalProperties": false
+    },
+    "RunCreated": {
+      "type": "object",
+      "properties": {
+        "crewId": {"type": "string", "minLength": 1},
+        "crewSnapshotHash": {"type": "string", "minLength": 1},
+        "goal": {"type": "string"},
+        "workspace": {"type": "string", "minLength": 1}
+      },
+      "required": ["crewId", "crewSnapshotHash", "goal", "workspace"],
+      "additionalProperties": false
+    },
+    "RunStateChanged": {
+      "type": "object",
+      "properties": {
+        "from": {"$ref": "#/$defs/RunState"},
+        "to": {"$ref": "#/$defs/RunState"},
+        "reason": {"type": "string"}
+      },
+      "required": ["from", "to", "reason"],
+      "additionalProperties": false
+    },
+    "TurnStarted": {
+      "type": "object",
+      "properties": {
+        "turnId": {"type": "string", "minLength": 1},
+        "agentId": {"type": "string", "minLength": 1},
+        "parentTurnId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "leaseExpiresAt": {"$ref": "#/$defs/UtcTimestamp"},
+        "previewId": {"type": "string", "minLength": 1}
+      },
+      "required": ["turnId", "agentId", "leaseExpiresAt", "previewId"],
+      "additionalProperties": false
+    },
+    "InterruptReason": {"type": "string", "enum": ["crash", "cancel", "timeout"]},
+    "TurnInterrupted": {
+      "type": "object",
+      "properties": {
+        "turnId": {"type": "string", "minLength": 1},
+        "reason": {"$ref": "#/$defs/InterruptReason"},
+        "mayHaveWritten": {"type": "boolean"}
+      },
+      "required": ["turnId", "reason", "mayHaveWritten"],
+      "additionalProperties": false
+    },
+    "TurnCompleted": {
+      "type": "object",
+      "properties": {"turnId": {"type": "string", "minLength": 1}, "stopReason": {"type": "string"}},
+      "required": ["turnId", "stopReason"],
+      "additionalProperties": false
+    },
+    "MessageStarted": {
+      "type": "object",
+      "properties": {"messageId": {"type": "string", "minLength": 1}, "turnId": {"type": "string", "minLength": 1}},
+      "required": ["messageId", "turnId"],
+      "additionalProperties": false
+    },
+    "MessageDelta": {
+      "type": "object",
+      "properties": {
+        "messageId": {"type": "string", "minLength": 1},
+        "turnId": {"type": "string", "minLength": 1},
+        "text": {"type": "string"}
+      },
+      "required": ["messageId", "turnId", "text"],
+      "additionalProperties": false
+    },
+    "MessageCompleted": {
+      "type": "object",
+      "properties": {"messageId": {"type": "string", "minLength": 1}, "turnId": {"type": "string", "minLength": 1}},
+      "required": ["messageId", "turnId"],
+      "additionalProperties": false
+    },
+    "UserPosted": {
+      "type": "object",
+      "properties": {"to": {"$ref": "#/$defs/Recipients"}, "text": {"type": "string"}},
+      "required": ["to", "text"],
+      "additionalProperties": false
+    },
+    "ToolStarted": {
+      "type": "object",
+      "properties": {
+        "toolCallId": {"type": "string", "minLength": 1},
+        "turnId": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "argsDigest": {"type": "string", "minLength": 1}
+      },
+      "required": ["toolCallId", "turnId", "name", "argsDigest"],
+      "additionalProperties": false
+    },
+    "ToolCompleted": {
+      "type": "object",
+      "properties": {
+        "toolCallId": {"type": "string", "minLength": 1},
+        "turnId": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "resultDigest": {"type": "string", "minLength": 1},
+        "ok": {"type": "boolean"}
+      },
+      "required": ["toolCallId", "turnId", "name", "resultDigest", "ok"],
+      "additionalProperties": false
+    },
+    "HandoffStarted": {
+      "type": "object",
+      "properties": {
+        "handoffId": {"type": "string", "minLength": 1},
+        "fromAgent": {"type": "string", "minLength": 1},
+        "toAgent": {"type": "string", "minLength": 1},
+        "task": {"type": "string"},
+        "inputs": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      },
+      "required": ["handoffId", "fromAgent", "toAgent", "task", "inputs"],
+      "additionalProperties": false
+    },
+    "HandoffCompleted": {
+      "type": "object",
+      "properties": {
+        "handoffId": {"type": "string", "minLength": 1},
+        "artifactId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "status": {"type": "string", "minLength": 1}
+      },
+      "required": ["handoffId", "artifactId", "status"],
+      "additionalProperties": false
+    },
+    "LedgerSection": {"type": "string", "enum": ["goal", "facts", "plan", "decisions", "progress"]},
+    "LedgerOperation": {"type": "string", "enum": ["set", "append", "remove"]},
+    "LedgerUpdated": {
+      "type": "object",
+      "properties": {
+        "section": {"$ref": "#/$defs/LedgerSection"},
+        "op": {"$ref": "#/$defs/LedgerOperation"},
+        "value": {"type": "string"}
+      },
+      "required": ["section", "op", "value"],
+      "additionalProperties": false
+    },
+    "ApprovalRequested": {
+      "type": "object",
+      "properties": {
+        "approvalId": {"type": "string", "minLength": 1},
+        "turnId": {"type": "string", "minLength": 1},
+        "kind": {"$ref": "#/$defs/ApprovalKind"},
+        "detail": {"type": "string"},
+        "rule": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
+      },
+      "required": ["approvalId", "turnId", "kind", "detail", "rule"],
+      "additionalProperties": false
+    },
+    "ApprovalDecided": {
+      "type": "object",
+      "properties": {
+        "approvalId": {"type": "string", "minLength": 1},
+        "decision": {"$ref": "#/$defs/ApprovalDecision"},
+        "note": {"anyOf": [{"type": "string"},{"type": "null"}]},
+        "alwaysAllowRuleId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
+      },
+      "required": ["approvalId", "decision"],
+      "additionalProperties": false
+    },
+    "PriceStatus": {"type": "string", "enum": ["known", "unknown"]},
+    "UsageRecorded": {
+      "type": "object",
+      "properties": {
+        "turnId": {"type": "string", "minLength": 1},
+        "tokensIn": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "tokensOut": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "usd": {"anyOf": [{"$ref": "#/$defs/Usd"},{"type": "null"}]},
+        "priceStatus": {"$ref": "#/$defs/PriceStatus"}
+      },
+      "required": ["turnId", "tokensIn", "tokensOut", "usd", "priceStatus"],
+      "if": {"properties": {"priceStatus": {"const": "known"}}},
+      "then": {"properties": {"usd": {"$ref": "#/$defs/Usd"}}},
+      "else": {"properties": {"usd": {"type": "null"}}},
+      "additionalProperties": false
+    },
+    "ArtifactKind": {"type": "string", "enum": ["plan", "report", "diff", "review"]},
+    "ArtifactRecorded": {
+      "type": "object",
+      "properties": {
+        "artifactId": {"type": "string", "minLength": 1},
+        "kind": {"$ref": "#/$defs/ArtifactKind"},
+        "blobHash": {"type": "string", "minLength": 1}
+      },
+      "required": ["artifactId", "kind", "blobHash"],
+      "additionalProperties": false
+    },
+    "DispatchPreviewed": {
+      "type": "object",
+      "properties": {
+        "previewId": {"type": "string", "minLength": 1},
+        "agentId": {"type": "string", "minLength": 1},
+        "provider": {"type": "string", "minLength": 1},
+        "model": {"type": "string", "minLength": 1},
+        "packetHash": {"type": "string", "minLength": 1},
+        "estTokensIn": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "estTokensOut": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "estUsd": {"anyOf": [{"$ref": "#/$defs/Usd"},{"type": "null"}]},
+        "consent": {"type": "string"},
+        "rule": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
+      },
+      "required": [
+        "previewId",
+        "agentId",
+        "provider",
+        "model",
+        "packetHash",
+        "estTokensIn",
+        "estTokensOut",
+        "estUsd",
+        "consent",
+        "rule"
+      ],
+      "additionalProperties": false
+    },
+    "BudgetReserved": {
+      "type": "object",
+      "properties": {"amount": {"$ref": "#/$defs/Usd"}, "runTotal": {"$ref": "#/$defs/Usd"}},
+      "required": ["amount", "runTotal"],
+      "additionalProperties": false
+    },
+    "BudgetSettled": {
+      "type": "object",
+      "properties": {"amount": {"$ref": "#/$defs/Usd"}, "runTotal": {"$ref": "#/$defs/Usd"}},
+      "required": ["amount", "runTotal"],
+      "additionalProperties": false
+    },
+    "BudgetExceeded": {
+      "type": "object",
+      "properties": {"amount": {"$ref": "#/$defs/Usd"}, "runTotal": {"$ref": "#/$defs/Usd"}},
+      "required": ["amount", "runTotal"],
+      "additionalProperties": false
+    },
+    "LeaseGranted": {
+      "type": "object",
+      "properties": {
+        "worktreePath": {"type": "string", "minLength": 1},
+        "branch": {"type": "string", "minLength": 1},
+        "agentId": {"type": "string", "minLength": 1}
+      },
+      "required": ["worktreePath", "branch", "agentId"],
+      "additionalProperties": false
+    },
+    "LeaseReleased": {
+      "type": "object",
+      "properties": {
+        "worktreePath": {"type": "string", "minLength": 1},
+        "branch": {"type": "string", "minLength": 1},
+        "agentId": {"type": "string", "minLength": 1}
+      },
+      "required": ["worktreePath", "branch", "agentId"],
+      "additionalProperties": false
+    },
+    "WorkspaceDiffUpdated": {
+      "type": "object",
+      "properties": {
+        "files": {"type": "array", "items": {"$ref": "#/$defs/FileChange"}},
+        "added": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "removed": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+      },
+      "required": ["files", "added", "removed"],
+      "additionalProperties": false
+    },
+    "AgentState": {"type": "string", "enum": ["idle", "thinking", "working", "waiting", "blocked", "done", "failed"]},
+    "AgentStateChanged": {
+      "type": "object",
+      "properties": {"agentId": {"type": "string", "minLength": 1}, "state": {"$ref": "#/$defs/AgentState"}},
+      "required": ["agentId", "state"],
+      "additionalProperties": false
+    },
+    "ErrorRecorded": {
+      "type": "object",
+      "properties": {
+        "code": {"type": "string", "minLength": 1},
+        "message": {"type": "string"},
+        "recovery": {"type": "string"},
+        "turnId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
+      },
+      "required": ["code", "message", "recovery"],
+      "additionalProperties": false
+    },
+    "WireEvent": {
+      "type": "object",
+      "properties": {
+        "eventId": {"type": "string", "minLength": 1},
+        "runId": {"type": "string", "minLength": 1},
+        "seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "type": {"type": "string"},
+        "version": {"const": 1},
+        "actor": {"$ref": "#/$defs/Actor"},
+        "causationId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "correlationId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "at": {"$ref": "#/$defs/UtcTimestamp"},
+        "payload": {}
+      },
+      "required": ["eventId", "runId", "seq", "type", "version", "actor", "at", "payload"],
+      "additionalProperties": false,
+      "oneOf": [
+        {"properties": {"type": {"const": "run.created"}, "payload": {"$ref": "#/$defs/RunCreated"}}},
+        {
+          "properties": {"type": {"const": "run.state_changed"}, "payload": {"$ref": "#/$defs/RunStateChanged"}}
+        },
+        {"properties": {"type": {"const": "turn.started"}, "payload": {"$ref": "#/$defs/TurnStarted"}}},
+        {
+          "properties": {"type": {"const": "turn.interrupted"}, "payload": {"$ref": "#/$defs/TurnInterrupted"}}
+        },
+        {
+          "properties": {"type": {"const": "turn.completed"}, "payload": {"$ref": "#/$defs/TurnCompleted"}}
+        },
+        {
+          "properties": {"type": {"const": "message.started"}, "payload": {"$ref": "#/$defs/MessageStarted"}}
+        },
+        {
+          "properties": {"type": {"const": "message.delta"}, "payload": {"$ref": "#/$defs/MessageDelta"}}
+        },
+        {
+          "properties": {"type": {"const": "message.completed"}, "payload": {"$ref": "#/$defs/MessageCompleted"}}
+        },
+        {
+          "properties": {"type": {"const": "message.user_posted"}, "payload": {"$ref": "#/$defs/UserPosted"}}
+        },
+        {"properties": {"type": {"const": "tool.started"}, "payload": {"$ref": "#/$defs/ToolStarted"}}},
+        {
+          "properties": {"type": {"const": "tool.completed"}, "payload": {"$ref": "#/$defs/ToolCompleted"}}
+        },
+        {
+          "properties": {"type": {"const": "rolecrew.handoff.started"}, "payload": {"$ref": "#/$defs/HandoffStarted"}}
+        },
+        {
+          "properties": {
+            "type": {"const": "rolecrew.handoff.completed"},
+            "payload": {"$ref": "#/$defs/HandoffCompleted"}
+          }
+        },
+        {
+          "properties": {"type": {"const": "rolecrew.ledger.updated"}, "payload": {"$ref": "#/$defs/LedgerUpdated"}}
+        },
+        {
+          "properties": {
+            "type": {"const": "rolecrew.approval.requested"},
+            "payload": {"$ref": "#/$defs/ApprovalRequested"}
+          }
+        },
+        {
+          "properties": {
+            "type": {"const": "rolecrew.approval.decided"},
+            "payload": {"$ref": "#/$defs/ApprovalDecided"}
+          }
+        },
+        {
+          "properties": {"type": {"const": "rolecrew.usage.recorded"}, "payload": {"$ref": "#/$defs/UsageRecorded"}}
+        },
+        {
+          "properties": {
+            "type": {"const": "rolecrew.artifact.recorded"},
+            "payload": {"$ref": "#/$defs/ArtifactRecorded"}
+          }
+        },
+        {
+          "properties": {
+            "type": {"const": "rolecrew.dispatch.previewed"},
+            "payload": {"$ref": "#/$defs/DispatchPreviewed"}
+          }
+        },
+        {
+          "properties": {"type": {"const": "rolecrew.budget.reserved"}, "payload": {"$ref": "#/$defs/BudgetReserved"}}
+        },
+        {
+          "properties": {"type": {"const": "rolecrew.budget.settled"}, "payload": {"$ref": "#/$defs/BudgetSettled"}}
+        },
+        {
+          "properties": {"type": {"const": "rolecrew.budget.exceeded"}, "payload": {"$ref": "#/$defs/BudgetExceeded"}}
+        },
+        {
+          "properties": {
+            "type": {"const": "rolecrew.workspace.lease_granted"},
+            "payload": {"$ref": "#/$defs/LeaseGranted"}
+          }
+        },
+        {
+          "properties": {
+            "type": {"const": "rolecrew.workspace.lease_released"},
+            "payload": {"$ref": "#/$defs/LeaseReleased"}
+          }
+        },
+        {
+          "properties": {
+            "type": {"const": "rolecrew.workspace.diff_updated"},
+            "payload": {"$ref": "#/$defs/WorkspaceDiffUpdated"}
+          }
+        },
+        {
+          "properties": {
+            "type": {"const": "rolecrew.agent.state_changed"},
+            "payload": {"$ref": "#/$defs/AgentStateChanged"}
+          }
+        },
+        {
+          "properties": {"type": {"const": "error.recorded"}, "payload": {"$ref": "#/$defs/ErrorRecorded"}}
+        }
+      ]
+    },
+    "EventBatchParams": {
+      "type": "object",
+      "properties": {
+        "runId": {"type": "string", "minLength": 1},
+        "events": {"type": "array", "items": {"$ref": "#/$defs/WireEvent"}, "minItems": 1}
+      },
+      "required": ["runId", "events"],
+      "additionalProperties": false
+    },
+    "EventsBatch": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {"const": "2.0"},
+        "method": {"const": "events.batch"},
+        "params": {"$ref": "#/$defs/EventBatchParams"}
+      },
+      "required": ["jsonrpc", "method", "params"],
+      "additionalProperties": false
+    },
+    "RunKey": {
+      "type": "object",
+      "properties": {"runId": {"type": "string", "minLength": 1}},
+      "required": ["runId"],
+      "additionalProperties": false
+    },
+    "AgentKey": {
+      "type": "object",
+      "properties": {"agentId": {"type": "string", "minLength": 1}},
+      "required": ["agentId"],
+      "additionalProperties": false
+    },
+    "CrewKey": {
+      "type": "object",
+      "properties": {"crewId": {"type": "string", "minLength": 1}},
+      "required": ["crewId"],
+      "additionalProperties": false
+    },
+    "ConnectionKey": {
+      "type": "object",
+      "properties": {"connectionId": {"type": "string", "minLength": 1}},
+      "required": ["connectionId"],
+      "additionalProperties": false
+    },
+    "WorkspaceKey": {
+      "type": "object",
+      "properties": {"workspaceId": {"type": "string", "minLength": 1}},
+      "required": ["workspaceId"],
+      "additionalProperties": false
+    },
+    "RunSummary": {
+      "type": "object",
+      "properties": {
+        "runId": {"type": "string", "minLength": 1},
+        "crewId": {"type": "string", "minLength": 1},
+        "goal": {"type": "string"},
+        "state": {"$ref": "#/$defs/RunState"},
+        "lastSeq": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+      },
+      "required": ["runId", "crewId", "goal", "state", "lastSeq"],
+      "additionalProperties": false
+    },
+    "AgentFile": {
+      "type": "object",
+      "properties": {"agentId": {"type": "string", "minLength": 1}, "markdown": {"type": "string"}},
+      "required": ["agentId", "markdown"],
+      "additionalProperties": false
+    },
+    "CrewFile": {
+      "type": "object",
+      "properties": {"crewId": {"type": "string", "minLength": 1}, "yaml": {"type": "string"}},
+      "required": ["crewId", "yaml"],
+      "additionalProperties": false
+    },
+    "ValidationError": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string"},
+        "line": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 9007199254740991},{"type": "null"}]},
+        "message": {"type": "string"},
+        "fix": {"type": "string"}
+      },
+      "required": ["path", "line", "message", "fix"],
+      "additionalProperties": false
+    },
+    "ValidationResult": {
+      "type": "object",
+      "properties": {"errors": {"type": "array", "items": {"$ref": "#/$defs/ValidationError"}}},
+      "required": ["errors"],
+      "additionalProperties": false
+    },
+    "ConnectionSummary": {
+      "type": "object",
+      "properties": {
+        "connectionId": {"type": "string", "minLength": 1},
+        "provider": {"type": "string", "minLength": 1},
+        "endpoint": {"type": "string"},
+        "credentialStored": {"type": "boolean"}
+      },
+      "required": ["connectionId", "provider", "endpoint", "credentialStored"],
+      "additionalProperties": false
+    },
+    "WorkspaceStatus": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {"type": "string", "minLength": 1},
+        "path": {"type": "string", "minLength": 1},
+        "branch": {"anyOf": [{"type": "string"},{"type": "null"}]},
+        "files": {"type": "array", "items": {"$ref": "#/$defs/FileChange"}}
+      },
+      "required": ["workspaceId", "path", "branch", "files"],
+      "additionalProperties": false
+    },
+    "PendingApproval": {
+      "type": "object",
+      "properties": {
+        "approvalId": {"type": "string", "minLength": 1},
+        "runId": {"type": "string", "minLength": 1},
+        "turnId": {"type": "string", "minLength": 1},
+        "kind": {"$ref": "#/$defs/ApprovalKind"},
+        "detail": {"type": "string"}
+      },
+      "required": ["approvalId", "runId", "turnId", "kind", "detail"],
+      "additionalProperties": false
+    },
+    "HelloParams": {
+      "type": "object",
+      "properties": {
+        "launchToken": {"type": "string", "minLength": 1, "writeOnly": true},
+        "clientVersion": {"$ref": "#/$defs/SemanticVersion"}
+      },
+      "required": ["launchToken", "clientVersion"],
+      "additionalProperties": false
+    },
+    "HelloResult": {
+      "type": "object",
+      "properties": {
+        "protocolVersion": {"$ref": "#/$defs/SemanticVersion"},
+        "capabilities": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      },
+      "required": ["protocolVersion", "capabilities"],
+      "additionalProperties": false
+    },
+    "SetupCheck": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "available": {"type": "boolean"},
+        "detail": {"type": "string"}
+      },
+      "required": ["name", "available", "detail"],
+      "additionalProperties": false
+    },
+    "SetupChecks": {
+      "type": "object",
+      "properties": {"checks": {"type": "array", "items": {"$ref": "#/$defs/SetupCheck"}}},
+      "required": ["checks"],
+      "additionalProperties": false
+    },
+    "ConnectionList": {
+      "type": "object",
+      "properties": {"connections": {"type": "array", "items": {"$ref": "#/$defs/ConnectionSummary"}}},
+      "required": ["connections"],
+      "additionalProperties": false
+    },
+    "AddConnection": {
+      "type": "object",
+      "properties": {
+        "provider": {"type": "string", "minLength": 1},
+        "endpoint": {"type": "string"},
+        "label": {"type": "string"}
+      },
+      "required": ["provider", "endpoint", "label"],
+      "additionalProperties": false
+    },
+    "ConnectionTest": {
+      "type": "object",
+      "properties": {"reachable": {"type": "boolean"}, "message": {"type": "string"}},
+      "required": ["reachable", "message"],
+      "additionalProperties": false
+    },
+    "SetConnectionKey": {
+      "type": "object",
+      "properties": {
+        "connectionId": {"type": "string", "minLength": 1},
+        "key": {"type": "string", "minLength": 1, "writeOnly": true}
+      },
+      "required": ["connectionId", "key"],
+      "additionalProperties": false
+    },
+    "AgentList": {
+      "type": "object",
+      "properties": {"agents": {"type": "array", "items": {"$ref": "#/$defs/AgentFile"}}},
+      "required": ["agents"],
+      "additionalProperties": false
+    },
+    "CrewList": {
+      "type": "object",
+      "properties": {"crews": {"type": "array", "items": {"$ref": "#/$defs/CrewFile"}}},
+      "required": ["crews"],
+      "additionalProperties": false
+    },
+    "OpenWorkspace": {
+      "type": "object",
+      "properties": {"path": {"type": "string", "minLength": 1}},
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "StartRun": {
+      "type": "object",
+      "properties": {
+        "crewId": {"type": "string", "minLength": 1},
+        "workspaceId": {"type": "string", "minLength": 1},
+        "goal": {"type": "string"},
+        "budget": {"anyOf": [{"$ref": "#/$defs/Budget"},{"type": "null"}]}
+      },
+      "required": ["crewId", "workspaceId", "goal"],
+      "additionalProperties": false
+    },
+    "RunList": {
+      "type": "object",
+      "properties": {"runs": {"type": "array", "items": {"$ref": "#/$defs/RunSummary"}}},
+      "required": ["runs"],
+      "additionalProperties": false
+    },
+    "ReconcileAction": {"type": "string", "enum": ["resume", "discard_changes", "stop"]},
+    "ReconcileRun": {
+      "type": "object",
+      "properties": {"runId": {"type": "string", "minLength": 1}, "action": {"$ref": "#/$defs/ReconcileAction"}},
+      "required": ["runId", "action"],
+      "additionalProperties": false
+    },
+    "PostMessage": {
+      "type": "object",
+      "properties": {
+        "runId": {"type": "string", "minLength": 1},
+        "to": {"$ref": "#/$defs/Recipients"},
+        "text": {"type": "string"}
+      },
+      "required": ["runId", "to", "text"],
+      "additionalProperties": false
+    },
+    "MessageKey": {
+      "type": "object",
+      "properties": {"messageId": {"type": "string", "minLength": 1}},
+      "required": ["messageId"],
+      "additionalProperties": false
+    },
+    "ExportResult": {
+      "type": "object",
+      "properties": {"artifactId": {"type": "string", "minLength": 1}},
+      "required": ["artifactId"],
+      "additionalProperties": false
+    },
+    "ApprovalList": {
+      "type": "object",
+      "properties": {"approvals": {"type": "array", "items": {"$ref": "#/$defs/PendingApproval"}}},
+      "required": ["approvals"],
+      "additionalProperties": false
+    },
+    "DecideApproval": {
+      "type": "object",
+      "properties": {
+        "approvalId": {"type": "string", "minLength": 1},
+        "decision": {"$ref": "#/$defs/ApprovalDecision"},
+        "note": {"anyOf": [{"type": "string"},{"type": "null"}]}
+      },
+      "required": ["approvalId", "decision"],
+      "additionalProperties": false
+    },
+    "Subscribe": {
+      "type": "object",
+      "properties": {
+        "runId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "afterSeq": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+      },
+      "required": ["afterSeq"],
+      "additionalProperties": false
+    },
+    "Subscription": {
+      "type": "object",
+      "properties": {"subscriptionId": {"type": "string", "minLength": 1}},
+      "required": ["subscriptionId"],
+      "additionalProperties": false
+    },
+    "Span": {
+      "type": "object",
+      "properties": {
+        "spanId": {"type": "string", "minLength": 1},
+        "parentSpanId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "name": {"type": "string", "minLength": 1},
+        "startedAt": {"$ref": "#/$defs/UtcTimestamp"},
+        "endedAt": {"anyOf": [{"$ref": "#/$defs/UtcTimestamp"},{"type": "null"}]}
+      },
+      "required": ["spanId", "parentSpanId", "name", "startedAt", "endedAt"],
+      "additionalProperties": false
+    },
+    "SpanList": {
+      "type": "object",
+      "properties": {"spans": {"type": "array", "items": {"$ref": "#/$defs/Span"}}},
+      "required": ["spans"],
+      "additionalProperties": false
+    },
+    "BlobKey": {
+      "type": "object",
+      "properties": {"hash": {"type": "string", "minLength": 1}},
+      "required": ["hash"],
+      "additionalProperties": false
+    },
+    "RedactedBlob": {
+      "type": "object",
+      "properties": {"content": {"type": "string"}},
+      "required": ["content"],
+      "additionalProperties": false
+    },
+    "PreviewKey": {
+      "type": "object",
+      "properties": {"previewId": {"type": "string", "minLength": 1}},
+      "required": ["previewId"],
+      "additionalProperties": false
+    },
+    "RpcRequest": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {"const": "2.0"},
+        "id": {"type": "string", "minLength": 1},
+        "method": {"type": "string"},
+        "params": {}
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {"method": {"const": "system.hello"}, "params": {"$ref": "#/$defs/HelloParams"}},
+          "x-result": {"$ref": "#/$defs/HelloResult"}
+        },
+        {
+          "properties": {"method": {"const": "system.ping"}, "params": {"$ref": "#/$defs/Empty"}},
+          "x-result": {"$ref": "#/$defs/Empty"}
+        },
+        {
+          "properties": {"method": {"const": "system.shutdown"}, "params": {"$ref": "#/$defs/Empty"}},
+          "x-result": {"$ref": "#/$defs/Empty"}
+        },
+        {
+          "properties": {"method": {"const": "system.checks"}, "params": {"$ref": "#/$defs/Empty"}},
+          "x-result": {"$ref": "#/$defs/SetupChecks"}
+        },
+        {
+          "properties": {"method": {"const": "connections.list"}, "params": {"$ref": "#/$defs/Empty"}},
+          "x-result": {"$ref": "#/$defs/ConnectionList"}
+        },
+        {
+          "properties": {"method": {"const": "connections.add"}, "params": {"$ref": "#/$defs/AddConnection"}},
+          "x-result": {"$ref": "#/$defs/ConnectionSummary"}
+        },
+        {
+          "properties": {"method": {"const": "connections.test"}, "params": {"$ref": "#/$defs/ConnectionKey"}},
+          "x-result": {"$ref": "#/$defs/ConnectionTest"}
+        },
+        {
+          "properties": {"method": {"const": "connections.remove"}, "params": {"$ref": "#/$defs/ConnectionKey"}},
+          "x-result": {"$ref": "#/$defs/Empty"}
+        },
+        {
+          "properties": {"method": {"const": "connections.setKey"}, "params": {"$ref": "#/$defs/SetConnectionKey"}},
+          "x-result": {"$ref": "#/$defs/Empty"}
+        },
+        {
+          "properties": {"method": {"const": "agents.list"}, "params": {"$ref": "#/$defs/Empty"}},
+          "x-result": {"$ref": "#/$defs/AgentList"}
+        },
+        {
+          "properties": {"method": {"const": "agents.get"}, "params": {"$ref": "#/$defs/AgentKey"}},
+          "x-result": {"$ref": "#/$defs/AgentFile"}
+        },
+        {
+          "properties": {"method": {"const": "agents.save"}, "params": {"$ref": "#/$defs/AgentFile"}},
+          "x-result": {"$ref": "#/$defs/AgentKey"}
+        },
+        {
+          "properties": {"method": {"const": "agents.validate"}, "params": {"$ref": "#/$defs/AgentFile"}},
+          "x-result": {"$ref": "#/$defs/ValidationResult"}
+        },
+        {
+          "properties": {"method": {"const": "crews.list"}, "params": {"$ref": "#/$defs/Empty"}},
+          "x-result": {"$ref": "#/$defs/CrewList"}
+        },
+        {
+          "properties": {"method": {"const": "crews.get"}, "params": {"$ref": "#/$defs/CrewKey"}},
+          "x-result": {"$ref": "#/$defs/CrewFile"}
+        },
+        {
+          "properties": {"method": {"const": "crews.save"}, "params": {"$ref": "#/$defs/CrewFile"}},
+          "x-result": {"$ref": "#/$defs/CrewKey"}
+        },
+        {
+          "properties": {"method": {"const": "crews.validate"}, "params": {"$ref": "#/$defs/CrewFile"}},
+          "x-result": {"$ref": "#/$defs/ValidationResult"}
+        },
+        {
+          "properties": {"method": {"const": "workspaces.open"}, "params": {"$ref": "#/$defs/OpenWorkspace"}},
+          "x-result": {"$ref": "#/$defs/WorkspaceStatus"}
+        },
+        {
+          "properties": {"method": {"const": "workspaces.status"}, "params": {"$ref": "#/$defs/WorkspaceKey"}},
+          "x-result": {"$ref": "#/$defs/WorkspaceStatus"}
+        },
+        {
+          "properties": {"method": {"const": "runs.start"}, "params": {"$ref": "#/$defs/StartRun"}},
+          "x-result": {"$ref": "#/$defs/RunSummary"}
+        },
+        {
+          "properties": {"method": {"const": "runs.list"}, "params": {"$ref": "#/$defs/Empty"}},
+          "x-result": {"$ref": "#/$defs/RunList"}
+        },
+        {
+          "properties": {"method": {"const": "runs.get"}, "params": {"$ref": "#/$defs/RunKey"}},
+          "x-result": {"$ref": "#/$defs/RunSummary"}
+        },
+        {
+          "properties": {"method": {"const": "runs.pause"}, "params": {"$ref": "#/$defs/RunKey"}},
+          "x-result": {"$ref": "#/$defs/RunSummary"}
+        },
+        {
+          "properties": {"method": {"const": "runs.resume"}, "params": {"$ref": "#/$defs/RunKey"}},
+          "x-result": {"$ref": "#/$defs/RunSummary"}
+        },
+        {
+          "properties": {"method": {"const": "runs.stop"}, "params": {"$ref": "#/$defs/RunKey"}},
+          "x-result": {"$ref": "#/$defs/RunSummary"}
+        },
+        {
+          "properties": {"method": {"const": "runs.reconcile"}, "params": {"$ref": "#/$defs/ReconcileRun"}},
+          "x-result": {"$ref": "#/$defs/RunSummary"}
+        },
+        {
+          "properties": {"method": {"const": "runs.postMessage"}, "params": {"$ref": "#/$defs/PostMessage"}},
+          "x-result": {"$ref": "#/$defs/MessageKey"}
+        },
+        {
+          "properties": {"method": {"const": "runs.export"}, "params": {"$ref": "#/$defs/RunKey"}},
+          "x-result": {"$ref": "#/$defs/ExportResult"}
+        },
+        {
+          "properties": {"method": {"const": "approvals.list"}, "params": {"$ref": "#/$defs/RunKey"}},
+          "x-result": {"$ref": "#/$defs/ApprovalList"}
+        },
+        {
+          "properties": {"method": {"const": "approvals.decide"}, "params": {"$ref": "#/$defs/DecideApproval"}},
+          "x-result": {"$ref": "#/$defs/Empty"}
+        },
+        {
+          "properties": {"method": {"const": "events.subscribe"}, "params": {"$ref": "#/$defs/Subscribe"}},
+          "x-result": {"$ref": "#/$defs/Subscription"}
+        },
+        {
+          "properties": {"method": {"const": "events.unsubscribe"}, "params": {"$ref": "#/$defs/Subscription"}},
+          "x-result": {"$ref": "#/$defs/Empty"}
+        },
+        {
+          "properties": {"method": {"const": "inspector.spans"}, "params": {"$ref": "#/$defs/RunKey"}},
+          "x-result": {"$ref": "#/$defs/SpanList"}
+        },
+        {
+          "properties": {"method": {"const": "inspector.blob"}, "params": {"$ref": "#/$defs/BlobKey"}},
+          "x-result": {"$ref": "#/$defs/RedactedBlob"}
+        },
+        {
+          "properties": {"method": {"const": "preview.get"}, "params": {"$ref": "#/$defs/PreviewKey"}},
+          "x-result": {"$ref": "#/$defs/DispatchPreviewed"}
+        }
+      ]
+    },
+    "RpcSuccess": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {"const": "2.0"},
+        "id": {"type": "string", "minLength": 1},
+        "result": {
+          "anyOf": [
+            {"$ref": "#/$defs/HelloResult"},
+            {"$ref": "#/$defs/Empty"},
+            {"$ref": "#/$defs/SetupChecks"},
+            {"$ref": "#/$defs/ConnectionList"},
+            {"$ref": "#/$defs/ConnectionSummary"},
+            {"$ref": "#/$defs/ConnectionTest"},
+            {"$ref": "#/$defs/AgentList"},
+            {"$ref": "#/$defs/AgentFile"},
+            {"$ref": "#/$defs/AgentKey"},
+            {"$ref": "#/$defs/ValidationResult"},
+            {"$ref": "#/$defs/CrewList"},
+            {"$ref": "#/$defs/CrewFile"},
+            {"$ref": "#/$defs/CrewKey"},
+            {"$ref": "#/$defs/WorkspaceStatus"},
+            {"$ref": "#/$defs/RunSummary"},
+            {"$ref": "#/$defs/RunList"},
+            {"$ref": "#/$defs/MessageKey"},
+            {"$ref": "#/$defs/ExportResult"},
+            {"$ref": "#/$defs/ApprovalList"},
+            {"$ref": "#/$defs/Subscription"},
+            {"$ref": "#/$defs/SpanList"},
+            {"$ref": "#/$defs/RedactedBlob"},
+            {"$ref": "#/$defs/DispatchPreviewed"}
+          ]
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "additionalProperties": false
+    },
+    "ErrorDetail": {
+      "type": "object",
+      "properties": {"code": {"type": "string", "minLength": 1}, "recovery": {"type": "string"}},
+      "required": ["code", "recovery"],
+      "additionalProperties": false
+    },
+    "RpcError": {
+      "type": "object",
+      "properties": {
+        "code": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647},
+        "message": {"type": "string"},
+        "data": {"anyOf": [{"$ref": "#/$defs/ErrorDetail"},{"type": "null"}]}
+      },
+      "required": ["code", "message"],
+      "additionalProperties": false
+    },
+    "RpcFailure": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {"const": "2.0"},
+        "id": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "error": {"$ref": "#/$defs/RpcError"}
+      },
+      "required": ["jsonrpc", "id", "error"],
+      "additionalProperties": false
+    }
+  }
+}

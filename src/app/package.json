@@ -2,6 +2,7 @@
   "name": "rolecrew-desktop",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "main": "main/index.cjs",
   "scripts": {
     "build": "esbuild renderer/index.jsx --bundle --minify --outfile=dist/renderer.js",
