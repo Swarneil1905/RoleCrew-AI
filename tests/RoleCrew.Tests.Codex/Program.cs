@@ -71,10 +71,13 @@ await using (var session = await runtime.StartSessionAsync(new("agent"), default
             if (e is PermissionRequested p)
             {
                 Check(p.Kind == PermissionKind.Write && p.Paths.SequenceEqual(new[] { "reports/result.txt" }), "file scope");
+                var proposal = events.OfType<FilePatch>().Single();
+                Check(proposal.State == "proposed" && proposal.Patch == "@@ -0,0 +1,1 @@\n+result" && proposal.Added == 1, "proposed patch before permission");
                 await session.RespondAsync(p.RequestId, ApprovalDecision.Approve, default);
             }
         }
         TurnContract.Verify(events, StopReason.Completed);
+        Check(events.OfType<FileChanged>().Single().Patch == events.OfType<FilePatch>().First().Patch, "applied patch retains proposed contents");
     }
 }
 await using (var session = await runtime.StartSessionAsync(new("agent"), default))
@@ -158,7 +161,7 @@ static async Task Peer()
                 if (scenario == "limited") { await Emit(new { method = "turn/completed", @params = new { threadId = "thread", turn = new { id = "turn", status = "failed", error = new { codexErrorInfo = "rateLimitExceeded" } } } }); continue; }
                 if (scenario == "unsupported") { await Emit(new { id = 700, method = "unsupported/request", @params = new { threadId = "thread", turnId = "turn" } }); continue; }
                 await Emit(new { method = "item/agentMessage/delta", @params = new { threadId = "thread", turnId = "turn", itemId = "message", delta = scenario == "pid" ? Environment.ProcessId.ToString() : "hello €" } });
-                await Emit(new { method = "item/started", @params = new { threadId = "thread", turnId = "turn", item = new { type = scenario == "file" ? "fileChange" : "commandExecution", id = "command", command = "echo hello", status = "inProgress", changes = new[] { new { path = "reports/result.txt", diff = "+result" } } } } });
+                await Emit(new { method = "item/started", @params = new { threadId = "thread", turnId = "turn", item = new { type = scenario == "file" ? "fileChange" : "commandExecution", id = "command", command = "echo hello", status = "inProgress", changes = new[] { new { path = "reports/result.txt", kind = new { type = "add" }, diff = "result\n" } } } } });
                 approval = new { id = 700, method = scenario == "file" ? "item/fileChange/requestApproval" : "item/commandExecution/requestApproval", @params = new { threadId = "thread", turnId = "turn", itemId = "command", command = "echo hello", cwd = Environment.CurrentDirectory } };
                 await Emit(approval); break;
             case "turn/interrupt": await Emit(new { id, result = new { } }); break;

@@ -26,6 +26,7 @@ export type ApprovalDecision = "approve" | "reject" | "edit";
 export type Recipients = "all" | Array<string>;
 
 export interface FileChange {
+  patch?: string | null;
   path: string;
   added: number;
   removed: number;
@@ -218,6 +219,8 @@ export interface LeaseReleased {
 }
 
 export interface WorkspaceDiffUpdated {
+  proposalId?: string | null;
+  state?: "proposed" | "applied" | "rejected" | "failed" | null;
   files: Array<FileChange>;
   added: number;
   removed: number;

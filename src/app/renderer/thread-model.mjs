@@ -3,6 +3,8 @@ const filterKinds = { Handoffs: 'handoff', Decisions: 'decision', Tools: 'tools'
 
 export class ThreadHistory {
   rows = [];
+  diffs = new Map();
+  branches = new Map();
   indexed = new Map();
   streaming = new Map();
   lastSeq = 0;
@@ -61,6 +63,21 @@ export class ThreadHistory {
             this.indexed.get(key).state = 'Partial';
             this.streaming.delete(key);
           }
+          break;
+        }
+        case 'rolecrew.workspace.lease_granted':
+          this.branches.set(p.agentId, p.branch);
+          break;
+        case 'rolecrew.workspace.lease_released':
+          this.branches.delete(p.agentId);
+          break;
+        case 'rolecrew.workspace.diff_updated': {
+          const id = p.proposalId ?? 'event:' + event.seq;
+          const actor = event.actor.id || event.actor.kind;
+          const diff = this.diffs.get(id) ?? { id, actor, at: event.at, branch: this.branches.get(actor), files: new Map() };
+          for (const file of p.files) diff.files.set(file.path, file);
+          diff.state = p.state ?? 'recorded';
+          this.diffs.set(id, diff);
           break;
         }
         case 'message.user_posted':

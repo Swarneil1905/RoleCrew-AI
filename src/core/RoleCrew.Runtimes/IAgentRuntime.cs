@@ -29,6 +29,11 @@ public sealed record TextDelta(string MessageId, string Text) : RuntimeEvent;
 public sealed record ToolCallStarted(string ToolCallId, string Name, JsonElement Args) : RuntimeEvent;
 public sealed record ToolCallCompleted(string ToolCallId, bool Ok, JsonElement? Result) : RuntimeEvent;
 public sealed record PermissionRequested(string RequestId, PermissionKind Kind, string Detail, IReadOnlyList<string> Paths) : RuntimeEvent;
-public sealed record FileChanged(string Path, int Added, int Removed) : RuntimeEvent;
+public record FilePatch(string Path, int Added, int Removed, string State) : RuntimeEvent
+{
+    public string? ProposalId { get; init; }
+    public string? Patch { get; init; }
+}
+public sealed record FileChanged(string Path, int Added, int Removed) : FilePatch(Path, Added, Removed, "applied");
 public sealed record Usage(int? TokensIn, int? TokensOut, decimal? ReportedUsd, string? ReportedModel) : RuntimeEvent;
 public sealed record TurnEnded(StopReason Reason, string? ErrorCode = null) : RuntimeEvent;
