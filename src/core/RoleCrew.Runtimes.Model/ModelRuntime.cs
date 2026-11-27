@@ -1,0 +1,292 @@
+using System.Net.Http.Headers;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using RoleCrew.Domain;
+
+namespace RoleCrew.Runtimes.Model;
+
+public sealed record ModelProvider(string Id, string Family, string Endpoint);
+public sealed record ProviderConfiguration(string ProviderId, string Model, string? Endpoint = null, int MaxTokens = 4096);
+
+public static class ModelProviders
+{
+    public static IReadOnlyList<ModelProvider> All { get; } = Array.AsReadOnly<ModelProvider>([
+        new("ollama", "ollama", "http://localhost:11434"),
+        new("openrouter", "openai", "https://openrouter.ai/api/v1"),
+        new("openai", "openai", "https://api.openai.com/v1"),
+        new("anthropic", "anthropic", "https://api.anthropic.com/v1"),
+        new("gemini", "openai", "https://generativelanguage.googleapis.com/v1beta/openai"),
+        new("deepseek", "openai", "https://api.deepseek.com"),
+        new("kimi", "openai", "https://api.moonshot.ai/v1")
+    ]);
+}
+
+/// <summary>HTTP text runtime. Credentials are resolved per request inside the core process.</summary>
+public sealed class ModelRuntime : IAgentRuntime, IDisposable
+{
+    public static ModelRuntime ForProfile(ProviderConfiguration config, string profilePath, string connectionId,
+        HttpMessageHandler? handler = null)
+    {
+        var credentials = new ProfileCredentials(profilePath);
+        return new(config, ct => { ct.ThrowIfCancellationRequested(); return ValueTask.FromResult(credentials.Read(connectionId)); }, handler, credentials.Scrub);
+    }
+
+    private readonly ProviderConfiguration config;
+    private readonly ModelProvider provider;
+    private readonly Uri endpoint;
+    private readonly HttpClient http;
+    private readonly Func<CancellationToken, ValueTask<string?>> resolveApiKey;
+    private readonly Func<string, string> scrub;
+
+    public ModelRuntime(ProviderConfiguration config, Func<CancellationToken, ValueTask<string?>> resolveApiKey,
+        HttpMessageHandler? handler = null, Func<string, string>? scrub = null)
+    {
+        this.config = config;
+        provider = ModelProviders.All.SingleOrDefault(x => x.Id == config.ProviderId)
+            ?? throw new ArgumentException("Unknown model provider.", nameof(config));
+        if (string.IsNullOrWhiteSpace(config.Model) || config.MaxTokens <= 0) throw new ArgumentException("Model and positive token limit are required.", nameof(config));
+        endpoint = new Uri((config.Endpoint ?? provider.Endpoint).TrimEnd('/') + "/");
+        if (endpoint.UserInfo.Length != 0 || endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0 ||
+            (endpoint.Scheme != "https" && !(provider.Id == "ollama" && endpoint.Scheme == "http")))
+            throw new ArgumentException("Use HTTPS for cloud providers and an endpoint without credentials, query or fragment.", nameof(config));
+        this.resolveApiKey = resolveApiKey;
+        this.scrub = scrub ?? (text => text);
+        // Redirects must never forward the credential to a different origin.
+        http = new HttpClient(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(5) })
+            { Timeout = Timeout.InfiniteTimeSpan };
+    }
+
+    public RuntimeKind Kind => RuntimeKind.Http;
+    public void Dispose() => http.Dispose();
+
+    public async Task<RuntimeProbe> ProbeAsync(CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            using var request = await Request(HttpMethod.Get, provider.Id == "ollama" ? "api/tags" : "models", null, timeout.Token);
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            return new(response.IsSuccessStatusCode);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or ProviderFailure) { return new(false); }
+    }
+
+    public Task<IAgentSession> StartSessionAsync(SessionStart start, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<IAgentSession>(new Session(this));
+    }
+
+    private async Task<HttpRequestMessage> Request(HttpMethod method, string path, JsonObject? body, CancellationToken ct, string? key = null)
+    {
+        if (provider.Id != "ollama")
+        {
+            key ??= await resolveApiKey(ct);
+            if (string.IsNullOrEmpty(key) || key.Contains('\r') || key.Contains('\n')) throw new ProviderFailure("provider.auth");
+        }
+        var request = new HttpRequestMessage(method, new Uri(endpoint, path));
+        if (provider.Family == "anthropic")
+        {
+            request.Headers.Add("x-api-key", key);
+            request.Headers.Add("anthropic-version", "2023-06-01");
+        }
+        else if (provider.Id != "ollama") request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        if (body != null) request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+        return request;
+    }
+
+    private sealed class Session(ModelRuntime owner) : IAgentSession
+    {
+        private readonly List<(string Role, string Text)> history = [];
+        private readonly object gate = new();
+        private CancellationTokenSource? active;
+        private bool disposed;
+
+        public Task RespondAsync(string requestId, ApprovalDecision decision, CancellationToken ct) =>
+            throw new InvalidOperationException("There is no pending permission request.");
+
+        public Task CancelAsync(CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            lock (gate) active?.Cancel();
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            lock (gate) { disposed = true; active?.Cancel(); }
+            return ValueTask.CompletedTask;
+        }
+
+        public async IAsyncEnumerable<RuntimeEvent> SendAsync(TurnInput input, [EnumeratorCancellation] CancellationToken ct)
+        {
+            CancellationTokenSource turn;
+            lock (gate)
+            {
+                ObjectDisposedException.ThrowIf(disposed, this);
+                if (active != null) throw new InvalidOperationException("A turn is already active.");
+                active = turn = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            }
+            var state = new TurnState(input.TurnId);
+            try
+            {
+                await using var stream = Generate(input, state, turn.Token).GetAsyncEnumerator();
+                TurnEnded? failure = null;
+                while (true)
+                {
+                    bool next = false;
+                    try { next = await stream.MoveNextAsync(); }
+                    catch (OperationCanceledException) { failure = new(turn.IsCancellationRequested ? StopReason.Cancelled : StopReason.Failed, turn.IsCancellationRequested ? null : "provider.unreachable"); }
+                    catch (ProviderFailure e) { failure = new(StopReason.Failed, e.Code); }
+                    catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or OverflowException) { failure = new(StopReason.Failed, "runtime.protocol"); }
+                    catch (Exception e) when (e is IOException or HttpRequestException) { failure = new(StopReason.Failed, "provider.unreachable"); }
+                    if (!next) break;
+                    yield return stream.Current;
+                }
+                yield return new Usage(state.Input, state.Output, state.Cost, state.Model == null ? null : state.Scrub(state.Model));
+                yield return failure ?? new TurnEnded(StopReason.Completed);
+            }
+            finally
+            {
+                lock (gate) { active = null; turn.Dispose(); }
+            }
+        }
+
+        private async IAsyncEnumerable<RuntimeEvent> Generate(TurnInput input, TurnState state, [EnumeratorCancellation] CancellationToken ct)
+        {
+            var key = owner.provider.Id == "ollama" ? null : await owner.resolveApiKey(ct);
+            string Scrub(string text) => owner.scrub(string.IsNullOrEmpty(key) ? text : text.Replace(key, "[REDACTED]", StringComparison.Ordinal));
+            state.Scrub = Scrub;
+            var messages = new JsonArray();
+            foreach (var (role, text) in history.Append(("user", input.Text)))
+                messages.Add(new JsonObject { ["role"] = role, ["content"] = Scrub(text) });
+            var body = new JsonObject { ["model"] = owner.config.Model, ["stream"] = true, ["messages"] = messages };
+            if (owner.provider.Family == "ollama") body["options"] = new JsonObject { ["num_predict"] = owner.config.MaxTokens };
+            else body["max_tokens"] = owner.config.MaxTokens;
+            if (owner.provider.Family == "openai") body["stream_options"] = new JsonObject { ["include_usage"] = true };
+            if (owner.provider.Id == "openrouter") body["provider"] = new JsonObject { ["allow_fallbacks"] = false };
+            var path = owner.provider.Family switch { "ollama" => "api/chat", "anthropic" => "messages", _ => "chat/completions" };
+            using var request = await owner.Request(HttpMethod.Post, path, body, ct, key);
+            using var response = await owner.http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!response.IsSuccessStatusCode) throw new ProviderFailure((int)response.StatusCode switch
+            {
+                401 or 403 => "provider.auth", 402 => "provider.payment", 404 => "provider.model_unavailable",
+                429 => "provider.rate_limited", 400 or 413 or 422 => "provider.unsupported", _ => "provider.error"
+            });
+            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct));
+            var redactor = new SecretStream(key);
+            var answer = new StringBuilder();
+            await foreach (var frame in Frames(reader, owner.provider.Family == "ollama", ct))
+            {
+                if (frame == "[DONE]") { state.Done = true; break; }
+                var json = JsonNode.Parse(frame) as JsonObject ?? throw new JsonException();
+                var piece = Parse(json, state, owner.provider.Family);
+                if (piece != null)
+                {
+                    var safe = Scrub(redactor.Append(piece));
+                    if (safe.Length > 0) { answer.Append(safe); yield return new TextDelta(state.Id, safe); }
+                }
+                if (state.Done) break;
+            }
+            if (!state.Done) throw new ProviderFailure("provider.unreachable");
+            var tail = Scrub(redactor.Finish());
+            if (tail.Length > 0) { answer.Append(tail); yield return new TextDelta(state.Id, tail); }
+            history.Add(("user", Scrub(input.Text)));
+            history.Add(("assistant", answer.ToString()));
+            state.Model = state.Model == null ? null : Scrub(state.Model);
+        }
+    }
+
+    private static string? Parse(JsonObject e, TurnState s, string family)
+    {
+        if (e["error"] != null || e["type"]?.GetValue<string>() == "error") throw new ProviderFailure("provider.error");
+        if (family == "ollama")
+        {
+            if (e["message"]?["tool_calls"] is JsonArray { Count: > 0 }) throw new ProviderFailure("runtime.protocol");
+            s.Model ??= e["model"]?.GetValue<string>();
+            s.Done = e["done"]?.GetValue<bool>() == true;
+            if (s.Done) { s.Input = Count(e["prompt_eval_count"]); s.Output = Count(e["eval_count"]); }
+            return e["message"]?["content"]?.GetValue<string>();
+        }
+        if (family == "anthropic")
+        {
+            switch (e["type"]?.GetValue<string>())
+            {
+                case "message_start":
+                    s.Model = e["message"]?["model"]?.GetValue<string>();
+                    s.Input = Count(e["message"]?["usage"]?["input_tokens"]);
+                    s.Output = Count(e["message"]?["usage"]?["output_tokens"]); break;
+                case "content_block_start" when (e["content_block"]?["type"]?.GetValue<string>() == "tool_use"): throw new ProviderFailure("runtime.protocol");
+                case "content_block_delta":
+                    if (e["delta"]?["type"]?.GetValue<string>() == "input_json_delta") throw new ProviderFailure("runtime.protocol");
+                    return e["delta"]?["text"]?.GetValue<string>();
+                case "message_delta": s.Output = Count(e["usage"]?["output_tokens"]) ?? s.Output; break;
+                case "message_stop": s.Done = true; break;
+            }
+            return null;
+        }
+        s.Model ??= e["model"]?.GetValue<string>();
+        if (e["usage"] is { } usage)
+        {
+            s.Input = Count(usage["prompt_tokens"]); s.Output = Count(usage["completion_tokens"]);
+            s.Cost = usage["cost"]?.GetValue<decimal>();
+            if (s.Cost < 0) throw new JsonException();
+        }
+        var choice = e["choices"]?.AsArray().FirstOrDefault();
+        if (choice?["delta"]?["tool_calls"] is JsonArray { Count: > 0 } || choice?["delta"]?["function_call"] != null)
+            throw new ProviderFailure("runtime.protocol");
+        return choice?["delta"]?["content"]?.GetValue<string>();
+    }
+
+    private static int? Count(JsonNode? value)
+    {
+        var count = value?.GetValue<int>();
+        if (count < 0) throw new JsonException();
+        return count;
+    }
+
+    private static async IAsyncEnumerable<string> Frames(StreamReader reader, bool ndjson, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var data = new StringBuilder();
+        while (await reader.ReadLineAsync(ct) is { } line)
+        {
+            if (ndjson) { if (line.Length > 0) yield return line; continue; }
+            if (line.Length == 0 && data.Length > 0) { yield return data.ToString(); data.Clear(); }
+            else if (line.StartsWith("data:", StringComparison.Ordinal)) { if (data.Length > 0) data.Append('\n'); data.Append(line[5..].TrimStart(' ')); }
+        }
+        if (data.Length > 0) yield return data.ToString();
+    }
+
+    private sealed class TurnState(string id)
+    {
+        public string Id = id;
+        public string? Model;
+        public int? Input, Output;
+        public decimal? Cost;
+        public bool Done;
+        public Func<string, string> Scrub = text => text;
+    }
+    private sealed class ProviderFailure(string code) : Exception(code) { public string Code { get; } = code; }
+
+    // Keep a credential prefix between chunks so splitting a key never bypasses redaction.
+    private sealed class SecretStream(string? secret)
+    {
+        private string pending = "";
+        public string Append(string text)
+        {
+            if (string.IsNullOrEmpty(secret)) return text;
+            pending += text;
+            pending = pending.Replace(secret, "[REDACTED]", StringComparison.Ordinal);
+            var held = Math.Min(secret.Length - 1, pending.Length);
+            while (held > 0 && !secret.StartsWith(pending[^held..], StringComparison.Ordinal)) held--;
+            var safe = pending[..(pending.Length - held)];
+            pending = pending[(pending.Length - held)..];
+            return safe;
+        }
+        public string Finish() { var result = pending; pending = ""; return result; }
+    }
+}

@@ -1,0 +1,11 @@
+# HTTP model adapters
+
+The core's `ModelRuntime` implements `IAgentRuntime` for Ollama, OpenRouter, OpenAI, Anthropic, Gemini, DeepSeek and Kimi. Ollama uses NDJSON, Anthropic uses Messages SSE, and the remaining providers use OpenAI-compatible chat SSE. Endpoints match the legacy adapters. An explicit HTTPS endpoint override supports Kimi's China endpoint; Ollama also allows HTTP for local/network servers.
+
+The host constructs production runtimes with `ModelRuntime.ForProfile(configuration, profilePath, connectionId)`. Credentials are read through the profile capability on each request, attached only to authorization headers, and scrubbed from outbound conversation text. Redirects are disabled. Provider error bodies and raw transport exceptions never become runtime events. The active authorization key is redacted even when provider text splits it across chunks; model metadata is also scrubbed. Custom handlers and key resolvers are test/composition seams and must remain core-owned.
+
+Sessions retain completed conversation turns, fence overlapping sends, and support cancellation through either the caller token or `CancelAsync`. Every consumed turn ends with one usage record and terminal event. Missing usage/cost stays unknown, including local Ollama cost; no estimates are invented. Failed streams preserve already delivered safe text. No retries or provider fallbacks occur automatically.
+
+The current text-only `TurnInput` has no tool definitions, tool result input or image attachments. These adapters therefore offer no tools or images and reject unsolicited tool calls with `runtime.protocol`. Adding tool execution requires the policy/tool-loop contract, rather than treating a model request as permission to execute it. Model discovery beyond an availability probe remains outside this port.
+
+`tests/RoleCrew.Tests.Contract/ModelContract.cs` runs against checked-in wire fixtures and in-memory HTTP handlers for all seven providers. It covers streaming, usage, endpoint/auth wiring, malformed and truncated streams, cancellation, overlap, stable errors and redaction. It also exercises the production factory with disposable profile credentials, removed in `finally`. The existing Windows CI contract-suite step runs these tests without live provider requests.
