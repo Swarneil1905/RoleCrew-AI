@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { filters, ThreadHistory } from './thread-model.mjs';
+import { ApprovalRow, PacketSheet } from './ApprovalRow.jsx';
 import './thread.css';
 
 // The desktop owns one subscription per run. Serialize registration and release
@@ -13,11 +14,11 @@ function enqueue(runId, action) {
   return next;
 }
 
-export function Thread({ run, client }) {
-  return run ? <RunThread key={run.runId} runId={run.runId} client={client} /> : <p>Select a run to read its thread.</p>;
+export function Thread({ run, client, refresh }) {
+  return run ? <RunThread key={run.runId} runId={run.runId} client={client} refresh={refresh} /> : <p>Select a run to read its thread.</p>;
 }
 
-function RunThread({ runId, client }) {
+function RunThread({ runId, client, refresh }) {
   const [history] = useState(() => new ThreadHistory());
   const [revision, redraw] = useReducer(value => value + 1, 0);
   const [error, setError] = useState('');
@@ -40,13 +41,17 @@ function RunThread({ runId, client }) {
       enqueue(runId, async () => { if (subscription) await client.request('events.unsubscribe', subscription); }).catch(() => {});
     };
   }, [runId, client, history, attempt]);
-  return <ThreadLog history={history} revision={revision} error={error} retry={retry} />;
+  return <ThreadLog history={history} revision={revision} error={error} retry={retry} onDecision={async params => {
+    await client.request('approvals.decide', params);
+    await refresh?.();
+  }} />;
 }
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-function Row({ row, expanded, toggle }) {
+function Row({ row, expanded, toggle, approval }) {
   let content = row.text;
-  if (row.kind === 'tools') {
+  if (row.approvalId) content = <ApprovalRow row={row} {...approval} />;
+  else if (row.kind === 'tools') {
     const calls = [...row.calls.values()];
     const label = calls.length + (calls.length === 1 ? ' tool call' : ' tool calls');
     content = <><button type="button" aria-expanded={expanded} onClick={toggle}>{expanded ? '▾' : '▸'} {label} · {calls[0].name}</button>
@@ -58,18 +63,49 @@ function Row({ row, expanded, toggle }) {
   }
   return <><time dateTime={row.at} title={row.at}>{clock.format(new Date(row.at))}</time>
     <strong className="thread-actor">{row.actor}</strong><div className="thread-content">{content}
-      {row.note && <div>{row.note}</div>}{row.rule && <div>Rule · {row.rule}</div>}
-      {row.state && <span className={'thread-state' + (row.pending ? ' pending' : '')}>{row.state}</span>}</div></>;
+      {!row.approvalId && <>{row.note && <div>{row.note}</div>}{row.rule && <div>Rule · {row.rule}</div>}
+      {row.state && <span className={'thread-state' + (row.pending ? ' pending' : '')}>{row.state}</span>}</>}</div></>;
 }
 
-export function ThreadLog({ history, revision, error, retry }) {
+export function ThreadLog({ history, revision, error, retry, onDecision }) {
   const [filter, setFilter] = useState('All');
   const [expanded, setExpanded] = useState(new Set());
   const [newActivity, setNewActivity] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const [sheet, setSheet] = useState(null);
+  const [approvalNotice, setApprovalNotice] = useState('');
+  const announced = useRef(new Set());
+  const submissions = useRef(new Map());
+  const [, updateApproval] = useReducer(value => value + 1, 0);
   const summary = useRef(''), announceTimer = useRef(0);
   const viewport = useRef(null), following = useRef(true), pendingFocus = useRef(null);
   const rows = useMemo(() => history.visible(filter), [history, filter, revision]);
+  useEffect(() => {
+    const titles = [];
+    for (const row of history.visible('Needs you')) {
+      if (row.approvalId && !announced.current.has(row.approvalId)) {
+        announced.current.add(row.approvalId);
+        titles.push(row.text);
+      }
+    }
+    if (titles.length) setApprovalNotice('Approval needed. ' + titles.join('. '));
+  }, [history, history.lastApprovalSeq]);
+  async function decide(row, params) {
+    if (!onDecision || !row.pending || submissions.current.get(row.key)?.busy) return;
+    submissions.current.set(row.key, { busy: true });
+    updateApproval();
+    try { await onDecision(params); }
+    catch (error) {
+      submissions.current.set(row.key, { error: error?.message || 'Decision could not be submitted.' });
+      updateApproval();
+    }
+  }
+  function closeSheet() {
+    setSheet(null);
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) (sheet.trigger.isConnected ? sheet.trigger : viewport.current)?.focus();
+    });
+  }
   const keyFor = useCallback(index => rows[index].key, [rows]);
   const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => viewport.current,
     estimateSize: () => 52, getItemKey: keyFor, overscan: 6 });
@@ -101,9 +137,19 @@ export function ThreadLog({ history, revision, error, retry }) {
     return next;
   });
   function navigate(e) {
-    if (e.altKey || e.ctrlKey || e.metaKey || !rows.length) return;
+    if (e.defaultPrevented || e.isComposing || !rows.length || e.target.closest('textarea,input,select,[contenteditable=true]')) return;
     const current = e.target.closest('[data-index]');
+    if (current && !e.repeat && !e.metaKey && !e.altKey && e.ctrlKey) {
+      const selector = e.key === 'Enter' && !e.shiftKey ? '[data-approve]' :
+        e.key === 'Backspace' && e.shiftKey ? '[data-reject]' : null;
+      const action = selector && current.querySelector(selector);
+      if (action && !action.disabled) { e.preventDefault(); action.click(); }
+    }
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     const index = current ? Number(current.dataset.index) : (virtual.range?.startIndex ?? 0);
+    if (e.key === 'Enter' && current === e.target && rows[index].approvalId) {
+      e.preventDefault(); current.querySelector('[data-packet]')?.click(); return;
+    }
     if (e.key === 'Enter' && current === e.target && ['tools','handoff'].includes(rows[index].kind)) {
       e.preventDefault(); toggle(rows[index].key); return;
     }
@@ -123,6 +169,7 @@ export function ThreadLog({ history, revision, error, retry }) {
         following.current = true; setNewActivity(false); setFilter(label);
       }}>{label}</button>)}</div>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
+    <span className="thread-announcement" role="alert">{approvalNotice}</span>
     <div className="thread-viewport" role="log" aria-label="Run events" aria-live="off" tabIndex={0} ref={viewport}
       onKeyDown={navigate} onScroll={e => {
         const el = e.currentTarget;
@@ -134,10 +181,12 @@ export function ThreadLog({ history, revision, error, retry }) {
         const row = rows[item.index];
         return <article className="thread-row" key={item.key} data-index={item.index} ref={virtual.measureElement} tabIndex={-1}
           style={{ transform: 'translateY(' + item.start + 'px)' }}>
-          <Row row={row} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)} />
+          <Row row={row} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)}
+            approval={{ decide, submission: submissions.current.get(row.key), showPacket: (row, trigger) => setSheet({ row, trigger }) }} />
         </article>;
       })}</div>
     </div>
+    {sheet && <PacketSheet row={sheet.row} onClose={closeSheet} />}
     {newActivity && <button className="thread-follow" onClick={() => { following.current = true; viewport.current.scrollTop = viewport.current.scrollHeight; setNewActivity(false); }}>New activity ↓</button>}
   </section>;
 }
