@@ -15,8 +15,10 @@ test('one Electron owner per profile, authenticated reattachment and saved histo
   const electron = createRequire(path.join(root, 'src/app/package.json'))('electron');
   const profile = await mkdtemp(path.join(tmpdir(), 'rolecrew-lifecycle-'));
   t.after(() => rm(profile, { recursive: true, force: true, maxRetries: 12, retryDelay: 150 }));
-  execFileSync('dotnet', [path.join(root, 'tests/RoleCrew.Tests.EventStore/bin/Release/net10.0/RoleCrew.Tests.EventStore.dll'),
-    'seed-desktop', profile], { windowsHide: true, timeout: 15000 });
+  const fixture = operation => execFileSync('dotnet', [
+    path.join(root, 'tests/RoleCrew.Tests.EventStore/bin/Release/net10.0/RoleCrew.Tests.EventStore.dll'), operation, profile
+  ], { windowsHide: true, timeout: 15000 });
+  fixture('seed-desktop');
   const args = [path.join(__dirname, 'lifecycle-main.cjs'), '--user-data-dir=' + profile];
   const launch = () => spawn(electron, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
   const first = launch();
@@ -48,11 +50,17 @@ test('one Electron owner per profile, authenticated reattachment and saved histo
   await take(value => value === 'reused');
   assert.equal((await secondExit)[0], 0);
   assert.equal(await inspect(), original);
+  first.send('follow');
+  await take(value => value === 'following');
+  fixture('fixture-lease');
   first.send('crash');
   await take(value => value === 'reconnecting');
   await take(value => value === 'online');
+  first.send('await-recovery');
+  assert.equal((await take(value => value?.recoveredAt)).recoveredAt, 7);
   const replacement = await inspect();
   assert.notEqual(replacement, original);
+  fixture('verify-fence');
   first.send('quit');
   assert.equal((await exit)[0], 0);
   assert.throws(() => process.kill(replacement, 0), { code: 'ESRCH' });

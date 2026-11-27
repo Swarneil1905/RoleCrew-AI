@@ -44,6 +44,9 @@ async function openWindow() {
       nodeIntegration: false,
     },
   });
+  window.webContents.on('did-start-navigation', details => {
+    if (details.isMainFrame && !details.isSameDocument) protocolClient?.resetSubscriptions?.();
+  });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
   await window.loadFile(page);

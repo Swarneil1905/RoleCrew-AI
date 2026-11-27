@@ -23,11 +23,14 @@ function corePath(app) {
 function desktopSupervisor(app, publish, launch = spawnCore) {
   const { CoreSupervisor } = require('./core-supervisor.cjs');
   const { PipeClient } = require('./pipe-client.cjs');
+  const { DesktopConnection } = require('./desktop-connection.cjs');
+  const connection = new DesktopConnection();
+  publish(connection);
   return new CoreSupervisor({
     profilePath: app.getPath('userData'),
     spawnCore: () => launch(corePath(app)),
     connect: ({ pipeName, launchToken }) => PipeClient.connect('\\\\.\\pipe\\' + pipeName, launchToken),
-    publish
+    publish: client => connection.attach(client)
   });
 }
 

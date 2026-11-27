@@ -36,6 +36,19 @@ internal static partial class Program
 
     private static async Task Main(string[] args)
     {
+        if (args is ["fixture-lease", var targetProfile])
+        {
+            var db = new SqliteEventStore(Path.Combine(targetProfile, "events.db"));
+            db.Acquire(Run, "interrupted", "engineer", "fixture", TimeSpan.FromHours(1), AttemptEffect.MayWrite);
+            return;
+        }
+        if (args is ["verify-fence", var recoveredProfile])
+        {
+            var db = new SqliteEventStore(Path.Combine(recoveredProfile, "events.db"));
+            Check(db.Snapshot(Run).State == "needs_reconciliation" && db.Snapshot(Run).Turns.Single().Status == "uncertain",
+                "replacement fenced the unexpired write under exclusive profile ownership");
+            return;
+        }
         if (args is ["seed-desktop", var profile])
         {
             var db = new SqliteEventStore(Path.Combine(profile, "events.db"));
