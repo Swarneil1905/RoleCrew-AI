@@ -162,6 +162,7 @@ public sealed partial class RunService : IDisposable
             }
             runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
             await using var session = await runtime.StartSessionAsync(new(request.AgentId), ct);
+            var tools = new TurnTools(lease.TurnId);
             await foreach (var item in session.SendAsync(new(lease.TurnId, request.Packet), ct).WithCancellation(ct))
             {
                 if (item is PermissionRequested permission && !ended)
@@ -173,6 +174,11 @@ public sealed partial class RunService : IDisposable
                 {
                     ct.ThrowIfCancellationRequested();
                     if (ended) throw new InvalidOperationException("Runtime emitted after turn end.");
+                    if (tools.Record(item) is { } tool)
+                    {
+                        WriteTurn(lease, tool.Type, tool.Payload);
+                        continue;
+                    }
                     switch (item)
                     {
                         case TextDelta delta:
