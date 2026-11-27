@@ -1,0 +1,30 @@
+name: Runtime contract
+
+on:
+  pull_request:
+    paths:
+      - 'src/core/RoleCrew.Runtimes/**'
+      - 'src/core/RoleCrew.Runtimes.Fake/**'
+      - 'src/core/RoleCrew.Domain/**'
+      - 'src/core/Directory.Build.props'
+      - 'tests/RoleCrew.Tests.Contract/**'
+      - '.github/workflows/runtime-contract.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore tests/RoleCrew.Tests.Contract --locked-mode
+      - run: dotnet build tests/RoleCrew.Tests.Contract -c Release --no-restore -m:1
+      - run: dotnet run --project tests/RoleCrew.Tests.Contract -c Release --no-build
