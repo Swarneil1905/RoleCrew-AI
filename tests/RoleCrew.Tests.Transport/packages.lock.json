@@ -145,7 +145,9 @@
       "rolecrew.registry": {
         "type": "Project",
         "dependencies": {
-          "RoleCrew.Domain": "[1.0.0, )"
+          "JsonSchema.Net": "[9.7.0, )",
+          "RoleCrew.Domain": "[1.0.0, )",
+          "YamlDotNet": "[16.3.0, )"
         }
       },
       "rolecrew.runtimes": {

@@ -1,0 +1,18 @@
+# Agent library
+
+The core exposes `agents.list`, `agents.get`, `agents.save` and `agents.validate` through the Engine façade. Definitions are UTF-8 Markdown with YAML frontmatter. `name` and `description` are required; known fields are checked using JSON Schema. Unknown Claude metadata is preserved without executing hooks, commands, tools or runtimes.
+
+The host uses the operating-system user home (not the profile data directory) and its current working directory as the repository scope. From lowest to highest precedence:
+
+1. `~/.claude/agents`
+2. `~/.rolecrew/agents`
+3. `<repository>/.claude/agents`
+4. `<repository>/.rolecrew/agents`
+
+Only direct `.md` files are loaded. The frontmatter name identifies a definition even when the filename differs. For duplicate names within one folder, the first ordinal filename wins. Invalid definitions remain readable for editing, falling back to a safe filename identifier when their name cannot be read. Validate returns field paths, line hints, messages and suggested fixes.
+
+New definitions save into the user RoleCrew folder. Existing RoleCrew definitions update their existing file. Editing an imported Claude definition creates a RoleCrew override in the same scope; the Claude source is never modified. File writes use a flushed temporary file followed by atomic replacement.
+
+Limits: 256 KiB per definition, 1024 files across all folders, 4096 YAML parser events, and 16 levels of YAML nesting. YAML aliases and linked/reparse paths are rejected. These bounds protect local loading; repository contents must not be concurrently replaced by an untrusted process during a save. Invalid names cannot become paths. No runtime is started by any library operation.
+
+Format reference: https://code.claude.com/docs/en/sub-agents
