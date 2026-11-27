@@ -2,7 +2,29 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { once, EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { setTimeout: delay } = require('node:timers/promises');
 const { CoreSupervisor } = require('../../src/app/main/core-supervisor.cjs');
+
+test('a core exit closes its Windows job and reaps its fixture descendant', { skip: process.platform !== 'win32' }, async t => {
+  const { containCore } = require('../../src/app/main/windows-job.cjs');
+  const child = spawn(process.execPath, [path.join(__dirname, 'job-child.cjs')], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+  t.after(() => child.kill());
+  containCore(child);
+  const pidLine = once(child.stdout, 'data', { signal: AbortSignal.timeout(5000) });
+  child.stdin.write('go');
+  const pid = Number((await pidLine)[0].toString().trim());
+  assert.ok(Number.isInteger(pid) && pid > 0);
+  process.kill(pid, 0);
+  child.kill();
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    try { process.kill(pid, 0); } catch (error) { if (error.code === 'ESRCH') return; throw error; }
+    await delay(50);
+  }
+  throw new Error('Core fixture descendant survived its job.');
+});
 
 test('a core is published only after hello and ping; crash replaces it, shutdown cannot restart it', async () => {
   const children = [], clients = [], boot = [];

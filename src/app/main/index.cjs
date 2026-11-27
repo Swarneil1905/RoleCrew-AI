@@ -9,11 +9,14 @@ const rendererMethods = new Set(methods.filter(method =>
 let window;
 let protocolClient;
 
+function forwardBatch(batch) {
+  if (window && !window.isDestroyed()) window.webContents.send('rolecrew:batch', batch);
+}
+
 function setProtocolClient(client) {
+  protocolClient?.off('batch', forwardBatch);
   protocolClient = client;
-  client.on('batch', batch => {
-    if (window && !window.isDestroyed()) window.webContents.send('rolecrew:batch', batch);
-  });
+  client?.on('batch', forwardBatch);
 }
 
 ipcMain.handle('rolecrew:request', (event, method, params) => {
@@ -46,14 +49,36 @@ async function openWindow() {
   await window.loadFile(page);
 }
 
-app.whenReady().then(async () => {
-  session.defaultSession.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
-  await openWindow();
-}).catch(error => {
-  console.error(error);
-  app.exit(1);
-});
+function startShell(supervisor) {
+  if (!app.requestSingleInstanceLock()) {
+    app.quit();
+    return;
+  }
+  app.on('second-instance', () => {
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  });
+  let shutdown;
+  let stopped = false;
+  app.on('before-quit', event => {
+    if (!supervisor || stopped) return;
+    event.preventDefault();
+    shutdown ??= supervisor.stop().finally(() => { stopped = true; app.quit(); });
+  });
+  app.whenReady().then(async () => {
+    session.defaultSession.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
+    supervisor?.on('reconnecting', () => {
+      if (window && !window.isDestroyed()) window.setTitle('RoleCrew AI · Reconnecting to core');
+    });
+    supervisor?.on('online', () => {
+      if (window && !window.isDestroyed()) window.setTitle('RoleCrew AI');
+    });
+    supervisor?.start();
+    await openWindow();
+  }).catch(() => { app.quit(); });
+  app.on('window-all-closed', () => app.quit());
+}
 
-app.on('window-all-closed', () => app.quit());
-
-module.exports = { setProtocolClient };
+module.exports = { startShell, setProtocolClient };

@@ -42,6 +42,21 @@ internal static partial class Program
         Journal(temp.Path);
         EdgeCases();
         ProfileVault();
+        using (var shutdown = new TemporaryFolder())
+        {
+            var db = Open(shutdown.Path);
+            db.Append(Run, 0, Creation());
+            db.Append("readonly", 0, Creation().Select(item => item with { EventId = "other-" + item.EventId }).ToArray());
+            var read = db.Acquire("readonly", "read", "analyst", "preview", TimeSpan.FromMinutes(5), AttemptEffect.ReadOnly);
+            var write = db.Acquire(Run, "write", "engineer", "preview", TimeSpan.FromMinutes(5), AttemptEffect.MayWrite);
+            db.PauseForShutdown();
+            db.PauseForShutdown();
+            var reopened = Open(shutdown.Path);
+            Check(reopened.Snapshot("readonly").State == "paused" && reopened.Snapshot(Run).State == "needs_reconciliation",
+                "planned shutdown pauses reads and fences possible writes across restart");
+            Refuses(() => reopened.Complete(read));
+            Refuses(() => reopened.Complete(write));
+        }
         using var crash = new TemporaryFolder();
         using (var child = Child("worker", crash.Path))
         {
