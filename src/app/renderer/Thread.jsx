@@ -131,6 +131,7 @@ export function ThreadLog({ history, revision, error, retry }) {
         if (following.current) setNewActivity(false);
       }}>
       {!rows.length && <p className="thread-empty">{filter === 'All' ? 'No conversation yet.' : 'No matching activity.'}</p>}
+      <OutputPortal output={history.output} />
       <div className="thread-spacer" style={{ height }}>{items.map(item => {
         const row = rows[item.index];
         return <article className="thread-row" key={item.key} data-index={item.index} ref={virtual.measureElement} tabIndex={-1}
@@ -139,7 +140,6 @@ export function ThreadLog({ history, revision, error, retry }) {
         </article>;
       })}</div>
     </div>
-    <OutputPortal output={history.output} />
     {newActivity && <button className="thread-follow" onClick={() => { following.current = true; viewport.current.scrollTop = viewport.current.scrollHeight; setNewActivity(false); }}>New activity ↓</button>}
   </section>;
 }
