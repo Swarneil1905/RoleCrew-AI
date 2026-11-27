@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "rolecrew.domain": {
+        "type": "Project"
+      },
+      "rolecrew.runtimes": {
+        "type": "Project",
+        "dependencies": {
+          "RoleCrew.Domain": "[1.0.0, )"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+<Project>
+  <!-- Direct edges from BACKEND-DESIGN section 1. Assemblies are supplied through project
+       references so a reference cannot quietly bypass the graph through a DLL hint path. -->
+  <Target Name="CheckRoleCrewLayers" BeforeTargets="PrepareForBuild">
+    <ItemGroup>
+      <_Layer Include="Domain;Protocol;EventStore;Policy;Engine;Runtimes;Runtimes.Model;Runtimes.Codex;Runtimes.Acp;Runtimes.Fake;Workspaces;Registry;CrewMcp;Vault;Host;McpShim" />
+      <_KnownProject Include="@(_Layer->'RoleCrew.%(Identity)')" />
+      <_UnknownProject Include="$(MSBuildProjectName)" Exclude="@(_KnownProject)" />
+
+      <_Edge Include="Domain" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Protocol' Or '$(MSBuildProjectName)' == 'RoleCrew.EventStore' Or '$(MSBuildProjectName)' == 'RoleCrew.Policy' Or '$(MSBuildProjectName)' == 'RoleCrew.Registry' Or '$(MSBuildProjectName)' == 'RoleCrew.Workspaces' Or '$(MSBuildProjectName)' == 'RoleCrew.CrewMcp' Or '$(MSBuildProjectName)' == 'RoleCrew.Runtimes'" />
+      <_Edge Include="Runtimes" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Runtimes.Model' Or '$(MSBuildProjectName)' == 'RoleCrew.Runtimes.Codex' Or '$(MSBuildProjectName)' == 'RoleCrew.Runtimes.Acp' Or '$(MSBuildProjectName)' == 'RoleCrew.Runtimes.Fake'" />
+      <_Edge Include="Vault" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Runtimes.Model'" />
+      <_Edge Include="Domain;EventStore;Policy;Runtimes;Workspaces;Registry;CrewMcp" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Engine'" />
+      <_Edge Include="Engine;Protocol;Runtimes.Model;Runtimes.Codex;Runtimes.Acp;Runtimes.Fake" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Host'" />
+      <_AllowedProject Include="@(_Edge->'$(MSBuildThisFileDirectory)RoleCrew.%(Identity)/RoleCrew.%(Identity).csproj')" />
+      <_BadProject Include="@(ProjectReference)" />
+      <_BadProject Remove="@(_AllowedProject)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />
+
+      <_BadAssembly Include="@(Reference)" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Domain' Or $([System.String]::Copy('%(Reference.Identity)').ToUpperInvariant().StartsWith('ROLECREW.')) Or $([System.IO.Path]::GetFileName('%(Reference.HintPath)').ToUpperInvariant().StartsWith('ROLECREW.'))" />
+      <_DomainDependency Include="@(PackageReference)" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Domain'" />
+      <_DomainDependency Include="@(FrameworkReference)" Condition="'$(MSBuildProjectName)' == 'RoleCrew.Domain' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'" />
+    </ItemGroup>
+    <Error Code="RCARCH001" Condition="'@(_UnknownProject)' != ''" Text="Define allowed layers for $(MSBuildProjectName) in src/core/Directory.Build.targets." />
+    <Error Code="RCARCH002" Condition="'@(_BadProject)' != ''" Text="$(MSBuildProjectName) has a forbidden project reference: @(_BadProject). Allowed targets: @(_AllowedProject->'%(Filename)', ', ')." />
+    <Error Code="RCARCH003" Condition="'@(_DomainDependency)' != ''" Text="RoleCrew.Domain uses only the base library. Remove: @(_DomainDependency)." />
+    <Error Code="RCARCH004" Condition="'@(_BadAssembly)' != ''" Text="$(MSBuildProjectName) has a forbidden assembly reference: @(_BadAssembly). Use the allowed project contracts." />
+  </Target>
+  <Target Name="AuditRoleCrewAssembly" DependsOnTargets="Build;CheckRoleCrewLayers">
+    <PropertyGroup>
+      <_LayerCheck>$(MSBuildThisFileDirectory)../../tests/RoleCrew.Tests.Architecture/bin/Release/net10.0/RoleCrew.LayerCheck.dll</_LayerCheck>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_LayerCheck)')" Text="Build tests/RoleCrew.Tests.Architecture/RoleCrew.LayerCheck.csproj in Release before auditing compiled layer references." />
+    <Exec Command="dotnet &quot;$(_LayerCheck)&quot; &quot;$(TargetPath)&quot; &quot;$(MSBuildProjectName)&quot; @(_AllowedProject->'%(Filename)', ' ')" />
+  </Target>
+</Project>
