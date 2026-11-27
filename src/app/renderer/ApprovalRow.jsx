@@ -37,6 +37,7 @@ export function ApprovalRow({ row, showPacket, decide, submission }) {
   const dispatch = row.approvalId === preview?.previewId;
   const canApprove = typeof preview?.packet === 'string' && (!dispatch || !!preview.consentScope);
   const busy = submission?.busy;
+  const needsNote = mode === 'edit' || (mode === 'reject' && !!request);
   const estimate = request && 'estUsd' in request ? request.estUsd : preview?.estUsd;
   function selectMode(next) { setMode(next); setNote(''); }
   function submit(decision, alwaysAllowRuleId) {
@@ -45,7 +46,7 @@ export function ApprovalRow({ row, showPacket, decide, submission }) {
     if (decision === 'approve' && dispatch) {
       if (request) params.consentScope = preview.consentScope;
       else params.note = preview.consentScope; // Earlier hosts bind dispatch consent through note.
-    } else if (decision !== 'approve') {
+    } else if (decision !== 'approve' && needsNote) {
       if (!note.trim()) return;
       params.note = note;
     }
@@ -68,7 +69,7 @@ export function ApprovalRow({ row, showPacket, decide, submission }) {
       <button type="button" data-packet onClick={event => showPacket(row, event.currentTarget)}>{row.pending ? 'Show what will be sent' : 'View packet'}</button>
       {row.pending && <>
         {request && <button type="button" disabled={busy} onClick={() => selectMode('edit')}>Edit instruction</button>}
-        <button type="button" data-reject disabled={busy} aria-keyshortcuts="Control+Shift+Backspace" onClick={() => selectMode('reject')}>Reject with note</button>
+        <button type="button" data-reject disabled={busy} aria-keyshortcuts="Control+Shift+Backspace" onClick={() => selectMode('reject')}>{request ? 'Reject with note' : 'Reject'}</button>
         {request?.savableRuleId && <button type="button" disabled={busy || !canApprove} onClick={() => selectMode('allow')}>Always allow for this crew</button>}
       </>}
     </div>
@@ -77,9 +78,10 @@ export function ApprovalRow({ row, showPacket, decide, submission }) {
       if (mode === 'allow') submit('approve', request.savableRuleId); else submit(mode);
     }}>
       {mode === 'allow' ? <p>Allow {row.actor} to repeat “{row.text}” for this crew under rule <code>{request.savableRuleId}</code>?</p>
-        : <label>{mode === 'edit' ? 'Replacement instruction' : 'Rejection note'}<textarea autoFocus required rows={2}
-          value={note} disabled={busy} onChange={event => setNote(event.target.value)} /></label>}
-      <button type="submit" disabled={busy || (mode !== 'allow' && !note.trim())}>
+        : needsNote ? <label>{mode === 'edit' ? 'Replacement instruction' : 'Rejection note'}<textarea autoFocus required rows={2}
+          value={note} disabled={busy} onChange={event => setNote(event.target.value)} /></label>
+        : <p>Reject this dispatch?</p>}
+      <button type="submit" disabled={busy || (needsNote && !note.trim())}>
         {mode === 'edit' ? 'Submit instruction' : mode === 'reject' ? 'Confirm rejection' : 'Confirm crew rule'}</button>
       <button type="button" disabled={busy} onClick={() => selectMode(null)}>Cancel</button>
     </form>}

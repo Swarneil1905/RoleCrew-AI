@@ -64,6 +64,15 @@ app.whenReady().then(async () => {
     await click('Submit instruction');
     await until("window.decisions.length === 3");
     assert.deepEqual(await evaluate('window.decisions[2]'), {approvalId:'c',decision:'edit',note:'Use the signed workbook.'});
+    await evaluate("window.ask('legacy',true)");
+    await until("!!document.querySelector('[data-reject]')");
+    assert.equal(await evaluate("document.querySelector('[data-reject]').textContent"), 'Reject');
+    await click('Reject');
+    assert.equal(await evaluate("!!document.querySelector('.approval-form textarea')"), false);
+    assert.equal(await evaluate("window.decisions.length"),3);
+    await click('Confirm rejection');
+    await until("window.decisions.length === 4");
+    assert.deepEqual(await evaluate('window.decisions[3]'), {approvalId:'packet-legacy',decision:'reject'});
     console.log('Bounded thread verified');
     app.exit(0);
   } catch(error) {

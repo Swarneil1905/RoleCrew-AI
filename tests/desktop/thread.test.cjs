@@ -26,9 +26,10 @@ test('Electron thread scrolls 10,000 rows, filters and expands recorded calls', 
       function App() {
         const [revision,update]=useState(0);
         window.appendActivity = () => {add('message.user_posted',{text:'Later entry',to:'all'});update(v=>v+1);};
-        window.ask = id => {
+        window.ask = (id, legacy = false) => {
           const previewId = 'packet-' + id;
           add('rolecrew.dispatch.previewed', { previewId, packet:'Analyze returns', consentScope:'scope-'+id, provider:'ollama', model:'local' });
+          if (legacy) { update(v=>v+1); return; }
           add('rolecrew.approval.decided', { approvalId:previewId, decision:'approve' });
           add('rolecrew.approval.requested', { approvalId:id, turnId:'t', previewId, agentId:'Analyst', kind:'write',
             detail:'Write report '+id, files:['reports/output.csv'], rule:'Review file writes', savableRuleId:'rule-'+id });
