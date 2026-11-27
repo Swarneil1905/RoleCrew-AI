@@ -48,6 +48,13 @@ internal static partial class Program
                 throw new Exception("Normal Host ModelRuntime dispatch failed");
             var store = new RoleCrew.EventStore.SqliteEventStore(Path.Combine(folder, "events.db"));
             if (store.Snapshot(run.RunId).Thread.Last().Text != "Streamed answer") throw new Exception("Stream was not persisted");
+            var secret = "sk-proj-" + new string('Q', 32);
+            var redacted = await host.RunsStartAsync(new() { CrewId = "ollama:fixture", WorkspaceId = "text-only", Goal = "Never send " + secret }, default);
+            var safePreview = await host.PreviewGetAsync(new() { PreviewId = redacted.RunId }, default);
+            if (safePreview.Packet!.Contains(secret) || !safePreview.Packet.Contains("[REDACTED]")) throw new Exception("Preview persisted an unsafe packet");
+            if (store.RunSummary(redacted.RunId).Goal != safePreview.Packet || store.RunSummaries().Count != 2) throw new Exception("Summary differs from safe packet");
+            foreach (var file in Directory.EnumerateFiles(folder))
+                if (Encoding.UTF8.GetString(File.ReadAllBytes(file)).Contains(secret)) throw new Exception("Credential persisted outside events");
             Console.WriteLine("PASS Host RPC handlers enforce preview before ModelRuntime HTTP streaming and persist the response");
         }
         finally { Directory.Delete(folder, true); }

@@ -32,6 +32,5 @@ public sealed partial class SqliteEventStore
         return 0;
     });
 
-    public IReadOnlyList<string> ListRuns() => Transaction(false, db =>
-        db.Query("SELECT run_id FROM runs ORDER BY rowid DESC", r => r.GetString(0)));
+
 }
