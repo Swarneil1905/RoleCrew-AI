@@ -19,6 +19,7 @@ public sealed partial class SqliteEventStore
     private void ChangeState(DbSession db, string run, string to, string reason, EventActor actor, string? cause = null)
     {
         var from = State(db, run);
+        if (from != to) RunStateMachine.Require(from, to);
         if (from != to) Record(db, run, "run.state_changed", new { from, to, reason }, actor, cause);
     }
 

@@ -61,6 +61,7 @@ internal static partial class Program
         using var temp = new TemporaryFolder();
         Journal(temp.Path);
         RunInterruptions();
+        StateMachineChecks();
         EdgeCases();
         ProfileVault();
         using (var shutdown = new TemporaryFolder())
@@ -207,3 +208,4 @@ internal static partial class Program
         public void Dispose() { SqliteConnection.ClearAllPools(); Directory.Delete(Path, true); }
     }
 }
+
