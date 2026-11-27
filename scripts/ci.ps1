@@ -47,6 +47,7 @@ try {
         Invoke-Check node (@('--test') + @($designTests.FullName))
     }
     Invoke-Check node @('--test', 'tests/desktop/transport.test.cjs')
+    Invoke-Check node @('--test', 'tests/desktop/thread.test.cjs')
     Invoke-Check npm @('run', 'build', '--prefix', 'src/app')
     Invoke-Check node @('--test', 'tests/desktop/startup.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/sidecar.test.cjs', 'tests/desktop/lifecycle.test.cjs')
