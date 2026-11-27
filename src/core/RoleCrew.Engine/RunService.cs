@@ -180,7 +180,7 @@ public sealed class RunService : IDisposable
                     if (ended) throw new InvalidOperationException("Runtime emitted after turn end.");
                     if (tools.Record(item) is { } tool)
                     {
-                        WriteTurn(lease, tool.Type, tool.Payload);
+                        WriteTurn(lease, tool.Type, tool.Payload, request.AgentId);
                         continue;
                     }
                     switch (item)
@@ -249,7 +249,7 @@ public sealed class RunService : IDisposable
     }
     private void Write(string run, string type, object payload, EventActor? actor = null) =>
         store.Append(run, store.LastSequence(run), new EventData(Guid.NewGuid().ToString("N"), type, actor ?? new("system", null), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(payload)));
-    private void WriteTurn(AttemptLease lease, string type, object payload) =>
-        store.AppendTurn(lease, store.LastSequence(lease.RunId), new EventData(Guid.NewGuid().ToString("N"), type, new("agent", "assistant"), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(payload), CausationId: lease.LeaseId));
+    private void WriteTurn(AttemptLease lease, string type, object payload, string agentId = "assistant") =>
+        store.AppendTurn(lease, store.LastSequence(lease.RunId), new EventData(Guid.NewGuid().ToString("N"), type, new("agent", agentId), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(payload), CausationId: lease.LeaseId));
     private static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }

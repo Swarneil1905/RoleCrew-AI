@@ -16,6 +16,8 @@ h2 { font-size: var(--type-body-size); font-weight: var(--type-body-strong-weigh
 svg { flex: none; vertical-align: middle; }
 .muted { color: var(--text-secondary); }
 .eyebrow { color: var(--text-muted); font-size: var(--type-caps-size); font-weight: var(--type-caps-weight); letter-spacing: var(--type-caps-letter-spacing); overflow-wrap: anywhere; }
+.agent-output .output-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.agent-output pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .workbench { height: 100%; min-width: 620px; display: flex; flex-direction: column; background: var(--bg-app); }
 .titlebar { min-height: 42px; flex: none; display: flex; align-items: center; gap: var(--space-12); padding: var(--space-4) var(--space-12); border-bottom: 1px solid var(--border-subtle); font-size: var(--type-label-size); }
 .brand-mark { width: 24px; height: 24px; color: var(--text-primary); display: grid; place-content: center; font-weight: 700; position: relative; }
@@ -113,6 +115,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflo
 .run-toolbar-context { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); color: var(--text-secondary); min-width: 0; flex: 1; }
 .run-toolbar-goal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 32ch; }
 
+.agent-output .output-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.agent-output pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .workbench { min-width: 0; }
 .titlebar { flex-wrap: wrap; }
 input, textarea, select, .field-grid > label { min-width: 0; }

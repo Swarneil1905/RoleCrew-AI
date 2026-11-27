@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { OutputPortal } from './AgentOutput.jsx';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { filters, ThreadHistory } from './thread-model.mjs';
 import './thread.css';
@@ -138,6 +139,7 @@ export function ThreadLog({ history, revision, error, retry }) {
         </article>;
       })}</div>
     </div>
+    <OutputPortal output={history.output} />
     {newActivity && <button className="thread-follow" onClick={() => { following.current = true; viewport.current.scrollTop = viewport.current.scrollHeight; setNewActivity(false); }}>New activity ↓</button>}
   </section>;
 }

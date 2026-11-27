@@ -1,7 +1,10 @@
+import { AgentOutput } from './agent-output.mjs';
+
 export const filters = ['All', 'Needs you', 'Handoffs', 'Decisions', 'Tools'];
 const filterKinds = { Handoffs: 'handoff', Decisions: 'decision', Tools: 'tools' };
 
 export class ThreadHistory {
+  output = new AgentOutput();
   rows = [];
   indexed = new Map();
   streaming = new Map();
@@ -56,6 +59,7 @@ export class ThreadHistory {
             Object.assign(this.row(event, 'state'), { text: p.reason, state: p.to.replaceAll('_', ' ') });
             if (!['paused','cancelled','failed','needs_reconciliation'].includes(p.to)) break;
           }
+          this.output.interrupt(p.turnId);
           for (const [key, turnId] of this.streaming) {
             if (p.turnId && turnId !== p.turnId) continue;
             this.indexed.get(key).state = 'Partial';
@@ -70,7 +74,16 @@ export class ThreadHistory {
         case 'tool.completed': {
           const row = this.row(event, 'tools', p.turnId);
           row.calls ??= new Map();
-          row.calls.set(p.toolCallId, { ...row.calls.get(p.toolCallId), ...p });
+          if (event.actor.kind === 'agent') {
+            const agent = event.actor.id || row.actor;
+            if (event.type === 'tool.started') this.output.begin(agent, p.turnId, p.toolCallId, p.name);
+            else {
+              this.output.finish(agent, p.turnId, p.toolCallId);
+              if (typeof p.text === 'string') this.output.record(agent, p.text);
+            }
+          }
+          const { text: capturedOutput, ...metadata } = p;
+          row.calls.set(p.toolCallId, { ...row.calls.get(p.toolCallId), ...metadata });
           break;
         }
         case 'rolecrew.handoff.started':

@@ -30,6 +30,7 @@ foreach (var deny in new[] { false, true })
             await Reject(() => session.RespondAsync(p.RequestId, ApprovalDecision.Approve, default));
         }
     }
+    Check(events.OfType<ToolCallCompleted>().Single().TerminalText == (deny ? null : "hello from command"), "command output");
     Check(events.OfType<TextDelta>().Single().Text == "hello €", "text");
     Check(events.OfType<TurnEnded>().Single().Reason == (deny ? StopReason.Denied : StopReason.Completed), "terminal");
     Check(events.OfType<Usage>().Single().ReportedUsd is null, "unknown cost");
@@ -122,7 +123,7 @@ static async Task Peer()
             Check(m.GetProperty("id").GetInt32() == 700, "approval correlation");
             var decision = m.GetProperty("result").GetProperty("decision").GetString();
             Check(decision is "accept" or "decline", "one-time approval only");
-            await Emit(new { method = "item/completed", @params = new { threadId = "thread", turnId = "turn", item = new { type = scenario == "file" ? "fileChange" : "commandExecution", id = "command", status = decision == "accept" ? "completed" : "declined", exitCode = decision == "accept" ? 0 : (int?)null } } });
+            await Emit(new { method = "item/completed", @params = new { threadId = "thread", turnId = "turn", item = new { type = scenario == "file" ? "fileChange" : "commandExecution", id = "command", status = decision == "accept" ? "completed" : "declined", aggregatedOutput = decision == "accept" ? "hello from command" : null, exitCode = decision == "accept" ? 0 : (int?)null } } });
             totalIn += 9; totalOut += 4;
             await Emit(new { method = "thread/tokenUsage/updated", @params = new { threadId = "thread", turnId = "turn", tokenUsage = new { last = new { inputTokens = 9, outputTokens = 4 }, total = new { inputTokens = totalIn, outputTokens = totalOut } } } });
             await Emit(new { method = "turn/completed", @params = new { threadId = "thread", turn = new { id = "turn", status = "completed" } } });
