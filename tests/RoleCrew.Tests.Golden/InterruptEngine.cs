@@ -2,6 +2,8 @@ using System.Runtime.CompilerServices;
 using RoleCrew.Domain;
 using RoleCrew.Engine;
 using RoleCrew.EventStore;
+using RoleCrew.Host;
+using RoleCrew.Runtimes.Model;
 using RoleCrew.Runtimes;
 
 namespace RoleCrew.Tests.Golden;
@@ -22,8 +24,10 @@ internal static partial class Program
                 engine.Approve(preview.PreviewId, preview.ConsentScope);
                 await runtime.Streaming.Task.WaitAsync(TimeSpan.FromSeconds(5));
                 var store = new SqliteEventStore(Path.Combine(folder, "events.db"));
+                using var hostStop = new CancellationTokenSource();
+                var host = new HostMethods(hostStop, new ProfileCredentials(folder), engine);
                 var timer = System.Diagnostics.Stopwatch.StartNew();
-                await engine.PauseAsync(run.RunId).WaitAsync(TimeSpan.FromSeconds(4));
+                await host.RunsPauseAsync(new() { RunId = run.RunId }, default).WaitAsync(TimeSpan.FromSeconds(4));
                 if (timer.Elapsed > TimeSpan.FromSeconds(3) || !runtime.Token.IsCancellationRequested)
                     throw new Exception("Pause did not cancel provider within deadline");
                 var paused = store.Snapshot(run.RunId);
@@ -39,7 +43,7 @@ internal static partial class Program
                 runtime.Release.TrySetResult();
                 await engine.WaitAsync(run.RunId).WaitAsync(TimeSpan.FromSeconds(4));
                 if (store.LastSequence(run.RunId) != seq) throw new Exception("Late provider output changed resumed run");
-                await engine.StopAsync(run.RunId);
+                await host.RunsStopAsync(new() { RunId = run.RunId }, default);
                 if (engine.Get(run.RunId).State != "cancelled") throw new Exception("Stop failed");
             }
             finally { runtime.Release.TrySetResult(); Directory.Delete(folder, true); }
@@ -61,6 +65,36 @@ internal static partial class Program
                 throw new Exception("Paused-before-dispatch restart reused consent");
         }
         finally { Directory.Delete(restartFolder, true); }
+        var ttlFolder = Path.Combine(Path.GetTempPath(), "rolecrew-ttl-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(ttlFolder);
+        var ttlRuntime = new InterruptRuntime(true);
+        try
+        {
+            using var engine = new RunService(ttlFolder, _ => ttlRuntime, attemptTtl: TimeSpan.FromMilliseconds(150));
+            var id = engine.Start("ollama:test", "workspace", "Expire").RunId;
+            var preview = engine.Preview(id);
+            engine.Approve(preview.PreviewId, preview.ConsentScope);
+            await ttlRuntime.Streaming.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.Delay(350);
+            if (engine.Get(id).State != "paused" || !ttlRuntime.Token.IsCancellationRequested)
+                throw new Exception("Unresponsive provider survived TTL");
+            ttlRuntime.Release.TrySetResult();
+            await engine.WaitAsync(id).WaitAsync(TimeSpan.FromSeconds(3));
+            for (var i = 0; i < 12; i++)
+            {
+                ttlRuntime = new InterruptRuntime(true);
+                var raceId = engine.Start("ollama:test", "workspace", "Race").RunId;
+                var racePreview = engine.Preview(raceId);
+                await Task.WhenAll(Task.Run(() => {
+                    try { engine.Approve(racePreview.PreviewId, racePreview.ConsentScope); }
+                    catch (InvalidOperationException) { }
+                }), Task.Run(() => engine.StopAsync(raceId)));
+                ttlRuntime.Release.TrySetResult();
+                await engine.WaitAsync(raceId);
+                if (engine.Get(raceId).State != "cancelled") throw new Exception("Approval overtook stop");
+            }
+        }
+        finally { ttlRuntime.Release.TrySetResult(); Directory.Delete(ttlFolder, true); }
         Console.WriteLine("PASS bounded cancellation, partial replay, late-write fence and fresh retry consent");
     }
 

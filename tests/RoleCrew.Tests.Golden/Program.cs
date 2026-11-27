@@ -24,6 +24,7 @@ internal static partial class Program
         if (!File.Exists(Path.Combine(Project, "RoleCrew.Tests.Golden.csproj")))
             throw new InvalidOperationException("Run the golden test from the repository root.");
         await RunEngineChecks();
+        await InterruptEngineChecks();
         await HostModelChecks();
         var files = Path.Combine(AppContext.BaseDirectory, "fixtures");
         var scripts = new Dictionary<string, string> {

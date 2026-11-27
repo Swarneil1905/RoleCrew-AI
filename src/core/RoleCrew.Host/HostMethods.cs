@@ -16,6 +16,21 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         var maxUsd = p.Budget?.MaxUsd is { } value ? decimal.Parse(value, CultureInfo.InvariantCulture) : 0;
         return Task.FromResult(Summary(runs.Start(p.CrewId, p.WorkspaceId, p.Goal, p.Budget?.MaxTokens ?? 16000, maxUsd)));
     }
+    public override async Task<RunSummary> RunsPauseAsync(RunKey p, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Summary(await runs.PauseAsync(p.RunId));
+    }
+    public override async Task<RunSummary> RunsStopAsync(RunKey p, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Summary(await runs.StopAsync(p.RunId));
+    }
+    public override Task<RunSummary> RunsResumeAsync(RunKey p, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(Summary(runs.Resume(p.RunId)));
+    }
     public override Task<RunSummary> RunsGetAsync(RunKey p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

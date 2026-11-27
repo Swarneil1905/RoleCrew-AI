@@ -22,12 +22,17 @@ public sealed class RunService : IDisposable
     private readonly CancellationTokenSource lifetime = new();
     private readonly ConcurrentDictionary<string, Task> tasks = new();
     private readonly object gate = new();
+    private readonly Dictionary<string, CancellationTokenSource> cancellations = new();
+    private readonly TimeSpan attemptTtl;
+    public static readonly TimeSpan InterruptDeadline = TimeSpan.FromSeconds(2);
 
-    public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null)
+    public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null, TimeSpan? attemptTtl = null)
     {
         store = new(Path.Combine(profilePath, "events.db"), redact: redact);
         policy = new(store);
         this.runtimeFactory = runtimeFactory;
+        this.attemptTtl = attemptTtl ?? TimeSpan.FromMinutes(10);
+        if (this.attemptTtl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(attemptTtl));
     }
 
     public RunView Start(string crewId, string workspace, string goal, long maxTokens = 16000, decimal maxUsd = 0)
@@ -76,11 +81,15 @@ public sealed class RunService : IDisposable
         {
             var preview = policy.GetPreview(previewId);
             var run = preview.Request.RunId;
-            if (Get(run).State != "awaiting_approval" || tasks.ContainsKey(run))
+            if (Get(run).State != "awaiting_approval" || Preview(run).PreviewId != previewId)
                 throw new InvalidOperationException("Run is not awaiting dispatch consent.");
             preview = policy.Authorize(previewId, consentScope);
             store.Transition(run, "awaiting_approval", "running", "Owner approved the exact dispatch preview.");
-            tasks[run] = Task.Run(() => ExecuteAsync(preview, lifetime.Token));
+            var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            cancellations[run] = cancellation;
+            var execution = Task.Run(() => ExecuteAsync(preview, cancellation.Token));
+            tasks[run] = execution;
+            _ = ExpireAsync(run, cancellation, execution);
         }
     }
 
@@ -89,12 +98,64 @@ public sealed class RunService : IDisposable
         lock (gate)
         {
             var preview = policy.GetPreview(previewId);
+            if (Preview(preview.Request.RunId).PreviewId != previewId)
+                throw new InvalidOperationException("Dispatch preview is no longer current.");
             store.Transition(preview.Request.RunId, "awaiting_approval", "cancelled", "Owner rejected dispatch.");
         }
     }
 
     public Task WaitAsync(string run) => tasks.TryGetValue(run, out var task) ? task : Task.CompletedTask;
-    public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }
+    public Task<RunView> PauseAsync(string run) => InterruptAsync(run, false);
+    public Task<RunView> StopAsync(string run) => InterruptAsync(run, true);
+
+    private async Task<RunView> InterruptAsync(string run, bool stop)
+    {
+        Task execution;
+        Task cancel;
+        RunView result;
+        lock (gate)
+        {
+            store.InterruptRun(run, "owner", stop);
+            cancel = cancellations.TryGetValue(run, out var source) ? source.CancelAsync() : Task.CompletedTask;
+            execution = WaitAsync(run);
+            result = Get(run);
+        }
+        // Cancellation callbacks and provider cleanup may themselves be unresponsive.
+        try { await Task.WhenAll(execution, cancel).WaitAsync(InterruptDeadline); }
+        catch (Exception) { /* The durable interrupt remains authoritative if provider cleanup fails. */ }
+        return result;
+    }
+
+    public RunView Resume(string run)
+    {
+        lock (gate)
+        {
+            if (Get(run).State != "paused") throw new InvalidOperationException("Only a paused run can resume.");
+            var preview = policy.Prepare(Preview(run).Request);
+            WritePreview(preview);
+            store.ResumeForApproval(run, "owner");
+            return Get(run);
+        }
+    }
+
+    private async Task ExpireAsync(string run, CancellationTokenSource source, Task execution)
+    {
+        try { await execution.WaitAsync(attemptTtl); }
+        catch (TimeoutException)
+        {
+            lock (gate)
+            {
+                if (cancellations.GetValueOrDefault(run) != source || Get(run).State != "running") return;
+                store.InterruptRun(run, "owner", false);
+                _ = source.CancelAsync();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (gate) { store.PauseForShutdown(); _ = lifetime.CancelAsync(); }
+    }
 
     private async Task ExecuteAsync(DispatchPreview preview, CancellationToken ct)
     {
@@ -107,54 +168,69 @@ public sealed class RunService : IDisposable
         string failure = "runtime.protocol";
         try
         {
-            lease = store.Acquire(run, Guid.NewGuid().ToString("N"), request.AgentId, preview.PreviewId, TimeSpan.FromMinutes(10), AttemptEffect.ReadOnly);
+            lock (gate)
+            {
+                ct.ThrowIfCancellationRequested();
+                lease = store.Acquire(run, Guid.NewGuid().ToString("N"), request.AgentId, preview.PreviewId, attemptTtl, AttemptEffect.ReadOnly);
+            }
             runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
             await using var session = await runtime.StartSessionAsync(new(request.AgentId), ct);
             await foreach (var item in session.SendAsync(new(lease.TurnId, request.Packet), ct).WithCancellation(ct))
             {
-                ct.ThrowIfCancellationRequested();
-                if (ended) throw new InvalidOperationException("Runtime emitted after turn end.");
-                switch (item)
+                lock (gate)
                 {
-                    case TextDelta delta:
-                        if (message != delta.MessageId)
-                        {
-                            if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message });
-                            message = delta.MessageId;
-                            WriteTurn(lease, "message.started", new { turnId = lease.TurnId, messageId = message });
-                        }
-                        WriteTurn(lease, "message.delta", new { turnId = lease.TurnId, messageId = message, text = delta.Text });
-                        break;
-                    case RoleCrew.Runtimes.Usage usage:
-                        policy.Settle(preview.PreviewId, usage.TokensIn, usage.TokensOut, usage.ReportedUsd ?? 0);
-                        if (usage.TokensIn.HasValue && usage.TokensOut.HasValue)
-                        {
-                            WriteTurn(lease, "rolecrew.usage.recorded", new { turnId = lease.TurnId, tokensIn = usage.TokensIn, tokensOut = usage.TokensOut,
-                                usd = "0", priceStatus = "known" });
-                        }
-                        break;
-                    case TurnEnded { Reason: StopReason.Completed }:
-                        ended = true;
-                        break;
-                    case TurnEnded { Reason: StopReason.Cancelled }:
-                        throw new OperationCanceledException(ct);
-                    case TurnEnded stop:
-                        failure = stop.ErrorCode ?? "runtime.interrupted";
-                        throw new InvalidOperationException("Runtime failed.");
-                    default:
-                        throw new InvalidOperationException("Only text output is supported by this crew.");
+                    ct.ThrowIfCancellationRequested();
+                    if (ended) throw new InvalidOperationException("Runtime emitted after turn end.");
+                    switch (item)
+                    {
+                        case TextDelta delta:
+                            if (message != delta.MessageId)
+                            {
+                                if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message });
+                                message = delta.MessageId;
+                                WriteTurn(lease, "message.started", new { turnId = lease.TurnId, messageId = message });
+                            }
+                            WriteTurn(lease, "message.delta", new { turnId = lease.TurnId, messageId = message, text = delta.Text });
+                            break;
+                        case RoleCrew.Runtimes.Usage usage:
+                            policy.Settle(preview.PreviewId, usage.TokensIn, usage.TokensOut, usage.ReportedUsd ?? 0);
+                            if (usage.TokensIn.HasValue && usage.TokensOut.HasValue)
+                            {
+                                WriteTurn(lease, "rolecrew.usage.recorded", new { turnId = lease.TurnId, tokensIn = usage.TokensIn, tokensOut = usage.TokensOut,
+                                    usd = "0", priceStatus = "known" });
+                            }
+                            break;
+                        case TurnEnded { Reason: StopReason.Completed }:
+                            ended = true;
+                            break;
+                        case TurnEnded { Reason: StopReason.Cancelled }:
+                            throw new OperationCanceledException(ct);
+                        case TurnEnded stop:
+                            failure = stop.ErrorCode ?? "runtime.interrupted";
+                            throw new InvalidOperationException("Runtime failed.");
+                        default:
+                            throw new InvalidOperationException("Only text output is supported by this crew.");
+                    }
                 }
             }
-            if (!ended) throw new InvalidOperationException("Runtime ended without a terminal event.");
-            if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message });
-            store.Complete(lease);
-            store.Transition(run, "running", "completed", "Assistant completed its reply.");
+            lock (gate)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!ended) throw new InvalidOperationException("Runtime ended without a terminal event.");
+                if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message });
+                store.Complete(lease);
+                store.Transition(run, "running", "completed", "Assistant completed its reply.");
+            }
         }
         catch (Exception error)
         {
-            var cancelled = error is OperationCanceledException;
-            if (lease != null) store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failure, cancelled);
-            if (Get(run).State == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
+            lock (gate)
+            {
+                if (ct.IsCancellationRequested) return;
+                var cancelled = error is OperationCanceledException;
+                if (lease != null) store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failure, cancelled);
+                if (Get(run).State == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
+            }
         }
         finally { (runtime as IDisposable)?.Dispose(); }
     }
