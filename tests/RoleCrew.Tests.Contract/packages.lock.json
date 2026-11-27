@@ -28,6 +28,16 @@
           "RoleCrew.Runtimes": "[1.0.0, )",
           "YamlDotNet": "[16.3.0, )"
         }
+      },
+      "rolecrew.runtimes.model": {
+        "type": "Project",
+        "dependencies": {
+          "RoleCrew.Runtimes": "[1.0.0, )",
+          "RoleCrew.Vault": "[1.0.0, )"
+        }
+      },
+      "rolecrew.vault": {
+        "type": "Project"
       }
     }
   }

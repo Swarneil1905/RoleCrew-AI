@@ -10,5 +10,6 @@ public sealed class ProfileCredentials(string profilePath)
     public void Write(string connectionId, string key) => vault.Write(connectionId, key);
     public void Delete(string connectionId) => vault.Delete(connectionId);
     public string Scrub(string text) => vault.Scrub(text);
+    internal IReadOnlyList<string> SnapshotSecrets() => vault.SnapshotSecrets();
 }
 

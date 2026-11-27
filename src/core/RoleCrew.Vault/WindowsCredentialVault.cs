@@ -94,11 +94,19 @@ public sealed class WindowsCredentialVault
 
     public string Scrub(string text)
     {
+        foreach (var key in SnapshotSecrets().OrderByDescending(key => key.Length))
+            text = text.Replace(key, "[REDACTED]", StringComparison.Ordinal);
+        return text;
+    }
+
+    // Core-only consumers snapshot once per operation so streaming redaction remains stable.
+    public IReadOnlyList<string> SnapshotSecrets()
+    {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Windows Credential Manager is required.");
         if (!CredEnumerateW(prefix + "*", 0, out var count, out var pointers))
         {
             var error = Marshal.GetLastPInvokeError();
-            return error == NotFound ? text : throw new Win32Exception(error);
+            return error == NotFound ? [] : throw new Win32Exception(error);
         }
         try
         {
@@ -110,9 +118,7 @@ public sealed class WindowsCredentialVault
                 if (entry.Type == Generic && entry.TargetName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     keys.Add(Decode(pointer));
             }
-            foreach (var key in keys.OrderByDescending(key => key.Length))
-                text = text.Replace(key, "[REDACTED]", StringComparison.Ordinal);
-            return text;
+            return keys.ToArray();
         }
         finally { CredFree(pointers); }
     }
