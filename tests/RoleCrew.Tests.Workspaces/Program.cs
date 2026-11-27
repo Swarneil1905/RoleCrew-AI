@@ -116,4 +116,3 @@ static async Task<string> Git(string cwd, params string[] args)
     if (process.ExitCode != 0) throw new Exception(await error);
     return await output;
 }
-
