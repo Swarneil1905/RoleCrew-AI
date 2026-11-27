@@ -79,10 +79,10 @@ public sealed partial class RunService : IDisposable
 
     public void Approve(string previewId, string consentScope) => Decide(previewId, "approve", null, consentScope, null);
 
-    private void Launch(DispatchPreview preview, string consentScope, JsonElement approval, string? rule, bool automatic)
+    private void Launch(DispatchPreview preview, string consentScope, JsonElement approval, string? rule, bool automatic, string? note = null)
     {
         var run = preview.Request.RunId;
-        preview = store.ApproveDispatch(preview.PreviewId, consentScope, approval, rule, automatic);
+        preview = store.ApproveDispatch(preview.PreviewId, consentScope, approval, rule, automatic, note);
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         cancellations[run] = cancellation;
         var execution = Task.Run(() => ExecuteAsync(preview, cancellation.Token));

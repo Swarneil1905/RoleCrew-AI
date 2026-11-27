@@ -62,7 +62,7 @@ internal static partial class Program
                 throw new Exception("Incomplete edited dispatch approval.");
             await MustFail(() => Decide(first, ApprovalDecision.Approve, scope: preview.ConsentScope));
             await MustFail(() => Decide(revised, ApprovalDecision.Approve, scope: preview.ConsentScope, rule: "foreign-rule"));
-            await Decide(revised, ApprovalDecision.Approve, scope: preview.ConsentScope, rule: revised.SavableRuleId);
+            await Decide(revised, ApprovalDecision.Approve, note: "Reviewed the revised packet", scope: preview.ConsentScope, rule: revised.SavableRuleId);
             var operation = await Pending(run, runtime: true);
             if (operation.PreviewId != preview.PreviewId || operation.Kind != ApprovalKind.Write ||
                 operation.Files?.Single() != "report.md" || operation.EstUsd != null || operation.Rule == null)
@@ -104,6 +104,8 @@ internal static partial class Program
             await Decide(left, ApprovalDecision.Reject, "Wrong workspace");
             if (store.Snapshot(other.RunId).Approvals.Single().Note != "Wrong workspace") throw new Exception("Dispatch rejection note lost.");
             store.Rebuild();
+            if (store.Snapshot(run).Approvals.Single(x => x.ApprovalId == revised.ApprovalId).Note != "Reviewed the revised packet")
+                throw new Exception("The dispatch approval lost the owner's note on replay.");
             if (store.Snapshot(repeated.RunId).Approvals.Last().Note != "Leave report.md untouched" ||
                 !store.HasCrewRule(revised.SavableRuleId!)) throw new Exception("Approval projection rebuild disagrees with the journal.");
             Console.WriteLine("PASS replayable dispatch and runtime approvals, exact crew rules, edits and rejection notes");

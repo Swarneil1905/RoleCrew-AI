@@ -48,7 +48,7 @@ public sealed partial class SqliteEventStore
         ChangeState(db, run, "awaiting_approval", "Review the dispatch preview before sending.", SystemActor);
     }
 
-    public DispatchPreview ApproveDispatch(string id, string scope, JsonElement approval, string? savedRule, bool automatic)
+    public DispatchPreview ApproveDispatch(string id, string scope, JsonElement approval, string? savedRule, bool automatic, string? note)
         => Transaction(true, db =>
     {
         var preview = Reserve(db, id, scope);
@@ -58,7 +58,7 @@ public sealed partial class SqliteEventStore
         if ((savedRule != null && expected != savedRule) || (automatic && (savedRule == null || !HasCrewRule(db, savedRule))))
             throw new InvalidOperationException("No matching saved rule for this packet.");
         EnsureDispatchRequest(db, run, id, approval);
-        Decision(db, run, id, "approve", null, savedRule, automatic);
+        Decision(db, run, id, "approve", note, savedRule, automatic);
         ChangeState(db, run, "running", "Dispatch approved.", automatic ? SystemActor : Owner("owner"));
         return preview;
     });

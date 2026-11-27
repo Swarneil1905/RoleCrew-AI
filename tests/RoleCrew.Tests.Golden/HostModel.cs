@@ -47,6 +47,9 @@ internal static partial class Program
             if (complete.State != RunState.Completed || fixture.Calls != 1 || (await host.RunsListAsync(new(), default)).Runs.Count != 1)
                 throw new Exception("Normal Host ModelRuntime dispatch failed");
             var store = new RoleCrew.EventStore.SqliteEventStore(Path.Combine(folder, "events.db"));
+            store.Rebuild();
+            if (store.Snapshot(run.RunId).Approvals.Single().Note != null)
+                throw new Exception("Legacy consent scope was recorded as an owner note.");
             if (store.Snapshot(run.RunId).Thread.Last().Text != "Streamed answer") throw new Exception("Stream was not persisted");
             var secret = "sk-proj-" + new string('Q', 32);
             var redacted = await host.RunsStartAsync(new() { CrewId = "ollama:fixture", WorkspaceId = "text-only", Goal = "Never send " + secret }, default);

@@ -67,7 +67,11 @@ public sealed partial class RunService
             var approval = DispatchApproval(preview, Workspace(run));
             switch (decision)
             {
-                case "approve": Launch(preview, consentScope ?? note ?? "", approval, alwaysAllowRuleId, automatic: false); break;
+                case "approve":
+                    // Before consentScope was a separate field, clients sent the proof in note.
+                    Launch(preview, consentScope ?? note ?? "", approval, alwaysAllowRuleId, automatic: false,
+                        note: consentScope == null ? null : note);
+                    break;
                 case "reject": store.RejectDispatch(run, id, approval, note); break;
                 case "edit": Replace(id, note!, preview, null); break;
             }
