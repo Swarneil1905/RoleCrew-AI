@@ -43,8 +43,12 @@ internal static partial class Program
                 runtime.Release.TrySetResult();
                 await engine.WaitAsync(run.RunId).WaitAsync(TimeSpan.FromSeconds(4));
                 if (store.LastSequence(run.RunId) != seq) throw new Exception("Late provider output changed resumed run");
-                await host.RunsStopAsync(new() { RunId = run.RunId }, default);
-                if (engine.Get(run.RunId).State != "cancelled") throw new Exception("Stop failed");
+                engine.Approve(retry.PreviewId, retry.ConsentScope);
+                await engine.WaitAsync(run.RunId).WaitAsync(TimeSpan.FromSeconds(4));
+                if (engine.Get(run.RunId).State != "completed") throw new Exception("Fresh retry approval did not dispatch");
+                var stoppedRun = engine.Start("ollama:test", "workspace", "Stop before dispatch");
+                await host.RunsStopAsync(new() { RunId = stoppedRun.RunId }, default);
+                if (engine.Get(stoppedRun.RunId).State != "cancelled") throw new Exception("Stop failed");
             }
             finally { runtime.Release.TrySetResult(); Directory.Delete(folder, true); }
         }
@@ -109,11 +113,11 @@ internal static partial class Program
         public async IAsyncEnumerable<RuntimeEvent> SendAsync(TurnInput input, [EnumeratorCancellation] CancellationToken ct)
         {
             Token = ct;
-            yield return new TextDelta("partial-message", "partial");
+            yield return new TextDelta(input.TurnId, "partial");
             Streaming.TrySetResult();
             if (stubborn) await Release.Task;
             else await Release.Task.WaitAsync(ct);
-            yield return new TextDelta("partial-message", " late");
+            yield return new TextDelta(input.TurnId, " late");
             yield return new TurnEnded(StopReason.Completed);
         }
         public Task RespondAsync(string id, ApprovalDecision decision, CancellationToken ct) => Task.CompletedTask;
