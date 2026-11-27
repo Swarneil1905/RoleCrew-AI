@@ -75,8 +75,7 @@ public sealed class RunService : IDisposable
             var run = preview.Request.RunId;
             if (Get(run).State != "awaiting_approval" || tasks.ContainsKey(run))
                 throw new InvalidOperationException("Run is not awaiting dispatch consent.");
-            preview = policy.Authorize(previewId, consentScope);
-            store.Transition(run, "awaiting_approval", "running", "Owner approved the exact dispatch preview.");
+            preview = store.AuthorizeRun(previewId, consentScope);
             tasks[run] = Task.Run(() => ExecuteAsync(preview, lifetime.Token));
         }
     }

@@ -35,7 +35,8 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     {
         ct.ThrowIfCancellationRequested();
         if (p.Decision == ApprovalDecision.Approve) runs.Approve(p.ApprovalId, p.Note ?? "");
-        else runs.Reject(p.ApprovalId);
+        else if (p.Decision == ApprovalDecision.Reject) runs.Reject(p.ApprovalId);
+        else throw new NotSupportedException("Editing a dispatch requires a fresh preview.");
         return Task.FromResult(new Empty());
     }
     public override Task<Empty> ConnectionsSetKeyAsync(SetConnectionKey p, CancellationToken ct)
