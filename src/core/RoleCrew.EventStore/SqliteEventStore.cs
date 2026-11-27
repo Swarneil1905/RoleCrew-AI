@@ -9,10 +9,13 @@ public sealed partial class SqliteEventStore
     private readonly string connectionString;
     private readonly TimeProvider clock;
     private readonly EventContract contract;
+    private readonly Func<string> nextEventId;
 
-    public SqliteEventStore(string databasePath, TimeProvider? clock = null, IEnumerable<string>? knownSecrets = null)
+    public SqliteEventStore(string databasePath, TimeProvider? clock = null, IEnumerable<string>? knownSecrets = null,
+        Func<string>? nextEventId = null)
     {
         this.clock = clock ?? TimeProvider.System;
+        this.nextEventId = nextEventId ?? (() => Guid.NewGuid().ToString("N"));
         contract = new EventContract(knownSecrets);
         connectionString = new SqliteConnectionStringBuilder {
             DataSource = Path.GetFullPath(databasePath), ForeignKeys = true, Pooling = false
@@ -86,6 +89,8 @@ public sealed partial class SqliteEventStore
 
     public IReadOnlyList<StoredEvent> Read(string run, long afterSeq = 0) =>
         Transaction(false, db => db.Query(SelectEvents + " WHERE run_id=$p0 AND seq>$p1 ORDER BY seq", Decode, run, afterSeq));
+
+    public long LastSequence(string run) => Transaction(false, db => Head(db, run));
 
     public void Append(string run, long expectedLastSeq, params EventData[] events) =>
         Transaction(true, db => AppendBatch(db, run, expectedLastSeq, events, null));

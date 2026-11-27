@@ -22,6 +22,8 @@ Run the scripted agent contract with `dotnet run --project tests/RoleCrew.Tests.
 
 Run the SQLite recovery suite from the repo root with `dotnet run --project tests/RoleCrew.Tests.EventStore -c Release`. It kills a worker after a file write, opens its database in a fresh process and checks whether the write is repeated.
 
+Run `dotnet run --project tests/RoleCrew.Tests.Golden -c Release` from the repo root to compare the scripted two-agent delegation with its recorded SQLite events. To replace the reference after an intentional behavior change, append `-- --update-golden` and review the diff in `tests/RoleCrew.Tests.Golden/delegation.jsonl`.
+
 | Path | Contents |
 |---|---|
 | `src/core/` | .NET solution for the domain, protocol, policy, engine, runtime adapters, workspace services, host and MCP shim |

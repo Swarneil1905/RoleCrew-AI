@@ -1,0 +1,4 @@
+turns:
+  - - text: "Sales!D8 records a refund of "
+    - text: "€42."
+    - usage: {tokensIn: 8, tokensOut: 6, usd: 0}
