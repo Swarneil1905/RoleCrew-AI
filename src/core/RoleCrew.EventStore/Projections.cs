@@ -24,6 +24,7 @@ public sealed partial class SqliteEventStore
         switch (e.Type)
         {
             case "run.state_changed":
+                RunStateMachine.Require(Field("from")!, Field("to")!);
                 Changed(db.Execute("UPDATE runs SET state=$p1 WHERE run_id=$p0 AND state=$p2", run, Field("to"), Field("from")));
                 break;
             case "turn.started":

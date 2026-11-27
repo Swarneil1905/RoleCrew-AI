@@ -7,7 +7,7 @@ using RoleCrew.Runtimes.Fake;
 
 namespace RoleCrew.Tests.Golden;
 
-internal static class Program
+internal static partial class Program
 {
     private static readonly string Project = Path.Combine("tests", "RoleCrew.Tests.Golden");
     private const string Goal = "Explain the surprising refund.";
@@ -23,6 +23,9 @@ internal static class Program
         if (!(args is [] or ["--update-golden"])) throw new ArgumentException("Expected no arguments or --update-golden.");
         if (!File.Exists(Path.Combine(Project, "RoleCrew.Tests.Golden.csproj")))
             throw new InvalidOperationException("Run the golden test from the repository root.");
+        await RunEngineChecks();
+        await InterruptEngineChecks();
+        await HostModelChecks();
         var files = Path.Combine(AppContext.BaseDirectory, "fixtures");
         var scripts = new Dictionary<string, string> {
             ["lead"] = File.ReadAllText(Path.Combine(files, "lead.yaml")),

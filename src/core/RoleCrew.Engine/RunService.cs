@@ -1,0 +1,249 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using RoleCrew.Domain;
+using RoleCrew.EventStore;
+using RoleCrew.Policy;
+using RoleCrew.Runtimes;
+
+namespace RoleCrew.Engine;
+
+public sealed record RunView(string RunId, string CrewId, string Goal, string State, long LastSeq);
+public sealed record ModelSelection(string Provider, string Model, string Endpoint, int MaxOutputTokens);
+
+// Host owns profile exclusivity; each dispatch has one supervised, cancellable task.
+public sealed class RunService : IDisposable
+{
+    private readonly SqliteEventStore store;
+    private readonly DispatchPolicy policy;
+    private readonly Func<ModelSelection, IAgentRuntime> runtimeFactory;
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly ConcurrentDictionary<string, Task> tasks = new();
+    private readonly object gate = new();
+    private readonly Dictionary<string, CancellationTokenSource> cancellations = new();
+    private readonly TimeSpan attemptTtl;
+    public static readonly TimeSpan InterruptDeadline = TimeSpan.FromSeconds(2);
+
+    public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null, TimeSpan? attemptTtl = null)
+    {
+        store = new(Path.Combine(profilePath, "events.db"), redact: redact);
+        policy = new(store);
+        this.runtimeFactory = runtimeFactory;
+        this.attemptTtl = attemptTtl ?? TimeSpan.FromMinutes(10);
+        if (this.attemptTtl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(attemptTtl));
+    }
+
+    public RunView Start(string crewId, string workspace, string goal, long maxTokens = 16000, decimal maxUsd = 0)
+    {
+        if (!crewId.StartsWith("ollama:", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(crewId[7..]))
+            throw new ArgumentException("Choose a local Ollama crew using ollama:<model>.");
+        if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
+            throw new ArgumentException("Workspace, goal and a positive token budget are required.");
+        var run = Guid.NewGuid().ToString("N");
+        Write(run, "run.created", new { crewId, crewSnapshotHash = Digest(crewId), goal, workspace });
+        goal = Get(run).Goal; // Use the committed, redacted text for both preview and dispatch.
+        Write(run, "message.user_posted", new { to = new[] { "assistant" }, text = goal }, new("user", "owner"));
+        try
+        {
+            var preview = policy.Prepare(new(run, crewId, "assistant", "ollama", crewId[7..], "http://localhost:11434", goal,
+                4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens)));
+            WritePreview(preview);
+            store.Transition(run, "planned", "awaiting_approval", "Review the dispatch preview before sending.");
+        }
+        catch
+        {
+            store.Transition(run, "planned", "failed", "Dispatch preparation failed.");
+            throw;
+        }
+        return Get(run);
+    }
+
+    private static RunView View(RunSummaryRecord run) => new(run.RunId, run.CrewId, run.Goal, run.State, run.LastSeq);
+    public RunView Get(string run) => View(store.RunSummary(run));
+    public IReadOnlyList<RunView> List() => store.RunSummaries().Select(View).ToArray();
+    public DispatchPreview Preview(string id)
+    {
+        var events = store.Read(id);
+        var preview = events.LastOrDefault(e => e.Data.Type == "rolecrew.dispatch.previewed");
+        return policy.GetPreview(preview?.Data.Payload.GetProperty("previewId").GetString() ?? id);
+    }
+
+    public JsonElement PreviewJson(string id) => PreviewPayload(Preview(id));
+
+    public void Approve(string previewId, string consentScope)
+    {
+        lock (gate)
+        {
+            var preview = policy.GetPreview(previewId);
+            var run = preview.Request.RunId;
+            if (Get(run).State != "awaiting_approval" || Preview(run).PreviewId != previewId)
+                throw new InvalidOperationException("Run is not awaiting dispatch consent.");
+            preview = store.AuthorizeRun(previewId, consentScope);
+            var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            cancellations[run] = cancellation;
+            var execution = Task.Run(() => ExecuteAsync(preview, cancellation.Token));
+            tasks[run] = execution;
+            _ = ExpireAsync(run, cancellation, execution);
+        }
+    }
+
+    public void Reject(string previewId)
+    {
+        lock (gate)
+        {
+            var preview = policy.GetPreview(previewId);
+            if (Preview(preview.Request.RunId).PreviewId != previewId)
+                throw new InvalidOperationException("Dispatch preview is no longer current.");
+            store.Transition(preview.Request.RunId, "awaiting_approval", "cancelled", "Owner rejected dispatch.");
+        }
+    }
+
+    public Task WaitAsync(string run) => tasks.TryGetValue(run, out var task) ? task : Task.CompletedTask;
+    public Task<RunView> PauseAsync(string run) => InterruptAsync(run, false);
+    public Task<RunView> StopAsync(string run) => InterruptAsync(run, true);
+
+    private async Task<RunView> InterruptAsync(string run, bool stop)
+    {
+        Task execution;
+        Task cancel;
+        RunView result;
+        lock (gate)
+        {
+            store.InterruptRun(run, "owner", stop);
+            cancel = cancellations.TryGetValue(run, out var source) ? source.CancelAsync() : Task.CompletedTask;
+            execution = WaitAsync(run);
+            result = Get(run);
+        }
+        // Cancellation callbacks and provider cleanup may themselves be unresponsive.
+        try { await Task.WhenAll(execution, cancel).WaitAsync(InterruptDeadline); }
+        catch (Exception) { /* The durable interrupt remains authoritative if provider cleanup fails. */ }
+        return result;
+    }
+
+    public RunView Resume(string run)
+    {
+        lock (gate)
+        {
+            if (Get(run).State != "paused") throw new InvalidOperationException("Only a paused run can resume.");
+            var preview = policy.Prepare(Preview(run).Request);
+            WritePreview(preview);
+            store.ResumeForApproval(run, "owner");
+            return Get(run);
+        }
+    }
+
+    private async Task ExpireAsync(string run, CancellationTokenSource source, Task execution)
+    {
+        try { await execution.WaitAsync(attemptTtl); }
+        catch (TimeoutException)
+        {
+            lock (gate)
+            {
+                if (cancellations.GetValueOrDefault(run) != source || Get(run).State != "running") return;
+                store.InterruptRun(run, "owner", false);
+                _ = source.CancelAsync();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (gate) { store.PauseForShutdown(); _ = lifetime.CancelAsync(); }
+    }
+
+    private async Task ExecuteAsync(DispatchPreview preview, CancellationToken ct)
+    {
+        var request = preview.Request;
+        var run = request.RunId;
+        AttemptLease? lease = null;
+        IAgentRuntime? runtime = null;
+        string? message = null;
+        bool ended = false;
+        string failure = "runtime.protocol";
+        try
+        {
+            lock (gate)
+            {
+                ct.ThrowIfCancellationRequested();
+                lease = store.Acquire(run, Guid.NewGuid().ToString("N"), request.AgentId, preview.PreviewId, attemptTtl, AttemptEffect.ReadOnly);
+            }
+            runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
+            await using var session = await runtime.StartSessionAsync(new(request.AgentId), ct);
+            await foreach (var item in session.SendAsync(new(lease.TurnId, request.Packet), ct).WithCancellation(ct))
+            {
+                lock (gate)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (ended) throw new InvalidOperationException("Runtime emitted after turn end.");
+                    switch (item)
+                    {
+                        case TextDelta delta:
+                            if (message != delta.MessageId)
+                            {
+                                if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message });
+                                message = delta.MessageId;
+                                WriteTurn(lease, "message.started", new { turnId = lease.TurnId, messageId = message });
+                            }
+                            WriteTurn(lease, "message.delta", new { turnId = lease.TurnId, messageId = message, text = delta.Text });
+                            break;
+                        case RoleCrew.Runtimes.Usage usage:
+                            policy.Settle(preview.PreviewId, usage.TokensIn, usage.TokensOut, usage.ReportedUsd ?? 0);
+                            if (usage.TokensIn.HasValue && usage.TokensOut.HasValue)
+                            {
+                                WriteTurn(lease, "rolecrew.usage.recorded", new { turnId = lease.TurnId, tokensIn = usage.TokensIn, tokensOut = usage.TokensOut,
+                                    usd = "0", priceStatus = "known" });
+                            }
+                            break;
+                        case TurnEnded { Reason: StopReason.Completed }:
+                            ended = true;
+                            break;
+                        case TurnEnded { Reason: StopReason.Cancelled }:
+                            throw new OperationCanceledException(ct);
+                        case TurnEnded stop:
+                            failure = stop.ErrorCode ?? "runtime.interrupted";
+                            throw new InvalidOperationException("Runtime failed.");
+                        default:
+                            throw new InvalidOperationException("Only text output is supported by this crew.");
+                    }
+                }
+            }
+            lock (gate)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!ended) throw new InvalidOperationException("Runtime ended without a terminal event.");
+                if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message });
+                store.Complete(lease);
+                store.Transition(run, "running", "completed", "Assistant completed its reply.");
+            }
+        }
+        catch (Exception error)
+        {
+            lock (gate)
+            {
+                if (ct.IsCancellationRequested) return;
+                var cancelled = error is OperationCanceledException;
+                if (lease != null) store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failure, cancelled);
+                if (Get(run).State == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
+            }
+        }
+        finally { (runtime as IDisposable)?.Dispose(); }
+    }
+
+    private void WritePreview(DispatchPreview preview) =>
+        Write(preview.Request.RunId, "rolecrew.dispatch.previewed", PreviewPayload(preview));
+    private static JsonElement PreviewPayload(DispatchPreview preview)
+    {
+        var p = preview.Request;
+        return JsonSerializer.SerializeToElement(new { previewId = preview.PreviewId, agentId = p.AgentId, provider = p.Provider, model = p.Model,
+            packetHash = preview.PacketHash, estTokensIn = preview.EstTokensIn, estTokensOut = preview.EstTokensOut,
+            estUsd = preview.EstUsd?.ToString(CultureInfo.InvariantCulture), consent = "Review required", rule = (string?)null,
+            packet = p.Packet, endpoint = p.Endpoint, consentScope = preview.ConsentScope });
+    }
+    private void Write(string run, string type, object payload, EventActor? actor = null) =>
+        store.Append(run, store.LastSequence(run), new EventData(Guid.NewGuid().ToString("N"), type, actor ?? new("system", null), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(payload)));
+    private void WriteTurn(AttemptLease lease, string type, object payload) =>
+        store.AppendTurn(lease, store.LastSequence(lease.RunId), new EventData(Guid.NewGuid().ToString("N"), type, new("agent", "assistant"), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(payload), CausationId: lease.LeaseId));
+    private static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+}

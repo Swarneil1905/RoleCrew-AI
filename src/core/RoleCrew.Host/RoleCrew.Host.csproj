@@ -4,6 +4,7 @@
     <AssemblyName>RoleCrew.Core</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../RoleCrew.Runtimes/RoleCrew.Runtimes.csproj" />
     <ProjectReference Include="../RoleCrew.Engine/RoleCrew.Engine.csproj" />
     <ProjectReference Include="../RoleCrew.Protocol/RoleCrew.Protocol.csproj" />
     <ProjectReference Include="../RoleCrew.Runtimes.Model/RoleCrew.Runtimes.Model.csproj" />
