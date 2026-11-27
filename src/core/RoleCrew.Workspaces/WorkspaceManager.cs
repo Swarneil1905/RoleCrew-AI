@@ -223,20 +223,20 @@ public sealed class WorkspaceManager
             RedirectStandardOutput = true, RedirectStandardError = true
         };
         foreach (var arg in args) info.ArgumentList.Add(arg);
-        using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start setup.");
+        using var job = OperatingSystem.IsWindows() ? WindowsSetupJob.Start(info, ct) : null;
+        using var process = job?.Process ?? Process.Start(info) ?? throw new InvalidOperationException("Could not start setup.");
+        using var outputStream = job?.StandardOutput ?? process.StandardOutput.BaseStream;
+        using var errorStream = job?.StandardError ?? process.StandardError.BaseStream;
         using var drainCancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        WindowsSetupJob? job = null;
         Task<byte[]>? stderr = null;
         Task<byte[]>? stdout = null;
         try
         {
-            if (OperatingSystem.IsWindows()) job = new WindowsSetupJob(process);
-            stdout = Drain(process.StandardOutput.BaseStream, 0, drainCancellation.Token);
-            stderr = Drain(process.StandardError.BaseStream, 64 * 1024, drainCancellation.Token);
+            stdout = Drain(outputStream, 0, drainCancellation.Token);
+            stderr = Drain(errorStream, 64 * 1024, drainCancellation.Token);
             await process.WaitForExitAsync(ct);
             // A setup is a finite command, not a daemon launcher. Release children retaining inherited pipes.
-            job?.Dispose();
-            job = null;
+            job?.Terminate();
             drainCancellation.CancelAfter(TimeSpan.FromSeconds(2));
             try { await Task.WhenAll(stdout, stderr).WaitAsync(TimeSpan.FromSeconds(3), ct); }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -247,11 +247,11 @@ public sealed class WorkspaceManager
         }
         finally
         {
-            job?.Dispose();
+            job?.Terminate();
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
             drainCancellation.Cancel();
-            process.StandardOutput.Dispose();
-            process.StandardError.Dispose();
+            outputStream.Dispose();
+            errorStream.Dispose();
             // Observe drain failures without allowing inherited handles to hold the manager gate indefinitely.
             var drains = Task.WhenAll(stdout ?? Task.FromResult(Array.Empty<byte>()), stderr ?? Task.FromResult(Array.Empty<byte>()));
             try { await drains.WaitAsync(TimeSpan.FromSeconds(2)); }

@@ -1,7 +1,13 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using RoleCrew.Workspaces;
 
+if (args.Length > 0 && args[0] == "--echo-args")
+{
+    await File.WriteAllTextAsync(args[1], JsonSerializer.Serialize(args.Skip(2)));
+    return;
+}
 if (args.Length > 0 && args[0] == "--pipe-child")
 {
     Console.WriteLine("child keeps inherited output open");
@@ -131,9 +137,20 @@ try
     {
         var pidPath = Path.Combine(root, "setup-child.pid");
         var timer = Stopwatch.StartNew();
-        await manager.RunSetupAsync(second, new SetupCommand("dotnet", [testAssembly, "--setup-parent", pidPath]), true).WaitAsync(TimeSpan.FromSeconds(10));
-        Check(timer.Elapsed < TimeSpan.FromSeconds(10), "parent exit cannot leave inherited pipe drain hanging");
-        await ChildExited(pidPath);
+        for (var launch = 0; launch < 8; launch++)
+        {
+            timer.Restart();
+            await manager.RunSetupAsync(second, new SetupCommand("dotnet", [testAssembly, "--setup-parent", pidPath]), true).WaitAsync(TimeSpan.FromSeconds(10));
+            Check(timer.Elapsed < TimeSpan.FromSeconds(10), "fast launcher cannot exit before its job enrollment");
+            await ChildExited(pidPath);
+            await manager.RunSetupAsync(second, new SetupCommand("cmd.exe", ["/d", "/c", "exit", "0"]), true).WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        var argumentsPath = Path.Combine(root, "setup arguments.json");
+        string[] expectedArguments = ["", "two words", "embedded\"quote", "C:\\trailing\\", "\\\\server path\\folder\\", "emoji \U0001F600", "&|%()"];
+        var executable = Environment.ProcessPath!;
+        string[] prefix = Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase) ? [testAssembly] : [];
+        await manager.RunSetupAsync(second, new SetupCommand(executable, [.. prefix, "--echo-args", argumentsPath, .. expectedArguments]), true);
+        Check(JsonSerializer.Deserialize<string[]>(await File.ReadAllTextAsync(argumentsPath))!.SequenceEqual(expectedArguments), "native launch preserves explicit executable and literal argv");
         using var cancelChild = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         try
         {
