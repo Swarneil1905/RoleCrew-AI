@@ -22,3 +22,13 @@ The Windows protocol workflow regenerates both peers, checks for drift, type-che
 - `schema/wire.ts` and `RoleCrew.Protocol.ProtocolWire` validate messages before returning typed values. The `resultSchemas` keys identify the allowed request methods. Use the generated types under `src/app/protocol/generated/` in the renderer. Keep the schema validator and privileged dispatcher on the bridge side.
 - Keep tokens and write-only credentials out of error messages and logs. The contract fixtures contain disposable values.
 - Timestamps use UTC with uppercase `T`, seconds from 00 to 59, up to seven fractional digits, and a `Z` or `+00:00` suffix. This profile preserves .NET tick precision on both peers.
+
+## Named pipe transport
+
+Host receives one bootstrap JSON line on inherited stdin: `{ "pipeName": "rolecrew-<random-id>", "launchToken": "<32+ characters>", "profilePath": "<absolute profile folder>" }`. It prints `READY` only after the current-user-only Windows pipe is listening. EOF cancels active requests and event streams and exits. Secrets must never be supplied as process arguments or logged.
+
+Frames are UTF-8 JSON with `Content-Length: <byte length>\r\n\r\n` and a 1 MiB body limit. Every connection must first authenticate with `system.hello`; incompatible major versions and invalid tokens fail before dispatch. The schema-generated C# `RpcServerStub` defaults unsupported operations to method-not-found. The host currently implements hello, ping, shutdown and committed event subscriptions; it does not execute arbitrary commands.
+
+`src/app/main/pipe-client.cjs` provides `PipeClient.connect(pipePath, launchToken)`, `request(method, params, { signal }?)`, `on('batch', listener)` and `close()`. The generated TypeScript `RpcClient` supplies typed parameter/result dispatch over a transport. `rpc.cancel` cancels a pending request on the same connection; `events.unsubscribe` drains the selected subscription before acknowledging. Use `events.subscribe` with a run ID and the last applied `afterSeq` to resume. A connection permits one subscription per run, at most 32 subscriptions and 128 concurrent requests. The core streams only committed contiguous records from `<profilePath>/events.db`; the client disconnects on sequence gaps. Reconnect and re-subscribe using the application's last applied cursor.
+
+Windows CI builds `RoleCrew.Tests.Transport` and runs `node --test tests/desktop/transport.test.cjs` against real named pipes and SQLite, covering authentication, version rejection, malformed frames, request/reply, cancellation, replay, unsubscribe/re-subscribe and Host stdin shutdown. No runtime/provider credentials are needed.

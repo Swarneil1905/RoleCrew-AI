@@ -631,9 +631,18 @@ export interface PreviewKey {
   previewId: string;
 }
 
+export interface CancelRequest {
+  requestId: string;
+}
+
 interface RpcRequestFields {
   jsonrpc: "2.0";
   id: string;
+}
+
+export interface RpcCancelRequest extends RpcRequestFields {
+  method: "rpc.cancel";
+  params: CancelRequest;
 }
 
 export interface SystemHelloRequest extends RpcRequestFields {
@@ -812,6 +821,7 @@ export interface PreviewGetRequest extends RpcRequestFields {
 }
 
 export type RpcRequest =
+  | RpcCancelRequest
   | SystemHelloRequest
   | SystemPingRequest
   | SystemShutdownRequest
@@ -850,6 +860,7 @@ export type RpcRequest =
 ;
 
 export const resultSchemas = {
+  "rpc.cancel": "#/$defs/Empty",
   "system.hello": "#/$defs/HelloResult",
   "system.ping": "#/$defs/Empty",
   "system.shutdown": "#/$defs/Empty",
@@ -888,6 +899,7 @@ export const resultSchemas = {
 } as const;
 
 export interface MethodResults {
+  "rpc.cancel": Empty;
   "system.hello": HelloResult;
   "system.ping": Empty;
   "system.shutdown": Empty;
