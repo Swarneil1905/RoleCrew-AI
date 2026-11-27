@@ -1,0 +1,6 @@
+data: {"choices":[{"delta":{"content":"Profit €"}}]}
+
+data: {"choices":[{"delta":{"content":"42"}}]}
+
+data: [DONE]
+

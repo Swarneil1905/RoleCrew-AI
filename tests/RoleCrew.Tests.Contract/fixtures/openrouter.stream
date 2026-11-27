@@ -1,0 +1,10 @@
+: OPENROUTER PROCESSING
+
+data: {"model":"test-model","choices":[{"delta":{"content":"Profit €"},"finish_reason":null}]}
+
+data: {"choices":[{"delta":{"content":"42"},"finish_reason":null}]}
+
+data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"total_tokens":33,"cost":0.0000123}}
+
+data: [DONE]
+

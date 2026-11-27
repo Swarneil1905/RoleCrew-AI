@@ -1,0 +1,12 @@
+data: {"model":"test-model","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}],"system_fingerprint":"synthetic-fingerprint"}
+
+data: {"choices":[{"index":0,"delta":{"reasoning_content":"synthetic-reasoning-marker"},"finish_reason":null}]}
+
+data: {"choices":[{"index":0,"delta":{"content":"Profit €"},"finish_reason":null}]}
+
+data: {"choices":[{"index":0,"delta":{"content":"42"},"finish_reason":null}]}
+
+data: {"choices":[],"usage":{"prompt_tokens":8,"completion_tokens":3,"total_tokens":11,"completion_tokens_details":{"reasoning_tokens":1},"prompt_tokens_details":{"cache_write_tokens":2}}}
+
+data: [DONE]
+
