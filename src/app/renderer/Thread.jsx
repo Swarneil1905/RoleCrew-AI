@@ -168,8 +168,8 @@ export function ThreadLog({ history, revision, error, retry, onDecision }) {
       <button key={label} type="button" aria-pressed={filter === label} onClick={() => {
         following.current = true; setNewActivity(false); setFilter(label);
       }}>{label}</button>)}</div>
-    <span className="thread-announcement" role="alert">{approvalNotice}</span>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
+    <span className="thread-announcement" role="alert">{approvalNotice}</span>
     <div className="thread-viewport" role="log" aria-label="Run events" aria-live="off" tabIndex={0} ref={viewport}
       onKeyDown={navigate} onScroll={e => {
         const el = e.currentTarget;
