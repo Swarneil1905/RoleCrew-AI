@@ -210,6 +210,8 @@ public sealed record ToolCompleted
     public required string Name { get; init; }
     [JsonPropertyName("resultDigest")]
     public required string ResultDigest { get; init; }
+    [JsonPropertyName("text")]
+    public string? Text { get; init; }
     [JsonPropertyName("ok")]
     public required bool Ok { get; init; }
 }
@@ -271,7 +273,17 @@ public sealed record ApprovalRequested
     [JsonPropertyName("approvalId")]
     public required string ApprovalId { get; init; }
     [JsonPropertyName("turnId")]
-    public required string TurnId { get; init; }
+    public string? TurnId { get; init; }
+    [JsonPropertyName("agentId")]
+    public string? AgentId { get; init; }
+    [JsonPropertyName("previewId")]
+    public string? PreviewId { get; init; }
+    [JsonPropertyName("files")]
+    public IReadOnlyList<string>? Files { get; init; }
+    [JsonPropertyName("estUsd")]
+    public string? EstUsd { get; init; }
+    [JsonPropertyName("savableRuleId")]
+    public string? SavableRuleId { get; init; }
     [JsonPropertyName("kind")]
     public required ApprovalKind Kind { get; init; }
     [JsonPropertyName("detail")]
@@ -799,7 +811,19 @@ public sealed record PendingApproval
     [JsonPropertyName("runId")]
     public required string RunId { get; init; }
     [JsonPropertyName("turnId")]
-    public required string TurnId { get; init; }
+    public string? TurnId { get; init; }
+    [JsonPropertyName("rule")]
+    public string? Rule { get; init; }
+    [JsonPropertyName("agentId")]
+    public string? AgentId { get; init; }
+    [JsonPropertyName("previewId")]
+    public string? PreviewId { get; init; }
+    [JsonPropertyName("files")]
+    public IReadOnlyList<string>? Files { get; init; }
+    [JsonPropertyName("estUsd")]
+    public string? EstUsd { get; init; }
+    [JsonPropertyName("savableRuleId")]
+    public string? SavableRuleId { get; init; }
     [JsonPropertyName("kind")]
     public required ApprovalKind Kind { get; init; }
     [JsonPropertyName("detail")]
@@ -958,6 +982,10 @@ public sealed record DecideApproval
     public required string ApprovalId { get; init; }
     [JsonPropertyName("decision")]
     public required ApprovalDecision Decision { get; init; }
+    [JsonPropertyName("consentScope")]
+    public string? ConsentScope { get; init; }
+    [JsonPropertyName("alwaysAllowRuleId")]
+    public string? AlwaysAllowRuleId { get; init; }
     [JsonPropertyName("note")]
     public string? Note { get; init; }
 }

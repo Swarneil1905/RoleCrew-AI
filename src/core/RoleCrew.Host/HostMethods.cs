@@ -46,12 +46,25 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(runs.PreviewJson(p.PreviewId).Deserialize<DispatchPreviewed>(ProtocolWire.Options)!);
     }
+    private static string? Field(JsonElement row, string name) =>
+        row.TryGetProperty(name, out var field) ? field.GetString() : null;
+    public override Task<ApprovalList> ApprovalsListAsync(RunKey p, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var approvals = runs.PendingApprovals(p.RunId).Select(row => new PendingApproval {
+            RunId = p.RunId, ApprovalId = row.GetProperty("approvalId").GetString()!,
+            TurnId = Field(row, "turnId"), AgentId = Field(row, "agentId"), PreviewId = Field(row, "previewId"),
+            Kind = row.GetProperty("kind").Deserialize<ApprovalKind>(ProtocolWire.Options),
+            Detail = row.GetProperty("detail").GetString()!, Rule = Field(row, "rule"), EstUsd = Field(row, "estUsd"),
+            Files = row.TryGetProperty("files", out var files) ? files.Deserialize<string[]>() : null,
+            SavableRuleId = Field(row, "savableRuleId")
+        }).ToArray();
+        return Task.FromResult(new ApprovalList { Approvals = approvals });
+    }
     public override Task<Empty> ApprovalsDecideAsync(DecideApproval p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (p.Decision == ApprovalDecision.Approve) runs.Approve(p.ApprovalId, p.Note ?? "");
-        else if (p.Decision == ApprovalDecision.Reject) runs.Reject(p.ApprovalId);
-        else throw new NotSupportedException("Editing a dispatch requires a fresh preview.");
+        runs.Decide(p.ApprovalId, p.Decision.ToString().ToLowerInvariant(), p.Note, p.ConsentScope, p.AlwaysAllowRuleId);
         return Task.FromResult(new Empty());
     }
     public override Task<Empty> ConnectionsSetKeyAsync(SetConnectionKey p, CancellationToken ct)

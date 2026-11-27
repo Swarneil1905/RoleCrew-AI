@@ -26,6 +26,8 @@ public sealed partial class SqliteEventStore
             case "run.state_changed":
                 RunStateMachine.Require(Field("from")!, Field("to")!);
                 Changed(db.Execute("UPDATE runs SET state=$p1 WHERE run_id=$p0 AND state=$p2", run, Field("to"), Field("from")));
+                if (Field("to") is "paused" or "cancelled" or "failed" or "needs_reconciliation")
+                    db.Execute("UPDATE approvals SET status='expired' WHERE run_id=$p0 AND status='pending'", run);
                 break;
             case "turn.started":
                 Changed(db.Execute("""
@@ -91,7 +93,7 @@ public sealed partial class SqliteEventStore
                 break;
             case "rolecrew.approval.requested":
                 db.Execute("INSERT INTO approvals VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,'pending',NULL,NULL)",
-                    run,seq,Field("approvalId"),turn,Field("kind"),Field("detail"),Field("rule"));
+                    run,seq,Field("approvalId"),turn ?? "",Field("kind"),Field("detail"),Field("rule"));
                 break;
             case "rolecrew.approval.decided":
                 Changed(db.Execute("""

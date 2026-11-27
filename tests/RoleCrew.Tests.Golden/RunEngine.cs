@@ -7,6 +7,7 @@ internal static partial class Program
 {
     private static async Task RunEngineChecks()
     {
+        await ApprovalChecks();
         var folder = Path.Combine(Path.GetTempPath(), "rolecrew-engine-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         var dispatches = 0;
@@ -20,6 +21,8 @@ internal static partial class Program
             if (run.State != "awaiting_approval" || dispatches != 0) throw new Exception("Start dispatched before preview approval");
             var preview = engine.Preview(run.RunId);
             var store = new RoleCrew.EventStore.SqliteEventStore(Path.Combine(folder, "events.db"));
+            if (store.Snapshot(run.RunId).Approvals.Single().ApprovalId != preview.PreviewId)
+                throw new Exception("Dispatch consent is missing from the approval journal");
             store.PauseForShutdown();
             store.RecoverAfterTakingOwnership();
             if (engine.Get(run.RunId).State != "awaiting_approval") throw new Exception("Restart stranded pending consent");

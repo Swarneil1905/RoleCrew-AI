@@ -2,7 +2,13 @@
 
 `runs.start` accepts a one-agent crew ID `ollama:<installed-model-name>`, a nonempty workspace label, and a goal. This initial text-only crew reads no workspace files. The start call persists the owner message and exact dispatch preview, then returns `awaiting_approval`; it performs no HTTP request.
 
-`preview.get` accepts either the run ID or the preview ID. Review its packet, destination, token caps and price before calling `approvals.decide` with `approvalId` equal to the preview ID, `decision: approve`, and `note` equal to the returned `consentScope`. The scope is immutable and single-use. Rejection cancels the awaiting run. Local Ollama inference has a known provider charge of zero; token budgets still apply. Crew limits persist across runs and cannot be raised by an individual run.
+`preview.get` accepts either the run ID or the preview ID. Review its packet, destination, token caps and price before calling `approvals.decide` with the preview ID, `decision: approve`, and the returned `consentScope`. Older clients can still send the scope in `note`. The scope is immutable and single-use. Local Ollama inference has a known provider charge of zero. Token budgets apply even when a saved rule authorizes a dispatch.
+
+Both dispatches and runtime permission requests appear in `approvals.list` and the run journal. Each request identifies the agent, affected files, triggering rule, and estimated cost when known. Runtime requests point to the preview that started the turn. A dispatch has no turn ID and an empty file list in the current text-only crew. The generated approval ID identifies a single owner decision across runtime sessions.
+
+Rejecting a dispatch cancels the run and records the supplied note. Editing an instruction replaces the pending packet and requires review of its new preview. Editing an active runtime request fences the current attempt before publishing the replacement. An attempt with prior write permission requires inspection and reconciliation first. Approval of a runtime operation records possible side effects before notifying the adapter. Pausing, stopping or restarting the core fences stale runtime replies.
+
+To save a crew rule, send `approve` with the request’s `savableRuleId` in `alwaysAllowRuleId` and the current consent scope. Future matching dispatches record an automatic decision and reserve budget atomically. The match includes the crew, workspace, agent, destination, packet hash, output cap, rates and budgets. Runtime operations have one-time decisions. Startup and replay never restart a pending operation automatically.
 
 The Host composes the existing ModelRuntime through the runtime interface and the Engine creates a fresh session for every authorized dispatch. Streaming message events, the completed message, usage and terminal run state are committed to SQLite and replay through the existing subscription transport. `runs.list` and `runs.get` read persisted state after restart.
 

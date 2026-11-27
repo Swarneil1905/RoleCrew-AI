@@ -180,6 +180,7 @@
         "turnId": {"type": "string", "minLength": 1},
         "name": {"type": "string", "minLength": 1},
         "resultDigest": {"type": "string", "minLength": 1},
+        "text": {"anyOf": [{"type": "string", "maxLength": 32768},{"type": "null"}]},
         "ok": {"type": "boolean"}
       },
       "required": ["toolCallId", "turnId", "name", "resultDigest", "ok"],
@@ -223,12 +224,17 @@
       "type": "object",
       "properties": {
         "approvalId": {"type": "string", "minLength": 1},
-        "turnId": {"type": "string", "minLength": 1},
+        "turnId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "agentId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "previewId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "files": {"anyOf": [{"type": "array", "items": {"type": "string"}},{"type": "null"}]},
+        "estUsd": {"anyOf": [{"type": "string"},{"type": "null"}]},
+        "savableRuleId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "kind": {"$ref": "#/$defs/ApprovalKind"},
         "detail": {"type": "string"},
         "rule": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
       },
-      "required": ["approvalId", "turnId", "kind", "detail", "rule"],
+      "required": ["approvalId", "kind", "detail", "rule"],
       "additionalProperties": false
     },
     "ApprovalDecided": {
@@ -606,11 +612,17 @@
       "properties": {
         "approvalId": {"type": "string", "minLength": 1},
         "runId": {"type": "string", "minLength": 1},
-        "turnId": {"type": "string", "minLength": 1},
+        "turnId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "rule": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "agentId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "previewId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "files": {"anyOf": [{"type": "array", "items": {"type": "string"}},{"type": "null"}]},
+        "estUsd": {"anyOf": [{"type": "string"},{"type": "null"}]},
+        "savableRuleId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "kind": {"$ref": "#/$defs/ApprovalKind"},
         "detail": {"type": "string"}
       },
-      "required": ["approvalId", "runId", "turnId", "kind", "detail"],
+      "required": ["approvalId", "runId", "kind", "detail"],
       "additionalProperties": false
     },
     "HelloParams": {
@@ -753,6 +765,8 @@
       "properties": {
         "approvalId": {"type": "string", "minLength": 1},
         "decision": {"$ref": "#/$defs/ApprovalDecision"},
+        "consentScope": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "alwaysAllowRuleId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "note": {"anyOf": [{"type": "string"},{"type": "null"}]}
       },
       "required": ["approvalId", "decision"],
