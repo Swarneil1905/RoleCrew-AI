@@ -1,0 +1,101 @@
+export const filters = ['All', 'Needs you', 'Handoffs', 'Decisions', 'Tools'];
+const filterKinds = { Handoffs: 'handoff', Decisions: 'decision', Tools: 'tools' };
+
+export class ThreadHistory {
+  rows = [];
+  indexed = new Map();
+  streaming = new Map();
+  lastSeq = 0;
+  dispatchDecision = null;
+
+  visible(filter) {
+    if (filter === 'All') return this.rows;
+    if (filter === 'Needs you') return this.rows.filter(row => row.pending);
+    return this.rows.filter(row => row.kind === filterKinds[filter]);
+  }
+
+  row(event, kind, id = event.seq) {
+    const key = kind + ':' + id;
+    let row = this.indexed.get(key);
+    if (!row) {
+      row = { key, kind, at: event.at, actor: event.actor.id || event.actor.kind, text: '', state: '' };
+      this.indexed.set(key, row);
+      this.rows.push(row);
+    }
+    return row;
+  }
+
+  append(events) {
+    for (const event of events) {
+      if (event.seq <= this.lastSeq) continue;
+      this.lastSeq = event.seq;
+      const p = event.payload;
+      switch (event.type) {
+        case 'message.started':
+        case 'message.delta':
+        case 'message.completed': {
+          const row = this.row(event, 'message', p.messageId);
+          row.text += p.text || '';
+          if (event.type === 'message.completed') {
+            row.state = '';
+            this.streaming.delete(row.key);
+          } else {
+            row.state = 'Streaming';
+            this.streaming.set(row.key, p.turnId);
+          }
+          break;
+        }
+        case 'turn.interrupted':
+        case 'run.state_changed': {
+          if (event.type === 'run.state_changed') {
+            if (this.dispatchDecision?.pending && p.from === 'awaiting_approval') {
+              this.dispatchDecision.pending = false;
+              this.dispatchDecision.state = p.to === 'running' ? 'Approved' : p.to.replaceAll('_', ' ');
+              this.dispatchDecision.note = p.reason;
+            }
+            Object.assign(this.row(event, 'state'), { text: p.reason, state: p.to.replaceAll('_', ' ') });
+            if (!['paused','cancelled','failed','needs_reconciliation'].includes(p.to)) break;
+          }
+          for (const [key, turnId] of this.streaming) {
+            if (p.turnId && turnId !== p.turnId) continue;
+            this.indexed.get(key).state = 'Partial';
+            this.streaming.delete(key);
+          }
+          break;
+        }
+        case 'message.user_posted':
+          Object.assign(this.row(event, 'user'), { text: p.text, actor: 'You' });
+          break;
+        case 'tool.started':
+        case 'tool.completed': {
+          const row = this.row(event, 'tools', p.turnId);
+          row.calls ??= new Map();
+          row.calls.set(p.toolCallId, { ...row.calls.get(p.toolCallId), ...p });
+          break;
+        }
+        case 'rolecrew.handoff.started':
+        case 'rolecrew.handoff.completed': {
+          const row = this.row(event, 'handoff', p.handoffId);
+          if (p.fromAgent) Object.assign(row, { actor: p.fromAgent + ' → ' + p.toAgent, text: p.task, inputs: p.inputs });
+          if (p.status) Object.assign(row, { state: p.status, artifact: p.artifactId });
+          break;
+        }
+        case 'rolecrew.approval.requested':
+        case 'rolecrew.approval.decided': {
+          const row = this.row(event, 'decision', p.approvalId);
+          if (event.type.endsWith('requested')) Object.assign(row, { text: p.detail, state: 'Needs you', pending: true, rule: p.rule });
+          else Object.assign(row, { state: p.decision, pending: false, note: p.note });
+          break;
+        }
+        case 'rolecrew.ledger.updated':
+          if (p.section === 'decisions') Object.assign(this.row(event, 'decision'), { text: p.value, state: p.op });
+          break;
+        case 'rolecrew.dispatch.previewed':
+          this.dispatchDecision = Object.assign(this.row(event, 'decision', p.previewId), {
+            text: 'Dispatch to ' + p.provider + ' / ' + p.model, state: 'Needs you', pending: true
+          });
+          break;
+      }
+    }
+  }
+}
