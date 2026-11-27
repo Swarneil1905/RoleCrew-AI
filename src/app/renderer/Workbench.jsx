@@ -131,6 +131,7 @@ export function Workbench({ renderThread, renderRunControls }) {
       </aside><ResizeHandle direction="vertical" value={layout.sidebarWidth} min={200} max={420} onChange={sidebarWidth => updateLayout({ sidebarWidth })} /></>}
       <div className="editor-column">
         <div className="editor-tabs" data-focus-region><Tabs label="Editor" items={section === 'runs' ? editorItems : [{ id: section, label: section === 'settings' ? 'Settings' : 'Connections', icon: section }]} active={section === 'runs' ? tabs.active : section} onSelect={active => setTabs(previous => ({ ...previous, active }))} onClose={close} /></div>
+        {!run && <div className="empty-run-controls"><span className="muted">Select a run to control it</span><RunControls client={client} refresh={refresh} /></div>}
         <main className="editor-main" data-focus-region tabIndex={-1}>
           <section id="Editor-body" role="tabpanel" aria-labelledby={`Editor-${section === 'runs' ? tabs.active : section}`}>
             {section === 'settings' ? <div className="detail-content"><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><label>Appearance<select value={layout.theme} onChange={event => updateLayout({ theme: event.target.value })}><option value="dark">Dark</option><option value="light">Light</option></select></label><p className="muted">Appearance and panel sizes are saved in this desktop profile.</p><button onClick={() => setLayout(clampLayout({}, height))}>Reset layout</button></div>
