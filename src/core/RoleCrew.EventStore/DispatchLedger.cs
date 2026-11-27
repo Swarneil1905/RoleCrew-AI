@@ -17,6 +17,12 @@ public sealed partial class SqliteEventStore : IDispatchLedger
 
     public void SavePreview(DispatchPreview preview) => Transaction(true, db =>
     {
+        // The saved packet must still hash to exactly what the owner approved.
+        // Reject credentials here instead of editing a signed preview on write.
+        var request = preview.Request;
+        foreach (var value in new[] { preview.PreviewId, preview.PacketHash, preview.ConsentScope, preview.PriceStatus,
+            request.Packet, request.RunId, request.CrewId, request.AgentId, request.Provider, request.Model, request.Endpoint })
+            contract.CheckId(value);
         db.Execute(DispatchTables);
         db.Execute("INSERT INTO dispatch_previews(id,run_id,crew_id,preview,status) VALUES($p0,$p1,$p2,$p3,'preview')",
             preview.PreviewId, preview.Request.RunId, preview.Request.CrewId, JsonSerializer.Serialize(preview));

@@ -14,6 +14,10 @@ try
     void Assert(bool value, string message) { if (!value) throw new Exception(message); }
     void Denied(Action action) { try { action(); } catch (InvalidOperationException) { return; } throw new Exception("Expected denial"); }
     var preview = policy.Prepare(Request());
+    var credential = "disposable-private-fixture";
+    var guarded = new DispatchPolicy(new SqliteEventStore(path, knownSecrets: [credential]));
+    Denied(() => guarded.Prepare(Request() with { Packet = "Do not send " + credential }));
+    Denied(() => guarded.Prepare(Request() with { Endpoint = "https://provider.invalid/" + credential }));
     Assert(preview.Request.Packet == "actual packet 世界" && preview.EstUsd > 0, "packet and estimate");
     Denied(() => policy.Authorize(preview.PreviewId, "wrong"));
     Denied(() => policy.Authorize("invented", preview.ConsentScope));
