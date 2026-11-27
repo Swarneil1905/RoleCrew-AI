@@ -8,7 +8,7 @@ public sealed partial class SqliteEventStore
 
     private string Record(DbSession db, string run, string type, object payload, EventActor actor, string? cause = null)
     {
-        var id = Guid.NewGuid().ToString("N");
+        var id = nextEventId();
         var seq = Head(db, run) + 1;
         var item = new EventData(id, type, actor, clock.GetUtcNow(), JsonSerializer.SerializeToElement(payload),
             CausationId: cause);
@@ -62,7 +62,27 @@ public sealed partial class SqliteEventStore
         return 0;
     });
 
-    public void RecoverExpired() => Transaction(true, db =>
+    // A known read-only failure can be closed immediately. A possible write still requires reconciliation.
+    public bool TryFailReadOnly(AttemptLease lease, string code, bool cancelled = false, EventData? finalEvent = null) => Transaction(true, db =>
+    {
+        RecoverExpired(db);
+        var risk = (long?)db.Scalar("SELECT may_write FROM turns WHERE run_id=$p0 AND turn_id=$p1 AND lease_id=$p2 AND status='active'",
+            lease.RunId, lease.TurnId, lease.LeaseId);
+        if (risk == null) return false;
+        if (risk != 0)
+            throw new InvalidOperationException("A possible write requires reconciliation.");
+        if (finalEvent != null) AppendBatch(db, lease.RunId, Head(db, lease.RunId), [finalEvent], lease);
+        var cause = Record(db, lease.RunId, "error.recorded", new { turnId = lease.TurnId, code,
+            message = "The read-only turn stopped.", recovery = "Inspect the turn before starting another run." },
+            SystemActor, lease.LeaseId);
+        Record(db, lease.RunId, "turn.completed", new { turnId = lease.TurnId, stopReason = cancelled ? "cancelled" : "failed" },
+            SystemActor, cause);
+        return true;
+    });
+
+    public void RecoverExpired() => Transaction(true, RecoverExpired);
+
+    private int RecoverExpired(DbSession db)
     {
         var expired = db.Query("""
             SELECT run_id,turn_id,lease_id,may_write FROM turns WHERE status='active' AND expires<=$p0 ORDER BY run_id,turn_id
@@ -75,7 +95,7 @@ public sealed partial class SqliteEventStore
                 ChangeState(db, attempt.Run, attempt.Risk ? "needs_reconciliation" : "paused", "attempt lease expired", SystemActor, id);
         }
         return 0;
-    });
+    }
 
     private string Interrupt(DbSession db, string run, string turn, string lease, bool risk, string reason) =>
         Record(db, run, "turn.interrupted", new { turnId = turn, reason, mayHaveWritten = risk }, SystemActor, lease);

@@ -38,7 +38,8 @@ public sealed partial class SqliteEventStore
                     run, turn, Field("leaseId")));
                 break;
             case "turn.completed":
-                Changed(db.Execute("UPDATE turns SET status='completed' WHERE run_id=$p0 AND turn_id=$p1 AND status='active'",run,turn));
+                var outcome = Field("stopReason") switch { "failed" => "failed", "cancelled" => "cancelled", _ => "completed" };
+                Changed(db.Execute("UPDATE turns SET status=$p2 WHERE run_id=$p0 AND turn_id=$p1 AND status='active'",run,turn,outcome));
                 break;
             case "turn.interrupted":
                 var risk = p.GetProperty("mayHaveWritten").GetBoolean();

@@ -1,0 +1,8 @@
+turns:
+  - - text: "I'll ask the analyst to check refunds."
+    - tool:
+        name: delegate
+        args: '{"agentId":"analyst","task":"Explain the refund at Sales!D8.","inputs":[]}'
+    - usage: {tokensIn: 11, tokensOut: 9, usd: 0}
+  - - text: "The analyst traced the refund to Sales!D8."
+    - usage: {tokensIn: 12, tokensOut: 7, usd: 0}

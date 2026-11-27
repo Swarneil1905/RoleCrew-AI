@@ -1,0 +1,29 @@
+name: Golden delegation transcript
+
+on:
+  pull_request:
+    paths:
+      - 'src/core/**'
+      - 'schema/protocol.schema.json'
+      - 'tests/RoleCrew.Tests.Golden/**'
+      - '.github/workflows/golden.yml'
+      - '.gitattributes'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  golden:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore tests/RoleCrew.Tests.Golden --locked-mode
+      - run: dotnet build tests/RoleCrew.Tests.Golden -c Release --no-restore -m:1
+      - run: dotnet run --project tests/RoleCrew.Tests.Golden -c Release --no-build
