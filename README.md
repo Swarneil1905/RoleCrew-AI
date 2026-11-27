@@ -27,6 +27,12 @@ The desktop smoke test and launcher use the pinned Electron binary. Its first la
 | `docs/adr/`, `docs/specs/`, `docs/plan/`, `docs/research/` | Architecture decisions, acceptance criteria, roadmap and research |
 | `evals/` | Evaluation harness planned for #48 |
 
+## Check architecture boundaries
+
+`npm test` inside `src/app` lints renderer and shared app code, exercises failing dependency fixtures and builds the assembly inspector. From the repository root, run `dotnet build src/core/RoleCrew.sln -t:AuditRoleCrewAssembly -c Release -m:1` to inspect the compiled core. Windows CI runs both. Ordinary core builds also check direct references against `src/core/Directory.Build.targets`.
+
+Diagnostics include the offending project or source location. Runtime adapters share the runtime contract. The HTTP adapter also has access to the vault. Use the preload protocol client for desktop privileges from the renderer.
+
 This foundation opens a window titled RoleCrew AI. The host and MCP shim build as executables and report that their transports are unavailable. Core startup, protocol calls and run controls arrive in later issues.
 
 The original C# and Avalonia app is frozen in [`legacy/`](legacy/) as a behavior reference.
