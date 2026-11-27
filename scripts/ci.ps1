@@ -46,6 +46,7 @@ try {
         Invoke-Check node (@('--test') + @($designTests.FullName))
     }
     Invoke-Check npm @('run', 'build', '--prefix', 'src/app')
+    Invoke-Check node @('--test', 'tests/desktop/startup.test.cjs')
     Invoke-Check npm @('test', '--prefix', 'schema')
     foreach ($project in $projects[2..4]) {
         Invoke-Check dotnet @('run', '--project', $project, '-c', 'Release', '--no-build', '--no-restore')

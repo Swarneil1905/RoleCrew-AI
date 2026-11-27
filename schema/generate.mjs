@@ -117,7 +117,9 @@ cs.push('public static class ProtocolVersion', '{',
   '    public const string Current = ' + quote(defs.CurrentVersion.const) + ';',
   '    public const string Pattern = ' + quote(defs.SemanticVersion.pattern) + ';', '}');
 
+const methodNames = defs.RpcRequest.oneOf.map(branch => branch.properties.method.const);
 const outputs = [
+  ['../src/app/protocol/generated/methods.cjs', [header, 'module.exports = { methods: ' + JSON.stringify(methodNames) + ' };']],
   ['../src/app/protocol/generated/protocol.ts', ts], ['../src/core/RoleCrew.Protocol/Generated/Protocol.g.cs', cs],
 ];
 for (const [relative, lines] of outputs) {

@@ -1,3 +1,20 @@
 'use strict';
 
-// Keep the page unprivileged until the generated protocol client is available (#4, #18).
+const { contextBridge, ipcRenderer } = require('electron');
+const { resultSchemas } = require('../protocol/generated/protocol.ts');
+
+const methods = new Set(Object.keys(resultSchemas).filter(method =>
+  !['system.hello', 'system.shutdown', 'rpc.cancel'].includes(method)));
+
+contextBridge.exposeInMainWorld('rolecrew', Object.freeze({
+  request(method, params) {
+    if (!methods.has(method)) return Promise.reject(new Error('Unknown protocol method.'));
+    return ipcRenderer.invoke('rolecrew:request', method, params);
+  },
+  subscribe(listener) {
+    if (typeof listener !== 'function') throw new TypeError('Expected an event listener.');
+    const receive = (_event, batch) => listener(batch);
+    ipcRenderer.on('rolecrew:batch', receive);
+    return () => ipcRenderer.removeListener('rolecrew:batch', receive);
+  },
+}));
