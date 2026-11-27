@@ -8,6 +8,23 @@ namespace RoleCrew.Host;
 
 public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials credentials, RunService runs) : RpcServerStub
 {
+    public AgentLibrary Agents { get; init; } = new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.CurrentDirectory);
+    public override Task<AgentList> AgentsListAsync(Empty p, CancellationToken ct) => Task.FromResult(new AgentList { Agents = Agents.List(ct).Select(x => new AgentFile { AgentId = x.AgentId, Markdown = x.Markdown }).ToArray() });
+    public override Task<AgentFile> AgentsGetAsync(AgentKey p, CancellationToken ct)
+    {
+        var agent = Agents.Get(p.AgentId, ct);
+        return Task.FromResult(new AgentFile { AgentId = agent.AgentId, Markdown = agent.Markdown });
+    }
+    public override Task<AgentKey> AgentsSaveAsync(AgentFile p, CancellationToken ct)
+    {
+        Agents.Save(p.AgentId, p.Markdown, ct);
+        return Task.FromResult(new AgentKey { AgentId = p.AgentId });
+    }
+    public override Task<ValidationResult> AgentsValidateAsync(AgentFile p, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(new ValidationResult { Errors = Agents.Validate(p.AgentId, p.Markdown).Select(x => new ValidationError { Path = x.Path, Line = x.Line, Message = x.Message, Fix = x.Fix }).ToArray() });
+    }
     private static RunSummary Summary(RunView run) => new() { RunId = run.RunId, CrewId = run.CrewId, Goal = run.Goal,
         State = JsonSerializer.Deserialize<RunState>(JsonSerializer.Serialize(run.State), ProtocolWire.Options), LastSeq = run.LastSeq };
     public override Task<RunSummary> RunsStartAsync(StartRun p, CancellationToken ct)

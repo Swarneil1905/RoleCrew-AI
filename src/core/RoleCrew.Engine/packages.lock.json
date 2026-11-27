@@ -82,6 +82,11 @@
           "SQLitePCLRaw.core": "3.0.5"
         }
       },
+      "YamlDotNet": {
+        "type": "Transitive",
+        "resolved": "16.3.0",
+        "contentHash": "SgMOdxbz8X65z8hraIs6hOEdnkH6hESTAIUa7viEngHOYaH+6q5XJmwr1+yb9vJpNQ19hCQY69xbFsLtXpobQA=="
+      },
       "rolecrew.crewmcp": {
         "type": "Project",
         "dependencies": {
@@ -109,7 +114,9 @@
       "rolecrew.registry": {
         "type": "Project",
         "dependencies": {
-          "RoleCrew.Domain": "[1.0.0, )"
+          "JsonSchema.Net": "[9.7.0, )",
+          "RoleCrew.Domain": "[1.0.0, )",
+          "YamlDotNet": "[16.3.0, )"
         }
       },
       "rolecrew.runtimes": {

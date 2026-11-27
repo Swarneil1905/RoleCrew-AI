@@ -23,6 +23,7 @@ internal static partial class Program
         if (!(args is [] or ["--update-golden"])) throw new ArgumentException("Expected no arguments or --update-golden.");
         if (!File.Exists(Path.Combine(Project, "RoleCrew.Tests.Golden.csproj")))
             throw new InvalidOperationException("Run the golden test from the repository root.");
+        await AgentLibraryChecks();
         await RunEngineChecks();
         await InterruptEngineChecks();
         await HostModelChecks();

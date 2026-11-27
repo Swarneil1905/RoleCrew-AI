@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <PackageReference Include="JsonSchema.Net" Version="9.7.0" />
     <ProjectReference Include="../RoleCrew.Domain/RoleCrew.Domain.csproj" />
   </ItemGroup>
 </Project>
