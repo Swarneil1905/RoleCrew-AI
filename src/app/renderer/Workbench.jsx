@@ -131,12 +131,15 @@ export function Workbench({ renderThread, renderRunControls }) {
       </aside><ResizeHandle direction="vertical" value={layout.sidebarWidth} min={200} max={420} onChange={sidebarWidth => updateLayout({ sidebarWidth })} /></>}
       <div className="editor-column">
         <div className="editor-tabs" data-focus-region><Tabs label="Editor" items={section === 'runs' ? editorItems : [{ id: section, label: section === 'settings' ? 'Settings' : 'Connections', icon: section }]} active={section === 'runs' ? tabs.active : section} onSelect={active => setTabs(previous => ({ ...previous, active }))} onClose={close} /></div>
-        {!run && <div className="empty-run-controls"><span className="muted">Select a run to control it</span><RunControls client={client} refresh={refresh} /></div>}
+        <div className="run-toolbar" aria-label="Run controls" role="region">
+          <span className="run-toolbar-context">{run ? <><span className="run-toolbar-goal" title={run.goal}>{run.goal}</span><Status state={run.state} /></> : 'Select a run to control it'}</span>
+          <div key={run?.runId || 'no-run'}>{run && renderRunControls ? renderRunControls({ run, client, refresh }) : <RunControls run={run} client={client} refresh={refresh} />}</div>
+        </div>
         <main className="editor-main" data-focus-region tabIndex={-1}>
           <section id="Editor-body" role="tabpanel" aria-labelledby={`Editor-${section === 'runs' ? tabs.active : section}`}>
             {section === 'settings' ? <div className="detail-content"><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><label>Appearance<select value={layout.theme} onChange={event => updateLayout({ theme: event.target.value })}><option value="dark">Dark</option><option value="light">Light</option></select></label><p className="muted">Appearance and panel sizes are saved in this desktop profile.</p><button onClick={() => setLayout(clampLayout({}, height))}>Reset layout</button></div>
               : section === 'connections' ? <Connections client={client} /> : tabs.active === 'welcome' ? <NewRun client={client} onCreated={created => { setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]); open(created); refresh(); }} />
-              : run ? <div className="run-detail"><div className="run-heading"><div><div className="eyebrow">RUN · {run.runId}</div><h1>{run.goal}</h1><Status state={run.state} /></div>{renderRunControls ? renderRunControls({ run, client, refresh }) : <RunControls run={run} client={client} refresh={refresh} />}</div>
+              : run ? <div className="run-detail"><div className="run-heading"><div><div className="eyebrow">RUN · {run.runId}</div><h1>{run.goal}</h1><Status state={run.state} /></div></div>
                 <RunPreview key={run.runId} run={run} client={client} refresh={refresh} />
                 {renderThread ? renderThread({ run, client }) : <div className="detail-content"><h2>Run details</h2><dl><dt>Crew</dt><dd>{run.crewId}</dd><dt>Recorded events</dt><dd>{run.lastSeq}</dd></dl></div>}</div>
               : <div className="detail-content"><h1>Run unavailable</h1><p>Refresh the run list to try again.</p><button onClick={refresh}>Refresh runs</button></div>}

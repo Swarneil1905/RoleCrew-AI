@@ -16,9 +16,11 @@ transport.request = async (method, params) => {
   }
   if (method === 'preview.get') return { previewId: 'preview-1', provider: 'ollama', model: 'test-model', endpoint: 'http://localhost:11434', packet: 'owner-entered test prompt', consentScope: 'exact-test-consent', estTokensIn: 6, estTokensOut: 10, estUsd: null };
   if (method === 'approvals.decide') { runs[0].state = 'running'; return {}; }
-  if (method === 'runs.pause') { runs[0].state = 'paused'; return runs[0]; }
-  if (method === 'runs.resume') { runs[0].state = 'running'; return runs[0]; }
-  if (method === 'runs.stop') { runs[0].state = 'cancelled'; return runs[0]; }
+  if (['runs.pause', 'runs.resume', 'runs.stop'].includes(method)) {
+    const run = runs.find(run => run.runId === params.runId);
+    run.state = { 'runs.pause': 'paused', 'runs.resume': 'running', 'runs.stop': 'cancelled' }[method];
+    return run;
+  }
   if (method === 'system.ping') return {};
   throw new Error(`Unexpected test request: ${method}`);
 };
@@ -69,10 +71,36 @@ app.once('browser-window-created', (_event, window) => {
       assert.deepEqual(requests.find(request => request.method === 'approvals.decide').params, { approvalId: 'preview-1', decision: 'approve', note: 'exact-test-consent' });
       await click('Pause'); await until(`document.querySelector('.run-heading').textContent.includes('Paused')`);
       await click('Resume'); await until(`document.querySelector('.run-heading').textContent.includes('Running')`);
+      runs.push({ runId: 'second-run', crewId: 'ollama:test-model', goal: 'Second independent run', state: 'running', lastSeq: 4 });
+      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+      await until(`document.querySelectorAll('.run-row').length===2`);
+      await click('Stop run');
+      await until(`!!document.querySelector('.stop-confirm')`);
+      await js(`document.querySelectorAll('.run-row')[1].click()`);
+      await until(`document.querySelector('.run-heading').textContent.includes('Second independent run')`);
+      assert.equal(await js(`!!document.querySelector('.stop-confirm')`), false, 'Switching runs must discard the previous stop confirmation');
+      assert.equal(requests.some(request => request.method === 'runs.stop'), false, 'Switching runs cannot stop either run');
+      await click('Pause');
+      await until(`document.querySelector('.run-toolbar').textContent.includes('Paused')`);
+      assert.deepEqual(requests.filter(request => request.method === 'runs.pause').at(-1).params, { runId: 'second-run' });
+      await js(`document.querySelector('.run-row').click()`);
+      await until(`document.querySelector('.run-heading').textContent.includes('owner-entered test prompt')`);
+      assert.equal(await js(`!!document.querySelector('.stop-confirm')`), false);
+      await js(`const filler=document.createElement('div');filler.style.height='2000px';document.querySelector('.run-detail').append(filler);document.querySelector('.editor-main').scrollTop=2000`);
+      assert.equal(await js(`(()=>{const b=[...document.querySelectorAll('.run-toolbar button')].find(b=>b.textContent==='Stop run');const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b})()`), true, 'Stop remains visible and usable while run content scrolls');
+      for (const view of ['Settings', 'Connections']) {
+        await js(`document.querySelector('[aria-label="${view}"]').click()`);
+        await until(`document.querySelector('main h1')?.textContent==='${view}'`);
+        assert.equal(await js(`document.querySelector('.run-toolbar').textContent.includes('owner-entered test prompt')`), true);
+        assert.equal(await js(`[...document.querySelectorAll('.run-toolbar button')].find(b=>b.textContent==='Stop run').disabled`), false, 'Run controls remain available in ' + view);
+      }
+      await js(`document.querySelector('[aria-label="Runs"]').click()`);
       await click('Stop run'); await click('Keep running');
       assert.equal(requests.some(request => request.method === 'runs.stop'), false);
       await click('Stop run'); await click('Confirm stop'); await until(`document.querySelector('.run-heading').textContent.includes('Stopped')`);
       await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
+      await key('w', true);
+      await until(`document.querySelector('.run-heading')?.textContent.includes('Second independent run')`);
       await key('w', true);
       await until(`document.querySelector('main h1')?.textContent==='RoleCrew AI'`);
       await js(`document.querySelector('[aria-label="Settings"]').click()`);

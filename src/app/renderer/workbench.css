@@ -109,10 +109,12 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflo
 .resize-handle.horizontal::after { left: 0; right: 0; }
 .resize-handle.vertical::after { top: 0; bottom: 0; }
 
-.empty-run-controls { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-12); padding: var(--space-4) var(--space-12); border-bottom: 1px solid var(--border-subtle); font-size: var(--type-label-size); }
+.run-toolbar { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-12); padding: var(--space-8) var(--space-12); border-bottom: 1px solid var(--border-subtle); font-size: var(--type-label-size); }
+.run-toolbar-context { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); color: var(--text-secondary); min-width: 0; flex: 1; }
+.run-toolbar-goal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 32ch; }
 
 .workbench { min-width: 0; }
-.titlebar, .empty-run-controls { flex-wrap: wrap; }
+.titlebar { flex-wrap: wrap; }
 input, textarea, select, .field-grid > label { min-width: 0; }
 
 .panel-header .tabs { overflow-x: auto; width: auto; }
