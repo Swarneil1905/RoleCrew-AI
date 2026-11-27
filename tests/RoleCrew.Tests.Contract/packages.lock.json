@@ -22,6 +22,12 @@
           "RoleCrew.Domain": "[1.0.0, )"
         }
       },
+      "rolecrew.runtimes.acp": {
+        "type": "Project",
+        "dependencies": {
+          "RoleCrew.Runtimes": "[1.0.0, )"
+        }
+      },
       "rolecrew.runtimes.fake": {
         "type": "Project",
         "dependencies": {

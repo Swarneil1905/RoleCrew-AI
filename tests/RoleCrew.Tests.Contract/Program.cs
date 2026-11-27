@@ -17,6 +17,7 @@ IAgentRuntime Create(TimeProvider time)
     return new FakeRuntime(scripts, time, () => "fixture-" + Interlocked.Increment(ref id));
 }
 var runtime = Create(clock);
+await AcpContract.Verify();
 await ModelContract.Verify();
 var ct = CancellationToken.None;
 await RuntimeContract.Verify(runtime);
