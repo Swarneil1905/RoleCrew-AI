@@ -26,4 +26,12 @@ public sealed partial class SqliteEventStore
         ChangeState(db, runId, target, stop ? "Owner stopped the run" : "Owner paused the run", actor);
         return 0;
     });
+
+    public void ResumeForApproval(string runId, string ownerId) => Transaction(true, db =>
+    {
+        if (State(db, runId) != "paused") throw new InvalidOperationException("Only a paused run can resume.");
+        ChangeState(db, runId, "awaiting_approval", "Owner requested a fresh dispatch preview", Owner(ownerId));
+        return 0;
+    });
 }
+
