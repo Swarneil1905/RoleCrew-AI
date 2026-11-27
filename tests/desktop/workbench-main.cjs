@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { app } = require('electron');
+const { app, nativeTheme } = require('electron');
 const { EventEmitter } = require('node:events');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
@@ -36,6 +36,12 @@ app.once('browser-window-created', (_event, window) => {
     const key = (key, ctrlKey = false) => js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(key)},ctrlKey:${ctrlKey},bubbles:true,cancelable:true}))`);
     try {
       await until(`document.querySelector('.sidebar-note')?.textContent.includes('No runs yet')`);
+      const scheme = "getComputedStyle(document.documentElement).colorScheme";
+      assert.equal(await js("document.documentElement.dataset.theme"), "system");
+      nativeTheme.themeSource = "light";
+      await until(scheme + " === 'light'");
+      nativeTheme.themeSource = "dark";
+      await until(scheme + " === 'dark'");
       assert.equal(await js(`document.querySelectorAll('[data-focus-region]').length`), 6);
       const screenshotDir = path.resolve(__dirname, '../../artifacts/workbench');
       mkdirSync(screenshotDir, { recursive: true });
@@ -106,6 +112,7 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('[aria-label="Settings"]').click()`);
       await js(`const select=document.querySelector('select');select.value='light';select.dispatchEvent(new Event('change',{bubbles:true}))`);
       await until(`document.documentElement.dataset.theme==='light'`);
+      assert.equal(await js(scheme), "light", "explicit light overrides a dark system preference");
       window.setSize(1920, 1080);
       await until(`innerWidth>1600`);
       writeFileSync(path.join(screenshotDir, 'light-1920.png'), (await contents.capturePage()).toPNG());
@@ -118,6 +125,7 @@ app.once('browser-window-created', (_event, window) => {
       contents.setZoomFactor(1);
       await until(`innerWidth>900`);
       await click('Reset layout');
+      await until(scheme + " === 'dark' && document.documentElement.dataset.theme === 'system'");
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='260'`);
       await js(`document.querySelector('[aria-label="Connections"]').click()`);
       await click('Test core connection');

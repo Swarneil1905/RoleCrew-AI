@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 
 const app = new URL('../../src/app/', import.meta.url);
 const tokens = JSON.parse(await readFile(new URL('design/tokens.json', app), 'utf8'));
+test('screen styles and components use palette tokens', async () => {
+  for (const directory of ['renderer/', 'design/']) {
+    const files = await readdir(new URL(directory, app), { recursive: true });
+    for (const file of files.filter(name => /\.(?:css|jsx?|tsx?)$/.test(name) && name !== 'tokens.css')) {
+      const source = await readFile(new URL(directory + file.replaceAll('\\', '/'), app), 'utf8');
+      assert.doesNotMatch(source, /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\s*\(/i, file);
+    }
+  }
+});
 // WCAG 2.2 relative luminance uses linearized sRGB, not HSL lightness.
 function luminance(hex) {
   const channels = hex.slice(1).match(/../g).map(value => {

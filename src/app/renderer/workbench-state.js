@@ -1,4 +1,4 @@
-export const defaultLayout = { version: 1, sidebarOpen: true, panelOpen: true, sidebarWidth: 260, panelHeight: 200, theme: 'dark' };
+export const defaultLayout = { version: 1, sidebarOpen: true, panelOpen: true, sidebarWidth: 260, panelHeight: 200, theme: 'system' };
 const clamp = (value, min, max, fallback) => Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 export function clampLayout(layout, height = 1080) {
   return { ...defaultLayout,
@@ -6,7 +6,7 @@ export function clampLayout(layout, height = 1080) {
     panelOpen: typeof layout.panelOpen === 'boolean' ? layout.panelOpen : true,
     sidebarWidth: clamp(layout.sidebarWidth, 200, 420, 260),
     panelHeight: clamp(layout.panelHeight, 120, Math.max(120, height / 2), 200),
-    theme: layout.theme === 'light' ? 'light' : 'dark' };
+    theme: ['dark', 'light'].includes(layout.theme) ? layout.theme : 'system' };
 }
 export function readLayout(text) {
   try { const value = JSON.parse(text); return value?.version === 1 ? clampLayout(value) : { ...defaultLayout }; }

@@ -6,8 +6,9 @@ esbuild bundles it through the renderer's `design/styles.css` import. Commit the
 JSON and generated CSS together. `npm test` checks that they match.
 
 CSS names replace dots with hyphens: `bg.surface` becomes `--bg-surface`.
-Workbench dark is the default. Set `data-theme="light"` on the document root for
-Native light, or `data-theme="dark"` to explicitly select Workbench.
+New profiles follow the operating system. Settings → Appearance saves the choice
+in the desktop profile. On the document root, `data-theme="system"` follows live
+OS changes, while `light` and `dark` select Native light and Workbench dark.
 The light palette establishes the token contract; the Native layout is separate.
 
 Use primary, secondary or muted text, accent links, and state text on any `bg.*`
