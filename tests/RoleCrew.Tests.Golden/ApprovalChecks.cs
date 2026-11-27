@@ -15,7 +15,12 @@ internal static partial class Program
         Directory.CreateDirectory(folder);
         try
         {
-            const string script = "turns: [[{permission: {kind: write, detail: Save report, paths: [report.md]}}, {text: Saved}]]";
+            const string script = """
+                turns:
+                - - permission: {kind: write, detail: Save report, paths: [report.md]}
+                  - tool: {name: write, args: '{"path":"report.md"}', result: '{"saved":true}'}
+                  - text: Saved
+                """;
             RunService Open() => new(folder, _ => new FakeRuntime(new Dictionary<string, string> { ["assistant"] = script },
                 TimeProvider.System, () => Guid.NewGuid().ToString("N")));
             using var stop = new CancellationTokenSource();
@@ -65,7 +70,8 @@ internal static partial class Program
             await MustFail(() => Decide(operation, ApprovalDecision.Approve, rule: revised.SavableRuleId));
             await Decide(operation, ApprovalDecision.Approve);
             await engine.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
-            if (engine.Get(run).State != "completed" || store.Snapshot(run).Thread.Last().Text != "Saved")
+            if (engine.Get(run).State != "completed" || store.Snapshot(run).Thread.Last().Text != "Saved" ||
+                !store.Read(run).Any(x => x.Data.Type == "tool.completed"))
                 throw new Exception("Explicit operation approval was not delivered to the runtime.");
 
             // Recreate the service to prove the grant comes from the journal. Only an identical
