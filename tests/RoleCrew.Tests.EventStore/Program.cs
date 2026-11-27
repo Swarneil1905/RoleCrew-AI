@@ -36,12 +36,47 @@ internal static partial class Program
 
     private static async Task Main(string[] args)
     {
+        if (args is ["fixture-lease", var targetProfile])
+        {
+            var db = new SqliteEventStore(Path.Combine(targetProfile, "events.db"));
+            db.Acquire(Run, "interrupted", "engineer", "fixture", TimeSpan.FromHours(1), AttemptEffect.MayWrite);
+            return;
+        }
+        if (args is ["verify-fence", var recoveredProfile])
+        {
+            var db = new SqliteEventStore(Path.Combine(recoveredProfile, "events.db"));
+            Check(db.Snapshot(Run).State == "needs_reconciliation" && db.Snapshot(Run).Turns.Single().Status == "uncertain",
+                "replacement fenced the unexpired write under exclusive profile ownership");
+            return;
+        }
+        if (args is ["seed-desktop", var profile])
+        {
+            var db = new SqliteEventStore(Path.Combine(profile, "events.db"));
+            db.Append(Run, 0, Creation());
+            db.Append(Run, 2, Event("saved", "message.user_posted", new { to = "all", text = "Saved before restart" }));
+            return;
+        }
         if (args is ["worker", var dir]) { await Worker(dir); return; }
         if (args is ["recover", var folder]) { Restart(folder); return; }
         using var temp = new TemporaryFolder();
         Journal(temp.Path);
         EdgeCases();
         ProfileVault();
+        using (var shutdown = new TemporaryFolder())
+        {
+            var db = Open(shutdown.Path);
+            db.Append(Run, 0, Creation());
+            db.Append("readonly", 0, Creation().Select(item => item with { EventId = "other-" + item.EventId }).ToArray());
+            var read = db.Acquire("readonly", "read", "analyst", "preview", TimeSpan.FromMinutes(5), AttemptEffect.ReadOnly);
+            var write = db.Acquire(Run, "write", "engineer", "preview", TimeSpan.FromMinutes(5), AttemptEffect.MayWrite);
+            db.PauseForShutdown();
+            db.PauseForShutdown();
+            var reopened = Open(shutdown.Path);
+            Check(reopened.Snapshot("readonly").State == "paused" && reopened.Snapshot(Run).State == "needs_reconciliation",
+                "planned shutdown pauses reads and fences possible writes across restart");
+            Refuses(() => reopened.Complete(read));
+            Refuses(() => reopened.Complete(write));
+        }
         using var crash = new TemporaryFolder();
         using (var child = Child("worker", crash.Path))
         {

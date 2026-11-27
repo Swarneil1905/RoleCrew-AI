@@ -80,6 +80,27 @@ public sealed partial class SqliteEventStore
         return true;
     });
 
+    // Only the process holding exclusive ownership of the profile can fence unexpired leases.
+    public void RecoverAfterTakingOwnership() => InterruptOwnedAttempts(shuttingDown: false);
+    public void PauseForShutdown() => InterruptOwnedAttempts(shuttingDown: true);
+
+    private void InterruptOwnedAttempts(bool shuttingDown) => Transaction(true, db =>
+    {
+        var active = db.Query("SELECT run_id, turn_id, lease_id, may_write FROM turns WHERE status='active'",
+            r => (Run: r.GetString(0), Turn: r.GetString(1), Lease: r.GetString(2), Risk: r.GetBoolean(3)));
+        foreach (var attempt in active)
+        {
+            var cause = Interrupt(db, attempt.Run, attempt.Turn, attempt.Lease, attempt.Risk, shuttingDown ? "cancel" : "crash");
+            if (State(db, attempt.Run) is not ("cancelled" or "needs_reconciliation"))
+                ChangeState(db, attempt.Run, attempt.Risk ? "needs_reconciliation" : "paused",
+                    shuttingDown ? "core shutting down" : "previous core stopped", SystemActor, cause);
+        }
+        if (shuttingDown)
+            foreach (var run in db.Query("SELECT run_id FROM runs WHERE state IN ('running','awaiting_approval')", r => r.GetString(0)))
+                ChangeState(db, run, "paused", "core shutting down", SystemActor);
+        return 0;
+    });
+
     public void RecoverExpired() => Transaction(true, RecoverExpired);
 
     private int RecoverExpired(DbSession db)

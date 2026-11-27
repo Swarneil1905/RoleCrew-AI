@@ -95,4 +95,5 @@ app.once('browser-window-created', (_event, window) => {
   });
 });
 
-const { setProtocolClient } = require('../../src/app/main/index.cjs');
+const { startShell, setProtocolClient } = require('../../src/app/main/index.cjs');
+startShell();

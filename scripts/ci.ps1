@@ -49,6 +49,7 @@ try {
     Invoke-Check node @('--test', 'tests/desktop/transport.test.cjs')
     Invoke-Check npm @('run', 'build', '--prefix', 'src/app')
     Invoke-Check node @('--test', 'tests/desktop/startup.test.cjs')
+    Invoke-Check node @('--test', 'tests/desktop/sidecar.test.cjs', 'tests/desktop/lifecycle.test.cjs')
     Invoke-Check npm @('test', '--prefix', 'schema')
     foreach ($project in $projects[2..4]) {
         Invoke-Check dotnet @('run', '--project', $project, '-c', 'Release', '--no-build', '--no-restore')
