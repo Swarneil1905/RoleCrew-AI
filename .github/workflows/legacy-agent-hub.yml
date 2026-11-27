@@ -1,42 +1,21 @@
-name: CI – Agent Hub (.NET)
+name: Legacy – Agent Hub (.NET, reference only)
 
+# The Avalonia app is frozen. Use Actions to run its Windows checks on demand.
 on:
-  workflow_call:
-  push:
-    branches: [main]
-    paths:
-      - 'apps/agent-hub/**'
-      - 'apps/agent-hub-core/**'
-      - 'apps/agent-hub-worker/**'
-      - 'apps/agent-hub-checks/**'
-      - 'apps/Directory.Build.props'
-      - '.github/workflows/ci-agent-hub.yml'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/agent-hub/**'
-      - 'apps/agent-hub-core/**'
-      - 'apps/agent-hub-worker/**'
-      - 'apps/agent-hub-checks/**'
-      - 'apps/Directory.Build.props'
-      - '.github/workflows/ci-agent-hub.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-agent-hub-${{ github.event.pull_request.number || github.ref }}
+  group: legacy-agent-hub-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   native-checks:
-    name: build + native checks (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: build + native checks (windows-latest)
+    runs-on: windows-latest
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
     defaults:
       run:
         shell: bash
@@ -49,19 +28,19 @@ jobs:
           dotnet-version: '10.0.x'
       # Restoring the checks project restores the app, core and worker too. A drifted lock file fails here.
       - name: Locked restore
-        run: dotnet restore apps/agent-hub-checks/LocalMind.AgentHub.Checks.csproj --locked-mode
+        run: dotnet restore legacy/agent-hub-checks/LocalMind.AgentHub.Checks.csproj --locked-mode
       - name: Build (Debug)
-        run: dotnet build apps/agent-hub-checks/LocalMind.AgentHub.Checks.csproj -c Debug --no-restore -m:1
+        run: dotnet build legacy/agent-hub-checks/LocalMind.AgentHub.Checks.csproj -c Debug --no-restore -m:1
       - name: Native checks
-        run: dotnet run --project apps/agent-hub-checks -c Debug --no-build
+        run: dotnet run --project legacy/agent-hub-checks -c Debug --no-build
       - name: Build the production app (Release)
-        run: dotnet build apps/agent-hub/LocalMind.AgentHub.csproj -c Release --no-restore -m:1
+        run: dotnet build legacy/agent-hub/LocalMind.AgentHub.csproj -c Release --no-restore -m:1
       - name: The debug-only gallery is not in the Release build
         run: |
-          if grep -aq "GalleryWindow" apps/agent-hub/bin/Release/net10.0/LocalMind.AgentHub.dll; then
+          if grep -aq "GalleryWindow" legacy/agent-hub/bin/Release/net10.0/LocalMind.AgentHub.dll; then
             echo "GalleryWindow is present in the Release assembly" >&2
             exit 1
           fi
       - name: The worker sits next to the app on this platform
         run: |
-          ls apps/agent-hub/bin/Release/net10.0 | grep -E '^LocalMind\.AgentHub\.Worker(\.exe)?$'
+          ls legacy/agent-hub/bin/Release/net10.0 | grep -E '^LocalMind\.AgentHub\.Worker(\.exe)?$'

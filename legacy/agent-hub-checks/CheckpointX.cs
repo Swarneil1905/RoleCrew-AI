@@ -236,10 +236,7 @@ internal static class CheckpointX
     // --- The menus: no two siblings share an access key; Help, View and Go say what they open ------------------------------
     private static void MenuStructure()
     {
-        string? xaml = null;
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null && xaml == null; dir = dir.Parent)
-            if (Path.Combine(dir.FullName, "apps", "agent-hub", "MainWindow.axaml") is var f && File.Exists(f)) xaml = f;
-        if (xaml == null) { Console.WriteLine("INFO the menu structure check needs the repository's MainWindow.axaml, which is not beside this build"); return; }
+        var xaml = Path.Combine(AppContext.BaseDirectory, "MenuSource", "MainWindow.axaml");
         XNamespace ns = "https://github.com/avaloniaui";
         var menu = XDocument.Load(xaml).Descendants(ns + "Menu").Single(m => (string?)m.Attribute("{http://schemas.microsoft.com/winfx/2006/xaml}Name") == "MainMenu");
         var clashes = new List<string>();
