@@ -1,0 +1,38 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const { mkdtempSync, rmSync, writeFileSync } = require('node:fs');
+const path = require('node:path');
+const { tmpdir } = require('node:os');
+const { createRequire } = require('node:module');
+const renderer = path.resolve(__dirname, '../../src/app/renderer');
+const appRequire = createRequire(path.join(renderer, '../package.json'));
+
+test('Electron thread scrolls 10,000 rows, filters and expands recorded calls', () => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'rolecrew-thread-'));
+  try {
+    appRequire('esbuild').buildSync({ stdin: { contents: `
+      import React, {useState} from 'react';
+      import {createRoot} from 'react-dom/client';
+      import {ThreadLog} from './Thread.jsx';
+      import {ThreadHistory} from './thread-model.mjs';
+      import '../design/styles.css';
+      const history = new ThreadHistory();
+      let seq = 0;
+      function add(type,payload) { history.append([{seq:++seq, at:'2026-11-27T14:00:00Z', actor:{kind:'user'},type,payload}]); }
+      for(let i=0;i<10000;i++) add('message.user_posted',{text:'Entry '+i,to:'all'});
+      add('tool.started',{toolCallId:'read1',name:'read_file',turnId:'turn1',argsDigest:'document-input'});
+      function App() {
+        const [revision,update]=useState(0);
+        window.appendActivity = () => {add('message.user_posted',{text:'Later entry',to:'all'});update(v=>v+1);};
+        return <ThreadLog history={history} revision={revision}/>;
+      }
+      createRoot(document.getElementById('root')).render(<App/>);
+    `, loader:'jsx',resolveDir:renderer }, bundle:true, outfile:path.join(folder,'fixture.js'), loader:{'.woff2':'file'} });
+    writeFileSync(path.join(folder,'index.html'), '<link href="fixture.css" rel="stylesheet"><style>#root{height:480px}</style><div id="root"></div><script src="fixture.js"></script>');
+    const run = spawnSync(appRequire('electron'), [path.join(__dirname,'thread-main.cjs'), '--user-data-dir='+folder, path.join(folder,'index.html')], { encoding:'utf8',timeout:30000 });
+    if (run.error) throw run.error;
+    assert.equal(run.status,0,run.stderr + run.stdout);
+    assert.match(run.stdout,/Bounded thread verified/);
+  } finally { rmSync(folder, { recursive:true,force:true,maxRetries:10,retryDelay:150 }); }
+});

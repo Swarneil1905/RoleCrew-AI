@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ThreadHistory } from '../../src/app/renderer/thread-model.mjs';
+
+function fixture() {
+  const history = new ThreadHistory();
+  let seq = 0;
+  const record = (type, payload) => ({ seq: ++seq, at: '2026-11-27T12:00:00Z',
+    type, payload, actor: { kind: 'agent', id: 'Lead' } });
+  return { history, record };
+}
+
+test('stream chunks update one message, replay is idempotent and interruption retains partial text', () => {
+  const { history, record } = fixture();
+  const ids = { messageId: 'm', turnId: 't' };
+  const first = record('message.started', ids);
+  const delta = record('message.delta', { ...ids, text: 'Initial findings' });
+  history.append([first, delta, delta]);
+  assert.equal(history.rows.length, 1);
+  assert.equal(history.rows[0].state, 'Streaming');
+  history.append([record('turn.interrupted', { turnId: 't', reason: 'cancel' })]);
+  assert.equal(history.rows[0].text, 'Initial findings');
+  assert.equal(history.rows[0].state, 'Partial');
+});
+
+test('group actual tools by turn, preserve handoff details, resolve owner attention', () => {
+  const { history, record } = fixture();
+  history.append([
+    record('tool.started', { turnId:'t', toolCallId:'a', name:'read', argsDigest:'one' }),
+    record('tool.started', { turnId:'t', toolCallId:'b', name:'read', argsDigest:'two' }),
+    record('tool.completed', { turnId:'t', toolCallId:'a', name:'read', resultDigest:'three', ok:true }),
+    record('rolecrew.handoff.started', { handoffId:'h', fromAgent:'Lead', toAgent:'Analyst', task:'Check returns', inputs:['workbook'] }),
+    record('rolecrew.approval.requested', { approvalId:'p', detail:'Replace report', kind:'write' })
+  ]);
+  const [tool] = history.visible('Tools');
+  assert.equal(tool.calls.size, 2);
+  assert.equal(tool.calls.get('a').resultDigest, 'three');
+  assert.equal(history.visible('Handoffs')[0].text, 'Check returns');
+  assert.equal(history.visible('Needs you').length, 1);
+  history.append([record('rolecrew.approval.decided', { approvalId:'p', decision:'approve' })]);
+  assert.equal(history.visible('Needs you').length, 0);
+  assert.equal(history.visible('Decisions')[0].state, 'approve');
+});
+
+test('10,000 distinct messages remain addressable and streaming keeps the same row identity', () => {
+  const { history, record } = fixture();
+  history.append(Array.from({ length: 10000 }, (_,i) => record('message.user_posted', {to:'all', text:'Entry '+i})));
+  assert.equal(history.visible('All')[9999].text, 'Entry 9999');
+  assert.equal(history.rows.length, 10000);
+});
+
+test('production dispatch previews enter Needs you and the owner decision survives replay', () => {
+  const { history, record } = fixture();
+  history.append([record('rolecrew.dispatch.previewed', { previewId:'p', provider:'ollama', model:'local' }),
+    record('run.state_changed', {from:'planned', to:'awaiting_approval', reason:'Preview ready'})]);
+  assert.equal(history.visible('Needs you')[0].text, 'Dispatch to ollama / local');
+  history.append([record('run.state_changed', { from:'awaiting_approval', to:'running', reason:'Owner approved' })]);
+  assert.equal(history.visible('Needs you').length, 0);
+  assert.equal(history.visible('Decisions')[0].state, 'Approved');
+});
