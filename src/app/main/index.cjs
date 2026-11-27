@@ -1,5 +1,7 @@
 const { app, BrowserWindow, ipcMain, session } = require('electron');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const page = path.join(__dirname, '../renderer/index.html');
 const { methods } = require('../protocol/generated/methods.cjs');
 
 const rendererMethods = new Set(methods.filter(method =>
@@ -17,7 +19,7 @@ function setProtocolClient(client) {
 ipcMain.handle('rolecrew:request', (event, method, params) => {
   if (!window || event.sender !== window.webContents ||
       event.senderFrame !== window.webContents.mainFrame ||
-      event.senderFrame.url !== window.webContents.getURL())
+      event.senderFrame.url !== pathToFileURL(page).href)
     throw new Error('Untrusted renderer frame.');
   if (typeof method !== 'string' || !rendererMethods.has(method))
     throw new Error('Unknown protocol method.');
@@ -41,7 +43,7 @@ async function openWindow() {
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
-  await window.loadFile(path.join(__dirname, '../renderer/index.html'));
+  await window.loadFile(page);
 }
 
 app.whenReady().then(async () => {
