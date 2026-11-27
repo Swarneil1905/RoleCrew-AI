@@ -27,7 +27,7 @@ try
         await foreach (var json in journal.ReadAsync(run, after, ct))
             yield return json.Deserialize<WireEvent>(ProtocolWire.Options)!;
     }
-    var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken, new HostMethods(stop, credentials), Read);
+    var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken, new HostMethods(stop, credentials), Read, journal.LastSequence);
     var serving = server.RunAsync(stop.Token, () => Console.WriteLine("READY"));
     var eof = Task.Run(async () => { while (await Console.In.ReadLineAsync() != null) { } await stop.CancelAsync(); });
     try { await serving; }
