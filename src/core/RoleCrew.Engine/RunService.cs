@@ -43,6 +43,7 @@ public sealed class RunService : IDisposable
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
         var run = Guid.NewGuid().ToString("N");
         Write(run, "run.created", new { crewId, crewSnapshotHash = Digest(crewId), goal, workspace });
+        goal = Get(run).Goal; // Use the committed, redacted text for both preview and dispatch.
         Write(run, "message.user_posted", new { to = new[] { "assistant" }, text = goal }, new("user", "owner"));
         try
         {
@@ -59,13 +60,9 @@ public sealed class RunService : IDisposable
         return Get(run);
     }
 
-    public RunView Get(string run)
-    {
-        var snapshot = store.Snapshot(run);
-        var created = store.Read(run).First(e => e.Data.Type == "run.created").Data.Payload;
-        return new(run, created.GetProperty("crewId").GetString()!, created.GetProperty("goal").GetString()!, snapshot.State, snapshot.LastSeq);
-    }
-    public IReadOnlyList<RunView> List() => store.ListRuns().Select(Get).ToArray();
+    private static RunView View(RunSummaryRecord run) => new(run.RunId, run.CrewId, run.Goal, run.State, run.LastSeq);
+    public RunView Get(string run) => View(store.RunSummary(run));
+    public IReadOnlyList<RunView> List() => store.RunSummaries().Select(View).ToArray();
     public DispatchPreview Preview(string id)
     {
         var events = store.Read(id);

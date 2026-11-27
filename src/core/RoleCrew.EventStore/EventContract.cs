@@ -38,7 +38,7 @@ internal sealed class EventContract(IEnumerable<string>? knownSecrets, Func<stri
         return Credential.Replace(redact?.Invoke(text) ?? text, "[REDACTED]");
     }
 
-    private void CheckId(string? id)
+    internal void CheckId(string? id)
     {
         if (id != null && id != Scrub(id))
             throw new InvalidOperationException("A credential appeared in event metadata.");
