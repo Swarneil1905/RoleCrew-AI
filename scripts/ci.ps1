@@ -30,15 +30,16 @@ try {
         'tests/RoleCrew.Tests.Contract/RoleCrew.Tests.Contract.csproj',
         'tests/RoleCrew.Tests.Golden/RoleCrew.Tests.Golden.csproj',
         'tests/RoleCrew.Tests.EventStore/RoleCrew.Tests.EventStore.csproj',
+        'tests/RoleCrew.Tests.Codex/RoleCrew.Tests.Codex.csproj',
         'tests/RoleCrew.Tests.Transport/RoleCrew.Tests.Transport.csproj',
-        'tests/RoleCrew.Tests.Policy/RoleCrew.Tests.Policy.csproj',
-        'tests/RoleCrew.Tests.Codex/RoleCrew.Tests.Codex.csproj'
+        'tests/RoleCrew.Tests.Policy/RoleCrew.Tests.Policy.csproj'
     )
     foreach ($project in $projects) {
         Invoke-Check dotnet @('restore', $project, '--locked-mode', '-p:RestorePackagesWithLockFile=true', '-m:1')
         Invoke-Check dotnet @('build', $project, '-c', 'Release', '--no-restore', '-m:1', '--nologo')
     }
     Invoke-Check dotnet @('build', 'src/core/RoleCrew.sln', '-c', 'Release', '--no-restore', '-m:1', '-t:AuditRoleCrewAssembly')
+    Invoke-Check dotnet @('run', '--project', 'tests/RoleCrew.Tests.Codex/RoleCrew.Tests.Codex.csproj', '-c', 'Release', '--no-build', '--no-restore')
     # A prebuild hook regenerates design tokens. Test the checkout before invoking it.
     Invoke-Check npm @('test', '--prefix', 'src/app')
     Invoke-Check node @('tests/RoleCrew.Tests.Architecture/lint-renderer.mjs')
@@ -58,6 +59,5 @@ try {
         Invoke-Check dotnet @('run', '--project', $project, '-c', 'Release', '--no-build', '--no-restore')
     }
     Invoke-Check dotnet @('run', '--project', 'tests/RoleCrew.Tests.Policy/RoleCrew.Tests.Policy.csproj', '-c', 'Release', '--no-build', '--no-restore')
-    Invoke-Check dotnet @('run', '--project', 'tests/RoleCrew.Tests.Codex/RoleCrew.Tests.Codex.csproj', '-c', 'Release', '--no-build', '--no-restore')
 }
 finally { Pop-Location }
