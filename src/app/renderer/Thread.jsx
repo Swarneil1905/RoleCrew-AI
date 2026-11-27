@@ -163,12 +163,12 @@ export function ThreadLog({ history, revision, error, retry, onDecision }) {
     if (node) { node.focus({ preventScroll:true }); pendingFocus.current = null; }
   }
   return <section className="run-thread" aria-label="Conversation thread">
-    <span className="thread-announcement" role="alert">{approvalNotice}</span>
     <span className="thread-announcement" role="status">{announcement}</span>
     <div className="thread-filters" role="group" aria-label="Filter thread">{filters.map(label =>
       <button key={label} type="button" aria-pressed={filter === label} onClick={() => {
         following.current = true; setNewActivity(false); setFilter(label);
       }}>{label}</button>)}</div>
+    <span className="thread-announcement" role="alert">{approvalNotice}</span>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
     <div className="thread-viewport" role="log" aria-label="Run events" aria-live="off" tabIndex={0} ref={viewport}
       onKeyDown={navigate} onScroll={e => {
