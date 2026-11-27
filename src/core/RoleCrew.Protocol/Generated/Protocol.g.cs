@@ -1008,7 +1008,14 @@ public sealed record PreviewKey
     public required string PreviewId { get; init; }
 }
 
+public sealed record CancelRequest
+{
+    [JsonPropertyName("requestId")]
+    public required string RequestId { get; init; }
+}
+
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "method")]
+[JsonDerivedType(typeof(RpcCancelRequest), "rpc.cancel")]
 [JsonDerivedType(typeof(SystemHelloRequest), "system.hello")]
 [JsonDerivedType(typeof(SystemPingRequest), "system.ping")]
 [JsonDerivedType(typeof(SystemShutdownRequest), "system.shutdown")]
@@ -1050,6 +1057,12 @@ public abstract record RpcRequest
     public required string Jsonrpc { get; init; }
     [JsonPropertyName("id")]
     public required string Id { get; init; }
+}
+
+public sealed record RpcCancelRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required CancelRequest Params { get; init; }
 }
 
 public sealed record SystemHelloRequest : RpcRequest
@@ -1266,6 +1279,7 @@ public static class RpcMethods
 {
     public static (string Schema, Type Type) ResultFor(RpcRequest request) => request switch
     {
+        RpcCancelRequest => ("#/$defs/Empty", typeof(Empty)),
         SystemHelloRequest => ("#/$defs/HelloResult", typeof(HelloResult)),
         SystemPingRequest => ("#/$defs/Empty", typeof(Empty)),
         SystemShutdownRequest => ("#/$defs/Empty", typeof(Empty)),

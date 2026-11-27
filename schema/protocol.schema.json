@@ -806,6 +806,12 @@
       "required": ["previewId"],
       "additionalProperties": false
     },
+    "CancelRequest": {
+      "type": "object",
+      "properties": {"requestId": {"type": "string", "minLength": 1}},
+      "required": ["requestId"],
+      "additionalProperties": false
+    },
     "RpcRequest": {
       "type": "object",
       "properties": {
@@ -817,6 +823,10 @@
       "required": ["jsonrpc", "id", "method", "params"],
       "additionalProperties": false,
       "oneOf": [
+        {
+          "properties": {"method": {"const": "rpc.cancel"}, "params": {"$ref": "#/$defs/CancelRequest"}},
+          "x-result": {"$ref": "#/$defs/Empty"}
+        },
         {
           "properties": {"method": {"const": "system.hello"}, "params": {"$ref": "#/$defs/HelloParams"}},
           "x-result": {"$ref": "#/$defs/HelloResult"}

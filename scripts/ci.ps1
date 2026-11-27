@@ -29,7 +29,8 @@ try {
         'tests/ProtocolRoundTrip/ProtocolRoundTrip.csproj',
         'tests/RoleCrew.Tests.Contract/RoleCrew.Tests.Contract.csproj',
         'tests/RoleCrew.Tests.Golden/RoleCrew.Tests.Golden.csproj',
-        'tests/RoleCrew.Tests.EventStore/RoleCrew.Tests.EventStore.csproj'
+        'tests/RoleCrew.Tests.EventStore/RoleCrew.Tests.EventStore.csproj',
+        'tests/RoleCrew.Tests.Transport/RoleCrew.Tests.Transport.csproj'
     )
     foreach ($project in $projects) {
         Invoke-Check dotnet @('restore', $project, '--locked-mode', '-p:RestorePackagesWithLockFile=true', '-m:1')
@@ -45,6 +46,7 @@ try {
     if ($designTests.Count -gt 0) {
         Invoke-Check node (@('--test') + @($designTests.FullName))
     }
+    Invoke-Check node @('--test', 'tests/desktop/transport.test.cjs')
     Invoke-Check npm @('run', 'build', '--prefix', 'src/app')
     Invoke-Check node @('--test', 'tests/desktop/startup.test.cjs')
     Invoke-Check npm @('test', '--prefix', 'schema')

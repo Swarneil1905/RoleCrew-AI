@@ -133,3 +133,26 @@ for (const [relative, lines] of outputs) {
     await writeFile(path, text);
   }
 }
+
+const methods = defs.RpcRequest.oneOf.map(v => ({ method: v.properties.method.const, params: nameOf(v.properties.params.$ref), result: nameOf(v['x-result'].$ref) }));
+const client = [header, "import type { RpcRequest, MethodResults } from './protocol.ts';",
+  "export type MethodParams = { [M in RpcRequest['method']]: Extract<RpcRequest, { method: M }>['params'] };",
+  "export interface RpcTransport { request(method: RpcRequest['method'], params: unknown): Promise<unknown> }",
+  'export class RpcClient {', '  private transport: RpcTransport;', '  constructor(transport: RpcTransport) { this.transport = transport; }',
+  "  request<M extends RpcRequest['method']>(method: M, params: MethodParams[M]): Promise<MethodResults[M]> {",
+  '    return this.transport.request(method, params) as Promise<MethodResults[M]>;', '  }', '}'];
+const stub = [header, 'namespace RoleCrew.Protocol;', '', 'public abstract class RpcServerStub', '{',
+  '    public async Task<object> DispatchAsync(RpcRequest request, CancellationToken ct) => request switch', '    {',
+  ...methods.map(m => `        ${pascal(m.method)}Request r => await ${pascal(m.method)}Async(r.Params, ct),`),
+  '        _ => throw new NotSupportedException("Unknown RPC method.")', '    };',
+  ...methods.map(m => `    public virtual Task<${m.result}> ${pascal(m.method)}Async(${m.params} parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");`), '}'];
+for (const [relative, lines] of [
+  ['../src/app/protocol/generated/client.ts', client],
+  ['../src/core/RoleCrew.Protocol/Generated/RpcServerStub.g.cs', stub],
+]) {
+  const path = fileURLToPath(new URL(relative, import.meta.url));
+  const text = lines.join('\n') + '\n';
+  if (process.argv.includes('--check')) {
+    if ((await readFile(path, 'utf8')).replaceAll('\r\n', '\n') !== text) throw new Error('Stale generated RPC: ' + relative);
+  } else await writeFile(path, text);
+}
