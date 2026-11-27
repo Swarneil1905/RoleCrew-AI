@@ -96,9 +96,7 @@ public sealed partial class SqliteEventStore
                 ChangeState(db, attempt.Run, attempt.Risk ? "needs_reconciliation" : "paused",
                     shuttingDown ? "core shutting down" : "previous core stopped", SystemActor, cause);
         }
-        foreach (var run in db.Query(shuttingDown
-            ? "SELECT run_id FROM runs WHERE state IN ('running','awaiting_approval')"
-            : "SELECT run_id FROM runs WHERE state='running'", r => r.GetString(0)))
+        foreach (var run in db.Query("SELECT run_id FROM runs WHERE state='running'", r => r.GetString(0)))
             ChangeState(db, run, "paused", shuttingDown ? "core shutting down" : "previous core stopped", SystemActor);
         return 0;
     });
