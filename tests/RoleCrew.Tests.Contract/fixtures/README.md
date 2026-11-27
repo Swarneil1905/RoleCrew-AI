@@ -1,6 +1,6 @@
 # Provider fixture provenance
 
-Reviewed 2026-11-27. Each provider ID has its own `.stream` file, loaded directly by `ModelContract`. **These are synthetic, normalized examples, not captured production responses.** No authenticated requests, provider keys, customer prompts or private recordings were used. They validate the parser against documented structures, not current model availability or complete live interoperability.
+Reviewed 2026-11-27. Each provider ID has its own `<provider>.stream` file, loaded directly by `ModelContract`. **Those seven files are synthetic, normalized examples, not captured production responses.** No authenticated requests, provider keys, customer prompts or private recordings were used to construct them. The additional `<provider>-recorded.stream` files replay sanitized real responses; their pinned provenance, licenses and extraction details are in [RECORDED.md](RECORDED.md).
 
 Text is normalized to `Profit €42`, model metadata to `test-model` where present, and most counters to 8 input / 3 output tokens. IDs, dates and unrelated fields are omitted. Chunk boundaries are chosen for deterministic UTF-8/text tests. Security tests deliberately transform these fixtures with synthetic secrets. These normalizations must not be presented as authentic provider recordings.
 
@@ -16,4 +16,4 @@ Text is normalized to `Profit €42`, model metadata to `test-model` where prese
 
 The runtime exposes only total input/output tokens, optional reported cost and model. Extra cache/reasoning counts are deliberately not added to totals a second time. Reasoning text has no event in the current text runtime contract, so the fixtures verify it is ignored rather than surfaced as assistant text.
 
-The in-memory handler separately synthesizes HTTP errors, cancellation and malformed/truncated streams for every provider. Those cases are transport/parser tests, not claims that every provider returns an identical error body. Live probes, tool execution, image input, discovery, model-specific parameter support and provider-specific safety refusals remain unverified here.
+The in-memory handler separately synthesizes HTTP errors, cancellation and malformed/truncated streams for every provider. Those cases are transport/parser tests, not claims that every provider returns an identical error body. Live cloud probes, tool execution, image input, discovery, model-specific parameter support and provider-specific safety refusals remain unverified here. The Gemini limitation in the synthetic-fixture row describes that example's source; the additional real Gemini recording now validates captured compatibility SSE framing and usage.

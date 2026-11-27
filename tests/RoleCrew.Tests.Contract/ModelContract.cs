@@ -7,6 +7,7 @@ internal static class ModelContract
 {
     internal static async Task Verify()
     {
+        await VerifyRecordings();
         RuntimeContract.Check(ModelProviders.All.Select(x => x.Id).SequenceEqual(new[] { "ollama", "openrouter", "openai", "anthropic", "gemini", "deepseek", "kimi" }), "all seven adapters registered");
         foreach (var provider in ModelProviders.All)
         {
@@ -139,6 +140,40 @@ internal static class ModelContract
             RuntimeContract.Check(events is [Usage, TurnEnded { ErrorCode: "provider.auth" }] && fixture.Path == null,
                 provider + " vault " + failure.GetType().Name + " fails closed before HTTP");
         }
+    }
+
+    private static async Task VerifyRecordings()
+    {
+        // Expected hashes are computed from the public cassette's answer text before sanitizing.
+        var cases = new[]
+        {
+            ("openai", "gpt-5-2025-08-07", 13, 11, (decimal?)null, "BDFF8C417AB50E95E95CCE16035A3799C7E00104DE4A7B3453F06728C620FAF7"),
+            ("openrouter", "x-ai/grok-4", 687, 187, 0.00333825m, "0C4F64036387F98533E92116D4A920DAB2FBC018875AF0A11DCEECD661A14ABF"),
+            ("anthropic", "claude-sonnet-5-5", 16, 1257, (decimal?)null, "2DC4CE8F78C19C33E3FBF267E0D4D5F2195AF607289AE3A0042B7B1167BF5039"),
+            ("gemini", "gemini-3.1-flash-lite", 14, 110, (decimal?)null, "443F9024F668D8662AA8EE3FF8601BDC8464B4E02CC4DA47DDC9FA532E0641EC"),
+            ("deepseek", "deepseek-v4-flash", 90, 303, (decimal?)null, "5541FD98E0682BDD446074459D0DE4D5169B4D6BA3FB4746E4E1B19A9EAC71B0"),
+            ("kimi", "kimi-k3", 92, 79, (decimal?)null, "A386B3C9B4B4786DF5BB6474BAB0A62B8476E2F3F9C8A6433ACA40152840F6B7"),
+        };
+        foreach (var (provider, model, tokensIn, tokensOut, cost, answerHash) in cases)
+        {
+            var wire = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", provider + "-recorded.stream"));
+            using var runtime = new ModelRuntime(new(provider, model), _ => ValueTask.FromResult<string?>("fixture-secret"), new FixtureHandler(wire));
+            await using var session = await runtime.StartSessionAsync(new("recorded"), default);
+            var events = await Collect(session);
+            var answer = string.Concat(events.OfType<TextDelta>().Select(x => x.Text));
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(answer)));
+            RuntimeContract.Check(hash == answerHash && events[^1] is TurnEnded { Reason: StopReason.Completed } && events.OfType<TurnEnded>().Count() == 1,
+                provider + " captured SSE framing and exact answer replay");
+            RuntimeContract.Check(events.OfType<Usage>().Single() == new Usage(tokensIn, tokensOut, cost, model),
+                provider + " captured usage replaces running totals without double counting");
+        }
+        var ollamaWire = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "ollama-recorded.stream"));
+        using var ollama = new ModelRuntime(new("ollama", "qwen2.5:1.5b"), _ => ValueTask.FromResult<string?>(null), new FixtureHandler(ollamaWire));
+        await using var local = await ollama.StartSessionAsync(new("recorded"), default);
+        var localEvents = await Collect(local);
+        RuntimeContract.Check(string.Concat(localEvents.OfType<TextDelta>().Select(x => x.Text)) == "Ready" &&
+            localEvents[^2] is Usage { TokensIn: 37, TokensOut: 2, ReportedModel: "qwen2.5:1.5b", ReportedUsd: null } &&
+            localEvents[^1] is TurnEnded { Reason: StopReason.Completed }, "Ollama captured local NDJSON and usage replay");
     }
 
     private static async Task<List<RuntimeEvent>> Collect(IAgentSession session, string text = "Review", CancellationToken ct = default)
