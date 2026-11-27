@@ -128,7 +128,7 @@ app.once('browser-window-created', (_event, window) => {
       }; undefined`);
       await contents.executeJavaScript("[...document.querySelectorAll('button')].find(b=>b.textContent==='Copy matches').click()", true);
       await until(`document.querySelector('.output-controls [role=status]')?.textContent==='Copied.'`);
-      assert.equal(process.env.GITHUB_ACTIONS ? require('electron').clipboard.readText() : await js('window.testCopied'), '12 checks passed');
+      assert.equal(await (process.env.GITHUB_ACTIONS ? require('electron').clipboard.readText() : js('window.testCopied')), '12 checks passed');
       await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
       await key('w', true);
       await until(`document.querySelector('main h1')?.textContent==='RoleCrew AI'`);
