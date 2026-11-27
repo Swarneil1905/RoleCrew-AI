@@ -154,3 +154,4 @@ public sealed partial class SqliteEventStore
         return 0;
     });
 }
+

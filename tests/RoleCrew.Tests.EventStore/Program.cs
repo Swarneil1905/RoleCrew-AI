@@ -63,6 +63,7 @@ internal static partial class Program
         if (args is ["recover", var folder]) { Restart(folder); return; }
         using var temp = new TemporaryFolder();
         Journal(temp.Path);
+        RunInterruptions();
         StateMachineChecks();
         EdgeCases();
         ProfileVault();
@@ -210,3 +211,4 @@ internal static partial class Program
         public void Dispose() { SqliteConnection.ClearAllPools(); Directory.Delete(Path, true); }
     }
 }
+

@@ -7,7 +7,7 @@ internal static partial class Program
         var states = new[] { "planned", "running", "awaiting_approval", "paused", "needs_reconciliation", "completed", "failed", "cancelled" };
         var expected = new[] {
             "running awaiting_approval cancelled failed", "awaiting_approval paused needs_reconciliation completed failed cancelled",
-            "running paused needs_reconciliation failed cancelled", "running needs_reconciliation cancelled failed", "running cancelled", "", "", ""
+            "running paused needs_reconciliation failed cancelled", "awaiting_approval running needs_reconciliation cancelled failed", "running cancelled", "", "", ""
         };
         for (var i = 0; i < states.Length; i++)
             foreach (var to in states)

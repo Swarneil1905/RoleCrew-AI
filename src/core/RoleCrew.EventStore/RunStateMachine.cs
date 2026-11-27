@@ -7,7 +7,7 @@ public static class RunStateMachine
         ("planned", "running" or "awaiting_approval" or "cancelled" or "failed") => true,
         ("running", "awaiting_approval" or "paused" or "needs_reconciliation" or "completed" or "failed" or "cancelled") => true,
         ("awaiting_approval", "running" or "paused" or "needs_reconciliation" or "failed" or "cancelled") => true,
-        ("paused", "running" or "needs_reconciliation" or "cancelled" or "failed") => true,
+        ("paused", "awaiting_approval" or "running" or "needs_reconciliation" or "cancelled" or "failed") => true,
         ("needs_reconciliation", "running" or "cancelled") => true,
         _ => false
     };
