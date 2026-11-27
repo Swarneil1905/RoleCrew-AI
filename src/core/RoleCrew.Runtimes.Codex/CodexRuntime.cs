@@ -146,7 +146,17 @@ internal sealed class CodexSession(CodexConnection rpc, string threadId) : IAgen
         }
         var output = Channel.CreateUnbounded<RuntimeEvent>();
         var run = Run(input, output.Writer, cancellation.Token);
-        try { await foreach (var e in output.Reader.ReadAllAsync()) yield return e; }
+        try
+        {
+            await foreach (var e in output.Reader.ReadAllAsync())
+            {
+                if (e is ToolCallCompleted { Result: { } receipt } command &&
+                    receipt.GetProperty("type").GetString() == "commandExecution" &&
+                    receipt.TryGetProperty("aggregatedOutput", out var text) && text.ValueKind == JsonValueKind.String)
+                    yield return command with { TerminalText = text.GetString() };
+                else yield return e;
+            }
+        }
         finally
         {
             cancellation.Cancel(); await run;

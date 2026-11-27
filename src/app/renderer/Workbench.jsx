@@ -3,6 +3,7 @@ import { RpcClient } from '../protocol/generated/client.ts';
 import { Icon } from '../design/Icon.js';
 import { clampLayout, closeTab, readLayout, runState } from './workbench-state.js';
 import { NewRun, RunPreview, RunControls, Connections } from './run-forms.jsx';
+import { OutputHost } from './AgentOutput.jsx';
 import './workbench.css';
 
 const client = new RpcClient(window.rolecrew);
@@ -56,6 +57,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [connected, setConnected] = useState(false);
   const [tabs, setTabs] = useState({ tabs: ['welcome'], active: 'welcome' });
   const [section, setSection] = useState('runs');
+  const [outputHost, setOutputHost] = useState(null);
   const [panel, setPanel] = useState('Trace');
   const [query, setQuery] = useState('');
   const [height, setHeight] = useState(innerHeight);
@@ -135,7 +137,7 @@ export function Workbench({ renderThread, renderRunControls }) {
           <span className="run-toolbar-context">{run ? <><span className="run-toolbar-goal" title={run.goal}>{run.goal}</span><Status state={run.state} /></> : 'Select a run to control it'}</span>
           <div key={run?.runId || 'no-run'}>{run && renderRunControls ? renderRunControls({ run, client, refresh }) : <RunControls run={run} client={client} refresh={refresh} />}</div>
         </div>
-        <main className="editor-main" data-focus-region tabIndex={-1}>
+        <OutputHost.Provider value={outputHost}><main className="editor-main" data-focus-region tabIndex={-1}>
           <section id="Editor-body" role="tabpanel" aria-labelledby={`Editor-${section === 'runs' ? tabs.active : section}`}>
             {section === 'settings' ? <div className="detail-content"><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><label>Appearance<select value={layout.theme} onChange={event => updateLayout({ theme: event.target.value })}><option value="system">Follow system</option><option value="dark">Workbench dark</option><option value="light">Native light</option></select></label><p className="muted">Appearance and panel sizes are saved in this desktop profile.</p><button onClick={() => setLayout(clampLayout({}, height))}>Reset layout</button></div>
               : section === 'connections' ? <Connections client={client} /> : tabs.active === 'welcome' ? <NewRun client={client} onCreated={created => { setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]); open(created); refresh(); }} />
@@ -144,12 +146,12 @@ export function Workbench({ renderThread, renderRunControls }) {
                 {renderThread ? renderThread({ run, client, refresh }) : <div className="detail-content"><h2>Run details</h2><dl><dt>Crew</dt><dd>{run.crewId}</dd><dt>Recorded events</dt><dd>{run.lastSeq}</dd></dl></div>}</div>
               : <div className="detail-content"><h1>Run unavailable</h1><p>Refresh the run list to try again.</p><button onClick={refresh}>Refresh runs</button></div>}
           </section>
-        </main>
+        </main></OutputHost.Provider>
         {layout.panelOpen && <><ResizeHandle direction="horizontal" value={layout.panelHeight} min={120} max={Math.max(120, height / 2)} onChange={panelHeight => updateLayout({ panelHeight })} />
           <section className="bottom-panel" aria-label="Bottom panel" data-focus-region style={{ height: layout.panelHeight }}>
-            <div className="panel-header"><Tabs label="Panel" items={['Trace', 'Checks', 'Events'].map(id => ({ id, label: id }))} active={panel} onSelect={setPanel} /><button aria-label="Collapse bottom panel" onClick={() => { updateLayout({ panelOpen: false }); document.querySelector('.title-actions button:last-child')?.focus(); }}>×</button></div>
+            <div className="panel-header"><Tabs label="Panel" items={['Trace', 'Checks', 'Events', 'Output'].map(id => ({ id, label: id }))} active={panel} onSelect={setPanel} /><button aria-label="Collapse bottom panel" onClick={() => { updateLayout({ panelOpen: false }); document.querySelector('.title-actions button:last-child')?.focus(); }}>×</button></div>
             <div id="Panel-body" role="tabpanel" aria-labelledby={`Panel-${panel}`} className="panel-body">
-              {panel === 'Checks' ? <><span className={connected ? 'state-done' : 'state-waiting'}><Icon name={connected ? 'done' : 'waiting'} /> {connected ? 'Core connected' : loading ? 'Connecting to core…' : 'Core needs attention'}</span><p className="muted">{connected ? 'Run history is available from the local core.' : error || 'Waiting for the local core.'}</p>{!connected && <button onClick={refresh}>Retry connection</button>}</>
+              {panel === 'Output' ? <div ref={setOutputHost}>{!run || section !== 'runs' ? <p>Open a run to see its command output.</p> : null}</div> : panel === 'Checks' ? <><span className={connected ? 'state-done' : 'state-waiting'}><Icon name={connected ? 'done' : 'waiting'} /> {connected ? 'Core connected' : loading ? 'Connecting to core…' : 'Core needs attention'}</span><p className="muted">{connected ? 'Run history is available from the local core.' : error || 'Waiting for the local core.'}</p>{!connected && <button onClick={refresh}>Retry connection</button>}</>
                 : panel === 'Events' ? <><p>{run ? `${run.lastSeq} recorded events for this run.` : 'Select a run to inspect its recorded activity.'}</p><p className="muted">Messages and approvals appear in the run Thread.</p></>
                 : <><p>{run ? 'Open the run Thread to inspect its activity.' : 'No run selected.'}</p><p className="muted">No trace data loaded.</p></>}
             </div>

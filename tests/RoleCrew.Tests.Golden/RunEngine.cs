@@ -11,6 +11,7 @@ internal static partial class Program
         var folder = Path.Combine(Path.GetTempPath(), "rolecrew-engine-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         var dispatches = 0;
+        await CommandOutputChecks();
         try
         {
             using var engine = new RunService(folder, _ => {

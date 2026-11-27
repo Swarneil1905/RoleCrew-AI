@@ -224,7 +224,8 @@ public sealed class AcpRuntime(AcpLaunch launch) : IAgentRuntime
                             if (status is "completed" or "failed")
                             {
                                 finished.Add(toolId);
-                                await events.WriteAsync(new ToolCallCompleted(toolId, status == "completed", state.Output), ct);
+                                await events.WriteAsync(new ToolCallCompleted(toolId, status == "completed", state.Output)
+                                    { TerminalText = state.CommandOutput() }, ct);
                             }
                             break;
                     }
@@ -255,6 +256,18 @@ public sealed class AcpRuntime(AcpLaunch launch) : IAgentRuntime
             internal string Status = "pending";
             internal string[] Paths = [];
             internal JsonElement? Input, Output;
+
+            internal string? CommandOutput()
+            {
+                if (Kind != "execute" || Output is not { } value) return null;
+                if (value.ValueKind == JsonValueKind.String) return value.GetString();
+                if (value.ValueKind != JsonValueKind.Object) return null;
+                var lines = new List<string>();
+                foreach (var key in new[] { "stdout", "stderr" })
+                    if (value.TryGetProperty(key, out var line) && line.ValueKind == JsonValueKind.String)
+                        lines.Add(line.GetString()!);
+                return lines.Count > 0 ? string.Join("\n", lines) : null;
+            }
 
             internal void Apply(JsonElement patch)
             {

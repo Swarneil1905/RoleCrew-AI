@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { OutputPortal } from './AgentOutput.jsx';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { filters, ThreadHistory } from './thread-model.mjs';
 import { ApprovalRow, PacketSheet } from './ApprovalRow.jsx';
@@ -176,12 +177,13 @@ export function ThreadLog({ history, revision, error, retry, onDecision }) {
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
     <span className="thread-announcement" role="alert">{approvalNotice}</span>
     <div className="thread-viewport" role="log" aria-label="Run events" aria-live="off" tabIndex={0} ref={viewport}
-      onKeyDown={navigate} onScroll={e => {
+      onKeyDown={e => { if (e.currentTarget.contains(e.target)) navigate(e); }} onScroll={e => {
         const el = e.currentTarget;
         following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
         if (following.current) setNewActivity(false);
       }}>
       {!rows.length && <p className="thread-empty">{filter === 'All' ? 'No conversation yet.' : 'No matching activity.'}</p>}
+      <OutputPortal output={history.output} />
       <div className="thread-spacer" style={{ height }}>{items.map(item => {
         const row = rows[item.index];
         return <article className="thread-row" key={item.key} data-index={item.index} ref={virtual.measureElement} tabIndex={-1}
