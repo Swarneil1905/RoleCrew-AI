@@ -115,6 +115,7 @@ export interface ToolCompleted {
   turnId: string;
   name: string;
   resultDigest: string;
+  text?: string | null;
   ok: boolean;
 }
 

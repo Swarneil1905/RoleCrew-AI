@@ -27,7 +27,10 @@ public sealed record TurnInput(string TurnId, string Text);
 public abstract record RuntimeEvent;
 public sealed record TextDelta(string MessageId, string Text) : RuntimeEvent;
 public sealed record ToolCallStarted(string ToolCallId, string Name, JsonElement Args) : RuntimeEvent;
-public sealed record ToolCallCompleted(string ToolCallId, bool Ok, JsonElement? Result) : RuntimeEvent;
+public sealed record ToolCallCompleted(string ToolCallId, bool Ok, JsonElement? Result) : RuntimeEvent
+{
+    public string? TerminalText { get; init; }
+}
 public sealed record PermissionRequested(string RequestId, PermissionKind Kind, string Detail, IReadOnlyList<string> Paths) : RuntimeEvent;
 public record FilePatch(string Path, int Added, int Removed, string State) : RuntimeEvent
 {

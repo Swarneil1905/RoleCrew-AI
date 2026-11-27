@@ -181,6 +181,7 @@
         "turnId": {"type": "string", "minLength": 1},
         "name": {"type": "string", "minLength": 1},
         "resultDigest": {"type": "string", "minLength": 1},
+        "text": {"anyOf": [{"type": "string", "maxLength": 32768},{"type": "null"}]},
         "ok": {"type": "boolean"}
       },
       "required": ["toolCallId", "turnId", "name", "resultDigest", "ok"],
