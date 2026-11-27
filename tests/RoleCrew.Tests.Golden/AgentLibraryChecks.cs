@@ -64,6 +64,21 @@ internal static partial class Program
             var bom = file with { AgentId = "bom", Markdown = "\uFEFF" + file.Markdown.Replace("analyst", "bom") + "\n" };
             await host.AgentsSaveAsync(bom, default);
             if ((await host.AgentsGetAsync(new() { AgentId = "bom" }, default)).Markdown != bom.Markdown) throw new Exception("BOM or trailing newline lost");
+            var native = Directory.CreateDirectory(Path.Combine(home, ".rolecrew", "agents")).FullName;
+            var collisionFile = Path.Combine(native, "collision.md");
+            var original = file.Markdown.Replace("analyst", "original");
+            File.WriteAllText(collisionFile, original);
+            var collision = file with { AgentId = "collision", Markdown = file.Markdown.Replace("analyst", "collision") };
+            await host.AgentsSaveAsync(collision, default);
+            if (File.ReadAllText(collisionFile) != original || (await host.AgentsGetAsync(new() { AgentId = "collision" }, default)).Markdown != collision.Markdown)
+                throw new Exception("New definition overwrote unrelated filename collision");
+            File.WriteAllText(Path.Combine(projectAgents, "import-collision.md"), original.Replace("original", "other"));
+            File.WriteAllText(Path.Combine(imports, "import-collision.md"), imported.Replace("reviewer", "import-collision"));
+            var importCollision = new AgentFile { AgentId = "import-collision", Markdown = imported.Replace("reviewer", "import-collision") + "Edit" };
+            await host.AgentsSaveAsync(importCollision, default);
+            if (File.ReadAllText(Path.Combine(projectAgents, "import-collision.md")) != original.Replace("original", "other") ||
+                (await host.AgentsGetAsync(new() { AgentId = "import-collision" }, default)).Markdown != importCollision.Markdown)
+                throw new Exception("Import override overwrote unrelated filename collision");
             using var cancelled = new CancellationTokenSource();
             cancelled.Cancel();
             try { await host.AgentsSaveAsync(file, cancelled.Token); throw new Exception("Cancelled save succeeded"); }

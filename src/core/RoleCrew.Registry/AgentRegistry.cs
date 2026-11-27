@@ -156,13 +156,16 @@ public sealed class AgentRegistry(string userHome, string repositoryRoot)
         var existing = Load(ct);
         var folder = Path.Combine(home, ".rolecrew", "agents");
         string path;
+        var replacing = false;
         if (existing.TryGetValue(id, out var entry))
         {
             var existingFolder = Path.GetDirectoryName(entry.File)!;
             if (existingFolder == Path.Combine(repo, ".claude", "agents") || existingFolder == Path.Combine(repo, ".rolecrew", "agents")) folder = Path.Combine(repo, ".rolecrew", "agents");
-            path = existingFolder == folder ? entry.File : Path.Combine(folder, id + ".md");
+            replacing = existingFolder == folder;
+            path = replacing ? entry.File : Path.Combine(folder, id + ".md");
         }
         else path = Path.Combine(folder, id + ".md");
+        if (!replacing && File.Exists(path)) path = Path.Combine(folder, id + "-" + Guid.NewGuid().ToString("N") + ".md");
         CheckLinks(folder);
         Directory.CreateDirectory(folder);
         CheckLinks(path);
@@ -175,7 +178,7 @@ public sealed class AgentRegistry(string userHome, string repositoryRoot)
             }
             ct.ThrowIfCancellationRequested();
             CheckLinks(path);
-            File.Move(temporary, path, true);
+            File.Move(temporary, path, replacing);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
