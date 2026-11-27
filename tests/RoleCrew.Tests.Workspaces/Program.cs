@@ -2,6 +2,33 @@ using System.Diagnostics;
 using System.Text;
 using RoleCrew.Workspaces;
 
+if (args.Length > 0 && args[0] == "--pipe-child")
+{
+    Console.WriteLine("child keeps inherited output open");
+    await Task.Delay(TimeSpan.FromSeconds(60));
+    return;
+}
+if (args.Length > 0 && args[0] == "--noisy-setup")
+{
+    for (var i = 0; i < 512; i++)
+    {
+        Console.Write(new string('o', 2048));
+        Console.Error.Write(new string('e', 2048));
+    }
+    Environment.ExitCode = 7;
+    return;
+}
+if (args.Length > 0 && args[0] == "--setup-parent")
+{
+    var childInfo = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true };
+    childInfo.ArgumentList.Add(typeof(WorkspaceManager).Assembly.Location.Replace("RoleCrew.Workspaces.dll", "RoleCrew.Tests.Workspaces.dll"));
+    childInfo.ArgumentList.Add("--pipe-child");
+    using var child = Process.Start(childInfo)!;
+    await File.WriteAllTextAsync(args[1], child.Id.ToString());
+    if (args.Length > 2) await Task.Delay(TimeSpan.FromSeconds(60));
+    return;
+}
+
 var root = Path.Combine(Path.GetTempPath(), "rcw-" + Guid.NewGuid().ToString("N")[..12]);
 Directory.CreateDirectory(root);
 try
@@ -28,12 +55,21 @@ try
     await Git(repo, "config", "filter.guard.required", "true");
     var manager = new WorkspaceManager(repo, Path.Combine(root, "managed"));
     var first = await manager.CreateWriterAsync("writer-a");
+    using (var cancelled = new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        try { await manager.RemoveWriterAsync(first, cancelled.Token); throw new Exception("Cancelled cleanup succeeded"); }
+        catch (OperationCanceledException) { }
+        Check(File.Exists(Path.Combine(first.RootPath, ".git")), "cancel before removal preserves the registered worktree");
+    }
     var second = await manager.CreateWriterAsync("writer-b");
     Check(!File.Exists(Path.Combine(first.RootPath, "hook-ran")), "hooks require opt-in");
     await Git(repo, "config", "filter.guard.clean", "exit 89");
     Check(first.RootPath != second.RootPath && Path.IsPathFullyQualified(first.RootPath), "separate absolute roots");
     Check((await Git(repo, "worktree", "list", "--porcelain", "-z")).Contains(first.RootPath.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase), "real registered worktree");
     await Throws(() => manager.CreateWriterAsync("writer-a"), "duplicate writer");
+    var restarted = new WorkspaceManager(repo, Path.Combine(root, "managed"));
+    await Throws(() => restarted.CreateWriterAsync("writer-a"), "restart does not duplicate or adopt existing writer");
     await File.WriteAllTextAsync(Path.Combine(first.RootPath, "file.txt"), "writer change");
     Check(await File.ReadAllTextAsync(Path.Combine(second.RootPath, "file.txt")) == "committed", "writer isolation");
     await Throws(() => manager.RemoveWriterAsync(first), "dirty cleanup");
@@ -81,6 +117,33 @@ try
         catch (OperationCanceledException) { }
     }
     Check(File.Exists(Path.Combine(second.RootPath, "setup.txt")), "cancellation preserves worktree");
+    var testAssembly = typeof(WorkspaceManager).Assembly.Location.Replace("RoleCrew.Workspaces.dll", "RoleCrew.Tests.Workspaces.dll");
+    try
+    {
+        await manager.RunSetupAsync(second, new SetupCommand("dotnet", [testAssembly, "--noisy-setup"]), true);
+        throw new Exception("Expected noisy setup failure");
+    }
+    catch (InvalidOperationException ex)
+    {
+        Check(ex.Message.Contains("exit 7") && ex.Message.Length < 66000, "setup output retention is bounded");
+    }
+    if (OperatingSystem.IsWindows())
+    {
+        var pidPath = Path.Combine(root, "setup-child.pid");
+        var timer = Stopwatch.StartNew();
+        await manager.RunSetupAsync(second, new SetupCommand("dotnet", [testAssembly, "--setup-parent", pidPath]), true).WaitAsync(TimeSpan.FromSeconds(10));
+        Check(timer.Elapsed < TimeSpan.FromSeconds(10), "parent exit cannot leave inherited pipe drain hanging");
+        await ChildExited(pidPath);
+        using var cancelChild = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        try
+        {
+            await manager.RunSetupAsync(second, new SetupCommand("dotnet", [testAssembly, "--setup-parent", pidPath, "wait"]), true, cancelChild.Token).WaitAsync(TimeSpan.FromSeconds(10));
+            throw new Exception("Expected child setup cancellation");
+        }
+        catch (OperationCanceledException) { }
+        await ChildExited(pidPath);
+        await manager.RunSetupAsync(second, new SetupCommand("pwsh", ["-NoProfile", "-Command", "exit 0"]), true).WaitAsync(TimeSpan.FromSeconds(10));
+    }
     File.Delete(Path.Combine(second.RootPath, "setup.txt"));
     await manager.RemoveWriterAsync(second);
     Check(!Directory.Exists(second.RootPath), "clean worktree removed");
@@ -89,6 +152,20 @@ try
     var foreign = new WorkspaceManager(repo, Path.Combine(root, "other"));
     await Throws(() => foreign.RemoveWriterAsync(replacement), "foreign handle");
     await manager.RemoveWriterAsync(replacement);
+    if (OperatingSystem.IsWindows())
+    {
+        var partial = await manager.CreateWriterAsync("partial-remove");
+        using (var locked = new FileStream(Path.Combine(partial.RootPath, "file.txt"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            await Throws(() => manager.RemoveWriterAsync(partial), "nonzero partial removal");
+        await Throws(() => manager.RemoveWriterAsync(partial), "ambiguous remaining files are preserved on retry");
+        Check(File.Exists(Path.Combine(partial.RootPath, "file.txt")), "locked file preserved");
+        // Simulate the owner resolving only this disposable fixture's remaining files.
+        Check(partial.RootPath.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase), "fixture removal boundary");
+        Directory.Delete(partial.RootPath, true);
+        await manager.RemoveWriterAsync(partial);
+        var recovered = await manager.CreateWriterAsync("partial-remove");
+        await manager.RemoveWriterAsync(recovered);
+    }
     Check((await Git(repo, "worktree", "list", "--porcelain", "-z")).Contains(first.RootPath.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase), "dirty worktree remains registered");
     Console.WriteLine("Workspace checks passed.");
 }
@@ -100,6 +177,15 @@ finally
 }
 
 static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
+static async Task ChildExited(string pidPath)
+{
+    try
+    {
+        using var child = Process.GetProcessById(int.Parse(await File.ReadAllTextAsync(pidPath)));
+        await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+    }
+    catch (ArgumentException) { }
+}
 static async Task Throws(Func<Task> action, string message)
 {
     try { await action(); } catch (InvalidOperationException) { return; } catch (ArgumentException) { return; } catch (FileNotFoundException) { return; }
