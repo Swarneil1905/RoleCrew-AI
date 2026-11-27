@@ -180,6 +180,9 @@ internal static class ModelContract
     {
         var events = new List<RuntimeEvent>();
         await foreach (var e in session.SendAsync(new(Guid.NewGuid().ToString(), text), ct)) events.Add(e);
+        if (events.LastOrDefault() is not TurnEnded end)
+            throw new InvalidOperationException("The model stream closed without a terminal event.");
+        TurnContract.Verify(events, end.Reason);
         return events;
     }
 
