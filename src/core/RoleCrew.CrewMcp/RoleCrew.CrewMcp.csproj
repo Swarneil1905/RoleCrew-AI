@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <Compile Include="../RoleCrew.McpShim/BoundedMcpReader.cs" Link="BoundedMcpReader.cs" />
     <ProjectReference Include="../RoleCrew.Domain/RoleCrew.Domain.csproj" />
   </ItemGroup>
 </Project>

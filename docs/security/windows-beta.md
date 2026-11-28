@@ -1,0 +1,18 @@
+# Windows beta threat model
+
+The owner runs the Workbench under an ordinary Windows account. Its assets are provider credentials, source files, the exact approved dispatch packet, the run journal and the executable installed on the machine. Treat model output, repository definitions, returned artifacts, renderer input and child-process messages as untrusted.
+
+| Boundary | What could go wrong | Control and remaining exposure |
+| --- | --- | --- |
+| Renderer to Electron main | A foreign page could issue a privileged request | The shell verifies the sender, main frame, URL and allowed method. The renderer is sandboxed with context isolation. Navigation, new windows and browser permission requests are denied. Main and the core remain trusted processes. |
+| Owner to provider | A changed packet could disclose other data or exceed consent | The engine records the packet, endpoint, member, limits and consent scope. It rechecks scope before sending. Sending a packet gives its destination a copy. Compare the packet and destination before approval. |
+| Core to coding CLI | A process can act with the user's filesystem permissions or read inherited environment variables | Inspect the configured executable and any workspace setup command before use. Adapters use structured arguments and subprocess lifetimes. Isolated Codex launches filter their environment. Other CLI launches can inherit the owner's environment. A job object bounds a process lifetime; filesystem access still depends on the account and the CLI's own controls. Use a disposable checkout and a low-privilege account for unfamiliar work. |
+| CLI to crew MCP | A stale turn could act on another run; malformed input could exhaust memory | Current-user named pipe, per-turn random token, validation of run scope and host-side authorization. This review made token replacement atomic across concurrent issuers and bounded each incoming authenticated request to 1,048,576 UTF-16 code units before JSON parsing. Authentication has its own smaller bound and timeout. Same-account malicious software is outside this isolation boundary. |
+| Provider secret to local storage and exports | Credentials could persist in logs or an artifact | Windows Credential Manager stores configured credentials. The core scrubs known values on export and screens typed artifacts. The journal and shared transcripts can contain private business data or unrelated secrets supplied in prompts. Protect the profile with ordinary Windows account controls and inspect exports before sharing. |
+| Publisher to workstation | A substituted installer or update could execute code as the owner | Trusted publisher signing, authenticated updates and rollback are tracked in #52. Before publishing a signed beta, check the downloaded asset's Authenticode status and expected signer on a clean Windows system. A CI certificate proves the mechanics only. |
+
+## Review evidence
+
+The review inspected the Electron main/preload boundary, Codex and ACP process launch, Windows setup-job handle inheritance, MCP framing, session issuance, the credential vault and artifact/export paths. The two MCP findings above were fixed in this branch. The golden suite covers request-size boundaries, concurrent session issuance, expired and cross-run tokens, handoff scope, and process disconnect. Contract and desktop tests also cover runtime approval handling and rejected IPC senders. CI runs these checks on Windows.
+
+The review assumes a trusted OS, installer publisher and selected runtime executables. It does not establish isolation from a compromised Windows account or prove that a model's output is correct. A release owner must separately verify the packaged binary, signing identity and recovery path using the release checklist.

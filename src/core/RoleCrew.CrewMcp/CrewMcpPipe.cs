@@ -23,19 +23,6 @@ public static class CrewMcpPipe
         }
     }
 
-    private static async Task<string?> ReadTokenAsync(StreamReader reader, CancellationToken ct)
-    {
-        var token = new StringBuilder();
-        var one = new char[1];
-        while (await reader.ReadAsync(one.AsMemory(), ct) == 1)
-        {
-            if (one[0] == '\n') return token.ToString().TrimEnd('\r');
-            if (token.Length >= MaxTokenChars) return null;
-            token.Append(one[0]);
-        }
-        return null;
-    }
-
     private static async Task ConnectionAsync(CrewMcpServer server, NamedPipeServerStream pipe, TimeSpan authTimeout, CancellationToken ct)
     {
         await using (pipe)
@@ -43,20 +30,22 @@ public static class CrewMcpPipe
             try
             {
                 using var reader = new StreamReader(pipe, new UTF8Encoding(false));
+                var lines = new RoleCrew.McpFraming.BoundedMcpReader(reader);
+                const int maxRequestChars = RoleCrew.McpFraming.BoundedMcpReader.RequestLimit;
                 await using var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
                 string? token;
                 using (var auth = CancellationTokenSource.CreateLinkedTokenSource(ct))
                 {
                     auth.CancelAfter(authTimeout);
-                    token = await ReadTokenAsync(reader, auth.Token);
+                    token = await lines.ReadAsync(MaxTokenChars, auth.Token, allowFinalLine: false);
                 }
                 if (token == null || !server.IsValid(token)) return;
-                var line = await reader.ReadLineAsync(ct);
+                var line = await lines.ReadAsync(maxRequestChars, ct);
                 while (line != null)
                 {
                     // Keep reading while a tool call runs: end of input means the shim is gone, so cancel the call.
                     using var call = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    var next = reader.ReadLineAsync(ct).AsTask();
+                    var next = lines.ReadAsync(maxRequestChars, ct);
                     var work = server.HandleAsync(token, line, call.Token);
                     if (await Task.WhenAny(work, next) == next && (next.IsFaulted || next.IsCanceled || next.Result == null))
                     {

@@ -26,6 +26,7 @@ public sealed class CrewToolDenied(string message) : Exception(message);
 public sealed class CrewMcpServer(ICrewToolHost host)
 {
     private readonly ConcurrentDictionary<string, CrewScope> tokens = new();
+    private readonly object issueGate = new();
     private static readonly string[] Sections = ["goal", "facts", "plan", "decisions", "progress"];
     private static readonly string[] Operations = ["set", "append", "remove"];
 
@@ -33,8 +34,11 @@ public sealed class CrewMcpServer(ICrewToolHost host)
     {
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
         // One live turn per run: a relaunch replaces the previous turn's authority.
-        foreach (var old in tokens.Where(x => x.Value.RunId == scope.RunId).Select(x => x.Key)) tokens.TryRemove(old, out _);
-        tokens[token] = scope;
+        lock (issueGate)
+        {
+            foreach (var old in tokens.Where(x => x.Value.RunId == scope.RunId).Select(x => x.Key)) tokens.TryRemove(old, out _);
+            tokens[token] = scope;
+        }
         return token;
     }
 
