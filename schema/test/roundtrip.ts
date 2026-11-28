@@ -69,6 +69,10 @@ test('both validators agree on the handshake, RPC correlation and the event cata
   ];
   check('all seven event families', 'batch', batch(...samples.map((e, i) => ({ ...e, seq: i + 1 }))), true);
   check('unknown price', 'batch', batch(event('rolecrew.usage.recorded', { turnId: 'turn', tokensIn: 1, tokensOut: 0, usd: null, priceStatus: 'unknown' })), true);
+  const speaker = { agentId: 'analyst', strategy: 'rule-based', reason: 'The lead mentioned @analyst.' };
+  check('huddle speaker', 'batch', batch(event('rolecrew.huddle.speaker_selected', speaker)), true);
+  check('unknown huddle strategy', 'batch', batch(event('rolecrew.huddle.speaker_selected', { ...speaker, strategy: 'unknown' })), false);
+  check('huddle requires a reason', 'batch', batch(event('rolecrew.huddle.speaker_selected', { ...speaker, reason: '' })), false);
   check('durable write intent', 'batch', batch(event('rolecrew.turn.write_intent', { turnId: 'turn', leaseId: 'attempt' })), true);
   check('owner resolved write', 'batch', batch(event('rolecrew.turn.reconciled', {
     turnId: 'turn', leaseId: 'attempt', decision: 'already_applied' })), true);

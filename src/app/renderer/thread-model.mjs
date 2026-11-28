@@ -102,6 +102,9 @@ export class ThreadHistory {
           }
           break;
         }
+        case 'rolecrew.huddle.speaker_selected':
+          Object.assign(this.row(event, 'decision'), { text: p.agentId + ' speaks next', note: p.reason });
+          break;
         case 'rolecrew.workspace.lease_granted':
           this.branches.set(p.agentId, p.branch);
           break;

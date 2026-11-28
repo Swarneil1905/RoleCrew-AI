@@ -94,6 +94,16 @@
       "required": ["crewId", "crewSnapshotHash", "goal", "workspace"],
       "additionalProperties": false
     },
+    "HuddleSpeakerSelected": {
+      "type": "object",
+      "properties": {
+        "agentId": {"type": "string", "minLength": 1},
+        "strategy": {"type": "string", "enum": ["round-robin", "rule-based", "model-selected"]},
+        "reason": {"type": "string", "minLength": 1}
+      },
+      "required": ["agentId", "strategy", "reason"],
+      "additionalProperties": false
+    },
     "RunStateChanged": {
       "type": "object",
       "properties": {
@@ -404,6 +414,7 @@
       "additionalProperties": false,
       "oneOf": [
         {"properties": {"type": {"const": "run.created"}, "payload": {"$ref": "#/$defs/RunCreated"}}},
+        {"properties": {"type": {"const": "rolecrew.huddle.speaker_selected"}, "payload": {"$ref": "#/$defs/HuddleSpeakerSelected"}}},
         {
           "properties": {"type": {"const": "run.state_changed"}, "payload": {"$ref": "#/$defs/RunStateChanged"}}
         },

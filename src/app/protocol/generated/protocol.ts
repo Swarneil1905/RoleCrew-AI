@@ -55,6 +55,12 @@ export interface RunCreated {
   autonomy?: "watch-only" | "approve-key-steps" | "approve-everything" | null;
 }
 
+export interface HuddleSpeakerSelected {
+  agentId: string;
+  strategy: "round-robin" | "rule-based" | "model-selected";
+  reason: string;
+}
+
 export interface RunStateChanged {
   from: RunState;
   to: RunState;
@@ -273,6 +279,11 @@ export interface RunCreatedEvent extends WireEventFields {
   payload: RunCreated;
 }
 
+export interface HuddleSpeakerSelectedEvent extends WireEventFields {
+  type: "rolecrew.huddle.speaker_selected";
+  payload: HuddleSpeakerSelected;
+}
+
 export interface RunStateChangedEvent extends WireEventFields {
   type: "run.state_changed";
   payload: RunStateChanged;
@@ -415,6 +426,7 @@ export interface ErrorRecordedEvent extends WireEventFields {
 
 export type WireEvent =
   | RunCreatedEvent
+  | HuddleSpeakerSelectedEvent
   | RunStateChangedEvent
   | TurnStartedEvent
   | TurnWriteIntentEvent

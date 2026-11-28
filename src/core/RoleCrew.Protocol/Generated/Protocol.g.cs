@@ -109,6 +109,16 @@ public sealed record RunCreated
     public string? Autonomy { get; init; }
 }
 
+public sealed record HuddleSpeakerSelected
+{
+    [JsonPropertyName("agentId")]
+    public required string AgentId { get; init; }
+    [JsonPropertyName("strategy")]
+    public required string Strategy { get; init; }
+    [JsonPropertyName("reason")]
+    public required string Reason { get; init; }
+}
+
 public sealed record RunStateChanged
 {
     [JsonPropertyName("from")]
@@ -489,6 +499,7 @@ public sealed record ErrorRecorded
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(RunCreatedEvent), "run.created")]
+[JsonDerivedType(typeof(HuddleSpeakerSelectedEvent), "rolecrew.huddle.speaker_selected")]
 [JsonDerivedType(typeof(RunStateChangedEvent), "run.state_changed")]
 [JsonDerivedType(typeof(TurnStartedEvent), "turn.started")]
 [JsonDerivedType(typeof(TurnWriteIntentEvent), "rolecrew.turn.write_intent")]
@@ -541,6 +552,12 @@ public sealed record RunCreatedEvent : WireEvent
 {
     [JsonPropertyName("payload")]
     public required RunCreated Payload { get; init; }
+}
+
+public sealed record HuddleSpeakerSelectedEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required HuddleSpeakerSelected Payload { get; init; }
 }
 
 public sealed record RunStateChangedEvent : WireEvent

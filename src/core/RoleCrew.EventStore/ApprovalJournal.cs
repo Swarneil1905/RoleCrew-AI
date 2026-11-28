@@ -5,6 +5,10 @@ namespace RoleCrew.EventStore;
 
 public sealed partial class SqliteEventStore
 {
+    public JsonElement RunCreated(string run) => Transaction(false, db =>
+        JsonSerializer.Deserialize<JsonElement>((string?)db.Scalar("SELECT payload FROM events WHERE run_id=$p0 AND seq=1", run)
+            ?? throw new InvalidOperationException("Unknown run.")));
+
     public IReadOnlyList<JsonElement> PendingApprovals(string run) => Transaction(false, db =>
         db.Query("""
             SELECT e.payload FROM approvals a JOIN events e ON e.run_id=a.run_id AND e.seq=a.seq
@@ -34,15 +38,31 @@ public sealed partial class SqliteEventStore
             Record(db, run, "rolecrew.approval.requested", request, SystemActor);
     }
 
-    public void PublishDispatch(string run, JsonElement packet, JsonElement approval, string from) => Transaction(true, db =>
+    public void PublishDispatch(string run, JsonElement packet, JsonElement approval, string from, JsonElement? speaker = null) => Transaction(true, db =>
     {
         if (State(db, run) != from) throw new InvalidOperationException("Run state changed before publishing the preview.");
-        PublishDispatch(db, run, packet, approval);
+        PublishDispatch(db, run, packet, approval, speaker);
         return 0;
     });
 
-    private void PublishDispatch(DbSession db, string run, JsonElement packet, JsonElement approval)
+    // The old turn, the next speaker and the pending consent advance together across restarts.
+    public void CompleteHuddleTurn(AttemptLease lease, (JsonElement Packet, JsonElement Approval, JsonElement Speaker)? next,
+        string? failure = null)
+        => Transaction(true, db =>
     {
+        RequireActive(db, lease);
+        if (State(db, lease.RunId) != "running") throw new InvalidOperationException("The huddle is no longer running.");
+        CompleteTurn(db, lease);
+        if (next is { } dispatch)
+            PublishDispatch(db, lease.RunId, dispatch.Packet, dispatch.Approval, dispatch.Speaker);
+        else
+            ChangeState(db, lease.RunId, failure == null ? "completed" : "failed", failure ?? "Every huddle member has spoken.", SystemActor, lease.LeaseId);
+        return 0;
+    });
+
+    private void PublishDispatch(DbSession db, string run, JsonElement packet, JsonElement approval, JsonElement? speaker = null)
+    {
+        if (speaker.HasValue) Record(db, run, "rolecrew.huddle.speaker_selected", speaker.Value, SystemActor);
         Record(db, run, "rolecrew.dispatch.previewed", packet, SystemActor);
         Record(db, run, "rolecrew.approval.requested", approval, SystemActor);
         ChangeState(db, run, "awaiting_approval", "Review the dispatch preview before sending.", SystemActor);

@@ -32,6 +32,14 @@ subagents:
   - { agent: coder, access: write, worktree: second }
 ```
 
+Huddle crews accept an optional `speakerSelection` setting. The main agent opens the discussion. Each member contributes once, using an approved packet that includes the shared thread. The core records each choice and its reason in the thread's Decisions view.
+
+- `round-robin` (default) follows the order in `subagents`.
+- `rule-based` selects the first eligible `@agent-id` mentioned in the previous speaker's reply.
+- `model-selected` asks the speaking model to nominate an eligible member on the final line of its approved reply, using `Next speaker: <agent-id>`.
+
+An unknown, missing or already-used nominee falls back to roster order. Once everyone has spoken, the run completes. The run keeps its launch roster and pending speaker across restarts. An exact saved packet grant can approve a returning speaker. If a shared packet exceeds 768 KiB after JSON escaping, the huddle stops and asks the owner to start a new one with a shorter summary.
+
 Validation rejects unknown keys, an agent listed twice, an agent missing from the agent library, and any worktree that does not have exactly one writer. Every worktree named by a member (including the default `main`) needs one `access: write` agent, so a worktree with only readers, two writers, or a crew with no writer at all is rejected with a diagnostic naming the worktree. Same YAML safety limits as agent files (256 KiB, no aliases, 16 levels).
 
 In **Crews**, select a saved crew or assign a main agent and subagents to a new one. The inspector saves member instructions and runtime overrides in the crew YAML. The local run launcher supports Ollama and includes instructions in the dispatch preview. Codex app-server and ACP selections can be saved and rehearsed. Starting a local run with either selection reports the incompatible member. A caller-supplied run budget limits that run. Every reservation also checks cumulative crew usage against the saved crew cap. Saving a higher cap keeps previous usage and the limits of pending runs. Saving a lower cap applies to future reservations immediately.
