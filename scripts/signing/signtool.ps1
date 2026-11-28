@@ -7,3 +7,18 @@ function Sign-ReleaseFile([string]$file) {
     if ($LASTEXITCODE -ne 0) { throw "Expected a trusted, timestamped embedded signature for $file." }
 }
 
+function Protect-PayloadBinary([IO.FileInfo]$file) {
+    $stream = $file.OpenRead()
+    try {
+        $pe = [Reflection.PortableExecutable.PEReader]::new($stream)
+        $table = $pe.PEHeaders.PEHeader.CertificateTableDirectory
+        $hasSignature = $table.Size -ne 0 -or $table.RelativeVirtualAddress -ne 0
+    } finally { $stream.Dispose() }
+    if ($hasSignature) {
+        & $env:ROLECREW_SIGNTOOL verify /pa /q $file.FullName
+        if ($LASTEXITCODE -ne 0) { throw "Invalid existing embedded signature: $($file.Name)" }
+        if ($file.Name -notlike 'RoleCrew.*') { return }
+    }
+    Sign-ReleaseFile $file.FullName
+}
+

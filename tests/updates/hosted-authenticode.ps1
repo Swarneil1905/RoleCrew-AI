@@ -25,6 +25,7 @@ try {
         [IO.File]::WriteAllText($source,$code)
         & "$env:windir/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe "/out:$file" $source
         if ($LASTEXITCODE -ne 0) { throw 'Fixture compilation failed.' }
+        if (!(Test-Path "$dir/unsigned.exe")) { Copy-Item -LiteralPath $file -Destination "$dir/unsigned.exe" }
         Write-Signed $file
     }
     # Tiny signed PE fixtures use the same NSIS silent /D= and app-probe contracts.
@@ -52,6 +53,8 @@ try {
         Add-Content -LiteralPath $file -Value '# modified'
         Reject { Read-Receipt $file $pin }
     }
+    & pwsh -NoProfile -File "$PSScriptRoot/check-vendor-signatures.ps1" -Directory $dir
+    if ($LASTEXITCODE -ne 0) { throw 'Vendor signature checks failed.' }
     Copy-Item -LiteralPath (Join-Path $dir '1.0.0-app.exe') -Destination $appPath
     Invoke-ReleaseSwitch -current '1.0.0' -next '1.1.0' -root $dir -appPath $appPath
     if (!(Test-Launch $appPath '1.0.0') -or !(Test-Path "$dir/blocked-1.1.0")) { throw 'Previous signed release did not recover.' }
