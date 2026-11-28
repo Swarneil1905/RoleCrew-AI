@@ -39,6 +39,9 @@ public sealed partial class RunService
             if (!workers.TryGetValue(agentId, out var memberModel))
                 throw new ArgumentException("Choose a worker from the configured crew.");
             model = memberModel;
+            var worker = store.Read(run)[0].Data.Payload.GetProperty("workers").EnumerateArray()
+                .First(w => w.GetProperty("agentId").GetString() == agentId);
+            if (worker.TryGetProperty("instructions", out var instructions)) task = CrewLaunchMember.Packet(task, instructions.GetString());
         }
         else if (agentId.StartsWith("ollama:", StringComparison.Ordinal) && ModelName.IsMatch(agentId[7..]))
             model = agentId[7..];

@@ -74,7 +74,7 @@
     },
     "CrewRunMember": {
       "type": "object",
-      "properties": {"agentId": {"type": "string", "minLength": 1}, "model": {"type": "string", "minLength": 1}},
+      "properties": {"agentId": {"type": "string", "minLength": 1}, "model": {"type": "string", "minLength": 1}, "instructions": {"anyOf": [{"type": "string"},{"type": "null"}]}},
       "required": ["agentId", "model"],
       "additionalProperties": false
     },
@@ -571,14 +571,20 @@
     },
     "AgentFile": {
       "type": "object",
-      "properties": {"agentId": {"type": "string", "minLength": 1}, "markdown": {"type": "string"}},
+      "properties": {"agentId": {"type": "string", "minLength": 1}, "markdown": {"type": "string"}, "createOnly": {"anyOf": [{"type": "boolean"}, {"type": "null"}]}},
       "required": ["agentId", "markdown"],
       "additionalProperties": false
     },
     "CrewFile": {
       "type": "object",
-      "properties": {"crewId": {"type": "string", "minLength": 1}, "yaml": {"type": "string"}},
+      "properties": {"crewId": {"type": "string", "minLength": 1}, "yaml": {"type": "string"}, "createOnly": {"anyOf": [{"type": "boolean"}, {"type": "null"}]}, "expectedYaml": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
       "required": ["crewId", "yaml"],
+      "additionalProperties": false
+    },
+    "CrewTestResult": {
+      "type": "object",
+      "properties": {"agents": {"type": "array", "items": {"type": "string"}}},
+      "required": ["agents"],
       "additionalProperties": false
     },
     "ValidationError": {
@@ -927,6 +933,10 @@
           "x-result": {"$ref": "#/$defs/ValidationResult"}
         },
         {
+          "properties": {"method": {"const": "crews.test"}, "params": {"$ref": "#/$defs/CrewFile"}},
+          "x-result": {"$ref": "#/$defs/CrewTestResult"}
+        },
+        {
           "properties": {"method": {"const": "workspaces.open"}, "params": {"$ref": "#/$defs/OpenWorkspace"}},
           "x-result": {"$ref": "#/$defs/WorkspaceStatus"}
         },
@@ -1020,6 +1030,7 @@
             {"$ref": "#/$defs/CrewList"},
             {"$ref": "#/$defs/CrewFile"},
             {"$ref": "#/$defs/CrewKey"},
+            {"$ref": "#/$defs/CrewTestResult"},
             {"$ref": "#/$defs/WorkspaceStatus"},
             {"$ref": "#/$defs/RunSummary"},
             {"$ref": "#/$defs/RunList"},

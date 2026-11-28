@@ -4,8 +4,15 @@ using RoleCrew.Registry;
 namespace RoleCrew.Engine;
 
 public sealed record LibraryCrew(string CrewId, string Yaml);
-public sealed record CrewLaunchMember(string AgentId, string Model);
-public sealed record CrewLaunch(string Name, AutonomyLevel Autonomy, CrewLaunchMember Lead, IReadOnlyList<CrewLaunchMember> Workers);
+public sealed record CrewLaunchMember(string AgentId, string Model)
+{
+    public string? Instructions { get; init; }
+    public static string Packet(string text, string? instructions) => string.IsNullOrWhiteSpace(instructions) ? text : instructions + "\n\n" + text;
+}
+public sealed record CrewLaunch(string Name, AutonomyLevel Autonomy, CrewLaunchMember Lead, IReadOnlyList<CrewLaunchMember> Workers)
+{
+    public long? MaxTokens { get; init; }
+}
 public sealed class CrewLibrary(string userHome, string repositoryRoot)
 {
     private readonly CrewRegistry registry = new(userHome, repositoryRoot);
@@ -22,17 +29,29 @@ public sealed class CrewLibrary(string userHome, string repositoryRoot)
         var crew = CrewRegistry.Parse(yaml, out _)!;
         CrewLaunchMember Member(CrewMember member)
         {
+            if (member.Runtime is "acp" or "codex")
+                throw new InvalidDataException($"'{member.AgentId}' uses {member.Runtime}. Choose Ollama to start this local run.");
             var model = AgentRegistry.ModelOf(available[member.AgentId]);
             if (model is null or "inherit") model = fallbackModel;
             if (model.StartsWith("ollama:", StringComparison.Ordinal)) model = model[7..];
             if (model.Length is 0 or > 128 || !char.IsAsciiLetterOrDigit(model[0]) ||
                 model.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or ':' or '/' or '-')))
                 throw new InvalidDataException($"Choose a valid local model for '{member.AgentId}'.");
-            return new(member.AgentId, model);
+            return new(member.AgentId, model) { Instructions = member.Instructions };
         }
-        return new(crew.Name, crew.Autonomy, Member(crew.Main), crew.Subagents.Select(Member).ToArray());
+        return new(crew.Name, crew.Autonomy, Member(crew.Main), crew.Subagents.Select(Member).ToArray()) { MaxTokens = crew.MaxTokens };
     }
-    public void Save(string id, string yaml, CancellationToken ct) => registry.Save(id, yaml, Known(ct), ct);
+    public IReadOnlyList<string> RehearsalMembers(string id, string yaml, CancellationToken ct)
+    {
+        var errors = registry.Validate(id, yaml, Known(ct));
+        if (errors.Count > 0) throw new ArgumentException(string.Join("; ", errors.Select(x => x.Path + ": " + x.Message)));
+        var crew = CrewRegistry.Parse(yaml, out _)!;
+        return crew.Subagents.Prepend(crew.Main).Select(member => member.AgentId).ToArray();
+    }
+    public void Save(string id, string yaml, CancellationToken ct, bool createOnly = false, string? expectedYaml = null)
+    {
+        lock (registry) registry.Save(id, yaml, Known(ct), ct, createOnly, expectedYaml);
+    }
     public IReadOnlyList<LibraryDiagnostic> Validate(string id, string yaml, CancellationToken ct) =>
         registry.Validate(id, yaml, Known(ct)).Select(x => new LibraryDiagnostic(x.Path, x.Line, x.Message, x.Fix)).ToArray();
 }

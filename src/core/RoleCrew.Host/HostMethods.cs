@@ -17,7 +17,7 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     }
     public override Task<AgentKey> AgentsSaveAsync(AgentFile p, CancellationToken ct)
     {
-        Agents.Save(p.AgentId, p.Markdown, ct);
+        Agents.Save(p.AgentId, p.Markdown, ct, p.CreateOnly == true);
         return Task.FromResult(new AgentKey { AgentId = p.AgentId });
     }
     public override Task<ValidationResult> AgentsValidateAsync(AgentFile p, CancellationToken ct)
@@ -28,16 +28,32 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public CrewLibrary Crews { get; init; } = new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.CurrentDirectory);
     public override Task<CrewList> CrewsListAsync(Empty p, CancellationToken ct) => Task.FromResult(new CrewList { Crews = Crews.List(ct).Select(x => new CrewFile { CrewId = x.CrewId, Yaml = x.Yaml }).ToArray() });
     public override Task<CrewFile> CrewsGetAsync(CrewKey p, CancellationToken ct) { var crew = Crews.Get(p.CrewId, ct); return Task.FromResult(new CrewFile { CrewId = crew.CrewId, Yaml = crew.Yaml }); }
-    public override Task<CrewKey> CrewsSaveAsync(CrewFile p, CancellationToken ct) { Crews.Save(p.CrewId, p.Yaml, ct); return Task.FromResult(new CrewKey { CrewId = p.CrewId }); }
+    public override Task<CrewKey> CrewsSaveAsync(CrewFile p, CancellationToken ct) { Crews.Save(p.CrewId, p.Yaml, ct, p.CreateOnly == true, p.ExpectedYaml); return Task.FromResult(new CrewKey { CrewId = p.CrewId }); }
     public override Task<ValidationResult> CrewsValidateAsync(CrewFile p, CancellationToken ct) =>
         Task.FromResult(new ValidationResult { Errors = Crews.Validate(p.CrewId, p.Yaml, ct).Select(x => new ValidationError { Path = x.Path, Line = x.Line, Message = x.Message, Fix = x.Fix }).ToArray() });
+    public override async Task<CrewTestResult> CrewsTestAsync(CrewFile p, CancellationToken ct)
+    {
+        var members = Crews.RehearsalMembers(p.CrewId, p.Yaml, ct);
+        const string script = "turns: [[{text: Ready}]]";
+        var runtime = new Runtimes.Fake.FakeRuntime(members.ToDictionary(id => id, _ => script), TimeProvider.System, () => Guid.NewGuid().ToString("N"));
+        foreach (var id in members)
+        {
+            await using var session = await runtime.StartSessionAsync(new(id), ct);
+            var completed = false;
+            await foreach (var item in session.SendAsync(new("rehearsal", "Check crew setup"), ct))
+                if (item is Runtimes.TurnEnded ended) completed = ended.Reason == Runtimes.StopReason.Completed;
+            ct.ThrowIfCancellationRequested();
+            if (!completed) throw new InvalidOperationException($"The fake agent '{id}' could not finish its turn.");
+        }
+        return new() { Agents = members };
+    }
     private static RunSummary Summary(RunView run) => new() { RunId = run.RunId, CrewId = run.CrewId, Goal = run.Goal,
         State = JsonSerializer.Deserialize<RunState>(JsonSerializer.Serialize(run.State), ProtocolWire.Options), LastSeq = run.LastSeq };
     public override Task<RunSummary> RunsStartAsync(StartRun p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var maxUsd = p.Budget?.MaxUsd is { } value ? decimal.Parse(value, CultureInfo.InvariantCulture) : 0;
-        return Task.FromResult(Summary(runs.Start(p.CrewId, p.WorkspaceId, p.Goal, p.Budget?.MaxTokens ?? 16000, maxUsd, Crews, p.CrewFile, ct)));
+        return Task.FromResult(Summary(runs.Start(p.CrewId, p.WorkspaceId, p.Goal, p.Budget?.MaxTokens, maxUsd, Crews, p.CrewFile, ct)));
     }
     public override async Task<RunSummary> RunsPauseAsync(RunKey p, CancellationToken ct)
     {

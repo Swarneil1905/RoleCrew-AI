@@ -9,8 +9,15 @@ using YamlDotNet.RepresentationModel;
 
 namespace RoleCrew.Registry;
 
-public sealed record CrewMember(string AgentId, bool Writer, string Worktree);
-public sealed record CrewDefinition(string Name, string Mode, AutonomyLevel Autonomy, CrewMember Main, IReadOnlyList<CrewMember> Subagents);
+public sealed record CrewMember(string AgentId, bool Writer, string Worktree)
+{
+    public string? Runtime { get; init; }
+    public string? Instructions { get; init; }
+}
+public sealed record CrewDefinition(string Name, string Mode, AutonomyLevel Autonomy, CrewMember Main, IReadOnlyList<CrewMember> Subagents)
+{
+    public long? MaxTokens { get; init; }
+}
 
 /// <summary>File-backed crew definitions (YAML). Parsing and validation start nothing.</summary>
 public sealed class CrewRegistry(string userHome, string repositoryRoot)
@@ -20,6 +27,8 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
     private const string Member = """
         {"type":"object","required":["agent"],"additionalProperties":false,"properties":{
           "agent":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
+          "runtime":{"enum":["ollama","acp","codex"]},
+          "instructions":{"type":"string","maxLength":16000},
           "access":{"enum":["read","write"]},
           "worktree":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"}}}
         """;
@@ -28,6 +37,7 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
          "required":["name","mode","main","subagents"],"properties":{
           "name":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
           "mode":{"enum":["delegation","huddle"]},
+          "maxTokens":{"type":"integer","minimum":1,"maximum":9007199254740991},
           "autonomy":{"enum":["watch-only","approve-key-steps","approve-everything"]},
           "main":$m,
           "subagents":{"type":"array","minItems":1,"maxItems":64,"items":$m}}}
@@ -110,8 +120,13 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
                 "approve-everything" => AutonomyLevel.ApproveEverything,
                 _ => AutonomyLevel.ApproveKeySteps,
             };
-            static CrewMember ToMember(JsonNode? node) => new(node!["agent"]!.GetValue<string>(), node["access"]?.GetValue<string>() == "write", node["worktree"]?.GetValue<string>() ?? "main");
-            return new(obj["name"]!.GetValue<string>(), obj["mode"]!.GetValue<string>(), level, ToMember(obj["main"]), obj["subagents"]!.AsArray().Select(ToMember).ToArray());
+            static CrewMember ToMember(JsonNode? node) => new(node!["agent"]!.GetValue<string>(), node["access"]?.GetValue<string>() == "write", node["worktree"]?.GetValue<string>() ?? "main")
+            {
+                Runtime = node["runtime"]?.GetValue<string>(),
+                Instructions = node["instructions"]?.GetValue<string>()
+            };
+            return new(obj["name"]!.GetValue<string>(), obj["mode"]!.GetValue<string>(), level, ToMember(obj["main"]), obj["subagents"]!.AsArray().Select(ToMember).ToArray())
+                { MaxTokens = (long?)obj["maxTokens"]?.GetValue<decimal>() };
         }
         catch (YamlException ex) { errors.Add(new("/yaml", ex.Start.Line, "Invalid YAML: " + ex.Message, "Correct the YAML syntax and remove duplicate keys or aliases.")); }
         catch (ArgumentException ex) { errors.Add(new("/yaml", null, ex.Message, "Use a YAML mapping with unique string keys and nesting at most 16 levels.")); }
@@ -147,12 +162,16 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
     public IReadOnlyList<(string CrewId, string Yaml)> List(CancellationToken ct) => Load(ct).OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => (x.Key, x.Value.Yaml)).ToArray();
     public string Get(string id, CancellationToken ct) => Load(ct).TryGetValue(id, out var entry) ? entry.Yaml : throw new KeyNotFoundException("Crew not found: " + id);
 
-    public void Save(string id, string yaml, IReadOnlySet<string>? knownAgents, CancellationToken ct)
+    public void Save(string id, string yaml, IReadOnlySet<string>? knownAgents, CancellationToken ct, bool createOnly = false, string? expectedYaml = null)
     {
         ct.ThrowIfCancellationRequested();
         var errors = Validate(id, yaml, knownAgents);
         if (errors.Count != 0) throw new ArgumentException(string.Join("; ", errors.Select(x => x.Path + ": " + x.Message)));
-        var path = Load(ct).TryGetValue(id, out var entry) ? entry.File : Path.Combine(home, ".rolecrew", "crews", id + ".yaml");
+        var exists = Load(ct).TryGetValue(id, out var entry);
+        if (createOnly && exists) throw new LibraryConflictException();
+        if (!createOnly && expectedYaml != null && (!exists || entry.Yaml != expectedYaml))
+            throw new LibraryConflictException();
+        var path = exists ? entry.File : Path.Combine(home, ".rolecrew", "crews", id + ".yaml");
         var folder = Path.GetDirectoryName(path)!;
         CheckLinks(folder);
         Directory.CreateDirectory(folder);
@@ -165,7 +184,7 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
                 stream.Write(Encoding.UTF8.GetBytes(yaml)); stream.Flush(true);
             }
             ct.ThrowIfCancellationRequested();
-            File.Move(temporary, path, true);
+            File.Move(temporary, path, exists);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }

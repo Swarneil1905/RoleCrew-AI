@@ -159,7 +159,7 @@ public sealed class AgentRegistry(string userHome, string repositoryRoot)
 
     public IReadOnlyList<AgentDefinition> List(CancellationToken ct) => Load(ct).Values.Select(x => x.Definition).OrderBy(x => x.AgentId, StringComparer.Ordinal).ToArray();
     public AgentDefinition Get(string id, CancellationToken ct) => Load(ct).TryGetValue(id, out var entry) ? entry.Definition : throw new KeyNotFoundException("Agent not found: " + id);
-    public void Save(string id, string markdown, CancellationToken ct)
+    public void Save(string id, string markdown, CancellationToken ct, bool createOnly = false)
     {
         ct.ThrowIfCancellationRequested();
         var errors = Validate(id, markdown);
@@ -170,6 +170,7 @@ public sealed class AgentRegistry(string userHome, string repositoryRoot)
         var replacing = false;
         if (existing.TryGetValue(id, out var entry))
         {
+            if (createOnly) throw new RoleCrew.Domain.LibraryConflictException();
             var existingFolder = Path.GetDirectoryName(entry.File)!;
             if (existingFolder == Path.Combine(repo, ".claude", "agents") || existingFolder == Path.Combine(repo, ".rolecrew", "agents")) folder = Path.Combine(repo, ".rolecrew", "agents");
             replacing = existingFolder == folder;

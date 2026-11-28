@@ -25,10 +25,15 @@ Format reference: https://code.claude.com/docs/en/sub-agents
 name: sales
 mode: delegation            # delegation | huddle
 autonomy: approve-key-steps # watch-only | approve-key-steps | approve-everything (default approve-key-steps)
-main: { agent: lead, access: write }                 # access: read (default) | write; worktree defaults to main
+maxTokens: 12000            # Optional limit across crew dispatches
+main: { agent: lead, access: write, runtime: ollama }                 # access: read (default) | write; worktree defaults to main
 subagents:
-  - { agent: analyst, access: read }
+  - { agent: analyst, access: read, instructions: "Check the totals." }
   - { agent: coder, access: write, worktree: second }
 ```
 
 Validation rejects unknown keys, an agent listed twice, an agent missing from the agent library, and any worktree that does not have exactly one writer. Every worktree named by a member (including the default `main`) needs one `access: write` agent, so a worktree with only readers, two writers, or a crew with no writer at all is rejected with a diagnostic naming the worktree. Same YAML safety limits as agent files (256 KiB, no aliases, 16 levels).
+
+In **Crews**, select a saved crew or assign a main agent and subagents to a new one. The inspector saves member instructions and runtime overrides in the crew YAML. The local run launcher supports Ollama and includes instructions in the dispatch preview. Codex app-server and ACP selections can be saved and rehearsed. Starting a local run with either selection reports the incompatible member. A caller-supplied token budget can lower the crew limit.
+
+**Test with fake agents** calls `crews.test` with the current draft. The core validates the roster and runs one scripted, in-memory turn for each member. **Save crew** writes the file and checks for changes since it was opened. **Save agent** creates a Markdown library definition.

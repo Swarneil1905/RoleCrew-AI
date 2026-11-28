@@ -23,6 +23,23 @@ internal static partial class Program
             foreach (var name in new[] { "lead", "analyst", "coder" })
                 await host.AgentsSaveAsync(new AgentFile { AgentId = name, Markdown = $"---\nname: {name}\ndescription: {name} role\n---\nWork.\n" }, default);
             var file = new CrewFile { CrewId = "sales", Yaml = CrewYaml };
+            var edited = file with { Yaml = CrewYaml.Replace("mode: delegation", "mode: delegation\nmaxTokens: 12000")
+                .Replace("agent: lead", "agent: lead\n  runtime: ollama\n  instructions: Check the totals.") };
+            var rehearsal = await host.CrewsTestAsync(edited, default);
+            if (!rehearsal.Agents.SequenceEqual(["lead", "analyst", "coder"]) || Directory.Exists(Path.Combine(home, ".rolecrew", "crews")) || runs.List().Count != 0)
+                throw new Exception("Testing an unsaved crew must exercise every fake participant without persisting anything.");
+            try { await host.CrewsTestAsync(edited with { Yaml = edited.Yaml.Replace("agent: coder", "agent: lead") }, default); throw new Exception("Invalid rehearsal started"); }
+            catch (ArgumentException) { }
+            await host.CrewsSaveAsync(edited, default);
+            try { await host.CrewsSaveAsync(file with { CreateOnly = true }, default); throw new Exception("Overwrote an existing crew."); } catch (LibraryConflictException) { }
+            try { await host.CrewsSaveAsync(file with { ExpectedYaml = CrewYaml }, default); throw new Exception("Overwrote a concurrent edit."); } catch (LibraryConflictException) { }
+            try { await host.AgentsSaveAsync(new AgentFile { AgentId = "lead", Markdown = "---\nname: lead\ndescription: replacement\n---\n", CreateOnly = true }, default); throw new Exception("Replaced library agent."); } catch (LibraryConflictException) { }
+            var launch = host.Crews.Load("sales", "local", default);
+            if (launch.MaxTokens != 12000 || launch.Lead.Instructions != "Check the totals.") throw new Exception("Crew inspector settings lost.");
+            var configured = runs.Start("ollama:local", "workspace", "Review orders", 16000, 0, host.Crews, "sales");
+            var prepared = runs.Preview(configured.RunId).Request;
+            if (prepared.RunBudget.MaxTokens != 12000 || prepared.Packet != "Check the totals.\n\nReview orders") throw new Exception("Crew limits or instructions omitted from preview.");
+
             if ((await host.CrewsValidateAsync(file, default)).Errors.Count != 0) throw new Exception("Valid crew rejected");
             // One writer plus readers in a single worktree is valid; so is a crew with one writer in each of two worktrees (CrewYaml).
             if ((await host.CrewsValidateAsync(file with { Yaml = CrewYaml.Replace("    access: write\n    worktree: second\n", "    access: read\n") }, default)).Errors.Count != 0) throw new Exception("One writer plus readers rejected");
@@ -35,6 +52,8 @@ internal static partial class Program
             // Each case must produce a diagnostic with a path and a fix.
             foreach (var bad in new[] {
                 CrewYaml.Replace("delegation", "swarm"),
+                CrewYaml.Replace("mode:", "maxTokens: -1\nmode:"),
+                CrewYaml.Replace("agent: lead", "agent: lead\n  runtime: typo"),
                 CrewYaml.Replace("mode:", "autonomy: whenever\nmode:"),
                 CrewYaml.Replace("name: sales\n", ""),
                 CrewYaml.Replace("subagents:\n", "extra: 1\nsubagents:\n"),
