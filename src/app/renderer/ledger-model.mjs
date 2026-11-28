@@ -1,0 +1,59 @@
+// The journal stores plan and progress records as JSON text alongside older free-text entries.
+function record(value) {
+  try { return JSON.parse(value); } catch { return null; }
+}
+
+const usdScale = 1_000_000_000n;
+function usdUnits(amount) {
+  const [whole, fraction = ''] = amount.split('.');
+  return BigInt(whole) * usdScale + BigInt(fraction.padEnd(9, '0'));
+}
+
+export function spendLabel(total) {
+  if (!total.priced) return 'Price unknown';
+  const fraction = String(total.usd % usdScale).padStart(9, '0').replace(/0+$/, '').padEnd(2, '0');
+  const label = '$' + String(total.usd / usdScale) + '.' + fraction;
+  return total.unpriced ? label + ' + unpriced usage' : label;
+}
+
+export class LedgerModel {
+  sections = new Map();
+  plan = [];
+  statuses = new Map();
+  stalls = 0;
+  spend = new Map();
+  revision = 0;
+
+  get facts() { return this.sections.get('facts') || []; }
+  get decisions() { return this.sections.get('decisions') || []; }
+
+  update({section, op, value}) {
+    if (!['plan', 'progress', 'facts', 'decisions'].includes(section)) return;
+    const previous = this.sections.get(section) || [];
+    const values = op === 'set' ? [value] : op === 'remove'
+      ? previous.filter(entry => entry !== value) : [...previous, value];
+    this.sections.set(section, values);
+    if (section === 'plan') {
+      this.plan = values.map(record).filter(item => typeof item?.id === 'string' && typeof item?.text === 'string');
+    }
+    if (section === 'progress') {
+      const current = values.map(record).findLast(p => Array.isArray(p?.steps) && p.stallCount >= 0 && p.replans >= 0);
+      this.statuses = new Map((current?.steps || []).filter(step => typeof step?.id === 'string').map(step => [step.id, step.status]));
+      this.stalls = current?.stallCount || 0;
+    }
+    this.revision++;
+  }
+
+  receipt(agent, receipt) {
+    const total = this.spend.get(agent) || {usd:0n, priced:0, unpriced:0, tokens:0n};
+    total.tokens += BigInt(receipt.tokensIn) + BigInt(receipt.tokensOut);
+    if (receipt.priceStatus === 'known' && receipt.usd != null) {
+      total.usd += usdUnits(receipt.usd);
+      total.priced++;
+    } else {
+      total.unpriced++;
+    }
+    this.spend.set(agent, total);
+    this.revision++;
+  }
+}

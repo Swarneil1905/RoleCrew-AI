@@ -8,7 +8,8 @@ using RoleCrew.EventStore;
 namespace RoleCrew.Engine;
 
 public enum StepStatus { Pending, Working, Done, Blocked }
-public sealed record PlanItem(string Id, string Text);
+public sealed record PlanItem(string Id, string Text,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Owner = null);
 public sealed record LedgerStep(string Id, StepStatus Status);
 // The one progress record. Stall, replan and mark counters belong to the service; callers cannot set them.
 public sealed record ProgressLedger(IReadOnlyList<LedgerStep> Steps, int StallCount, int Replans, string? NextSpeaker, string? Mark);
@@ -47,7 +48,7 @@ public sealed partial class LedgerService(SqliteEventStore store)
 
     /// <summary>
     /// The one validated write path (the update_ledger tool calls it). Wire shape per section:
-    /// goal set text; facts and decisions append or remove text; plan set a JSON array of {id,text},
+    /// goal set text; facts and decisions append or remove text; plan set a JSON array of items with id, text and optional owner,
     /// append one {id,text}, or remove by item id; progress set {stepId,status} and/or {nextSpeaker}.
     /// Anything else throws <see cref="LedgerValidationException"/> with the ledger untouched.
     /// </summary>
@@ -117,6 +118,8 @@ public sealed partial class LedgerService(SqliteEventStore store)
     private static PlanItem Check(PlanItem item)
     {
         if (item?.Id == null || !IdPattern().IsMatch(item.Id)) throw new LedgerValidationException("Plan item ids use letters, digits, dot, dash or underscore (up to 64).");
+        if (item.Owner != null && !IdPattern().IsMatch(item.Owner))
+            throw new LedgerValidationException("Use an agent id for the plan item owner.");
         Text(item.Text);
         return item;
     }
@@ -199,7 +202,7 @@ public sealed partial class LedgerService(SqliteEventStore store)
     public string Brief(string run, string note)
     {
         var l = Read(run);
-        var lines = l.Plan.Select(p => $"- {p.Id}: {p.Text} [{l.Progress.Steps.FirstOrDefault(s => s.Id == p.Id)?.Status.ToString().ToLowerInvariant() ?? "pending"}]");
+        var lines = l.Plan.Select(p => $"- {p.Id}: {p.Text}{(p.Owner == null ? "" : $" (owner: {p.Owner})")} [{l.Progress.Steps.FirstOrDefault(s => s.Id == p.Id)?.Status.ToString().ToLowerInvariant() ?? "pending"}]");
         return $"Goal: {l.Goal}\nPlan:\n{string.Join('\n', lines)}\nFacts:\n{string.Join('\n', l.Facts)}\nDecisions:\n{string.Join('\n', l.Decisions)}\n\n{note}";
     }
 

@@ -1,3 +1,4 @@
+import { LedgerModel } from './ledger-model.mjs';
 import { AgentOutput } from './agent-output.mjs';
 
 export const filters = ['All', 'Needs you', 'Handoffs', 'Decisions', 'Tools'];
@@ -5,6 +6,7 @@ const filterKinds = { Handoffs: 'handoff', Decisions: 'decision', Tools: 'tools'
 
 export class ThreadHistory {
   output = new AgentOutput();
+  ledger = new LedgerModel();
   rows = [];
   diffs = new Map();
   artifacts = new Map();
@@ -156,7 +158,11 @@ export class ThreadHistory {
           else Object.assign(row, { state: p.decision, pending: false, note: p.note });
           break;
         }
+        case 'rolecrew.usage.recorded':
+          this.ledger.receipt(event.actor.id || event.actor.kind, p);
+          break;
         case 'rolecrew.ledger.updated':
+          this.ledger.update(p);
           if (p.section === 'decisions') Object.assign(this.row(event, 'decision'), { text: p.value, state: p.op });
           break;
         case 'rolecrew.dispatch.previewed':

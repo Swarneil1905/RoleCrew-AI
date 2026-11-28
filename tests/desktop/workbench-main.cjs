@@ -106,6 +106,17 @@ app.once('browser-window-created', (_event, window) => {
       await key('Enter', true);
       await until(`document.querySelector('.approval-card').textContent.includes('Approved')`);
       assert.deepEqual(requests.find(request => request.method === 'approvals.decide').params, { approvalId: 'preview-1', decision: 'approve', note: 'exact-test-consent' });
+      emitEvents([
+        event(3, 'rolecrew.ledger.updated', {section:'plan', op:'set', value:JSON.stringify({id:'trace',text:'Trace sales receipts',owner:'analyst'})}),
+        event(4, 'rolecrew.ledger.updated', {section:'progress', op:'set', value:JSON.stringify({steps:[{id:'trace',status:'done'}],stallCount:1,replans:0})}),
+        event(5, 'rolecrew.ledger.updated', {section:'facts', op:'append', value:'Source is March sales'}),
+        event(6, 'rolecrew.ledger.updated', {section:'decisions', op:'append', value:'Include refunds'}),
+        {...event(7, 'rolecrew.usage.recorded', {turnId:'trace-turn',tokensIn:12,tokensOut:8,usd:'0.0125',priceStatus:'known'}), actor:{kind:'agent',id:'analyst'}}
+      ]);
+      await until("document.querySelector('.run-ledger')?.innerText.includes('analyst · Done')");
+      const ledger = await js("document.querySelector('.run-ledger').innerText");
+      for (const expected of ['Trace sales receipts','Source is March sales','Include refunds','$0.0125','20 tokens']) assert.ok(ledger.includes(expected));
+      writeFileSync(path.join(screenshotDir, 'live-ledger.png'), (await contents.capturePage()).toPNG());
       await click('Pause'); await until(`document.querySelector('.run-heading').textContent.includes('Paused')`);
       await click('Resume'); await until(`document.querySelector('.run-heading').textContent.includes('Running')`);
       runs.push({ runId: 'second-run', crewId: 'ollama:test-model', goal: 'Second independent run', state: 'running', lastSeq: 4 });
@@ -115,6 +126,7 @@ app.once('browser-window-created', (_event, window) => {
       await until(`!!document.querySelector('.stop-confirm')`);
       await js(`document.querySelectorAll('.run-row')[1].click()`);
       await until(`document.querySelector('.run-heading').textContent.includes('Second independent run')`);
+      await until(`document.querySelector('.run-ledger')?.innerText.includes('No usage recorded.')`);
       assert.equal(await js(`!!document.querySelector('.stop-confirm')`), false, 'Switching runs must discard the previous stop confirmation');
       assert.equal(requests.some(request => request.method === 'runs.stop'), false, 'Switching runs cannot stop either run');
       await click('Pause');

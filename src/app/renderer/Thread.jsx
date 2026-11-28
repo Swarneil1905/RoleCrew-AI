@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { LedgerPanel } from './LedgerPanel.jsx';
 import { OutputPortal } from './AgentOutput.jsx';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { filters, ThreadHistory, handoffTraceEvents } from './thread-model.mjs';
@@ -45,10 +46,10 @@ function RunThread({ runId, client, refresh }) {
       enqueue(runId, async () => { if (subscription) await client.request('events.unsubscribe', subscription); }).catch(() => {});
     };
   }, [runId, client, history, attempt]);
-  return <ThreadLog history={history} revision={revision} error={error} retry={retry} readArtifact={readArtifact} onDecision={async params => {
+  return <div className="thread-with-ledger"><ThreadLog history={history} revision={revision} error={error} retry={retry} readArtifact={readArtifact} onDecision={async params => {
     await client.request('approvals.decide', params);
     await refresh?.();
-  }} />;
+  }} /><LedgerPanel model={history.ledger} revision={history.ledger.revision} /></div>;
 }
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
