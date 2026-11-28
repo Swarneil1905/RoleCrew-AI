@@ -35,9 +35,9 @@ ipcMain.handle('rolecrew:request', (event, method, params) => {
 async function openWindow() {
   window = new BrowserWindow({
     title: 'RoleCrew AI',
-    show: !(app.isPackaged && app.commandLine.hasSwitch('rolecrew-update-probe')),
     width: 1280,
     height: 800,
+    show: !(app.isPackaged && app.commandLine.hasSwitch('rolecrew-update-probe')),
     webPreferences: {
       preload: path.join(__dirname, '../dist/preload.cjs'),
       contextIsolation: true,

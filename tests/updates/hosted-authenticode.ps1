@@ -41,6 +41,10 @@ try {
         Write-Signed $file
         $r = Read-Receipt $file $pin
         Get-ReleaseInstaller 'https://invalid.example/' $r $dir $pin # already cached
+        if ($build -eq '1.0.0') {
+            Copy-Item -LiteralPath $file -Destination (Join-Path $dir 'saved-receipt.ps1')
+            Copy-Item -LiteralPath $installer -Destination (Join-Path $dir 'saved-rollback.exe')
+        }
         Reject { Assert-Publisher $file ('0'*40) }
         Add-Content -LiteralPath $file -Value '# modified'
         Reject { Read-Receipt $file $pin }
@@ -50,7 +54,28 @@ try {
     if (!(Test-Launch $appPath '1.0.0') -or !(Test-Path "$dir/blocked-1.1.0")) { throw 'Previous signed release did not recover.' }
     Invoke-ReleaseSwitch -current '1.0.0' -next '1.2.0' -root $dir -appPath $appPath
     if (!(Test-Launch $appPath '1.2.0')) { throw 'Verified update did not remain installed.' }
-    Write-Host 'Authenticode pin, tampered receipt rejection, real process health check, rollback and successful install passed.'
+    # Simulate a power loss after NSIS removed the old files. Only the cache survives.
+    $env:LOCALAPPDATA = Join-Path $dir 'local'
+    $cache = Join-Path $env:LOCALAPPDATA 'RoleCrew AI/Updates'
+    [void][IO.Directory]::CreateDirectory($cache)
+    $worker = Join-Path $dir 'windows-update.ps1'
+    Copy-Item -LiteralPath "$PSScriptRoot/../../src/app/update/windows-update.ps1" -Destination $worker
+    Write-Signed $worker
+    . $worker
+    $appPath = Join-Path $install 'RoleCrew AI.exe'
+    Enable-ReleaseRecovery $cache $pin 'https://invalid.example/'
+    $recoveryKey = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/RunOnce'
+    $registration = Get-ItemPropertyValue $recoveryKey '!RoleCrew AI update recovery'
+    if (!$registration.Contains((Join-Path $cache 'recovery.ps1'))) { throw 'Recovery worker was not registered.' }
+    Copy-Item -LiteralPath "$dir/saved-receipt.ps1" -Destination "$cache/rollback.ps1"
+    Copy-Item -LiteralPath "$dir/1.0.0-app.exe" -Destination $cache
+    Copy-Item -LiteralPath "$dir/saved-rollback.exe" -Destination "$cache/1.0.0.exe"
+    [IO.File]::Delete($appPath)
+    @{current='1.0.0';next='1.1.0';appPath=$appPath} | ConvertTo-Json | Set-Content "$cache/pending.json"
+    & powershell.exe -NoProfile -NonInteractive -File "$cache/recovery.ps1" -Recover
+    if ($LASTEXITCODE -ne 0 -or !(Test-Launch $appPath '1.0.0') -or (Test-Path "$cache/pending.json")) { throw 'Interrupted update failed to recover independently.' }
+    if ((Get-ItemProperty $recoveryKey).PSObject.Properties.Name -contains '!RoleCrew AI update recovery') { throw 'Recovery registration remained active.' }
+    Write-Host 'Signature pin, tamper rejection, real process health check, rollback, successful update and interrupted-install recovery passed.'
 } finally {
     $trust.Remove($cert)
     $trust.Close()

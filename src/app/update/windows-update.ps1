@@ -1,5 +1,5 @@
 # The worker runs after a normal app exit. The release pipeline signs this file.
-param([string]$AppPath, [string]$CurrentVersion, [int]$ParentPid)
+param([string]$AppPath, [string]$CurrentVersion, [int]$ParentPid, [switch]$Recover)
 $ErrorActionPreference = 'Stop'
 
 function ConvertTo-ReleaseVersion([string]$value) {
@@ -92,10 +92,26 @@ function Restore-Release($current,$next,$root,$appPath) {
     [IO.File]::Delete((Join-Path $root 'pending.json'))
 }
 
+function Enable-ReleaseRecovery($root,$pin,$feed) {
+    $recovery = Join-Path $root 'recovery.ps1'
+    Copy-Item -LiteralPath $PSCommandPath -Destination $recovery -Force
+    Assert-Publisher $recovery $pin
+    [IO.File]::WriteAllText((Join-Path $root 'config.json'),(@{thumbprint=$pin;feed=$feed} | ConvertTo-Json -Compress))
+    $cmd = 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "' + $recovery + '" -Recover'
+    if ($cmd.Length -gt 260) { throw 'The recovery path is too long for Windows RunOnce.' }
+    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Microsoft\Windows\CurrentVersion\RunOnce')
+    try { $key.SetValue('!RoleCrew AI update recovery',$cmd) } finally { $key.Dispose() }
+}
+
+function Disable-ReleaseRecovery {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\RunOnce',$true)
+    if ($key) { try { $key.DeleteValue('!RoleCrew AI update recovery',$false) } finally { $key.Dispose() } }
+}
+
 function Invoke-ReleaseSwitch($current,$next,$root,$appPath) {
     $pending = Join-Path $root 'pending.json'
     $temp = Join-Path $root 'pending.new'
-    [IO.File]::WriteAllText($temp,(@{current=$current;next=$next} | ConvertTo-Json -Compress))
+    [IO.File]::WriteAllText($temp,(@{current=$current;next=$next;appPath=$appPath} | ConvertTo-Json -Compress))
     [IO.File]::Move($temp,$pending)
     try {
         Install-Release (Join-Path $root ($next + '.exe')) $appPath
@@ -112,10 +128,13 @@ function Invoke-WindowsUpdate {
     $config = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'config.json') -Raw | ConvertFrom-Json
     $pin = $config.thumbprint
     $script:installerHashes = @{}
-    Assert-Publisher $AppPath $pin
     Assert-Publisher $PSCommandPath $pin
-    if ($ParentPid) { Wait-Process -Id $ParentPid -Timeout 60 -ErrorAction SilentlyContinue }
-    if (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue) { return }
+    if (!$Recover) {
+        Assert-Publisher $AppPath $pin
+        if (!$ParentPid) { throw 'Missing Workbench process.' }
+        Wait-Process -Id $ParentPid -Timeout 60 -ErrorAction SilentlyContinue
+        if (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue) { return }
+    }
     $root = Join-Path $env:LOCALAPPDATA 'RoleCrew AI\Updates'
     [void][IO.Directory]::CreateDirectory($root)
     try { $sessionLock = [IO.File]::Open((Join-Path $root 'worker.lock'),'OpenOrCreate','ReadWrite','None') } catch [IO.IOException] { return }
@@ -123,12 +142,15 @@ function Invoke-WindowsUpdate {
         $pending = Join-Path $root 'pending.json'
         if (Test-Path -LiteralPath $pending) {
             $record = Get-Content -LiteralPath $pending -Raw | ConvertFrom-Json
+            $AppPath = $record.appPath
+            if (![IO.Path]::IsPathRooted($AppPath) -or [IO.Path]::GetFileName($AppPath) -ne 'RoleCrew AI.exe') { throw 'Invalid recovery application.' }
             [void](ConvertTo-ReleaseVersion $record.current)
             [void](ConvertTo-ReleaseVersion $record.next)
             $receipt = Read-Receipt (Join-Path $root 'rollback.ps1') $pin
             if ($receipt.version -cne $record.current) { throw 'Rollback receipt mismatch.' }
             Get-ReleaseInstaller $config.feed $receipt $root $pin
         } else {
+            if ($Recover) { Disable-ReleaseRecovery; return }
             $latestFile = Join-Path $root 'latest.ps1'
             Download-ReleaseFile $config.feed 'channel.ps1' $latestFile
             $latest = Read-Receipt $latestFile $pin
@@ -145,7 +167,11 @@ function Invoke-WindowsUpdate {
         try {
             if (Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($AppPath)) -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $AppPath }) { return }
             if (Test-Path -LiteralPath $pending) { Restore-Release $record.current $record.next $root $AppPath }
-            else { Invoke-ReleaseSwitch $CurrentVersion $latest.version $root $AppPath }
+            else {
+                Enable-ReleaseRecovery $root $pin $config.feed
+                Invoke-ReleaseSwitch $CurrentVersion $latest.version $root $AppPath
+            }
+            Disable-ReleaseRecovery
         } finally { $installLock.Dispose() }
     } finally { $sessionLock.Dispose() }
 }

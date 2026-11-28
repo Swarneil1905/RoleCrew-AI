@@ -13,6 +13,7 @@ $state = Join-Path ([IO.Path]::GetTempPath()) ('rolecrew-update-' + [guid]::NewG
 [void][IO.Directory]::CreateDirectory($state)
 try {
     $s = @{ current='1.0.0'; next='1.1.0'; root=$state; appPath='demo.exe' }
+    [IO.File]::WriteAllText((Join-Path $state 'pending.new'),'incomplete prior journal')
     Invoke-ReleaseSwitch @s
     Assert (($applied -join ',') -eq ((Join-Path $state '1.1.0.exe') + ',' + (Join-Path $state '1.0.0.exe'))) 'Recover the previous executable'
     Assert (Test-Path (Join-Path $state 'blocked-1.1.0')) 'Quarantine failed build'
