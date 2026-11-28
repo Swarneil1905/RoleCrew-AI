@@ -1,6 +1,24 @@
 # RoleCrew engineering handoff
 
-## Issues 46–50
+## Windows beta · issues 51–57
+
+PRs #102–#106 landed on main through `b5ede32`. The beta branches target main individually. Use **Squash and merge** in issue order:
+
+| Issue | PR | Contents |
+| --- | --- | --- |
+| #51 | [#108](https://github.com/Swarneil1905/RoleCrew-AI/pull/108) | Windows installer, embedded core, logo and clean-runner install test |
+| #52 | [#112](https://github.com/Swarneil1905/RoleCrew-AI/pull/112) | Publisher signing, updates and rollback |
+| #53 | [#107](https://github.com/Swarneil1905/RoleCrew-AI/pull/107) | Opt-in local reliability report |
+| #54 | [#111](https://github.com/Swarneil1905/RoleCrew-AI/pull/111) | Shipped bug-fix, analyst and writing crews |
+| #55 | [#110](https://github.com/Swarneil1905/RoleCrew-AI/pull/110) | Offline Workbench guide and Windows docs build |
+| #56 | [#109](https://github.com/Swarneil1905/RoleCrew-AI/pull/109) | Windows beta threat model and bounded MCP requests |
+| #57 | [#113](https://github.com/Swarneil1905/RoleCrew-AI/pull/113) | User README, signed clean-install release gate and publication checklist |
+
+The Windows package PR produces an unsigned CI installer. The customer release needs a timestamped, CA-issued publisher signature, a source-bound signed receipt and the owner-approved HTTPS update feed. Keep #52 pending publisher verification and #57 pending actual publication. After merging, use the [beta checklist](../release/beta-checklist.md). The publication workflow checks the four main-branch runs, installs the exact signed candidate on a separate clean Windows runner, and rechecks the draft and source SHA before publishing.
+
+After publication, use `/brag` with the released Workbench and fictional warehouse returns from the README. North has 12 returns from 200 orders and South has 9 from 90. Show the analyst, skeptic and editor working, then select the Editor’s return-rate claim to reveal the evidence. Capture real UI, include the RoleCrew logo, and record which model produced the briefing. Delivery is an upload-ready video, poster and share copy.
+
+## Earlier handoff for issues 46–50
 
 PRs #97–#101 landed on main through `d151f98`. Their issues are Done / Merged. The owner merges the next five PRs with **Squash and merge** in the order below. Each PR targets main. The local worktrees are under `artifacts/worktrees/issue-N` on branches named `codex/issue-N`.
 
