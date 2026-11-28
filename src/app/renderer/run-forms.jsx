@@ -38,6 +38,7 @@ export function NewRun({ client, connected, onCreated }) {
       <p className="muted">Use an installed Ollama model. You will review the dispatch before it runs.</p>
       <div className="field-grid"><label>Model<input required value={model} onChange={event => setModel(event.target.value)} placeholder="Enter an installed model name" autoComplete="off" /></label>
       <label>Workspace<input required value={workspace} onChange={event => setWorkspace(event.target.value)} placeholder="Enter your workspace path or label" autoComplete="off" /></label></div>
+      {crews.includes('analyst-debate') && <button type="button" aria-pressed={crewFile === 'analyst-debate'} onClick={() => setCrewFile('analyst-debate')}>Analyst debate</button>}
       {crews.length > 0 && <label>Crew<select value={crewFile} onChange={event => setCrewFile(event.target.value)}>
         <option value="">Single agent</option>{crews.map(id => <option value={id} key={id}>{id}</option>)}
       </select></label>}

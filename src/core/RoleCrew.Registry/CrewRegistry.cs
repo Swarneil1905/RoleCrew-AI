@@ -161,7 +161,7 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
     }
 
     // Project scope wins over user scope.
-    private IEnumerable<string> Folders() => [Path.Combine(home, ".rolecrew", "crews"), Path.Combine(repo, ".rolecrew", "crews")];
+    private IEnumerable<string> Folders() => [Path.Combine(AppContext.BaseDirectory, "Templates", "crews"), Path.Combine(home, ".rolecrew", "crews"), Path.Combine(repo, ".rolecrew", "crews")];
 
     private Dictionary<string, (string Yaml, string File)> Load(CancellationToken ct)
     {
@@ -172,7 +172,7 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
             CheckLinks(folder);
             if (!Directory.Exists(folder)) continue;
             var paths = Directory.EnumerateFiles(folder, "*.yaml").Take(1025).ToArray();
-            if ((count += paths.Length) > 1024) throw new IOException("Crew library exceeds 1024 files.");
+            if (paths.Length > 1024 || (folder != Path.Combine(AppContext.BaseDirectory, "Templates", "crews") && (count += paths.Length) > 1024)) throw new IOException("Crew library exceeds 1024 files.");
             foreach (var path in paths.Order(StringComparer.Ordinal))
             {
                 ct.ThrowIfCancellationRequested();
@@ -200,7 +200,8 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
         if (createOnly && exists) return false;
         if (!createOnly && expectedYaml != null && (!exists || entry.Yaml != expectedYaml))
             return false;
-        var path = exists ? entry.File : Path.Combine(home, ".rolecrew", "crews", id + ".yaml");
+        var customFile = exists && Path.GetDirectoryName(entry.File) != Path.Combine(AppContext.BaseDirectory, "Templates", "crews");
+        var path = customFile ? entry.File : Path.Combine(home, ".rolecrew", "crews", id + ".yaml");
         var folder = Path.GetDirectoryName(path)!;
         CheckLinks(folder);
         Directory.CreateDirectory(folder);
@@ -213,7 +214,7 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
                 stream.Write(Encoding.UTF8.GetBytes(yaml)); stream.Flush(true);
             }
             ct.ThrowIfCancellationRequested();
-            File.Move(temporary, path, exists);
+            File.Move(temporary, path, customFile);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
         return true;

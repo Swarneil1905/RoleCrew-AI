@@ -123,7 +123,7 @@ public sealed class AgentRegistry(string userHome, string repositoryRoot)
     }
 
     // Project scope wins over user scope; RoleCrew wins over Claude within a scope.
-    private IEnumerable<string> Folders() => new[] { Path.Combine(home, ".claude", "agents"), Path.Combine(home, ".rolecrew", "agents"), Path.Combine(repo, ".claude", "agents"), Path.Combine(repo, ".rolecrew", "agents") };
+    private IEnumerable<string> Folders() => new[] { Path.Combine(AppContext.BaseDirectory, "Templates", "agents"), Path.Combine(home, ".claude", "agents"), Path.Combine(home, ".rolecrew", "agents"), Path.Combine(repo, ".claude", "agents"), Path.Combine(repo, ".rolecrew", "agents") };
     private Dictionary<string, (AgentDefinition Definition, string File)> Load(CancellationToken ct)
     {
         var result = new Dictionary<string, (AgentDefinition, string)>(StringComparer.Ordinal);
@@ -133,7 +133,7 @@ public sealed class AgentRegistry(string userHome, string repositoryRoot)
             CheckLinks(folder);
             if (!Directory.Exists(folder)) continue;
             var paths = Directory.EnumerateFiles(folder, "*.md").Take(1025).ToArray();
-            if ((count += paths.Length) > 1024) throw new IOException("Agent library exceeds 1024 files.");
+            if (paths.Length > 1024 || (folder != Path.Combine(AppContext.BaseDirectory, "Templates", "agents") && (count += paths.Length) > 1024)) throw new IOException("Agent library exceeds 1024 files.");
             var names = new HashSet<string>(StringComparer.Ordinal);
             foreach (var path in paths.Order(StringComparer.Ordinal))
             {

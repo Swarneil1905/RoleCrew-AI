@@ -49,3 +49,9 @@ Validation rejects unknown keys, an agent listed twice, an agent missing from th
 In **Crews**, select a saved crew or assign a main agent and subagents to a new one. The inspector saves member instructions and runtime overrides in the crew YAML. The local run launcher supports Ollama and includes instructions in the dispatch preview. Codex app-server and ACP selections can be saved and rehearsed. Starting a local run with either selection reports the incompatible member. A caller-supplied run budget limits that run. Every reservation also checks cumulative crew usage against the saved crew cap. Saving a higher cap keeps previous usage and the limits of pending runs. Saving a lower cap applies to future reservations immediately.
 
 **Test with fake agents** calls `crews.test` with the current draft. The core validates the roster and runs one scripted, in-memory turn for each member. **Save crew** writes the file and checks for changes since it was opened. **Save agent** creates a Markdown library definition.
+
+## Analyst debate
+
+Choose **Analyst debate** on New Run, then enter the workspace, model and question. The Analyst calculates, the Skeptic challenges the evidence and the Editor writes the briefing. They inherit the selected model. The preset uses a single round in roster order, a 24,000-token crew cap and explicit approvals. The Editor holds the writer role and is the only speaker who can explicitly end the debate. The Analyst and Skeptic hand off their contributions.
+
+The desktop ships the crew YAML and three agent definitions under `Templates` with the core. Project definitions take precedence over the user's library, which takes precedence over the shipped files. Editing a shipped crew saves a personal override.
