@@ -1,6 +1,20 @@
 # RoleCrew engineering handoff
 
-Last verified 2026-11-28. Claude Code owns implementation and coordination for issues #36â€“#40. Swarneil reviews and merges the PRs. The project board and Git record delivery. This file carries the context needed to resume in a fresh session.
+Codex took over issues #36–#40 after Claude's initial implementation. Swarneil owns the merge. The PRs target the same main branch. For this batch, select **Create a merge commit** and merge in this order:
+
+| Order | Pull request | Issue |
+| --- | --- | --- |
+| 1 | [#92](https://github.com/Swarneil1905/RoleCrew-AI/pull/92) | #36 saved crews and writer validation |
+| 2 | [#94](https://github.com/Swarneil1905/RoleCrew-AI/pull/94) | #37 typed handoff artifacts, consent and integrity |
+| 3 | [#95](https://github.com/Swarneil1905/RoleCrew-AI/pull/95) | #40 named-crew autonomy and budgets |
+| 4 | [#93](https://github.com/Swarneil1905/RoleCrew-AI/pull/93) | #39 durable ledger and stall recovery |
+| 5 | [#96](https://github.com/Swarneil1905/RoleCrew-AI/pull/96) | #38 crew tools and integrated Workbench |
+
+A normal merge rehearsal from `2907046` preserved the shared commits. A separate squash rehearsal produced conflicts at #95.
+
+In the Windows Workbench on November 28, 2026, a local `qwen2.5:1.5b` lead delegated to a `gemma3:4b` analyst. The owner reviewed the lead, worker and continuation packets. Run `3018946df12145c3b535eb658c0bdf81` produced a report with `120 + (-20) = 100`, cited `Sales!D7` and `Sales!D8`, and identified the worker's events 15–47. The two example cell values came from the owner's prompt. Workbook import and source-cell navigation belong to the spreadsheet journey.
+
+The shipped CLI relay check opens a real Windows pipe, lists five tools and posts a message to the analyst in a disposable run. It uses a fixture runtime. The Codex model adapter has subprocess coverage. Workbench model inference currently supports host-managed Ollama calls with an approved packet and cap for each dispatch.
 
 ## Where the product stands
 
@@ -62,7 +76,7 @@ public enum AutonomyLevel
 1. Read the [Kanban](https://github.com/users/Swarneil1905/projects/2), current PR heads and worktree status before starting or resuming. Move each issue to In Progress when its worker starts. Use one feature branch per issue from current main. The owner keeps merge control.
 2. Write a failing acceptance test, implement through the normal entry point, and run focused checks. Generate the C# and TS bindings from `schema/protocol.schema.json` when the wire contract changes. Keep fixtures out of production paths.
 3. Open one PR per issue with base `main`, `Closes #N`, test evidence and remaining limits. Fix fresh-review findings and obtain a verdict on the final change. Inspect the named hosted **Windows checks** job on the current head before moving a card to **Done / Verified locally**.
-4. In a disposable checkout, rehearse the same sequential **squash merges** the owner will perform. Run `pwsh -NoProfile -File scripts/ci.ps1` on the combined tree. Previously, stacked PRs merged into retired parents, and ordinary test merges missed a shared-file squash conflict. Record the tested merge order.
+4. In a disposable checkout, rehearse the owner’s chosen merge method and check whether another enabled GitHub merge method would introduce conflicts. Run `pwsh -NoProfile -File scripts/ci.ps1` on the combined tree. Previously, stacked PRs merged into retired parents, and ordinary test merges missed a shared-file squash conflict. Record the tested merge order.
 5. Update this handoff when stopping or transferring ownership. Record each issue's branch/worktree, PR and head SHA, fresh verdict, CI run and board state, plus the next action or blocker. Cite the evidence for live model calls, protocol fixtures, desktop UI checks and anything still unverified. Keep credentials and private inputs out of this file. After the owner merges, verify the commits on main and set delivery to **Merged**.
 
 At transfer, #36â€“#40 were open and their cards were Todo. No code or CI evidence for those five issues is claimed in this starting snapshot. Until the #36 branch lands, workers in sibling worktrees can read this handoff from the prepared #36 worktree.
