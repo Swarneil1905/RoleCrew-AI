@@ -139,7 +139,7 @@ internal static partial class Program
             File.WriteAllText(Path.Combine(projectCrews, "sales.yaml"), CrewYaml.Replace("coder", "lead2"));
             if (!(await host.CrewsGetAsync(new() { CrewId = "sales" }, default)).Yaml.Contains("lead2")) throw new Exception("Project crew must override user crew");
             var listed = (await host.CrewsListAsync(new(), default)).Crews;
-            if (!listed.Select(x => x.CrewId).SequenceEqual(["analyst-debate", "sales"])) throw new Exception("Crew list mismatch");
+            if (!listed.Select(x => x.CrewId).SequenceEqual(["analyst-debate", "bug-fix", "sales", "writer-critic"])) throw new Exception("Crew list mismatch");
             // A saved crew is edited in its project file, never duplicated into the user folder.
             await host.CrewsSaveAsync(file, default);
             if (File.ReadAllText(Path.Combine(projectCrews, "sales.yaml")) != CrewYaml) throw new Exception("Existing project crew not replaced in place");
@@ -151,7 +151,7 @@ internal static partial class Program
             var full = Directory.CreateDirectory(Path.Combine(root, "full", ".rolecrew", "crews"));
             for (var i = 0; i < 1024; i++) File.WriteAllText(Path.Combine(full.FullName, $"crew-{i}.yaml"), CrewYaml);
             var atLimit = new CrewRegistry(Path.Combine(root, "full"), Path.Combine(root, "empty-project"));
-            if (atLimit.List(default).Count != 1025) throw new Exception("A shipped preset consumed the owner library quota.");
+            if (atLimit.List(default).Count != 1027) throw new Exception("A shipped preset consumed the owner library quota.");
             Console.WriteLine("PASS crew definition parse, autonomy default, one-writer-per-worktree validation and crews RPCs");
         }
         finally { Directory.Delete(root, true); }

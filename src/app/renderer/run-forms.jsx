@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Icon } from '../design/Icon.js';
 
 const errorText = error => error?.message || 'The request could not be completed.';
+const crewNames = new Map([['analyst-debate', 'Analyst debate'], ['bug-fix', 'Bug fix'], ['writer-critic', 'Writer + critic']]);
 export function NewRun({ client, connected, onCreated }) {
   const [model, setModel] = useState('');
   const [crews, setCrews] = useState([]);
@@ -40,7 +41,7 @@ export function NewRun({ client, connected, onCreated }) {
       <label>Workspace<input required value={workspace} onChange={event => setWorkspace(event.target.value)} placeholder="Enter your workspace path or label" autoComplete="off" /></label></div>
       {crews.includes('analyst-debate') && <button type="button" aria-pressed={crewFile === 'analyst-debate'} onClick={() => setCrewFile('analyst-debate')}>Analyst debate</button>}
       {crews.length > 0 && <label>Crew<select value={crewFile} onChange={event => setCrewFile(event.target.value)}>
-        <option value="">Single agent</option>{crews.map(id => <option value={id} key={id}>{id}</option>)}
+        <option value="">Single agent</option>{crews.map(id => <option value={id} key={id}>{crewNames.get(id) || id}</option>)}
       </select></label>}
       {crewError && <p role="status" className="muted">Couldn’t load saved crews. {crewError}</p>}
       <label>Goal<textarea required rows={4} value={goal} onChange={event => setGoal(event.target.value)} placeholder="What would you like your agent to do?" /></label>
