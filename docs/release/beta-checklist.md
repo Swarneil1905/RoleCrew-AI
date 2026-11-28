@@ -4,7 +4,7 @@ A pull request prepares the release. Record the release URL and signed install j
 
 ## Prepare the candidate
 
-1. Squash the release PRs in the verified order. Record the full `main` commit SHA and a prerelease version such as `0.1.0-beta.1`. Wait for the Windows CI, Windows package and User guide workflows on that commit.
+1. Squash the release PRs in the verified order. Record the full `main` commit SHA and a prerelease version such as `0.1.0-beta.1`. Wait for the Windows CI, Windows package, Signed update checks and User guide workflows on that commit.
 2. On a fresh Windows account, follow the README once using an installed local Ollama model. Confirm the three roles dispatch, approvals work, the Editor’s claim opens the recorded source excerpt, and the branded app also starts after reopening. Record whether each check used a real model or fixtures. The template CI covers all three crews with fake agents. Record unresolved security findings and their disposition before choosing to ship.
 3. On the protected signing machine, check out that exact commit in a clean working directory. Run the [Windows signing procedure](windows-signing.md) with the real publisher certificate and owner-approved update feed. Withhold publication if the signing identity or feed is unavailable. Run the update/rollback rehearsal from the signing guide. Stage the immutable versioned update files on the approved feed before promoting its channel.
 4. Under GitHub repository Actions variables, set `ROLECREW_SIGNER_THUMBPRINT` to the public leaf-certificate thumbprint used by the release signer. Keep the private key on the signing machine.
@@ -22,7 +22,7 @@ A pull request prepares the release. Record the release URL and signed install j
 
 Run **Actions → Publish Windows beta → Run workflow** on `main`, using the draft tag. This is the owner’s publication action. The workflow:
 
-- Confirms the draft targets the current main SHA and checks the Windows CI and installer runs for that SHA. Downloads the two named assets by ID and verifies their SHA-256 digests.
+- Confirms the draft targets the current main SHA and checks the CI, installer, signed-update and guide runs for that SHA. Downloads the two named assets by ID and verifies their SHA-256 digests.
 - Starts a separate Windows runner with a read-only repository token. It validates both embedded, timestamped Authenticode signatures against the configured publisher and checks the signed receipt against the source commit, version and installer hash.
 - Silently installs those exact bytes in a fresh profile, opens Workbench, checks that the core loaded its bundled runtime and the crew catalog, then uninstalls. The hosted machine has developer tools; the app runs with an empty .NET root and restricted PATH, and the check measures the actual loaded CLR.
 - Rechecks the current main SHA, draft and asset identities, then publishes the same draft as a prerelease. An advanced branch, changed asset, wrong signer or failed test stops publication.
