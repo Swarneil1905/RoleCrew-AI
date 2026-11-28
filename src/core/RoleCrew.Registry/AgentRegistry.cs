@@ -15,11 +15,11 @@ public sealed record AgentDiagnostic(string Path, long? Line, string Message, st
 public sealed class AgentRegistry(string userHome, string repositoryRoot)
 {
     private const int MaxBytes = 256 * 1024;
-    private static readonly Regex Identifier = new("^[a-z0-9][a-z0-9-]{0,63}$", RegexOptions.CultureInvariant);
+    private static readonly Regex Identifier = new("^[a-z0-9][a-z0-9-]{0,63}\\z", RegexOptions.CultureInvariant);
     private static readonly JsonSchema Schema = JsonSchema.FromText("""
         {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object",
          "required":["name","description"],"properties":{
-          "name":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}$"},
+          "name":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
           "description":{"type":"string","minLength":1},
           "model":{"type":"string","minLength":1},
           "tools":{"oneOf":[{"type":"string"},{"type":"array","items":{"type":"string"}}]},
