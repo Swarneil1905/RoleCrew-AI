@@ -6,7 +6,9 @@ The owner needs to inspect a handoff, approval or failed turn on an offline mach
 
 **Decision.** The beta Run Inspector reads the committed event record. Run, turn and causation identifiers connect related work. Preserve the recorded usage and timing. Keep diagnostic logs redacted and use hashes and sizes for prompts and file contents. The event store remains the authoritative history.
 
-OpenTelemetry GenAI is the format for a later export in #41. That exporter maps recorded operations into spans, defaults to local output and applies redaction before writing. Sending telemetry off the machine requires separate user consent. Beta startup and run execution require no exporter or collector.
+The `inspector.spans` RPC derives a run span and child agent, chat, tool, handoff and approval spans from the committed journal. A chat spans one runtime turn, since adapters record usage at turn granularity. Pass `writeLocalFile: true` to write an OTLP/JSON trace under the desktop profile’s `exports` directory. The response includes the saved file’s path. Open spans retain a null end time in the inspector. The OTLP snapshot bounds them at the latest recorded event and marks them with `rolecrew.incomplete`.
+
+The export includes token counts, recorded cost and sequence numbers. Only selected metadata, packet hashes and packet sizes enter the trace. Current credential redaction applies to string attributes at export. The exporter writes to disk with no collector or network destination.
 
 **Trade-off.** Building spans at dispatch time would add a second recording path before the beta. Deriving them later keeps replay and inspection consistent. The export will only have the timings and attributes captured in the original events.
 

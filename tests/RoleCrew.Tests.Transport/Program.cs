@@ -35,7 +35,7 @@ async IAsyncEnumerable<WireEvent> Read(string run, long after, [EnumeratorCancel
 }
 sealed class Fixture : RpcServerStub
 {
-    public override async Task<SpanList> InspectorSpansAsync(RunKey parameters, CancellationToken ct)
+    public override async Task<SpanList> InspectorSpansAsync(TraceRequest parameters, CancellationToken ct)
     {
         await Task.Delay(Timeout.Infinite, ct);
         return new() { Spans = [] };

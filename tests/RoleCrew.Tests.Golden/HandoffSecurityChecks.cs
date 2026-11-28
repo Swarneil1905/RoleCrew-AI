@@ -189,6 +189,10 @@ internal static partial class Program
             string StateOf(string name) => engine.Get(name).State;
 
             var main = MakeRun("svc-run", TimeSpan.FromMinutes(5));
+            raw.AppendTurn(main.Lease, raw.LastSequence(main.Run), new EventData("runtime-delegate", "tool.started",
+                new("agent", "ollama:lead"), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(new {
+                    turnId = main.Lease.TurnId, toolCallId = "provider-call-1", name = "delegate", argsDigest = "fixture"
+                }), CausationId: main.Lease.LeaseId));
             var running = engine.DelegateAsync(main.Run, main.Lease, "ollama:analyst", "Explain D8.", [], "report", default);
             var approvalId = await PendingId(main.Run);
             var shownPacket = engine.PreviewJson(approvalId);
@@ -201,6 +205,9 @@ internal static partial class Program
             await Decide(approvalId, true, shownPacket.GetProperty("consentScope").GetString());
             await ExpectRefusalAsync(() => Decide(approvalId, true, shownPacket.GetProperty("consentScope").GetString()), "A second decision was accepted.");
             var result = await running;
+            var trace = engine.InspectSpans(main.Run, default);
+            Expect(trace.Single(s => s.Name == "handoff").ParentSpanId == trace.Single(s => s.Name == "execute_tool").SpanId,
+                "A runtime tool call with its own ID lost its delegated handoff.");
             Expect(result.Reply == "D8 is a refund." && result.ArtifactId.Length > 0 && seen is ["ollama/analyst@http://localhost:11434"],
                 "RunService delegation did not use the approved destination or return the reply.");
             // The local worker reports tokens but no dollar amount. Its approved rates were zero.

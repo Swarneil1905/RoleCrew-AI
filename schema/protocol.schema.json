@@ -801,6 +801,25 @@
       "required": ["subscriptionId"],
       "additionalProperties": false
     },
+    "TraceRequest": {
+      "type": "object",
+      "properties": {
+        "runId": {"type": "string", "minLength": 1},
+        "afterSeq": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991},{"type": "null"}]},
+        "writeLocalFile": {"anyOf": [{"type": "boolean"},{"type": "null"}]}
+      },
+      "required": ["runId"], "additionalProperties": false
+    },
+    "TraceAttribute": {
+      "type": "object",
+      "properties": {"key": {"type": "string"}, "value": {"type": "string"}},
+      "required": ["key", "value"], "additionalProperties": false
+    },
+    "TraceEvent": {
+      "type": "object",
+      "properties": {"seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}, "type": {"type": "string"}, "at": {"$ref": "#/$defs/UtcTimestamp"}},
+      "required": ["seq", "type", "at"], "additionalProperties": false
+    },
     "Span": {
       "type": "object",
       "properties": {
@@ -808,14 +827,20 @@
         "parentSpanId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "name": {"type": "string", "minLength": 1},
         "startedAt": {"$ref": "#/$defs/UtcTimestamp"},
-        "endedAt": {"anyOf": [{"$ref": "#/$defs/UtcTimestamp"},{"type": "null"}]}
+          "endedAt": {"anyOf": [{"$ref": "#/$defs/UtcTimestamp"},{"type": "null"}]},
+          "attributes": {"anyOf": [{"type": "array", "items": {"$ref": "#/$defs/TraceAttribute"}},{"type": "null"}]},
+          "events": {"anyOf": [{"type": "array", "items": {"$ref": "#/$defs/TraceEvent"}},{"type": "null"}]}
       },
       "required": ["spanId", "parentSpanId", "name", "startedAt", "endedAt"],
       "additionalProperties": false
     },
     "SpanList": {
       "type": "object",
-      "properties": {"spans": {"type": "array", "items": {"$ref": "#/$defs/Span"}}},
+      "properties": {
+        "spans": {"type": "array", "items": {"$ref": "#/$defs/Span"}},
+        "localFile": {"anyOf": [{"type": "string"},{"type": "null"}]},
+        "nextSeq": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 9007199254740991},{"type": "null"}]}
+      },
       "required": ["spans"],
       "additionalProperties": false
     },
@@ -987,7 +1012,7 @@
           "x-result": {"$ref": "#/$defs/Empty"}
         },
         {
-          "properties": {"method": {"const": "inspector.spans"}, "params": {"$ref": "#/$defs/RunKey"}},
+          "properties": {"method": {"const": "inspector.spans"}, "params": {"$ref": "#/$defs/TraceRequest"}},
           "x-result": {"$ref": "#/$defs/SpanList"}
         },
         {
