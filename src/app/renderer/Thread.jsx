@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Briefing } from './Briefing.jsx';
 import { LedgerPanel } from './LedgerPanel.jsx';
 import { OutputPortal } from './AgentOutput.jsx';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -19,10 +20,12 @@ function enqueue(runId, action) {
 }
 
 export function Thread({ run, client, refresh }) {
-  return run ? <RunThread key={run.runId} runId={run.runId} client={client} refresh={refresh} /> : <p>Select a run to read its thread.</p>;
+  return run ? <RunThread key={run.runId} run={run} client={client} refresh={refresh} /> : <p>Select a run to read its thread.</p>;
 }
 
-function RunThread({ runId, client, refresh }) {
+function RunThread({ run, client, refresh }) {
+  const runId = run.runId;
+  const [briefing,setBriefing] = useState(null);
   const [history] = useState(() => new ThreadHistory());
   const [revision, redraw] = useReducer(value => value + 1, 0);
   const [error, setError] = useState('');
@@ -46,7 +49,9 @@ function RunThread({ runId, client, refresh }) {
       enqueue(runId, async () => { if (subscription) await client.request('events.unsubscribe', subscription); }).catch(() => {});
     };
   }, [runId, client, history, attempt]);
-  return <div className="thread-with-ledger"><ThreadLog history={history} revision={revision} error={error} retry={retry} readArtifact={readArtifact} onDecision={async params => {
+  if (briefing ?? (run.state === 'completed' && run.crewId === 'crew:analyst-debate')) return <Briefing history={history} revision={revision} runId={runId}
+    ready={!error && run.state === 'completed' && history.lastSeq >= run.lastSeq} close={()=>setBriefing(false)} />;
+  return <div className="thread-with-ledger"><ThreadLog openBriefing={()=>setBriefing(true)} history={history} revision={revision} error={error} retry={retry} readArtifact={readArtifact} onDecision={async params => {
     await client.request('approvals.decide', params);
     await refresh?.();
   }} /><LedgerPanel model={history.ledger} revision={history.ledger.revision} /></div>;
@@ -116,7 +121,7 @@ function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrac
       {row.state && <span className={'thread-state' + (row.pending ? ' pending' : '')}>{row.state}</span>}</>}</div></>;
 }
 
-export function ThreadLog({ history, revision, error, retry, onDecision, readArtifact }) {
+export function ThreadLog({ history, revision, error, retry, onDecision, readArtifact, openBriefing }) {
   const [filter, setFilter] = useState('All');
   const [reviewOpen, setReviewOpen] = useState(false);
   const reviewButton = useRef(null);
@@ -220,6 +225,7 @@ export function ThreadLog({ history, revision, error, retry, onDecision, readArt
       <button key={label} type="button" aria-pressed={filter === label} onClick={() => {
         following.current = true; setNewActivity(false); setFilter(label);
       }}>{label}</button>)}
+      {openBriefing && <button onClick={openBriefing}>Briefing</button>}
       <button className="diff-trigger" ref={reviewButton} aria-pressed={reviewOpen}
         onClick={() => setReviewOpen(previous => !previous)}>Changes{history.diffs.size > 0 && ' · ' + history.diffs.size}</button></div>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}

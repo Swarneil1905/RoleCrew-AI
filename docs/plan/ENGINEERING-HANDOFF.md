@@ -1,5 +1,23 @@
 # RoleCrew engineering handoff
 
+## Issues 46–50
+
+PRs #97–#101 landed on main through `d151f98`. Their issues are Done / Merged. The owner merges the next five PRs with **Squash and merge** in the order below. Each PR targets main. The local worktrees are under `artifacts/worktrees/issue-N` on branches named `codex/issue-N`.
+
+| Issue | Pull request and Windows checks | Scope |
+| --- | --- | --- |
+| #46 | [#102](https://github.com/Swarneil1905/RoleCrew-AI/pull/102) | Round limits, explicit completion and durable questions on repeated contributions |
+| #47 | [#103](https://github.com/Swarneil1905/RoleCrew-AI/pull/103) | Shipped Analyst, Skeptic and Editor preset |
+| #48 | [#104](https://github.com/Swarneil1905/RoleCrew-AI/pull/104) | Ten scored local evaluations with deterministic and Ollama baselines |
+| #49 | [#105](https://github.com/Swarneil1905/RoleCrew-AI/pull/105) | Native light navigation, runs table, run details and owner requests |
+| #50 | [#106](https://github.com/Swarneil1905/RoleCrew-AI/pull/106) | Briefing, claim-level evidence, reviewer objections and device-local acceptance |
+
+The PR descriptions record the reviewed heads, Windows jobs and sequential squash verification. After merging, verify the five squash commits on main and change their Kanban Delivery field to Merged. The active checkout, local CI logs and live desktop evidence for this batch are under `artifacts/batch-46-50/`.
+
+The eval report under `evals/` records 3/10 correct with local `qwen2.5:1.5b` and 9/10 with the deterministic fixture. Each baseline recorded 20 turns. The briefing links to owner-supplied excerpts. It requires review of each claim and flags unresolved sources before acceptance.
+
+## Earlier handoff for issues 36–40
+
 Codex took over issues #36–#40 after Claude's initial implementation. Swarneil owns the merge. The PRs target the same main branch. For this batch, select **Create a merge commit** and merge in this order:
 
 | Order | Pull request | Issue |

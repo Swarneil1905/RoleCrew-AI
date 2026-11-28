@@ -44,3 +44,13 @@ test('crew setup rehearses a draft and saves the project definition through the 
     assert.equal(fs.readdirSync(path.join(library, 'crews')).length, 1);
   } finally { rmSync(repository, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 }); }
 });
+
+test('briefing evidence and acceptance are bound to the selected draft', () => {
+  const profile = mkdtempSync(path.join(tmpdir(), 'rolecrew-briefing-'));
+  try {
+    const check = spawnSync(appRequire('electron'), [path.join(__dirname,'briefing-main.cjs'), '--user-data-dir=' + profile], {timeout:40000,encoding:'utf8'});
+    if (check.error) throw check.error;
+    assert.equal(check.status,0,check.stderr);
+    assert.match(check.stdout,/Briefing review verified/);
+  } finally { rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:150}); }
+});
