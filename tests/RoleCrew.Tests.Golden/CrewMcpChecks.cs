@@ -39,7 +39,7 @@ internal static partial class Program
     }
 
     private static RunService OpenCrew(string folder, string lead, Func<ModelSelection, IAgentRuntime>? factory = null) =>
-        new(folder, factory ?? (_ => new FakeRuntime(new Dictionary<string, string> { ["assistant"] = lead,
+        new(Directory.CreateDirectory(folder).FullName, factory ?? (_ => new FakeRuntime(new Dictionary<string, string> { ["assistant"] = lead,
             ["analyst"] = "turns: [[{text: \"D8 is a refund.\"}]]" }, TimeProvider.System, () => Guid.NewGuid().ToString("N")))) ;
 
     private static string StartFixtureCrew(RunService engine, string folder, string goal, AutonomyLevel level)
@@ -197,6 +197,8 @@ internal static partial class Program
         var recovered = restarted.PendingApprovals(run).Single();
         Expect(recovered.GetProperty("approvalId").GetString() == question && restarted.Get(run).State == "awaiting_approval", "The question did not survive the restart.");
         restarted.Decide(question, "approve", "Yes, ship", null, null);
+        var next = restarted.Preview(run);
+        restarted.Decide(next.PreviewId, "approve", null, next.ConsentScope, null);
         await restarted.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
         Expect(restarted.Get(run).State == "completed" && inputs.Count == 2 && inputs[1].Contains("Yes, ship"), "The answer did not reach the lead's next turn.");
 
@@ -207,6 +209,9 @@ internal static partial class Program
         await McpSend(quick.Crew, live2.Token, McpCall("request_review", new { summary = "Check this", files = new[] { "a.md" } }));
         var open = quick.PendingApprovals(live2.Run).Single();
         quick.Decide(open.GetProperty("approvalId").GetString()!, "approve", "Looks fine", null, null);
+        await quick.WaitAsync(live2.Run).WaitAsync(TimeSpan.FromSeconds(15));
+        var quickNext = quick.Preview(live2.Run);
+        quick.Decide(quickNext.PreviewId, "approve", null, quickNext.ConsentScope, null);
         await quick.WaitAsync(live2.Run).WaitAsync(TimeSpan.FromSeconds(15));
         Expect(quick.Get(live2.Run).State == "completed" && quickInputs.Count == 2 && quickInputs[1].Contains("Looks fine"), "A mid-turn answer was lost.");
     }
@@ -283,7 +288,7 @@ internal static partial class Program
         await foreach (var item in session.SendAsync(new("t1", "go"), default)) events.Add(item);
         Expect(invoked == "post_messageShip it?" && events.OfType<ToolCallCompleted>().Single().Ok &&
             events.OfType<ToolResultsReady>().Single().NextPacket.Contains("Sent.") &&
-            events.OfType<Usage>().Single() is { TokensIn: 3, TokensOut: 2 } &&
+            events.OfType<RoleCrew.Runtimes.Usage>().Single() is { TokensIn: 3, TokensOut: 2 } &&
             events[^1] is TurnEnded { Reason: StopReason.Completed }, "Tool results or usage were lost.");
         Expect(http.Requests.Count == 1 &&
             JsonNode.Parse(http.Requests[0])!["tools"]![0]!["function"]!["name"]!.GetValue<string>() == "post_message",

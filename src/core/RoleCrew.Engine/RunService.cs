@@ -47,9 +47,8 @@ public sealed partial class RunService : IDisposable
     // Production launch: a crew file name supplies the level. No crew file keeps approve-key-steps.
     public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, CancellationToken ct = default)
     {
-        if (!crewId.StartsWith("ollama:", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(crewId[7..]))
-            throw new ArgumentException("Choose a local Ollama crew using ollama:<model>.");
-        var crew = crewFile == null ? null : crews?.Load(crewFile, crewId[7..], ct) ?? throw new InvalidOperationException("Crew files are not available.");
+        var (_, model) = LocalLead(crewId, crewFile != null);
+        var crew = crewFile == null ? null : crews?.Load(crewFile, model, ct) ?? throw new InvalidOperationException("Crew files are not available.");
         return Start(crewId, workspace, goal, maxTokens, maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew);
     }
 
@@ -58,12 +57,11 @@ public sealed partial class RunService : IDisposable
 
     private RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy, CrewLaunch? crew)
     {
-        if (!crewId.StartsWith("ollama:", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(crewId[7..]))
-            throw new ArgumentException("Choose a local Ollama crew using ollama:<model>.");
+        var (provider, fallbackModel) = LocalLead(crewId, crew != null);
         if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
         var run = Guid.NewGuid().ToString("N");
-        var lead = crew?.Lead ?? new CrewLaunchMember("assistant", crewId[7..]);
+        var lead = crew?.Lead ?? new CrewLaunchMember("assistant", fallbackModel);
         var workers = crew?.Workers.Select(w => new { agentId = w.AgentId, model = w.Model }).ToArray();
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
         Write(run, "run.created", new { crewId, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
@@ -72,8 +70,10 @@ public sealed partial class RunService : IDisposable
         Write(run, "message.user_posted", new { to = new[] { lead.AgentId }, text = goal }, new("user", "owner"));
         try
         {
-            var preview = policy.Prepare(new(run, crewId, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", goal,
-                4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens)));
+            var endpoint = provider == "codex-local" ? "http://localhost:11434/v1" : "http://localhost:11434";
+            var preview = policy.Prepare(new DispatchRequest(run, crewId, lead.AgentId, provider, lead.Model, endpoint, goal,
+                4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens))
+                { ToolSchemaBytes = crew == null ? 0 : CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) });
             lock (gate)
             {
                 var approval = DispatchApproval(preview, workspace);
@@ -88,6 +88,15 @@ public sealed partial class RunService : IDisposable
             throw;
         }
         return Get(run);
+    }
+
+    private static (string Provider, string Model) LocalLead(string selection, bool crew)
+    {
+        var parts = selection.Split(':', 2);
+        if (parts.Length != 2 || !ModelName.IsMatch(parts[1]) ||
+            !(parts[0] == "ollama" || crew && parts[0] == "codex-local"))
+            throw new ArgumentException("Choose ollama:<model>, or codex-local:<model> with a saved crew.");
+        return (parts[0], parts[1]);
     }
 
     private static RunView View(RunSummaryRecord run) => new(run.RunId, run.CrewId, run.Goal, run.State, run.LastSeq);
@@ -248,7 +257,7 @@ public sealed partial class RunService : IDisposable
             {
                 ct.ThrowIfCancellationRequested();
                 lease = store.Acquire(run, Guid.NewGuid().ToString("N"), request.AgentId, preview.PreviewId, attemptTtl, AttemptEffect.ReadOnly);
-                IssueCrewToken(lease, request.AgentId);
+                if (UsesCrewTools(run)) IssueCrewToken(lease, request.AgentId);
                 leases[run] = lease;
                 if (Ledger.Read(run).Plan.Count > 0) Ledger.BeginRound(run);
             }

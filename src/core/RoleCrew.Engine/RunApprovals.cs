@@ -106,7 +106,11 @@ public sealed partial class RunService
                     var next = policy.Prepare(Preview(question.Run).Request with { Packet = prompt });
                     store.AnswerOwnerQuestion(question.Run, id, true, note, PreviewPayload(next), DispatchApproval(next, Workspace(question.Run)));
                 }
-                else store.AnswerOwnerQuestion(question.Run, id, false, note);
+                else
+                {
+                    store.AnswerOwnerQuestion(question.Run, id, false, note);
+                    if (cancellations.TryGetValue(question.Run, out var active)) _ = active.CancelAsync();
+                }
                 return;
             }
             var preview = policy.GetPreview(id);

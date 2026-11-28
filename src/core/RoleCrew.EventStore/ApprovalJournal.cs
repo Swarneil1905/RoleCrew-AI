@@ -103,7 +103,7 @@ public sealed partial class SqliteEventStore
         RequireActive(db, lease);
         if (State(db, lease.RunId) != "awaiting_approval") throw new InvalidOperationException("Run is no longer awaiting approval.");
         Decision(db, lease.RunId, id, approve ? "approve" : "reject", note, null, automatic);
-        if (approve && !MayWrite(db, lease))
+        if (approve && db.Scalar("SELECT kind FROM approvals WHERE run_id=$p0 AND approval=$p1", lease.RunId, id) is "write" or "command" && !MayWrite(db, lease))
             Record(db, lease.RunId, "rolecrew.turn.write_intent", new { turnId = lease.TurnId, leaseId = lease.LeaseId }, SystemActor, lease.LeaseId);
         ChangeState(db, lease.RunId, "running", automatic ? "Approved by the crew's autonomy level." : "Owner answered the agent's request.",
             automatic ? SystemActor : Owner("owner"));

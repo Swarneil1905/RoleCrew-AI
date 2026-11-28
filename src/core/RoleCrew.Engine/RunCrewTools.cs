@@ -35,7 +35,14 @@ public sealed partial class RunService
     public string? CrewToken(string run) => crewTokens.GetValueOrDefault(run)?.Token;
 
     private void IssueCrewToken(AttemptLease lease, string agentId) =>
-        crewTokens[lease.RunId] = new(Crew.Issue(new(lease.RunId, agentId, lease.TurnId, lease.LeaseId)), lease.LeaseId);
+        crewTokens[lease.RunId] = new(Crew.Issue(new(lease.RunId, agentId, lease.TurnId, lease.LeaseId)
+            { Workers = CrewWorkers(lease.RunId).Keys.ToArray() }), lease.LeaseId);
+
+    private static int CrewSchemaBytes(string[] workers)
+    {
+        var definitions = CrewMcpServer.ToolList(workers);
+        return System.Text.Encoding.UTF8.GetByteCount(definitions.ToJsonString()) + 64 * definitions.Count;
+    }
 
     // Only the turn that issued the grant may remove it; a relaunch's newer grant survives.
     private void RevokeCrewToken(AttemptLease? lease)
@@ -52,7 +59,7 @@ public sealed partial class RunService
         switch (kind)
         {
             case RuntimeKind.Http:
-                var tools = CrewMcpServer.ToolList().Select(t => new ToolDefinition(t!["name"]!.GetValue<string>(),
+                var tools = CrewMcpServer.ToolList(CrewWorkers(lease.RunId).Keys.ToArray()).Select(t => new ToolDefinition(t!["name"]!.GetValue<string>(),
                     t["description"]!.GetValue<string>(), JsonSerializer.SerializeToElement(t["inputSchema"]))).ToArray();
                 return new(agentId) { Tools = tools, Invoke = (name, args, ct) => Crew.InvokeAsync(token, name, args, ct) };
             case RuntimeKind.Acp or RuntimeKind.CodexAppServer when CrewEndpoint is { } endpoint:
@@ -74,14 +81,19 @@ public sealed partial class RunService
         }
 
         // The event's actor is the agent; the thread shows that name, not "You".
-        public void PostMessage(CrewScope s, string[]? to, string text) =>
+        public void PostMessage(CrewScope s, string[]? to, string text)
+        {
+            if (to?.Any(agent => agent != s.AgentId && agent != "owner" && !s.Workers.Contains(agent)) == true)
+                throw new FormatException("Choose a recipient from this crew.");
             Append(s, "message.user_posted", new { to = to == null ? (object)"all" : to, text });
+        }
 
         public void UpdateLedger(CrewScope s, string section, string op, string value)
         {
             lock (svc.gate)
             {
-                if (svc.store.Snapshot(s.RunId).Turns.All(t => t.LeaseId != s.LeaseId || t.Status != "active"))
+                var snapshot = svc.store.Snapshot(s.RunId);
+                if (snapshot.State != "running" || snapshot.Turns.All(t => t.LeaseId != s.LeaseId || t.Status != "active" || t.Expires <= DateTimeOffset.UtcNow))
                     throw new InvalidOperationException("This crew tool session is no longer active.");
                 try { svc.Ledger.ApplyUpdate(s.RunId, section, op, value); }
                 catch (LedgerValidationException error) { throw new FormatException(error.Message); }

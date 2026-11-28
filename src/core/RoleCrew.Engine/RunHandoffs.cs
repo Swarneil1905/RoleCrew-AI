@@ -1,4 +1,5 @@
 using System.Text.Json;
+using RoleCrew.Policy;
 using RoleCrew.EventStore;
 using RoleCrew.Runtimes;
 
@@ -22,18 +23,29 @@ public sealed partial class RunService
 
     // Starts one handoff from the lead's active read-only attempt. The owner approves the exact final packet
     // (task plus expanded input artifacts) through approvals.decide; only those bytes reach the worker.
-    // The worker agent id is ollama:<model>, matching the models this core can run today.
+    // Crew files bind role IDs to local models at launch.
     public async Task<HandoffResult> DelegateAsync(string run, AttemptLease leadLease, string agentId, string task,
         IReadOnlyList<string> inputs, string artifactKind, CancellationToken ct)
     {
         var turn = leadLease.RunId == run ? store.Snapshot(run).Turns.SingleOrDefault(t => t.LeaseId == leadLease.LeaseId && t.Status == "active") : null;
         if (turn == null) throw new InvalidOperationException("Delegate from the lead's active attempt.");
-        if (!agentId.StartsWith("ollama:", StringComparison.Ordinal) || !ModelName.IsMatch(agentId[7..]))
-            throw new ArgumentException("Choose a local worker using ollama:<model> with letters, digits and . _ : / - only.");
         var lead = policy.GetPreview(turn.Preview).Request;
-        var selection = new ModelSelection("ollama", agentId[7..], "http://localhost:11434", 4096);
+        if (Preview(run).Request.AgentId != lead.AgentId)
+            throw new InvalidOperationException("Only the project's lead can delegate work.");
+        var workers = CrewWorkers(run);
+        string model;
+        if (workers.Count != 0)
+        {
+            if (!workers.TryGetValue(agentId, out var memberModel))
+                throw new ArgumentException("Choose a worker from the configured crew.");
+            model = memberModel;
+        }
+        else if (agentId.StartsWith("ollama:", StringComparison.Ordinal) && ModelName.IsMatch(agentId[7..]))
+            model = agentId[7..];
+        else throw new ArgumentException("Choose a local worker using ollama:<model>.");
+        var selection = new ModelSelection("ollama", model, "http://localhost:11434", 4096);
         var destination = lead with { AgentId = agentId, Provider = selection.Provider, Model = selection.Model, Endpoint = selection.Endpoint,
-            Packet = "", MaxOutputTokens = selection.MaxOutputTokens, InputUsdPerMillion = 0, OutputUsdPerMillion = 0 };
+            Packet = "", ToolSchemaBytes = 0, MaxOutputTokens = selection.MaxOutputTokens, InputUsdPerMillion = 0, OutputUsdPerMillion = 0 };
         var slot = new HandoffSlot();
         // Registered before the packet is published so an early owner decision cannot start a separate run.
         lock (gate)
@@ -45,7 +57,21 @@ public sealed partial class RunService
             await using var session = new LazySession(async token =>
                 await runtimeFactory(selection).StartSessionAsync(new(agentId), token));
             var round = new DelegationRound(store, TimeProvider.System, () => Guid.NewGuid().ToString("N"), Artifacts, policy,
-                (_, token) => slot.Answer.Task.WaitAsync(token), preview => { lock (gate) slot.PreviewId = preview.PreviewId; });
+                (_, token) => slot.Answer.Task.WaitAsync(token), preview => { lock (gate) slot.PreviewId = preview.PreviewId; },
+                async (workerLease, preview, usage, token) =>
+                {
+                    string? detail;
+                    lock (gate) detail = RecordRunUsage(workerLease, preview, usage);
+                    if (detail != null && await AskAsync(workerLease, preview, GateStep.Budget, "budget", detail, [], true, token) == ApprovalDecision.Reject)
+                    {
+                        lock (gate)
+                        {
+                            if (Get(run).State == "running") store.InterruptRun(run, "owner", true);
+                            if (cancellations.TryGetValue(run, out var active)) _ = active.CancelAsync();
+                        }
+                        throw new OperationCanceledException("The owner stopped the worker at its budget checkpoint.", token);
+                    }
+                });
             return await round.HandoffAsync(leadLease, turn.Agent, new(agentId, session, destination), Guid.NewGuid().ToString("N"),
                 task, inputs, artifactKind, ct);
         }

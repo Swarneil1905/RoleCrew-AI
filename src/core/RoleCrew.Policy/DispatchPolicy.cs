@@ -11,12 +11,12 @@ public sealed class DispatchPolicy(IDispatchLedger ledger)
     {
         if (new[] { request.RunId, request.CrewId, request.AgentId, request.Provider, request.Model, request.Endpoint }
                 .Any(string.IsNullOrWhiteSpace) || request.Packet == null || request.MaxOutputTokens <= 0 ||
-            request.InputUsdPerMillion < 0 || request.OutputUsdPerMillion < 0 ||
+            request.ToolSchemaBytes < 0 || request.InputUsdPerMillion < 0 || request.OutputUsdPerMillion < 0 ||
             request.RunBudget.MaxUsd < 0 || request.CrewBudget.MaxUsd < 0 ||
             request.RunBudget.MaxTokens < 0 || request.CrewBudget.MaxTokens < 0)
             throw new ArgumentException("A destination, packet, output cap and nonnegative budgets/prices are required.");
         // UTF-8 byte count plus message framing is a conservative text-token bound, not chars/4.
-        long input = checked(Encoding.UTF8.GetByteCount(request.Packet) + 64L);
+        long input = checked(Encoding.UTF8.GetByteCount(request.Packet) + 64L + request.ToolSchemaBytes);
         decimal? cost = request.InputUsdPerMillion.HasValue && request.OutputUsdPerMillion.HasValue
             ? checked((input * request.InputUsdPerMillion.Value + request.MaxOutputTokens * request.OutputUsdPerMillion.Value) / 1_000_000m)
             : null;
