@@ -3,6 +3,11 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>RoleCrew.Core</AssemblyName>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(RoleCrewWindowsPackage)' == 'true'">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Include="../RoleCrew.McpShim/StdioRelay.cs" Link="StdioRelay.cs" />
     <ProjectReference Include="../RoleCrew.Runtimes/RoleCrew.Runtimes.csproj" />

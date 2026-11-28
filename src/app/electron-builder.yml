@@ -1,0 +1,27 @@
+appId: io.rolecrew.workbench
+productName: RoleCrew AI
+artifactName: RoleCrew-AI-${version}-x64.${ext}
+files:
+  - main/**
+  - protocol/generated/methods.cjs
+  - renderer/index.html
+  - dist/**
+  - brand/rolecrew.png
+extraResources:
+  - from: ../../artifacts/windows-package/core
+    to: core
+asarUnpack:
+  - "**/*.node"
+npmRebuild: false
+win:
+  target: nsis
+  icon: brand/rolecrew.ico
+nsis:
+  oneClick: true
+  perMachine: false
+  runAfterFinish: false
+  deleteAppDataOnUninstall: false
+publish:
+  provider: github
+  owner: Swarneil1905
+  repo: RoleCrew-AI
