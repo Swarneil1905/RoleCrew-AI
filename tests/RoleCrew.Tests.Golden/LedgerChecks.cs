@@ -30,6 +30,11 @@ internal static partial class Program
             ledger.SetGoal("r", "Ship the report");
             ledger.AddFact("r", "Data is in sales.csv");
             ledger.SetPlan("r", [new("collect", "Collect data"), new("write", "Write report")]);
+            ledger.ApplyUpdate("r", "plan", "append", "{\"id\":\"verify\",\"text\":\"Trace source\",\"owner\":\"analyst\"}");
+            LedgerExpect(new LedgerService(new SqliteEventStore(db)).Read("r").Plan.Last().Owner == "analyst" &&
+                ledger.Brief("r", "continue").Contains("owner: analyst"), "plan owner survives reopen and reaches the lead");
+            LedgerThrows(() => ledger.ApplyUpdate("r", "plan", "append", "{\"id\":\"bad\",\"text\":\"Check\",\"owner\":\" \"}"), "invalid owner id");
+            ledger.ApplyUpdate("r", "plan", "remove", "verify");
             ledger.AddDecision("r", "Use CSV");
             ledger.SetStep("r", "collect", StepStatus.Done);
             ledger.SetStep("r", "write", StepStatus.Working);

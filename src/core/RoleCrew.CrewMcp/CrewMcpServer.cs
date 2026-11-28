@@ -172,7 +172,7 @@ public sealed class CrewMcpServer(ICrewToolHost host)
             Tool("request_review", "Ask the owner to review your work. Returns at once; the answer arrives as your next instruction, so finish your turn.", new() {
                 ["summary"] = Str("What to review."), ["files"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } } }, "summary"),
             Tool("update_ledger", "Update the run ledger.", new() {
-                ["section"] = Str("goal, facts, plan, decisions or progress."), ["op"] = Str("set, append or remove."), ["value"] = Str("Entry text.") },
+                ["section"] = Str("goal, facts, plan, decisions or progress."), ["op"] = Str("set, append or remove."), ["value"] = Str("For plan entries supply JSON with id, text and optional owner (agent id). Use an array for set.") },
                 "section", "op", "value"),
             Tool("ask_human", "Ask the owner a question. Returns at once; the answer arrives as your next instruction, so finish your turn.", new() { ["question"] = Str("The question.") }, "question"));
     }
