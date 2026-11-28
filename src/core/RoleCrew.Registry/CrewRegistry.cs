@@ -154,7 +154,7 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
             CheckLinks(folder);
             if (!Directory.Exists(folder)) continue;
             var paths = Directory.EnumerateFiles(folder, "*.yaml").Take(1025).ToArray();
-            if ((count += paths.Length) > 1024) throw new IOException("Crew library exceeds 1024 files.");
+            if (paths.Length > 1024 || (folder != Path.Combine(AppContext.BaseDirectory, "Templates", "crews") && (count += paths.Length) > 1024)) throw new IOException("Crew library exceeds 1024 files.");
             foreach (var path in paths.Order(StringComparer.Ordinal))
             {
                 ct.ThrowIfCancellationRequested();

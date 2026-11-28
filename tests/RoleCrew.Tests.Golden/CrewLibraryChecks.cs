@@ -147,6 +147,10 @@ internal static partial class Program
             cancelled.Cancel();
             try { await host.CrewsSaveAsync(file, cancelled.Token); throw new Exception("Cancelled save succeeded"); } catch (OperationCanceledException) { }
             if (Directory.EnumerateFiles(root, "*.tmp", SearchOption.AllDirectories).Any()) throw new Exception("Temporary crew files leaked");
+            var full = Directory.CreateDirectory(Path.Combine(root, "full", ".rolecrew", "crews"));
+            for (var i = 0; i < 1024; i++) File.WriteAllText(Path.Combine(full.FullName, $"crew-{i}.yaml"), CrewYaml);
+            var atLimit = new CrewRegistry(Path.Combine(root, "full"), Path.Combine(root, "empty-project"));
+            if (atLimit.List(default).Count != 1025) throw new Exception("A shipped preset consumed the owner library quota.");
             Console.WriteLine("PASS crew definition parse, autonomy default, one-writer-per-worktree validation and crews RPCs");
         }
         finally { Directory.Delete(root, true); }
