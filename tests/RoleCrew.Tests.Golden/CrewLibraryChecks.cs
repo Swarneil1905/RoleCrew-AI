@@ -57,6 +57,7 @@ internal static partial class Program
             using var stop = new CancellationTokenSource();
             using var runs = new RunService(root, _ => throw new Exception("Crew library launched a runtime"));
             var host = new HostMethods(stop, new ProfileCredentials(root), runs) { Agents = new AgentLibrary(home, repo), Crews = new CrewLibrary(home, repo) };
+            await DebateCompletion();
             const string presetId = "analyst-debate";
             var template = await host.CrewsGetAsync(new() { CrewId = presetId }, default);
             var debate = host.Crews.Load(presetId, "local-test", default);
