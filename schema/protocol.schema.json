@@ -582,6 +582,15 @@
       "required": ["crewId", "yaml"],
       "additionalProperties": false
     },
+    "CrewCatalog": {
+      "type": "object",
+      "properties": {
+        "agentIds": {"type": "array", "items": {"type": "string"}},
+        "crewIds": {"type": "array", "items": {"type": "string"}}
+      },
+      "required": ["agentIds", "crewIds"],
+      "additionalProperties": false
+    },
     "CrewTestResult": {
       "type": "object",
       "properties": {"agents": {"type": "array", "items": {"type": "string"}}},
@@ -934,6 +943,10 @@
           "x-result": {"$ref": "#/$defs/ValidationResult"}
         },
         {
+          "properties": {"method": {"const": "crews.catalog"}, "params": {"$ref": "#/$defs/Empty"}},
+          "x-result": {"$ref": "#/$defs/CrewCatalog"}
+        },
+        {
           "properties": {"method": {"const": "crews.test"}, "params": {"$ref": "#/$defs/CrewFile"}},
           "x-result": {"$ref": "#/$defs/CrewTestResult"}
         },
@@ -1031,6 +1044,7 @@
             {"$ref": "#/$defs/CrewList"},
             {"$ref": "#/$defs/CrewFile"},
             {"$ref": "#/$defs/CrewKey"},
+            {"$ref": "#/$defs/CrewCatalog"},
             {"$ref": "#/$defs/CrewTestResult"},
             {"$ref": "#/$defs/WorkspaceStatus"},
             {"$ref": "#/$defs/RunSummary"},

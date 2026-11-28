@@ -3,7 +3,7 @@ import { Document, isMap, isSeq, parseDocument } from 'yaml';
 import { Icon } from '../design/Icon.js';
 import './crew-setup.css';
 
-const newCrew = () => new Document({ name: '', mode: 'delegation', main: { agent: '', access: 'write' }, subagents: [] });
+const newCrew = () => new Document({ name: '', mode: 'delegation', maxTokens: 16000, main: { agent: '', access: 'write' }, subagents: [] });
 const identifier = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 function loadCrew(file) {
@@ -44,8 +44,8 @@ export function CrewSetup({ client, connected }) {
     let active = true;
     setLoaded(false);
     if (!connected) return;
-    Promise.all([client.request('agents.list', {}), client.request('crews.list', {})]).then(([library, saved]) => {
-      if (active) { setAgents(library.agents); setFiles(saved.crews); setLoaded(true); setError(''); }
+    client.request('crews.catalog', {}).then(catalog => {
+      if (active) { setAgents(catalog.agentIds); setFiles(catalog.crewIds); setLoaded(true); setError(''); }
     }, reason => { if (active) setError(reason.message); });
     return () => { active = false; };
   }, [attempt, client, connected]);
@@ -96,7 +96,7 @@ export function CrewSetup({ client, connected }) {
       if (test) setResult((await client.request('crews.test', body)).agents);
       else {
         await client.request('crews.save', { ...body, ...(file ? { expectedYaml: file.yaml } : { createOnly: true }) });
-        setFile(body); setFiles(previous => [...previous.filter(item => item.crewId !== body.crewId), body].sort((a, b) => a.crewId.localeCompare(b.crewId)));
+        setFile(body); setFiles(previous => [...previous.filter(id => id !== body.crewId), body.crewId].sort());
         setDirty(false); setNotice('Saved ' + body.crewId + '.yaml');
       }
     } catch (reason) { setError(reason.message); }
@@ -108,7 +108,7 @@ export function CrewSetup({ client, connected }) {
       if (!identifier.test(agentName)) throw new Error('Use 1–64 lowercase letters, digits or hyphens for the agent name.');
       const agent = { agentId: agentName, markdown: '---\nname: "' + agentName + '"\ndescription: "Crew member ' + agentName + '"\n---\n' };
       await client.request('agents.save', { ...agent, createOnly: true });
-      setAgents(previous => [...previous, agent]); setAgentName(''); setCreating(false); setNotice('Saved ' + agent.agentId + '.md');
+      setAgents(previous => [...previous, agent.agentId].sort()); setAgentName(''); setCreating(false); setNotice('Saved ' + agent.agentId + '.md');
     } catch (reason) { setError(reason.message); }
     finally { setBusy(false); }
   }
@@ -121,7 +121,7 @@ export function CrewSetup({ client, connected }) {
   </div> : <p className="muted">Choose a main agent from the library.</p>;
   return <div className="crew-setup">
     <header><h1>Crew setup</h1><label>Saved crew<select aria-label="Saved crew" disabled={busy || !loaded} value={file?.crewId || ''} onChange={e => dirty ? setPending(e.target.value) : open(e.target.value)}>
-      <option value="">New crew</option>{files.map(saved => <option key={saved.crewId} value={saved.crewId}>{saved.crewId}</option>)}</select></label></header>
+      <option value="">New crew</option>{files.map(id => <option key={id} value={id}>{id}</option>)}</select></label></header>
     {dirty && pending === null && <button disabled={busy} onClick={() => setPending(file?.crewId || '')}>Reset draft</button>}
     {pending !== null && <div className="crew-actions" role="group" aria-label="Unsaved changes">Discard edits to this crew?
       <button disabled={busy} onClick={() => open(pending)}>Discard edits</button><button disabled={busy} onClick={() => setPending(null)}>Keep editing</button></div>}
@@ -131,10 +131,10 @@ export function CrewSetup({ client, connected }) {
       <div className="crew-layout">
         <section className="crew-library"><h2>Agent library</h2>
           {agents.length === 0 && <p className="muted">Create an agent to start your crew.</p>}
-          {agents.map(agent => <div className="crew-library-row" key={agent.agentId}><strong>{agent.agentId}</strong>
-            {members.some(x => x.agent === agent.agentId) ? <small>In this crew</small> : <div className="crew-actions">
-              <button aria-label={'Set ' + agent.agentId + ' as main agent'} onClick={() => assign(agent.agentId, true)}>Set main</button>
-              <button aria-label={'Add ' + agent.agentId + ' as subagent'} onClick={() => assign(agent.agentId, false)}>Add subagent</button></div>}</div>)}
+          {agents.map(id => <div className="crew-library-row" key={id}><strong>{id}</strong>
+            {members.some(x => x.agent === id) ? <small>In this crew</small> : <div className="crew-actions">
+              <button aria-label={'Set ' + id + ' as main agent'} onClick={() => assign(id, true)}>Set main</button>
+              <button aria-label={'Add ' + id + ' as subagent'} onClick={() => assign(id, false)}>Add subagent</button></div>}</div>)}
           {creating ? <form onSubmit={createAgent}><label>New agent name<input required value={agentName} onChange={e => setAgentName(e.target.value)} /></label>
             <div className="crew-actions"><button type="submit">Save agent</button><button type="button" onClick={() => setCreating(false)}>Cancel</button></div></form>
             : <button onClick={() => setCreating(true)}>New agent</button>}

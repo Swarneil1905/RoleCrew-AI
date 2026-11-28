@@ -20,7 +20,7 @@ function emitEvents(events) {
 transport.request = async (method, params) => {
   requests.push({ method, params });
   if (method === 'runs.list') return { runs };
-  if (method === 'crews.list') return { crews: [{ crewId: 'sales', yaml: '' }] };
+  if (method === 'crews.catalog') return { crewIds: ['sales'], agentIds: [] };
   if (method === 'runs.start') {
     const run = { runId: 'test-run', crewId: params.crewId, goal: params.goal, state: 'awaiting_approval', lastSeq: 2 };
     runs.push(run); return run;

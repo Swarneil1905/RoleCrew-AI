@@ -31,6 +31,9 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public override Task<CrewKey> CrewsSaveAsync(CrewFile p, CancellationToken ct) { Crews.Save(p.CrewId, p.Yaml, ct, p.CreateOnly == true, p.ExpectedYaml); return Task.FromResult(new CrewKey { CrewId = p.CrewId }); }
     public override Task<ValidationResult> CrewsValidateAsync(CrewFile p, CancellationToken ct) =>
         Task.FromResult(new ValidationResult { Errors = Crews.Validate(p.CrewId, p.Yaml, ct).Select(x => new ValidationError { Path = x.Path, Line = x.Line, Message = x.Message, Fix = x.Fix }).ToArray() });
+    public override Task<CrewCatalog> CrewsCatalogAsync(Empty p, CancellationToken ct) =>
+        Task.FromResult(new CrewCatalog { AgentIds = Agents.List(ct).Select(agent => agent.AgentId).ToArray(),
+            CrewIds = Crews.List(ct).Select(crew => crew.CrewId).ToArray() });
     public override async Task<CrewTestResult> CrewsTestAsync(CrewFile p, CancellationToken ct)
     {
         var members = Crews.RehearsalMembers(p.CrewId, p.Yaml, ct);

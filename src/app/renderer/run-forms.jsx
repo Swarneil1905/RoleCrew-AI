@@ -11,8 +11,8 @@ export function NewRun({ client, connected, onCreated }) {
     if (!connected) return;
     setCrewError('');
     let active = true;
-    client.request('crews.list', {}).then(result => {
-      if (active) setCrews(result.crews);
+    client.request('crews.catalog', {}).then(result => {
+      if (active) setCrews(result.crewIds);
     }, reason => { if (active) setCrewError(errorText(reason)); });
     return () => { active = false; };
   }, [client, connected]);
@@ -39,7 +39,7 @@ export function NewRun({ client, connected, onCreated }) {
       <div className="field-grid"><label>Model<input required value={model} onChange={event => setModel(event.target.value)} placeholder="Enter an installed model name" autoComplete="off" /></label>
       <label>Workspace<input required value={workspace} onChange={event => setWorkspace(event.target.value)} placeholder="Enter your workspace path or label" autoComplete="off" /></label></div>
       {crews.length > 0 && <label>Crew<select value={crewFile} onChange={event => setCrewFile(event.target.value)}>
-        <option value="">Single agent</option>{crews.map(crew => <option value={crew.crewId} key={crew.crewId}>{crew.crewId}</option>)}
+        <option value="">Single agent</option>{crews.map(id => <option value={id} key={id}>{id}</option>)}
       </select></label>}
       {crewError && <p role="status" className="muted">Couldn’t load saved crews. {crewError}</p>}
       <label>Goal<textarea required rows={4} value={goal} onChange={event => setGoal(event.target.value)} placeholder="What would you like your agent to do?" /></label>

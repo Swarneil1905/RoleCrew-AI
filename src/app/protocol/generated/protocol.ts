@@ -497,6 +497,11 @@ export interface CrewFile {
   expectedYaml?: string | null;
 }
 
+export interface CrewCatalog {
+  agentIds: Array<string>;
+  crewIds: Array<string>;
+}
+
 export interface CrewTestResult {
   agents: Array<string>;
 }
@@ -769,6 +774,11 @@ export interface CrewsValidateRequest extends RpcRequestFields {
   params: CrewFile;
 }
 
+export interface CrewsCatalogRequest extends RpcRequestFields {
+  method: "crews.catalog";
+  params: Empty;
+}
+
 export interface CrewsTestRequest extends RpcRequestFields {
   method: "crews.test";
   params: CrewFile;
@@ -883,6 +893,7 @@ export type RpcRequest =
   | CrewsGetRequest
   | CrewsSaveRequest
   | CrewsValidateRequest
+  | CrewsCatalogRequest
   | CrewsTestRequest
   | WorkspacesOpenRequest
   | WorkspacesStatusRequest
@@ -923,6 +934,7 @@ export const resultSchemas = {
   "crews.get": "#/$defs/CrewFile",
   "crews.save": "#/$defs/CrewKey",
   "crews.validate": "#/$defs/ValidationResult",
+  "crews.catalog": "#/$defs/CrewCatalog",
   "crews.test": "#/$defs/CrewTestResult",
   "workspaces.open": "#/$defs/WorkspaceStatus",
   "workspaces.status": "#/$defs/WorkspaceStatus",
@@ -963,6 +975,7 @@ export interface MethodResults {
   "crews.get": CrewFile;
   "crews.save": CrewKey;
   "crews.validate": ValidationResult;
+  "crews.catalog": CrewCatalog;
   "crews.test": CrewTestResult;
   "workspaces.open": WorkspaceStatus;
   "workspaces.status": WorkspaceStatus;
@@ -987,7 +1000,7 @@ export interface MethodResults {
 export interface RpcSuccess {
   jsonrpc: "2.0";
   id: string;
-  result: HelloResult | Empty | SetupChecks | ConnectionList | ConnectionSummary | ConnectionTest | AgentList | AgentFile | AgentKey | ValidationResult | CrewList | CrewFile | CrewKey | CrewTestResult | WorkspaceStatus | RunSummary | RunList | MessageKey | ExportResult | ApprovalList | Subscription | SpanList | RedactedBlob | DispatchPreviewed;
+  result: HelloResult | Empty | SetupChecks | ConnectionList | ConnectionSummary | ConnectionTest | AgentList | AgentFile | AgentKey | ValidationResult | CrewList | CrewFile | CrewKey | CrewCatalog | CrewTestResult | WorkspaceStatus | RunSummary | RunList | MessageKey | ExportResult | ApprovalList | Subscription | SpanList | RedactedBlob | DispatchPreviewed;
 }
 
 export interface ErrorDetail {

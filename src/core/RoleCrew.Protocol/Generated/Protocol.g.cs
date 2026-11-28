@@ -795,6 +795,14 @@ public sealed record CrewFile
     public string? ExpectedYaml { get; init; }
 }
 
+public sealed record CrewCatalog
+{
+    [JsonPropertyName("agentIds")]
+    public required IReadOnlyList<string> AgentIds { get; init; }
+    [JsonPropertyName("crewIds")]
+    public required IReadOnlyList<string> CrewIds { get; init; }
+}
+
 public sealed record CrewTestResult
 {
     [JsonPropertyName("agents")]
@@ -1108,6 +1116,7 @@ public sealed record CancelRequest
 [JsonDerivedType(typeof(CrewsGetRequest), "crews.get")]
 [JsonDerivedType(typeof(CrewsSaveRequest), "crews.save")]
 [JsonDerivedType(typeof(CrewsValidateRequest), "crews.validate")]
+[JsonDerivedType(typeof(CrewsCatalogRequest), "crews.catalog")]
 [JsonDerivedType(typeof(CrewsTestRequest), "crews.test")]
 [JsonDerivedType(typeof(WorkspacesOpenRequest), "workspaces.open")]
 [JsonDerivedType(typeof(WorkspacesStatusRequest), "workspaces.status")]
@@ -1241,6 +1250,12 @@ public sealed record CrewsValidateRequest : RpcRequest
 {
     [JsonPropertyName("params")]
     public required CrewFile Params { get; init; }
+}
+
+public sealed record CrewsCatalogRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required Empty Params { get; init; }
 }
 
 public sealed record CrewsTestRequest : RpcRequest
@@ -1379,6 +1394,7 @@ public static class RpcMethods
         CrewsGetRequest => ("#/$defs/CrewFile", typeof(CrewFile)),
         CrewsSaveRequest => ("#/$defs/CrewKey", typeof(CrewKey)),
         CrewsValidateRequest => ("#/$defs/ValidationResult", typeof(ValidationResult)),
+        CrewsCatalogRequest => ("#/$defs/CrewCatalog", typeof(CrewCatalog)),
         CrewsTestRequest => ("#/$defs/CrewTestResult", typeof(CrewTestResult)),
         WorkspacesOpenRequest => ("#/$defs/WorkspaceStatus", typeof(WorkspaceStatus)),
         WorkspacesStatusRequest => ("#/$defs/WorkspaceStatus", typeof(WorkspaceStatus)),
