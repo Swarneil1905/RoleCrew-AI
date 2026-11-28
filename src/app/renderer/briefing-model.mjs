@@ -3,11 +3,15 @@
 const locators = /\[(row|file|query):([^\]\r\n]{1,240})\]|((?:'[^'\r\n]{1,80}'|[A-Za-z_][\w.]{0,80})!\$?[A-Za-z]{1,3}\$?[1-9]\d{0,6})\b/gi;
 const role = (actor, names) => actor.toLowerCase().split(/[-_ ]/).some(part => names.includes(part));
 
+function rowKey(label) {
+  return label.replace(/^'((?:[^']|'')+)'!/, (_, sheet) => sheet.replaceAll("''", "'")+'!').replaceAll('$','').toLowerCase();
+}
+
 function references(text) {
   return Array.from(text.matchAll(locators), match => {
     const type = match[1]?.toLowerCase() || 'row';
     const label = (match[2] || match[3]).trim();
-    return {key:type + ':' + (type === 'row' ? label.replaceAll('$','').toLowerCase() : label), type, label,
+    return {key:type + ':' + (type === 'row' ? rowKey(label) : label), type, label,
       end:match.index + match[0].length, tagged:!!match[1]};
   });
 }
@@ -59,7 +63,12 @@ export function briefingFor(history, selectedKey) {
     const masked = text.replace(locators, match => ' '.repeat(match.length));
     for (const match of masked.matchAll(/(?<![\w$])\$?([a-z]{1,3})\$?([1-9]\d{0,6})\b/gi)) {
       const id = (match[1]+match[2]).toLowerCase();
-      if (cells.has(id)) refs.push({key:cells.get(id) || 'ambiguous:'+id,label:match[0]});
+      refs.push({key:cells.get(id) || 'unresolved:'+id,label:match[0]});
+    }
+    // Two endpoint excerpts cannot support a claim about every row in a range.
+    const untagged = text.replace(/\[(?:row|file|query):[^\]\r\n]+\]/gi, '');
+    for (const range of untagged.matchAll(/(?:'[^'\r\n]+'!|[\w.]+!)?\$?[a-z]{1,3}\$?[1-9]\d*:\$?[a-z]{1,3}\$?[1-9]\d*\b/gi)) {
+      refs.push({key:'row:'+rowKey(range[0]),label:range[0]});
     }
     return refs;
   }

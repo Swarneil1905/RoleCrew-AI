@@ -78,3 +78,13 @@ test('unqualified spreadsheet cells resolve only when the recorded sheet is uniq
   push('message.user_posted',{kind:'user',id:'owner'},{text:'Returns!D7 = 14'});
   assert.deepEqual(briefingFor(history).claims[0].missing,['D7']);
 });
+
+test('uncaptured shorthand and a range cannot borrow a known endpoint',()=>{
+  const {history,push}=runHistory();
+  push('message.completed',{kind:'agent',id:'editor'},{messageId:'mixedCells',text:'Cells D7 and D99 total 220.'});
+  assert.deepEqual(briefingFor(history).claims[0].missing,['D99']);
+  push('message.completed',{kind:'agent',id:'editor'},{messageId:'range',text:'D7:D8 total 100.'});
+  assert.deepEqual(briefingFor(history).claims[0].missing,['D7:D8']);
+  push('message.completed',{kind:'agent',id:'editor'},{messageId:'quoted',text:"Total for 'Sales'!D7 was 120."});
+  assert.equal(briefingFor(history).unsupported,0);
+});
