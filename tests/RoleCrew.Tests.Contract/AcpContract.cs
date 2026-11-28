@@ -31,12 +31,22 @@ internal static class AcpContract
                 ("read", PermissionKind.EveryStep), ("search", PermissionKind.EveryStep), ("think", PermissionKind.EveryStep) })
                 RuntimeContract.Check(AcpRuntime.PermissionKindFor(acpKind) == expected, "ACP kind mapping " + (acpKind ?? "null"));
             // The crew's MCP server reaches the agent in session/new (the fixture exits when its shape is wrong).
-            var crewMcp = new McpServerSpec("rolecrew-crew", "rolecrew-mcp", [], new Dictionary<string, string> { ["ROLECREW_MCP_PIPE"] = "pipe", ["ROLECREW_MCP_TOKEN"] = "token" });
-            await using (var crewSession = await runtime.StartSessionAsync(new("agent") { Mcp = crewMcp }, default))
+            var crewMcp = new McpServerSpec("rolecrew-crew", "rolecrew-core", ["--crew-mcp"], new Dictionary<string, string> { ["ROLECREW_MCP_PIPE"] = "pipe", ["ROLECREW_MCP_TOKEN"] = "token" });
+            using var crewDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await using (var crewSession = await runtime.StartSessionAsync(new("agent") { Mcp = crewMcp }, crewDeadline.Token))
             {
                 var crewEvents = new List<RuntimeEvent>();
-                await foreach (var item in crewSession.SendAsync(new("turn", "normal"), default)) crewEvents.Add(item);
-                RuntimeContract.Check(crewEvents[^1] is TurnEnded { Reason: StopReason.Completed }, "ACP session with the crew MCP server");
+                await foreach (var item in crewSession.SendAsync(new("turn", "crew"), crewDeadline.Token))
+                {
+                    crewEvents.Add(item);
+                    if (item is PermissionRequested permission)
+                    {
+                        RuntimeContract.Check(permission.Kind == PermissionKind.Write && permission.Paths.SequenceEqual(["report.md"]), "ACP crew permission scope");
+                        await crewSession.RespondAsync(permission.RequestId, ApprovalDecision.Approve, crewDeadline.Token);
+                    }
+                }
+                RuntimeContract.Check(crewEvents.OfType<PermissionRequested>().Count() == 1, "ACP crew turn requested one approval");
+                TurnContract.Verify(crewEvents, StopReason.Completed);
             }
             foreach (var mode in new[] { "minimal-permission", "partial", "normal", "deny", "cancel", "error", "malformed", "unsafe", "exit", "wrong-session", "orphan" })
             {
