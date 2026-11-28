@@ -37,6 +37,7 @@ public sealed record TurnInput(string TurnId, string Text);
 public abstract record RuntimeEvent;
 public sealed record TextDelta(string MessageId, string Text) : RuntimeEvent;
 public sealed record ToolCallStarted(string ToolCallId, string Name, JsonElement Args) : RuntimeEvent;
+public sealed record ToolResultsReady(string NextPacket) : RuntimeEvent;
 public sealed record ToolCallCompleted(string ToolCallId, bool Ok, JsonElement? Result) : RuntimeEvent
 {
     public string? TerminalText { get; init; }

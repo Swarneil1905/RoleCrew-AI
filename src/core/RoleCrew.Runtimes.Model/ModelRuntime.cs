@@ -186,48 +186,44 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             // Native tool calling is Ollama-only here; other providers keep failing closed on tool calls.
             var tools = owner.provider.Family == "ollama" && start.Tools is { Count: > 0 } && start.Invoke != null ? start.Tools : null;
             var answer = new StringBuilder();
-            for (var round = 0; ; round++)
+            var body = new JsonObject { ["model"] = owner.config.Model, ["stream"] = true, ["messages"] = messages.DeepClone() };
+            if (owner.provider.Family == "ollama") body["options"] = new JsonObject { ["num_predict"] = owner.config.MaxTokens };
+            else body["max_tokens"] = owner.config.MaxTokens;
+            if (tools != null) body["tools"] = new JsonArray(tools.Select(t => (JsonNode)new JsonObject { ["type"] = "function",
+                ["function"] = new JsonObject { ["name"] = t.Name, ["description"] = t.Description, ["parameters"] = JsonNode.Parse(t.InputSchema.GetRawText()) } }).ToArray());
+            if (owner.provider.Family == "openai") body["stream_options"] = new JsonObject { ["include_usage"] = true };
+            if (owner.provider.Id == "openrouter") body["provider"] = new JsonObject { ["allow_fallbacks"] = false };
+            var path = owner.provider.Family switch { "ollama" => "api/chat", "anthropic" => "messages", _ => "chat/completions" };
+            using var request = await owner.Request(HttpMethod.Post, path, body, ct, key);
+            using var response = await owner.http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!response.IsSuccessStatusCode) throw new ProviderFailure((int)response.StatusCode switch
             {
-                var body = new JsonObject { ["model"] = owner.config.Model, ["stream"] = true, ["messages"] = messages.DeepClone() };
-                if (owner.provider.Family == "ollama") body["options"] = new JsonObject { ["num_predict"] = owner.config.MaxTokens };
-                else body["max_tokens"] = owner.config.MaxTokens;
-                if (tools != null) body["tools"] = new JsonArray(tools.Select(t => (JsonNode)new JsonObject { ["type"] = "function",
-                    ["function"] = new JsonObject { ["name"] = t.Name, ["description"] = t.Description, ["parameters"] = JsonNode.Parse(t.InputSchema.GetRawText()) } }).ToArray());
-                if (owner.provider.Family == "openai") body["stream_options"] = new JsonObject { ["include_usage"] = true };
-                if (owner.provider.Id == "openrouter") body["provider"] = new JsonObject { ["allow_fallbacks"] = false };
-                var path = owner.provider.Family switch { "ollama" => "api/chat", "anthropic" => "messages", _ => "chat/completions" };
-                using var request = await owner.Request(HttpMethod.Post, path, body, ct, key);
-                using var response = await owner.http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-                if (!response.IsSuccessStatusCode) throw new ProviderFailure((int)response.StatusCode switch
+                401 or 403 => "provider.auth", 402 => "provider.payment", 404 => "provider.model_unavailable",
+                429 => "provider.rate_limited", 400 or 413 or 422 => "provider.unsupported", _ => "provider.error"
+            });
+            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct));
+            var redactor = new SecretStream(secrets);
+            state.Done = false;
+            state.AllowTools = tools != null;
+            await foreach (var frame in Frames(reader, owner.provider.Family == "ollama", ct))
+            {
+                if (frame == "[DONE]") { state.Done = true; break; }
+                var json = JsonNode.Parse(frame) as JsonObject ?? throw new JsonException();
+                var piece = Parse(json, state, owner.provider.Family);
+                if (piece != null)
                 {
-                    401 or 403 => "provider.auth", 402 => "provider.payment", 404 => "provider.model_unavailable",
-                    429 => "provider.rate_limited", 400 or 413 or 422 => "provider.unsupported", _ => "provider.error"
-                });
-                using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct));
-                var redactor = new SecretStream(secrets);
-                var spoken = new StringBuilder();
-                state.Done = false;
-                state.AllowTools = tools != null;
-                await foreach (var frame in Frames(reader, owner.provider.Family == "ollama", ct))
-                {
-                    if (frame == "[DONE]") { state.Done = true; break; }
-                    var json = JsonNode.Parse(frame) as JsonObject ?? throw new JsonException();
-                    var piece = Parse(json, state, owner.provider.Family);
-                    if (piece != null)
-                    {
-                        var safe = owner.scrub(redactor.Append(piece));
-                        if (safe.Length > 0) { answer.Append(safe); spoken.Append(safe); yield return new TextDelta(state.Id, safe); }
-                    }
-                    if (state.Done) break;
+                    var safe = owner.scrub(redactor.Append(piece));
+                    if (safe.Length > 0) { answer.Append(safe); yield return new TextDelta(state.Id, safe); }
                 }
-                if (!state.Done) throw new ProviderFailure("provider.unreachable");
-                var tail = owner.scrub(redactor.Finish());
-                if (tail.Length > 0) { answer.Append(tail); spoken.Append(tail); yield return new TextDelta(state.Id, tail); }
-                if (state.Calls.Count == 0) break;
-                if (round >= 5) throw new ProviderFailure("runtime.protocol");
-                messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = spoken.ToString(),
-                    ["tool_calls"] = new JsonArray(state.Calls.Select(c => (JsonNode)new JsonObject { ["function"] = new JsonObject {
-                        ["name"] = c.Name, ["arguments"] = JsonNode.Parse(c.Arguments.GetRawText()) } }).ToArray()) });
+                if (state.Done) break;
+            }
+            if (!state.Done) throw new ProviderFailure("provider.unreachable");
+            var tail = owner.scrub(redactor.Finish());
+            if (tail.Length > 0) { answer.Append(tail); yield return new TextDelta(state.Id, tail); }
+            if (state.Calls.Count > 0)
+            {
+                var followUp = new StringBuilder("Use the completed crew tool results to answer the owner's task. Call a tool only if more work remains.\n\nTask\n")
+                    .Append(Scrub(input.Text));
                 foreach (var call in state.Calls)
                 {
                     var id = "call-" + Guid.NewGuid().ToString("N");
@@ -236,12 +232,15 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
                     bool ok = true;
                     try { text = await start.Invoke!(call.Name, call.Arguments, ct); }
                     catch (OperationCanceledException) { throw; }
-                    catch (Exception failure) { ok = false; text = failure.Message; }
+                    catch (FormatException error) { ok = false; text = error.Message; }
+                    catch (Exception) { ok = false; text = "The crew tool could not complete this request."; }
                     text = Scrub(text);
                     yield return new ToolCallCompleted(id, ok, JsonSerializer.SerializeToElement(text));
-                    messages.Add(new JsonObject { ["role"] = "tool", ["tool_name"] = call.Name, ["content"] = text });
+                    if (ok && call.Name is "ask_human" or "request_review") yield break;
+                    followUp.Append("\n\n").Append(call.Name).Append(ok ? " returned\n" : " failed\n").Append(text);
                 }
-                state.Calls.Clear();
+                // The owner sees the exact next packet before another request is made.
+                yield return new ToolResultsReady(followUp.ToString());
             }
             history.Add(("user", Scrub(input.Text)));
             history.Add(("assistant", answer.ToString()));

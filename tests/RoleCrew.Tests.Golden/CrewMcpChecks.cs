@@ -40,11 +40,22 @@ internal static partial class Program
 
     private static RunService OpenCrew(string folder, string lead, Func<ModelSelection, IAgentRuntime>? factory = null) =>
         new(folder, factory ?? (_ => new FakeRuntime(new Dictionary<string, string> { ["assistant"] = lead,
-            ["ollama:analyst"] = "turns: [[{text: \"D8 is a refund.\"}]]" }, TimeProvider.System, () => Guid.NewGuid().ToString("N")))) ;
+            ["analyst"] = "turns: [[{text: \"D8 is a refund.\"}]]" }, TimeProvider.System, () => Guid.NewGuid().ToString("N")))) ;
 
-    private static async Task<(string Run, string Token)> LiveCrewRun(RunService engine, string goal, AutonomyLevel level = AutonomyLevel.ApproveKeySteps)
+    private static string StartFixtureCrew(RunService engine, string folder, string goal, AutonomyLevel level)
     {
-        var run = engine.Start("ollama:crew", "repo", goal, 200000, 0, level).RunId;
+        var library = new AgentLibrary(folder, folder);
+        foreach (var id in new[] { "assistant", "analyst" })
+            library.Save(id, $"---\nname: {id}\ndescription: {id} role\nmodel: {(id == "assistant" ? "crew" : "analyst")}\n---\n", default);
+        var crews = new CrewLibrary(folder, folder);
+        var autonomy = level == AutonomyLevel.ApproveEverything ? "approve-everything" : "approve-key-steps";
+        crews.Save("review", $"name: review\nmode: delegation\nautonomy: {autonomy}\nmain: {{ agent: assistant, access: write }}\nsubagents: [{{ agent: analyst }}]\n", default);
+        return engine.Start("ollama:crew", "repo", goal, 200000, 0, crews, "review").RunId;
+    }
+
+    private static async Task<(string Run, string Token)> LiveCrewRun(RunService engine, string folder, string goal, AutonomyLevel level = AutonomyLevel.ApproveKeySteps)
+    {
+        var run = StartFixtureCrew(engine, folder, goal, level);
         var preview = engine.Preview(run);
         engine.Approve(preview.PreviewId, preview.ConsentScope);
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -56,8 +67,8 @@ internal static partial class Program
     {
         using var engine = OpenCrew(folder, "turns: [[{text: working}, {delayMs: 30000}, {text: done}]]");
         var store = new SqliteEventStore(Path.Combine(folder, "events.db"));
-        var a = await LiveCrewRun(engine, "first");
-        var b = await LiveCrewRun(engine, "second", AutonomyLevel.ApproveEverything);
+        var a = await LiveCrewRun(engine, folder, "first");
+        var b = await LiveCrewRun(engine, folder, "second", AutonomyLevel.ApproveEverything);
         Expect(a.Token != b.Token, "Two runs share a crew token.");
         Task<JsonElement> Send(string token, string tool, object args) => McpSend(engine.Crew, token, McpCall(tool, args));
 
@@ -110,15 +121,15 @@ internal static partial class Program
             }
             catch (InvalidOperationException) when (attempt < 5) { await Task.Delay(20); }
         }
-        Expect(McpFailed(await Send(b.Token, "delegate", new { agent = "ollama:analyst", task = "t", inputs = new[] { "no-such-artifact" } })), "An unknown artifact was attached.");
-        Expect(McpFailed(await Send(b.Token, "delegate", new { agent = "analyst", task = "t" })), "A non-local worker was accepted.");
+        Expect(McpFailed(await Send(b.Token, "delegate", new { agent = "analyst", task = "t", inputs = new[] { "no-such-artifact" } })), "An unknown artifact was attached.");
+        Expect(McpFailed(await Send(b.Token, "delegate", new { agent = "other", task = "t" })), "A non-local worker was accepted.");
         int Requested() => store.Read(b.Run).Count(e => e.Data.Type == "rolecrew.approval.requested");
         var asked = Requested();
-        var delegating = Send(b.Token, "delegate", new { agent = "ollama:analyst", task = "Explain D8.", inputs = new[] { "seed-artifact" } });
+        var delegating = Send(b.Token, "delegate", new { agent = "analyst", task = "Explain D8.", inputs = new[] { "seed-artifact" } });
         using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         while (engine.PendingApprovals(b.Run).Count == 0) await Task.Delay(10, wait.Token);
         var packet = engine.PendingApprovals(b.Run).Single();
-        var shown = engine.PreviewJson(b.Run);
+        var shown = engine.PreviewJson(packet.GetProperty("approvalId").GetString()!);
         Expect(shown.GetProperty("packet").GetString()!.Contains("Seeded earlier finding.") && shown.GetProperty("packet").GetString()!.StartsWith("Explain D8.") &&
             shown.GetProperty("previewId").GetString() == packet.GetProperty("approvalId").GetString() && !delegating.IsCompleted,
             "The owner was not shown the exact packet with its attachment.");
@@ -126,7 +137,7 @@ internal static partial class Program
         var delegated = await delegating.WaitAsync(TimeSpan.FromSeconds(10));
         Expect(!McpFailed(delegated) && McpText(delegated).Contains("D8 is a refund."), "Delegation did not return the worker's reply.");
         Expect(Requested() - asked == 1 && engine.PendingApprovals(b.Run).Count == 0 &&
-            !store.Read(b.Run).Any(e => e.Data.Type == "rolecrew.approval.requested" && e.Data.Payload.GetProperty("kind").GetString() == "spawn"),
+            packet.GetProperty("kind").GetString() == "spawn",
             "Delegation asked the owner more than once (the packet consent is the spawn approval).");
 
         // The relaunched turn replaces the token; the old one is dead and the stopped run has none.
@@ -145,14 +156,33 @@ internal static partial class Program
         Expect(engine.CrewToken(b.Run) == null, "Token survived a stopped run.");
     }
 
+    // Records every turn input the lead receives, then behaves like the fake runtime.
+    private sealed class InputSpy(IAgentRuntime inner, List<string> inputs) : IAgentRuntime
+    {
+        public RuntimeKind Kind => inner.Kind;
+        public Task<RuntimeProbe> ProbeAsync(CancellationToken ct) => inner.ProbeAsync(ct);
+        public async Task<IAgentSession> StartSessionAsync(SessionStart start, CancellationToken ct) => new Spy(await inner.StartSessionAsync(start, ct), inputs);
+        private sealed class Spy(IAgentSession inner, List<string> inputs) : IAgentSession
+        {
+            public IAsyncEnumerable<RuntimeEvent> SendAsync(TurnInput input, CancellationToken ct) { lock (inputs) inputs.Add(input.Text); return inner.SendAsync(input, ct); }
+            public Task RespondAsync(string requestId, ApprovalDecision decision, CancellationToken ct) => inner.RespondAsync(requestId, decision, ct);
+            public Task CancelAsync(CancellationToken ct) => inner.CancelAsync(ct);
+            public ValueTask DisposeAsync() => inner.DisposeAsync();
+        }
+    }
+
+    private static RunService OpenSpied(string folder, string script, List<string> inputs) => OpenCrew(folder, script, _ => new InputSpy(new FakeRuntime(
+        new Dictionary<string, string> { ["assistant"] = script }, TimeProvider.System, () => Guid.NewGuid().ToString("N")), inputs));
+
     // ask_human is journaled, so it survives a restart and a dropped shim; the answer starts the lead's next turn.
     private static async Task CrewOwnerQuestionChecks(string folder)
     {
         const string script = "turns: [[{text: working}, {delayMs: 1500}, {text: done}]]";
         string run, question;
-        using (var first = OpenCrew(folder, script))
+        var inputs = new List<string>();
+        using (var first = OpenSpied(folder, script, inputs))
         {
-            var live = await LiveCrewRun(first, "ask");
+            var live = await LiveCrewRun(first, folder, "ask");
             run = live.Run;
             var sent = await McpSend(first.Crew, live.Token, McpCall("ask_human", new { question = "Ship it?" }));
             Expect(!McpFailed(sent) && first.Get(run).State == "awaiting_approval", "The question did not pause the run for the owner.");
@@ -163,21 +193,22 @@ internal static partial class Program
             Expect(row.GetProperty("kind").GetString() == "ask_human" && row.GetProperty("detail").GetString()!.Contains("Ship it?") &&
                 first.Get(run).State == "awaiting_approval", "The turn end lost or answered the question.");
         } // dispose = host restart
-        using var restarted = OpenCrew(folder, script);
+        using var restarted = OpenSpied(folder, script, inputs);
         var recovered = restarted.PendingApprovals(run).Single();
         Expect(recovered.GetProperty("approvalId").GetString() == question && restarted.Get(run).State == "awaiting_approval", "The question did not survive the restart.");
         restarted.Decide(question, "approve", "Yes, ship", null, null);
         await restarted.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
-        Expect(restarted.Get(run).State == "completed" && restarted.Preview(run).Request.Packet.Contains("Yes, ship"), "The answer did not reach the lead's next turn.");
+        Expect(restarted.Get(run).State == "completed" && inputs.Count == 2 && inputs[1].Contains("Yes, ship"), "The answer did not reach the lead's next turn.");
 
         // Answered while the asking turn is still running: the answer starts the next turn when this one ends.
-        using var quick = OpenCrew(Path.Combine(folder, "quick"), script);
-        var live2 = await LiveCrewRun(quick, "ask again");
+        var quickInputs = new List<string>();
+        using var quick = OpenSpied(Path.Combine(folder, "quick"), script, quickInputs);
+        var live2 = await LiveCrewRun(quick, Path.Combine(folder, "quick"), "ask again");
         await McpSend(quick.Crew, live2.Token, McpCall("request_review", new { summary = "Check this", files = new[] { "a.md" } }));
         var open = quick.PendingApprovals(live2.Run).Single();
         quick.Decide(open.GetProperty("approvalId").GetString()!, "approve", "Looks fine", null, null);
         await quick.WaitAsync(live2.Run).WaitAsync(TimeSpan.FromSeconds(15));
-        Expect(quick.Get(live2.Run).State == "completed" && quick.Preview(live2.Run).Request.Packet.Contains("Looks fine"), "A mid-turn answer was lost.");
+        Expect(quick.Get(live2.Run).State == "completed" && quickInputs.Count == 2 && quickInputs[1].Contains("Looks fine"), "A mid-turn answer was lost.");
     }
 
     // A model runtime without MCP gets the same tools in-process, scoped to the same turn.
@@ -214,7 +245,7 @@ internal static partial class Program
     {
         var names = new List<string>();
         using var engine = OpenCrew(folder, "", _ => new ToolUsingRuntime(names));
-        var run = engine.Start("ollama:crew", "repo", "use tools", 200000).RunId;
+        var run = StartFixtureCrew(engine, folder, "use tools", AutonomyLevel.ApproveKeySteps);
         var preview = engine.Preview(run);
         engine.Approve(preview.PreviewId, preview.ConsentScope);
         await engine.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
@@ -240,24 +271,23 @@ internal static partial class Program
     private static async Task CrewModelRuntimeChecks()
     {
         var http = new ScriptedHttp(
-            "{\"model\":\"m\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"ask_human\",\"arguments\":{\"question\":\"Ship it?\"}}}]},\"done\":false}\n" +
+            "{\"model\":\"m\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"post_message\",\"arguments\":{\"text\":\"Ship it?\"}}}]},\"done\":false}\n" +
             "{\"model\":\"m\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"prompt_eval_count\":3,\"eval_count\":2}\n",
-            "{\"model\":\"m\",\"message\":{\"role\":\"assistant\",\"content\":\"Asked.\"},\"done\":true,\"prompt_eval_count\":4,\"eval_count\":1}\n");
+            "{\"model\":\"m\",\"message\":{\"role\":\"assistant\",\"content\":\"Posted.\"},\"done\":true,\"prompt_eval_count\":4,\"eval_count\":1}\n");
         using var runtime = new ModelRuntime(new("ollama", "m"), _ => ValueTask.FromResult<string?>(null), http);
         var schema = JsonSerializer.SerializeToElement(new { type = "object" });
         string? invoked = null;
-        await using var session = await runtime.StartSessionAsync(new("assistant") { Tools = [new("ask_human", "Ask", schema)],
-            Invoke = (name, args, _) => { invoked = name + args.GetProperty("question").GetString(); return Task.FromResult("Sent."); } }, default);
+        await using var session = await runtime.StartSessionAsync(new("assistant") { Tools = [new("post_message", "Ask", schema)],
+            Invoke = (name, args, _) => { invoked = name + args.GetProperty("text").GetString(); return Task.FromResult("Sent."); } }, default);
         var events = new List<RuntimeEvent>();
         await foreach (var item in session.SendAsync(new("t1", "go"), default)) events.Add(item);
-        Expect(invoked == "ask_humanShip it?" && events.OfType<ToolCallStarted>().Single().Name == "ask_human" &&
-            events.OfType<ToolCallCompleted>().Single().Ok && events.OfType<TextDelta>().Single().Text == "Asked." &&
-            events[^1] is TurnEnded { Reason: StopReason.Completed }, "Ollama tool calls were not run and answered.");
-        var first = JsonNode.Parse(http.Requests[0])!;
-        var second = JsonNode.Parse(http.Requests[1])!;
-        Expect(first["tools"]![0]!["function"]!["name"]!.GetValue<string>() == "ask_human" &&
-            second["messages"]!.AsArray().Any(m => m!["role"]!.GetValue<string>() == "tool" && m["content"]!.GetValue<string>() == "Sent."),
-            "The tool definitions or result were not sent to the model.");
+        Expect(invoked == "post_messageShip it?" && events.OfType<ToolCallCompleted>().Single().Ok &&
+            events.OfType<ToolResultsReady>().Single().NextPacket.Contains("Sent.") &&
+            events.OfType<Usage>().Single() is { TokensIn: 3, TokensOut: 2 } &&
+            events[^1] is TurnEnded { Reason: StopReason.Completed }, "Tool results or usage were lost.");
+        Expect(http.Requests.Count == 1 &&
+            JsonNode.Parse(http.Requests[0])!["tools"]![0]!["function"]!["name"]!.GetValue<string>() == "post_message",
+            "The adapter must return tool results to the engine for a new owner-approved dispatch.");
         // Without tools a tool call still fails closed.
         var bare = new ScriptedHttp("{\"model\":\"m\",\"message\":{\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"x\",\"arguments\":{}}}]},\"done\":true}\n");
         using var plain = new ModelRuntime(new("ollama", "m"), _ => ValueTask.FromResult<string?>(null), bare);

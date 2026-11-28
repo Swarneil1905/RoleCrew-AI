@@ -208,6 +208,7 @@ public sealed partial class RunService : IDisposable
     private async Task<string?> ExecuteTurnAsync(DispatchPreview preview, CancellationToken ct)
     {
         string? followUp = null;
+        string? toolResults = null;
         var request = preview.Request;
         var run = request.RunId;
         AttemptLease? lease = null;
@@ -247,6 +248,9 @@ public sealed partial class RunService : IDisposable
                     }
                     switch (item)
                     {
+                        case ToolResultsReady continuation:
+                            toolResults = continuation.NextPacket;
+                            break;
                         case TextDelta delta:
                             if (message != delta.MessageId)
                             {
@@ -304,7 +308,8 @@ public sealed partial class RunService : IDisposable
                 if (!ended) throw new InvalidOperationException("Runtime ended without a terminal event.");
                 if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message });
                 store.Complete(lease);
-                followUp = EndOfRound(run);
+                followUp = toolResults != null && !answeredDuringTurn.ContainsKey(run) && Get(run).State == "running"
+                    ? toolResults : EndOfRound(run);
             }
         }
         catch (Exception error)

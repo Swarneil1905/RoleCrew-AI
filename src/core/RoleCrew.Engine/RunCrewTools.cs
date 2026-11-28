@@ -8,7 +8,7 @@ using RoleCrew.Runtimes;
 namespace RoleCrew.Engine;
 
 // Where a CLI agent reaches the crew tools: the shim to start and the pipe the core listens on.
-public sealed record CrewMcpEndpoint(string PipeName, string ShimCommand);
+public sealed record CrewMcpEndpoint(string PipeName, string ShimCommand, IReadOnlyList<string> Arguments);
 
 // Crew MCP tools write the same wire events the engine does, as the agent that holds the live turn.
 public sealed partial class RunService
@@ -22,7 +22,14 @@ public sealed partial class RunService
     public CrewMcpServer Crew => LazyInitializer.EnsureInitialized(ref crewServer, () => new(new CrewHost(this)));
 
     // Set by the host once the crew pipe is listening. Without it CLI agents get no crew tools.
-    public CrewMcpEndpoint? CrewEndpoint { get; set; }
+    public CrewMcpEndpoint? CrewEndpoint { get; private set; }
+
+    public Task ServeCrewTools(CrewMcpEndpoint endpoint, CancellationToken ct)
+    {
+        var serving = CrewMcpPipe.ServeAsync(Crew, endpoint.PipeName, ct);
+        CrewEndpoint = endpoint;
+        return serving;
+    }
 
     // The token for the run's live turn, to hand to the agent's MCP shim. Null when no turn is active.
     public string? CrewToken(string run) => crewTokens.GetValueOrDefault(run)?.Token;
@@ -49,7 +56,7 @@ public sealed partial class RunService
                     t["description"]!.GetValue<string>(), JsonSerializer.SerializeToElement(t["inputSchema"]))).ToArray();
                 return new(agentId) { Tools = tools, Invoke = (name, args, ct) => Crew.InvokeAsync(token, name, args, ct) };
             case RuntimeKind.Acp or RuntimeKind.CodexAppServer when CrewEndpoint is { } endpoint:
-                return new(agentId) { Mcp = new("rolecrew-crew", endpoint.ShimCommand, [], new Dictionary<string, string> {
+                return new(agentId) { Mcp = new("rolecrew-crew", endpoint.ShimCommand, endpoint.Arguments, new Dictionary<string, string> {
                     ["ROLECREW_MCP_PIPE"] = endpoint.PipeName, ["ROLECREW_MCP_TOKEN"] = token }) };
             default: return new(agentId);
         }

@@ -6,7 +6,10 @@ using System.Text.Json.Nodes;
 namespace RoleCrew.CrewMcp;
 
 // The one live turn a token speaks for. Tools can only ever act inside this run, as this agent.
-public sealed record CrewScope(string RunId, string AgentId, string TurnId, string LeaseId);
+public sealed record CrewScope(string RunId, string AgentId, string TurnId, string LeaseId)
+{
+    public IReadOnlyList<string> Workers { get; init; } = [];
+}
 
 public interface ICrewToolHost
 {
@@ -56,7 +59,8 @@ public sealed class CrewMcpServer(ICrewToolHost host)
                     ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
                     ["serverInfo"] = new JsonObject { ["name"] = "rolecrew-crew", ["version"] = "1" } },
                 "ping" => new JsonObject(),
-                "tools/list" => new JsonObject { ["tools"] = ToolList() },
+                "tools/list" => tokens.TryGetValue(token, out var scope)
+                    ? new JsonObject { ["tools"] = ToolList(scope.Workers) } : throw new CrewToolDenied("This crew tool session is not active."),
                 "tools/call" => await CallAsync(token, request["params"] as JsonObject, ct),
                 _ => throw new FormatException("Unknown method " + method + ".")
             };
@@ -79,10 +83,11 @@ public sealed class CrewMcpServer(ICrewToolHost host)
     {
         var name = call?["name"]?.GetValue<string>() ?? throw new FormatException("Missing tool name.");
         try { return Reply(await InvokeAsync(token, name, call["arguments"] as JsonObject ?? new JsonObject(), ct), false); }
-        catch (Exception error) when (error is FormatException or InvalidOperationException or InvalidCastException)
+        catch (FormatException error)
         {
             return Reply(error.Message, true);
         }
+        catch (InvalidOperationException) { return Reply("The operation is unavailable in the current run state.", true); }
     }
 
     // In-process entry for API models: the same tools, scope checks and handlers as the MCP transport.
@@ -117,8 +122,12 @@ public sealed class CrewMcpServer(ICrewToolHost host)
         return value;
     }
 
-    private static string[] Files(JsonObject args, string field) => args[field] is JsonArray list
-        ? list.Select(x => x is JsonValue v && v.TryGetValue<string>(out var text) ? text : throw new FormatException($"'{field}' must be strings.")).Take(100).ToArray() : [];
+    private static string[] Files(JsonObject args, string field) => args[field] switch
+    {
+        null => [],
+        JsonArray { Count: <= 100 } list => list.Select(x => x is JsonValue v && v.TryGetValue<string>(out var text) ? text : throw new FormatException($"'{field}' must be strings.")).ToArray(),
+        _ => throw new FormatException($"'{field}' must be a list of at most 100 strings.")
+    };
 
     private string PostMessage(CrewScope scope, JsonObject args)
     {
@@ -143,7 +152,7 @@ public sealed class CrewMcpServer(ICrewToolHost host)
         return "Ledger updated.";
     }
 
-    public static JsonArray ToolList()
+    public static JsonArray ToolList(IReadOnlyList<string>? workers = null)
     {
         static JsonObject Tool(string name, string description, JsonObject properties, params string[] required) => new() {
             ["name"] = name, ["description"] = description,
@@ -154,7 +163,9 @@ public sealed class CrewMcpServer(ICrewToolHost host)
             Tool("post_message", "Post a message into the crew thread.", new() {
                 ["to"] = new JsonObject { ["description"] = "\"all\" or a list of agent ids." }, ["text"] = Str("Message text.") }, "text"),
             Tool("delegate", "Hand a task to a crew member. The owner approves the exact packet first. Give agentId (alias agent).", new() {
-                ["agentId"] = Str("Agent to delegate to, for example ollama:qwen3:8b."), ["agent"] = Str("Alias of agentId."),
+                ["agentId"] = workers is { Count: > 0 }
+                    ? new JsonObject { ["type"] = "string", ["enum"] = JsonSerializer.SerializeToNode(workers), ["description"] = "Member of this crew receiving the task." }
+                    : Str("Configured worker agent ID."), ["agent"] = Str("Alias of agentId."),
                 ["task"] = Str("What they should do."),
                 ["inputs"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Artifact ids from this run to attach." },
                 ["artifact"] = Str("Artifact kind to return: plan, report, diff or review. Default report.") }, "task"),
