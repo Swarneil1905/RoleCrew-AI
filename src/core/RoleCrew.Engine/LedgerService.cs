@@ -1,103 +1,237 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using RoleCrew.EventStore;
 
 namespace RoleCrew.Engine;
 
-public sealed record LedgerStep(string Id, string Status);
-public sealed record ProgressLedger(IReadOnlyList<LedgerStep> Steps, int StallCount, int Replans, string? NextSpeaker);
-public sealed record RunLedger(string Goal, IReadOnlyList<string> Facts, IReadOnlyList<string> Plan,
+public enum StepStatus { Pending, Working, Done, Blocked }
+public sealed record PlanItem(string Id, string Text);
+public sealed record LedgerStep(string Id, StepStatus Status);
+// The one progress record. Stall, replan and mark counters belong to the service; callers cannot set them.
+public sealed record ProgressLedger(IReadOnlyList<LedgerStep> Steps, int StallCount, int Replans, string? NextSpeaker, string? Mark);
+public sealed record RunLedger(string Goal, IReadOnlyList<string> Facts, IReadOnlyList<PlanItem> Plan,
     IReadOnlyList<string> Decisions, ProgressLedger Progress);
 public enum StallAction { None, Replan, AskHuman }
 
+/// <summary>Thrown for a ledger update that breaks the contract. The message says how to fix it.</summary>
+public sealed class LedgerValidationException(string message) : ArgumentException(message);
+
 // Task ledger (goal, facts, plan, decisions) and progress ledger, both stored only as
 // rolecrew.ledger.updated events so a restart or projection rebuild yields the same state.
-public sealed class LedgerService(SqliteEventStore store)
+public sealed partial class LedgerService(SqliteEventStore store)
 {
     public const int StallLimit = 3;
-    private static readonly ProgressLedger Empty = new([], 0, 0, null);
+    private const int MaxText = 10_000;
+    private static readonly ProgressLedger Empty = new([], 0, 0, null, null);
     private static readonly EventActor Actor = new("system", "ledger");
+    private static readonly JsonSerializerOptions Wire = new(JsonSerializerDefaults.Web)
+    { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) } };
+    private static readonly string[] Sections = ["goal", "facts", "plan", "decisions", "progress"];
     private readonly object gate = new();
 
-    public void SetGoal(string run, string goal) => Write(run, "goal", "set", goal);
-    public void AddFact(string run, string fact) => Write(run, "facts", "append", fact);
-    public void AddDecision(string run, string decision) => Write(run, "decisions", "append", decision);
+    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")] private static partial Regex IdPattern();
 
-    public void SetPlan(string run, IEnumerable<string> steps)
+    public void SetGoal(string run, string goal) => ApplyUpdate(run, "goal", "set", goal);
+    public void AddFact(string run, string fact) => ApplyUpdate(run, "facts", "append", fact);
+    public void AddDecision(string run, string decision) => ApplyUpdate(run, "decisions", "append", decision);
+    public void SetPlan(string run, IEnumerable<PlanItem> items) => ApplyUpdate(run, "plan", "set", JsonSerializer.Serialize(items, Wire));
+    public void SetStep(string run, string stepId, StepStatus status) =>
+        ApplyUpdate(run, "progress", "set", JsonSerializer.Serialize(new ProgressUpdate(stepId, status, null), Wire));
+    public void SetNextSpeaker(string run, string agentId) =>
+        ApplyUpdate(run, "progress", "set", JsonSerializer.Serialize(new ProgressUpdate(null, null, agentId), Wire));
+
+    private sealed record ProgressUpdate(string? StepId, StepStatus? Status, string? NextSpeaker);
+
+    /// <summary>
+    /// The one validated write path (the update_ledger tool calls it). Wire shape per section:
+    /// goal set text; facts and decisions append or remove text; plan set a JSON array of {id,text},
+    /// append one {id,text}, or remove by item id; progress set {stepId,status} and/or {nextSpeaker}.
+    /// Anything else throws <see cref="LedgerValidationException"/> with the ledger untouched.
+    /// </summary>
+    public RunLedger ApplyUpdate(string run, string section, string op, string value)
     {
-        // One batch keeps the plan replace atomic: a crash cannot leave a half-written plan.
-        var items = steps.ToArray();
+        if (!Sections.Contains(section)) throw new LedgerValidationException($"Unknown ledger section '{section}'. Use goal, facts, plan, decisions or progress.");
+        if (op is not ("set" or "append" or "remove")) throw new LedgerValidationException("Use set, append or remove.");
         lock (gate)
         {
-            var seq = store.LastSequence(run);
-            var events = items.Length == 0 ? [Event("plan", "set", "")]
-                : items.Select((s, i) => Event("plan", i == 0 ? "set" : "append", s)).ToArray();
-            store.Append(run, seq, events);
+            var current = Read(run);
+            switch (section)
+            {
+                case "goal":
+                    Only(op, "set"); Write(run, Event("goal", "set", Text(value)));
+                    break;
+                case "facts" or "decisions":
+                    if (op == "set") throw new LedgerValidationException($"{section} take append or remove.");
+                    Write(run, Event(section, op, Text(value)));
+                    break;
+                case "plan":
+                    ApplyPlan(run, op, value, current);
+                    break;
+                default:
+                    Only(op, "set");
+                    var next = MergeProgress(current, ParseUpdate(value));
+                    Write(run, Event("progress", "set", JsonSerializer.Serialize(next, Wire)));
+                    break;
+            }
+            return Read(run);
         }
     }
 
-    public void SetStep(string run, string stepId, string status) =>
-        Update(run, p => p with { Steps = p.Steps.Any(s => s.Id == stepId)
-        ? p.Steps.Select(s => s.Id == stepId ? s with { Status = status } : s).ToArray()
-        : p.Steps.Append(new(stepId, status)).ToArray() });
+    private void ApplyPlan(string run, string op, string value, RunLedger current)
+    {
+        if (op == "remove")
+        {
+            var item = current.Plan.FirstOrDefault(p => p.Id == value) ?? throw new LedgerValidationException($"No plan item '{value}'.");
+            Write(run, Event("plan", "remove", Canon(item)));
+        }
+        else if (op == "append")
+        {
+            var item = ParseItem(value);
+            if (current.Plan.Any(p => p.Id == item.Id)) throw new LedgerValidationException($"Plan item '{item.Id}' already exists.");
+            Write(run, Event("plan", "append", Canon(item)));
+        }
+        else
+        {
+            PlanItem[]? items;
+            try { items = JsonSerializer.Deserialize<PlanItem[]>(value, Wire); }
+            catch (JsonException) { throw new LedgerValidationException("The plan must be a JSON array of {\"id\",\"text\"} items."); }
+            if (items == null) throw new LedgerValidationException("The plan must be a JSON array of {\"id\",\"text\"} items.");
+            foreach (var item in items) Check(item);
+            if (items.Select(i => i.Id).Distinct().Count() != items.Length) throw new LedgerValidationException("Plan item ids must be unique.");
+            Write(run, items.Length == 0 ? [Event("plan", "set", "")]
+                : items.Select((item, i) => Event("plan", i == 0 ? "set" : "append", Canon(item))).ToArray());
+        }
+    }
 
-    public void SetNextSpeaker(string run, string agentId) => Update(run, p => p with { NextSpeaker = agentId });
+    private static PlanItem ParseItem(string value)
+    {
+        PlanItem? item;
+        try { item = JsonSerializer.Deserialize<PlanItem>(value, Wire); }
+        catch (JsonException) { throw new LedgerValidationException("A plan item is JSON like {\"id\":\"collect\",\"text\":\"Collect the data\"}."); }
+        return Check(item ?? throw new LedgerValidationException("A plan item is JSON like {\"id\":\"collect\",\"text\":\"Collect the data\"}."));
+    }
+
+    private static PlanItem Check(PlanItem item)
+    {
+        if (item?.Id == null || !IdPattern().IsMatch(item.Id)) throw new LedgerValidationException("Plan item ids use letters, digits, dot, dash or underscore (up to 64).");
+        Text(item.Text);
+        return item;
+    }
+
+    private static string Canon(PlanItem item) => JsonSerializer.Serialize(item, Wire);
+
+    private static ProgressUpdate ParseUpdate(string value)
+    {
+        const string Shape = "Progress updates are JSON like {\"stepId\":\"collect\",\"status\":\"done\"} or {\"nextSpeaker\":\"analyst\"}; status is pending, working, done or blocked.";
+        ProgressUpdate? update;
+        try { update = JsonSerializer.Deserialize<ProgressUpdate>(value, new JsonSerializerOptions(Wire) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow }); }
+        catch (JsonException) { throw new LedgerValidationException(Shape); }
+        if (update == null || (update.StepId == null) != (update.Status == null) || (update.StepId == null && update.NextSpeaker == null))
+            throw new LedgerValidationException(Shape);
+        if (update.NextSpeaker != null && !IdPattern().IsMatch(update.NextSpeaker)) throw new LedgerValidationException("nextSpeaker must be an agent id.");
+        return update;
+    }
+
+    private static ProgressLedger MergeProgress(RunLedger current, ProgressUpdate update)
+    {
+        var p = current.Progress;
+        if (update.StepId != null)
+        {
+            if (current.Plan.All(i => i.Id != update.StepId)) throw new LedgerValidationException($"'{update.StepId}' is not in the plan. Add it to the plan first.");
+            var step = new LedgerStep(update.StepId, update.Status!.Value);
+            p = p with { Steps = p.Steps.Any(s => s.Id == step.Id) ? p.Steps.Select(s => s.Id == step.Id ? step : s).ToArray() : p.Steps.Append(step).ToArray() };
+        }
+        return update.NextSpeaker == null ? p : p with { NextSpeaker = update.NextSpeaker };
+    }
+
+    private static string Text(string value) =>
+        string.IsNullOrWhiteSpace(value) || value.Length > MaxText ? throw new LedgerValidationException($"Enter text of 1 to {MaxText} characters.") : value;
+
+    private static void Only(string op, string allowed)
+    {
+        if (op != allowed) throw new LedgerValidationException($"This section only takes {allowed}.");
+    }
 
     public RunLedger Read(string run) => Build(store.Snapshot(run).Ledger);
+
+    /// <summary>True while the plan has an item whose step is not done. A run without a plan has no rounds.</summary>
+    public bool IsActive(string run)
+    {
+        var l = Read(run);
+        return l.Plan.Any(p => !l.Progress.Steps.Any(s => s.Id == p.Id && s.Status == StepStatus.Done));
+    }
+
+    /// <summary>
+    /// A round advanced when the fingerprint moved since the round began: any plan item or step status
+    /// changed, a handoff completed, or an artifact was recorded.
+    /// </summary>
+    public bool Advanced(string run) => Fingerprint(run) != Read(run).Progress.Mark;
+
+    // Called as a lead turn starts, so the next Advanced compares against this point.
+    public void BeginRound(string run)
+    {
+        lock (gate)
+        {
+            var p = Read(run).Progress;
+            var mark = Fingerprint(run);
+            if (p.Mark != mark) Write(run, Event("progress", "set", JsonSerializer.Serialize(p with { Mark = mark }, Wire)));
+        }
+    }
+
+    private string Fingerprint(string run)
+    {
+        var l = Read(run);
+        var events = store.Read(run);
+        var text = string.Join(';', l.Plan.Select(p => p.Id)) + "|" + string.Join(';', l.Progress.Steps.Select(s => s.Id + "=" + s.Status)) + "|" +
+            events.Count(e => e.Data.Type == "rolecrew.handoff.completed") + "|" + events.Count(e => e.Data.Type == "rolecrew.artifact.recorded");
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
+    }
+
+    /// <summary>The next lead turn's input: goal, plan with status, then the note.</summary>
+    public string Brief(string run, string note)
+    {
+        var l = Read(run);
+        var lines = l.Plan.Select(p => $"- {p.Id}: {p.Text} [{l.Progress.Steps.FirstOrDefault(s => s.Id == p.Id)?.Status.ToString().ToLowerInvariant() ?? "pending"}]");
+        return $"Goal: {l.Goal}\nPlan:\n{string.Join('\n', lines)}\n\n{note}";
+    }
 
     // Call once per round. A round that did not advance is a stall; progress resets the count.
     // Every third stall alternates: the first re-plans (Replan), the next asks the owner
     // (AskHuman) and clears the alternation, so the cycle is Replan, AskHuman, Replan, ...
-    // AskHuman needs the coordinator's lease. The approval is requested BEFORE the ledger
-    // update, and a refused request (no lease, run not running, approval already pending)
-    // throws with the ledger untouched, so a stall is never lost. A crash between the two
-    // writes leaves a pending approval and an unreset count, which re-escalates later.
-    public StallAction RecordRound(string run, bool advanced, AttemptLease? lease = null)
+    // AskHuman needs an ask route. It runs BEFORE the ledger update, and a refused ask (no route,
+    // run not between turns, approval already pending) throws with the ledger untouched, so a stall
+    // is never lost. A crash between the two writes leaves a pending approval and an unreset count,
+    // which re-escalates later.
+    public StallAction RecordRound(string run, bool advanced, Action? ask = null)
     {
         lock (gate)
         {
-            var p = Build(store.Snapshot(run).Ledger).Progress;
-            var stall = !advanced && p.StallCount + 1 >= StallLimit;
-            var action = !stall ? StallAction.None : p.Replans == 0 ? StallAction.Replan : StallAction.AskHuman;
+            var p = Read(run).Progress;
+            var hit = !advanced && p.StallCount + 1 >= StallLimit;
+            var action = !hit ? StallAction.None : p.Replans == 0 ? StallAction.Replan : StallAction.AskHuman;
             if (action == StallAction.AskHuman)
             {
-                if (lease == null || lease.RunId != run) throw new InvalidOperationException("Asking the owner needs the coordinator's attempt lease.");
-                store.RequestRuntimeApproval(lease, JsonSerializer.SerializeToElement(new
-                {
-                    approvalId = Guid.NewGuid().ToString("N"), turnId = lease.TurnId, agentId = (string?)null,
-                    previewId = (string?)null, kind = "ask_human", files = Array.Empty<string>(), estUsd = (string?)null,
-                    detail = "The crew has stalled after re-planning. Tell it how to continue.",
-                    rule = "The crew cannot make progress without you."
-                }));
+                if (ask == null) throw new InvalidOperationException("Asking the owner needs an ask route.");
+                ask();
             }
-            Update(run, q => advanced ? q with { StallCount = 0 }
-                : action == StallAction.None ? q with { StallCount = q.StallCount + 1 }
-                : q with { StallCount = 0, Replans = action == StallAction.Replan ? 1 : 0 },
-                () => action switch
-                {
-                    StallAction.Replan => Event("decisions", "append", "Stalled 3 rounds in a row; re-plan before the next step."),
-                    StallAction.AskHuman => Event("decisions", "append", "Still stalled after re-planning; asked the owner."),
-                    _ => null
-                });
+            var next = p with
+            {
+                Mark = Fingerprint(run),
+                StallCount = advanced ? 0 : action == StallAction.None ? p.StallCount + 1 : 0,
+                Replans = action == StallAction.Replan ? 1 : action == StallAction.AskHuman ? 0 : p.Replans
+            };
+            var events = new List<EventData> { Event("progress", "set", JsonSerializer.Serialize(next, Wire)) };
+            if (action == StallAction.Replan) events.Add(Event("decisions", "append", "Stalled 3 rounds in a row; re-plan before the next step."));
+            if (action == StallAction.AskHuman) events.Add(Event("decisions", "append", "Still stalled after re-planning; asked the owner."));
+            Write(run, events.ToArray());
             return action;
         }
     }
 
-    private void Update(string run, Func<ProgressLedger, ProgressLedger> change, Func<EventData?>? extra = null)
-    {
-        lock (gate)
-        {
-            var snapshot = store.Snapshot(run);
-            var next = change(Build(snapshot.Ledger).Progress);
-            var events = new List<EventData> { Event("progress", "set", JsonSerializer.Serialize(next)) };
-            if (extra?.Invoke() is { } more) events.Add(more);
-            store.Append(run, snapshot.LastSeq, events.ToArray());
-        }
-    }
-
-    private void Write(string run, string section, string op, string value)
-    {
-        lock (gate) store.Append(run, store.LastSequence(run), Event(section, op, value));
-    }
+    private void Write(string run, params EventData[] events) => store.Append(run, store.LastSequence(run), events);
 
     private static EventData Event(string section, string op, string value) =>
         new(Guid.NewGuid().ToString("N"), "rolecrew.ledger.updated", Actor, DateTimeOffset.UtcNow,
@@ -106,8 +240,19 @@ public sealed class LedgerService(SqliteEventStore store)
     private static RunLedger Build(IReadOnlyList<LedgerEntry> rows)
     {
         List<string> Section(string name) => rows.Where(r => r.Section == name).Select(r => r.Value).ToList();
-        var progress = rows.LastOrDefault(r => r.Section == "progress");
-        return new(Section("goal").LastOrDefault() ?? "", Section("facts"), Section("plan").Where(s => s != "").ToList(),
-            Section("decisions"), progress == null ? Empty : JsonSerializer.Deserialize<ProgressLedger>(progress.Value) ?? Empty);
+        var plan = Section("plan").Select(v => { try { return JsonSerializer.Deserialize<PlanItem>(v, Wire); } catch (JsonException) { return null; } })
+            .Where(i => i?.Id != null && i.Text != null).Select(i => i!).ToList();
+        // The last progress row that parses as the typed record wins; plain-text rows are ignored.
+        ProgressLedger? progress = null;
+        foreach (var row in rows.Where(r => r.Section == "progress").Reverse())
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<ProgressLedger>(row.Value, Wire);
+                if (parsed?.Steps != null && parsed.StallCount >= 0 && parsed.Replans >= 0) { progress = parsed; break; }
+            }
+            catch (JsonException) { }
+        }
+        return new(Section("goal").LastOrDefault() ?? "", Section("facts"), plan, Section("decisions"), progress ?? Empty);
     }
 }

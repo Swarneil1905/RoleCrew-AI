@@ -90,6 +90,14 @@ public sealed partial class RunService
                 return;
             }
 
+            // A question asked between turns (a stalled crew) is recovered from the journal, so it survives a restart.
+            if (store.FindApproval(id) is { Kind: "ask_human", Status: "pending" } question)
+            {
+                if (decision == "edit") throw new ArgumentException("Answer approve to continue or reject to stop.");
+                store.AnswerOwnerQuestion(question.Run, id, decision == "approve", note);
+                if (decision == "approve") Resume(question.Run, note);
+                return;
+            }
             var preview = policy.GetPreview(id);
             var run = preview.Request.RunId;
             if (Get(run).State != "awaiting_approval" || Preview(run).PreviewId != id || pending.Values.Any(x => x.Lease.RunId == run))
@@ -106,6 +114,17 @@ public sealed partial class RunService
                 case "edit": Replace(id, note!, preview, null); break;
             }
         }
+    }
+
+    // Continues the lead after the owner answered: the owner's words, then the ledger brief.
+    private void Resume(string run, string? answer)
+    {
+        var next = NextTurn(Preview(run), Ledger.Brief(run, string.IsNullOrWhiteSpace(answer) ? "The owner says: continue." : "The owner says: " + answer));
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        cancellations[run] = cancellation;
+        var execution = Task.Run(() => ExecuteAsync(next, cancellation.Token));
+        tasks[run] = execution;
+        _ = ExpireAsync(run, cancellation, execution);
     }
 
     private void Replace(string id, string instruction, DispatchPreview previous, AttemptLease? lease)
