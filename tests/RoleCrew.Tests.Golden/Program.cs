@@ -27,6 +27,7 @@ internal static partial class Program
         await RunEngineChecks();
         await InterruptEngineChecks();
         await HostModelChecks();
+        await CrewMcpChecks();
         await PatchHistory.Verify();
         var files = Path.Combine(AppContext.BaseDirectory, "fixtures");
         var scripts = new Dictionary<string, string> {

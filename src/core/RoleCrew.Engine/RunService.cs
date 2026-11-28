@@ -159,6 +159,7 @@ public sealed partial class RunService : IDisposable
             {
                 ct.ThrowIfCancellationRequested();
                 lease = store.Acquire(run, Guid.NewGuid().ToString("N"), request.AgentId, preview.PreviewId, attemptTtl, AttemptEffect.ReadOnly);
+                IssueCrewToken(lease, request.AgentId);
             }
             runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
             await using var session = await runtime.StartSessionAsync(new(request.AgentId), ct);
@@ -240,7 +241,7 @@ public sealed partial class RunService : IDisposable
                 if (Get(run).State == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
             }
         }
-        finally { (runtime as IDisposable)?.Dispose(); }
+        finally { RevokeCrewToken(run); (runtime as IDisposable)?.Dispose(); }
     }
 
     private static JsonElement PreviewPayload(DispatchPreview preview)
