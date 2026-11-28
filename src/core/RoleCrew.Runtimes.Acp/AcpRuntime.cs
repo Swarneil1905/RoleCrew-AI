@@ -24,6 +24,14 @@ public sealed record AcpLaunch(string Executable, IReadOnlyList<string> Argument
 /// <summary>ACP v1 over supervised, newline-delimited JSON-RPC. No client filesystem or terminal capabilities.</summary>
 public sealed class AcpRuntime(AcpLaunch launch) : IAgentRuntime
 {
+    // Mutations ask as writes. Anything not known to be read-only (fetch, other, unknown) asks as a command.
+    public static PermissionKind PermissionKindFor(string? acpKind) => acpKind switch
+    {
+        "edit" or "delete" or "move" => PermissionKind.Write,
+        "read" or "search" or "think" => PermissionKind.EveryStep,
+        _ => PermissionKind.Command,
+    };
+
     public RuntimeKind Kind => RuntimeKind.Acp;
     public async Task<RuntimeProbe> ProbeAsync(CancellationToken ct)
     {
@@ -189,8 +197,7 @@ public sealed class AcpRuntime(AcpLaunch launch) : IAgentRuntime
                             var pending = new TaskCompletionSource<ApprovalDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
                             var key = Guid.NewGuid().ToString("N");
                             lock (gate) { permission = pending; permissionId = key; }
-                            var kind = tool.Kind switch
-                            { "edit" => PermissionKind.Write, "execute" => PermissionKind.Command, _ => PermissionKind.EveryStep };
+                            var kind = PermissionKindFor(tool.Kind);
                             await events.WriteAsync(new PermissionRequested(key, kind, tool.Title, tool.Paths), ct);
                             try { decision = await pending.Task.WaitAsync(ct); }
                             finally { lock (gate) { permission = null; permissionId = null; } }

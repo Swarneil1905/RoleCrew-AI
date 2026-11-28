@@ -87,6 +87,8 @@ public sealed record RunCreated
     public required string Goal { get; init; }
     [JsonPropertyName("workspace")]
     public required string Workspace { get; init; }
+    [JsonPropertyName("autonomy")]
+    public string? Autonomy { get; init; }
 }
 
 public sealed record RunStateChanged
@@ -931,6 +933,8 @@ public sealed record StartRun
     public required string Goal { get; init; }
     [JsonPropertyName("budget")]
     public Budget? Budget { get; init; }
+    [JsonPropertyName("crewFile")]
+    public string? CrewFile { get; init; }
 }
 
 public sealed record RunList

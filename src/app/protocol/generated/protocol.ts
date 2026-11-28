@@ -42,6 +42,7 @@ export interface RunCreated {
   crewSnapshotHash: string;
   goal: string;
   workspace: string;
+  autonomy?: "watch-only" | "approve-key-steps" | "approve-everything" | null;
 }
 
 export interface RunStateChanged {
@@ -579,6 +580,7 @@ export interface StartRun {
   workspaceId: string;
   goal: string;
   budget?: Budget | null;
+  crewFile?: string | null;
 }
 
 export interface RunList {

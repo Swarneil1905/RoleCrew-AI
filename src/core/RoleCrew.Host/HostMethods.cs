@@ -25,13 +25,19 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(new ValidationResult { Errors = Agents.Validate(p.AgentId, p.Markdown).Select(x => new ValidationError { Path = x.Path, Line = x.Line, Message = x.Message, Fix = x.Fix }).ToArray() });
     }
+    public CrewLibrary Crews { get; init; } = new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.CurrentDirectory);
+    public override Task<CrewList> CrewsListAsync(Empty p, CancellationToken ct) => Task.FromResult(new CrewList { Crews = Crews.List(ct).Select(x => new CrewFile { CrewId = x.CrewId, Yaml = x.Yaml }).ToArray() });
+    public override Task<CrewFile> CrewsGetAsync(CrewKey p, CancellationToken ct) { var crew = Crews.Get(p.CrewId, ct); return Task.FromResult(new CrewFile { CrewId = crew.CrewId, Yaml = crew.Yaml }); }
+    public override Task<CrewKey> CrewsSaveAsync(CrewFile p, CancellationToken ct) { Crews.Save(p.CrewId, p.Yaml, ct); return Task.FromResult(new CrewKey { CrewId = p.CrewId }); }
+    public override Task<ValidationResult> CrewsValidateAsync(CrewFile p, CancellationToken ct) =>
+        Task.FromResult(new ValidationResult { Errors = Crews.Validate(p.CrewId, p.Yaml, ct).Select(x => new ValidationError { Path = x.Path, Line = x.Line, Message = x.Message, Fix = x.Fix }).ToArray() });
     private static RunSummary Summary(RunView run) => new() { RunId = run.RunId, CrewId = run.CrewId, Goal = run.Goal,
         State = JsonSerializer.Deserialize<RunState>(JsonSerializer.Serialize(run.State), ProtocolWire.Options), LastSeq = run.LastSeq };
     public override Task<RunSummary> RunsStartAsync(StartRun p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var maxUsd = p.Budget?.MaxUsd is { } value ? decimal.Parse(value, CultureInfo.InvariantCulture) : 0;
-        return Task.FromResult(Summary(runs.Start(p.CrewId, p.WorkspaceId, p.Goal, p.Budget?.MaxTokens ?? 16000, maxUsd)));
+        return Task.FromResult(Summary(runs.Start(p.CrewId, p.WorkspaceId, p.Goal, p.Budget?.MaxTokens ?? 16000, maxUsd, Crews, p.CrewFile, ct)));
     }
     public override async Task<RunSummary> RunsPauseAsync(RunKey p, CancellationToken ct)
     {

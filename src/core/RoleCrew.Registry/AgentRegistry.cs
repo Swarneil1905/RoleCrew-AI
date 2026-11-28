@@ -87,7 +87,7 @@ public sealed class AgentRegistry(string userHome, string repositoryRoot)
         catch (ArgumentException ex) { errors.Add(new("/frontmatter", 2, ex.Message, "Use a YAML mapping with unique string keys and nesting at most 16 levels.")); }
     }
 
-    private static JsonNode? ConvertNode(YamlNode node, int depth)
+    internal static JsonNode? ConvertNode(YamlNode node, int depth)
     {
         if (depth > 16) throw new ArgumentException("YAML nesting exceeds 16 levels.");
         if (node is YamlMappingNode map)

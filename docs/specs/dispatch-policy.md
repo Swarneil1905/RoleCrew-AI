@@ -34,3 +34,45 @@ The executable `tests/RoleCrew.Tests.Policy` suite covers direct authorization
 bypass attempts, exact consent, unknown price, per-run and crew concurrency,
 settlement, limit changes, explicit zero pricing and restart retention. Windows CI
 builds and runs it.
+
+## Autonomy levels
+
+Each run records its crew's `autonomy` on `run.created` (`watch-only`,
+`approve-key-steps`, `approve-everything`; absent means `approve-key-steps`).
+Dispatch consent above is unchanged at every level. The level only decides which
+runtime permission requests stop for the owner (`AutonomyGate`). Watch only asks
+for none. Approve key steps asks for the run's first write, spawning agents,
+shell commands and the spend that crosses 50% of a budget. Approve everything
+asks for every request. A request the level answers is still journaled as a
+decided approval with a note naming the level, and an approved write still
+records its write-intent fence.
+
+Limits of the key-step triggers:
+
+- First write means no approved Write-kind request earlier in the run. An approved
+  command or spawn does not count, even though it also records write intent.
+- Budget: when a usage report moves the run's recorded token total from at or below
+  half of its token budget to above it, the run asks as a Budget request through
+  the same pending path (approve key steps and approve everything; watch only never
+  asks). The total is derived from journaled usage, so it fires once per run and
+  survives restart. Only tokens are checked; USD is not yet.
+- ACP kinds `edit`, `delete` and `move` ask as writes. `read`, `search` and `think`
+  map to EveryStep and are answered automatically at approve key steps and watch
+  only. Every other kind (`execute`, `fetch`, `switch_mode`, `other`, missing or
+  unknown) asks as a command, so it stops at approve key steps.
+- Automatic answers are journaled with a system actor and the note
+  "Approved by the crew's autonomy level (...)".
+
+Launch and callers:
+
+- `runs.start` takes an optional `crewFile` (a crew file id). The run records that
+  crew's `autonomy`. Without it the run is `approve-key-steps`. An unknown crew file
+  fails the start.
+- The delegation path calls `RunService.RequestSpawnAsync(run, agentId, packetHash, ct)`
+  before starting a worker. It is gated by the level and returns true when the worker
+  may start. It throws `InvalidOperationException` when the run has no active turn.
+- Requests that must always reach a person (for example ledger escalations) call
+  `RunService.RequestOwnerAsync(run, kind, detail, files, ct)`. It is not gated. The
+  `kind` is the wire approval kind, so a new kind such as `ask_human` must be added
+  to `ApprovalKind` in the schema by its owner first. The owner answers through
+  `approvals.decide`, handled by `RunService.Decide` for any pending runtime approval.

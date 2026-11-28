@@ -98,14 +98,15 @@ public sealed partial class SqliteEventStore
         return 0;
     });
 
-    public void DecideRuntimeApproval(AttemptLease lease, string id, bool approve, string? note) => Transaction(true, db =>
+    public void DecideRuntimeApproval(AttemptLease lease, string id, bool approve, string? note, bool automatic = false) => Transaction(true, db =>
     {
         RequireActive(db, lease);
         if (State(db, lease.RunId) != "awaiting_approval") throw new InvalidOperationException("Run is no longer awaiting approval.");
-        Decision(db, lease.RunId, id, approve ? "approve" : "reject", note, null);
+        Decision(db, lease.RunId, id, approve ? "approve" : "reject", note, null, automatic);
         if (approve && !MayWrite(db, lease))
             Record(db, lease.RunId, "rolecrew.turn.write_intent", new { turnId = lease.TurnId, leaseId = lease.LeaseId }, SystemActor, lease.LeaseId);
-        ChangeState(db, lease.RunId, "running", "Owner answered the agent's request.", Owner("owner"));
+        ChangeState(db, lease.RunId, "running", automatic ? "Approved by the crew's autonomy level." : "Owner answered the agent's request.",
+            automatic ? SystemActor : Owner("owner"));
         return 0;
     });
 
