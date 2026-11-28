@@ -98,7 +98,6 @@ public sealed partial class RunService
                 if (decision == "approve" && leases.ContainsKey(question.Run))
                 {
                     store.AnswerOwnerQuestion(question.Run, id, true, note);
-                    answeredDuringTurn[question.Run] = note ?? "";
                 }
                 else if (decision == "approve")
                 {

@@ -47,7 +47,7 @@ public sealed partial class RunService : IDisposable
     // Production launch: a crew file name supplies the level. No crew file keeps approve-key-steps.
     public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, CancellationToken ct = default)
     {
-        var (_, model) = LocalLead(crewId, crewFile != null);
+        var model = LocalModel(crewId);
         var crew = crewFile == null ? null : crews?.Load(crewFile, model, ct) ?? throw new InvalidOperationException("Crew files are not available.");
         return Start(crewId, workspace, goal, maxTokens, maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew);
     }
@@ -57,7 +57,7 @@ public sealed partial class RunService : IDisposable
 
     private RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy, CrewLaunch? crew)
     {
-        var (provider, fallbackModel) = LocalLead(crewId, crew != null);
+        var fallbackModel = LocalModel(crewId);
         if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
         var run = Guid.NewGuid().ToString("N");
@@ -71,8 +71,7 @@ public sealed partial class RunService : IDisposable
         Write(run, "message.user_posted", new { to = new[] { lead.AgentId }, text = goal }, new("user", "owner"));
         try
         {
-            var endpoint = provider == "codex-local" ? "http://localhost:11434/v1" : "http://localhost:11434";
-            var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, provider, lead.Model, endpoint, goal,
+            var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", goal,
                 4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens))
                 { ToolSchemaBytes = crew == null ? 0 : CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) });
             lock (gate)
@@ -91,13 +90,12 @@ public sealed partial class RunService : IDisposable
         return Get(run);
     }
 
-    private static (string Provider, string Model) LocalLead(string selection, bool crew)
+    private static string LocalModel(string selection)
     {
         var parts = selection.Split(':', 2);
-        if (parts.Length != 2 || !ModelName.IsMatch(parts[1]) ||
-            !(parts[0] == "ollama" || crew && parts[0] == "codex-local"))
-            throw new ArgumentException("Choose ollama:<model>, or codex-local:<model> with a saved crew.");
-        return (parts[0], parts[1]);
+        if (parts.Length != 2 || parts[0] != "ollama" || !ModelName.IsMatch(parts[1]))
+            throw new ArgumentException("Choose ollama:<model> for a budgeted dispatch.");
+        return parts[1];
     }
 
     private static RunView View(RunSummaryRecord run) => new(run.RunId, run.CrewId, run.Goal, run.State, run.LastSeq);
@@ -167,7 +165,9 @@ public sealed partial class RunService : IDisposable
         lock (gate)
         {
             if (Get(run).State != "paused") throw new InvalidOperationException("Only a paused run can resume.");
-            var preview = policy.Prepare(Preview(run).Request);
+            var previous = Preview(run);
+            var reply = OwnerContinuation(previous);
+            var preview = policy.Prepare(reply == null ? previous.Request : previous.Request with { Packet = reply });
             store.PublishDispatch(run, PreviewPayload(preview), DispatchApproval(preview, Workspace(run)), "paused");
             return Get(run);
         }
@@ -216,10 +216,19 @@ public sealed partial class RunService : IDisposable
 
     // Under the gate, after the lead's turn ended. Returns the next turn's input, or null when the run
     // completed or is waiting for the owner.
+    private string? OwnerContinuation(DispatchPreview preview)
+    {
+        var run = preview.Request.RunId;
+        var answers = store.AnswersAfterPreview(run, preview.PreviewId);
+        if (answers.Count == 0) return null;
+        var instruction = string.Join("\n", answers.Select(answer =>
+            string.IsNullOrWhiteSpace(answer) ? "The owner says: continue." : "The owner says: " + answer));
+        return Ledger.Brief(run, instruction);
+    }
+
     private string? EndOfRound(string run)
     {
         // The lead asked the owner mid-turn: an answer that already came becomes the next turn, otherwise wait.
-        if (answeredDuringTurn.TryRemove(run, out var answer)) return Ledger.Brief(run, string.IsNullOrWhiteSpace(answer) ? "The owner says: continue." : "The owner says: " + answer);
         if (Get(run).State == "awaiting_approval") return null;
         if (!Ledger.IsActive(run))
         {
@@ -331,8 +340,8 @@ public sealed partial class RunService : IDisposable
                 if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message }, request.AgentId);
                 store.Complete(lease);
                 leases.Remove(run);
-                followUp = toolResults != null && !answeredDuringTurn.ContainsKey(run) && Get(run).State == "running"
-                    ? toolResults : EndOfRound(run);
+                followUp = Get(run).State == "running"
+                    ? OwnerContinuation(preview) ?? toolResults ?? EndOfRound(run) : null;
             }
         }
         catch (Exception error)

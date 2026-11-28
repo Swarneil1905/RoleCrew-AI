@@ -16,7 +16,6 @@ public sealed partial class RunService
     private sealed record CrewGrant(string Token, string LeaseId);
     private readonly ConcurrentDictionary<string, CrewGrant> crewTokens = new();
     private CrewMcpServer? crewServer;
-    private readonly ConcurrentDictionary<string, string> answeredDuringTurn = new();
 
     // Fields cannot capture this, so initialise once under the runtime's own guard.
     public CrewMcpServer Crew => LazyInitializer.EnsureInitialized(ref crewServer, () => new(new CrewHost(this)));

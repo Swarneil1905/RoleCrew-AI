@@ -31,11 +31,29 @@ internal static partial class Program
             await CrewScopeAndLedgerChecks(Sub("scope"));
             await CrewOwnerQuestionChecks(Sub("ask"));
             await CrewHttpToolChecks(Sub("http"));
+            await CrewCliLaunchChecks();
             await CrewModelRuntimeChecks();
             await CrewTransportChecks();
             Console.WriteLine("PASS crew MCP tools are bound to their run, write wire events, route the ledger, ask the owner durably, delegate once and reject other runs");
         }
         finally { try { folder.Delete(true); } catch (IOException) { } }
+    }
+
+    private static async Task CrewCliLaunchChecks()
+    {
+        var (folder, host, engine) = await LaunchFixture("turns: [[{text: Ready}]]");
+        try
+        {
+            try
+            {
+                await host.RunsStartAsync(new() { CrewId = "codex-local:auto", CrewFile = "watch-only", WorkspaceId = "repo",
+                    Goal = "Review the sales worksheet", Budget = new() { MaxTokens = 10000, MaxUsd = "0" } }, default);
+                throw new Exception("Workbench accepted a CLI lead without a per-request budget gateway.");
+            }
+            catch (ArgumentException e) when (e.Message.Contains("budget", StringComparison.OrdinalIgnoreCase)) { }
+            Expect(engine.List().Count == 0, "A refused CLI launch left a run or approval behind.");
+        }
+        finally { engine.Dispose(); Directory.Delete(folder, true); }
     }
 
     private static RunService OpenCrew(string folder, string lead, Func<ModelSelection, IAgentRuntime>? factory = null) =>
@@ -202,6 +220,31 @@ internal static partial class Program
         await restarted.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
         Expect(restarted.Get(run).State == "completed" && inputs.Count == 2 && inputs[1].Contains("Yes, ship"), "The answer did not reach the lead's next turn.");
 
+        // A host shutdown after the owner answers must resume from that answer, with fresh packet consent.
+        var crashFolder = Path.Combine(folder, "answered-before-restart");
+        var crashInputs = new List<string>();
+        string crashRun;
+        using (var asking = OpenSpied(crashFolder, script, crashInputs))
+        {
+            var active = await LiveCrewRun(asking, crashFolder, "ask then restart");
+            crashRun = active.Run;
+            await McpSend(asking.Crew, active.Token, McpCall("ask_human", new { question = "Which region?" }));
+            asking.Decide(asking.PendingApprovals(crashRun).Single().GetProperty("approvalId").GetString()!,
+                "approve", "West only", null, null);
+            await asking.PauseAsync(crashRun);
+        }
+        using (var replay = OpenSpied(crashFolder, script, crashInputs))
+        {
+            replay.Resume(crashRun);
+            var continuation = replay.Preview(crashRun);
+            Expect(continuation.Request.Packet.Contains("West only") && replay.Get(crashRun).State == "awaiting_approval",
+                "Resume after restart dropped the owner answer or skipped new packet consent.");
+            replay.Approve(continuation.PreviewId, continuation.ConsentScope);
+            await replay.WaitAsync(crashRun).WaitAsync(TimeSpan.FromSeconds(10));
+            Expect(replay.Get(crashRun).State == "completed" && crashInputs.Last().Contains("West only"),
+                "The restarted lead did not receive the owner answer exactly once.");
+        }
+
         // Answered while the asking turn is still running: the answer starts the next turn when this one ends.
         var quickInputs = new List<string>();
         using var quick = OpenSpied(Path.Combine(folder, "quick"), script, quickInputs);
@@ -345,6 +388,34 @@ internal static partial class Program
             catch (IOException) { return null; } // the core hung up
         }
         Expect(await Once(token, McpCall("update_ledger", new { section = "facts", op = "append", value = "x" })) is { } ok && ok.Contains("Ledger updated"), "Pipe call failed.");
+        // Start the same core entry point a CLI client launches. Keep stdin open until the reply is read.
+        var relayStart = new System.Diagnostics.ProcessStartInfo("dotnet") {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true,
+            StandardInputEncoding = new UTF8Encoding(false), StandardOutputEncoding = Encoding.UTF8
+        };
+        relayStart.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "RoleCrew.Core.dll"));
+        relayStart.ArgumentList.Add("--crew-mcp");
+        relayStart.Environment["ROLECREW_MCP_PIPE"] = pipeName;
+        relayStart.Environment["ROLECREW_MCP_TOKEN"] = token;
+        using (var relay = System.Diagnostics.Process.Start(relayStart)!)
+        using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
+        {
+            try
+            {
+                await relay.StandardInput.WriteLineAsync(McpCall("update_ledger", new { section = "facts", op = "append", value = "via stdio" }, 19));
+                var line = await relay.StandardOutput.ReadLineAsync(deadline.Token);
+                using var reply = JsonDocument.Parse(line ?? throw new IOException("Core relay exited before replying."));
+                Expect(reply.RootElement.GetProperty("id").GetInt32() == 19 && !McpFailed(reply.RootElement) &&
+                    line.Contains("Ledger updated"), "The shipped stdio relay did not return the crew tool response.");
+                relay.StandardInput.Close();
+                await relay.WaitForExitAsync(deadline.Token);
+                Expect(relay.ExitCode == 0, "The stdio relay did not exit cleanly after EOF.");
+            }
+            finally
+            {
+                if (!relay.HasExited) { relay.Kill(entireProcessTree: true); await relay.WaitForExitAsync(); }
+            }
+        }
         Expect(await Once("forged", McpCall("update_ledger", new { section = "facts", op = "append", value = "x" })) == null, "Pipe accepted a forged token.");
 
         // Unexpected failures answer -32603 without internals, and the connection lives on.

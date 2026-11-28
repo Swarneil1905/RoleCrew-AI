@@ -21,6 +21,15 @@ public sealed partial class SqliteEventStore
             r => (Run: r.GetString(0), Kind: r.GetString(1), Status: r.GetString(2)), id) is [var row]
             ? ((string Run, string Kind, string Status)?)row : null);
 
+    public IReadOnlyList<string> AnswersAfterPreview(string run, string previewId) => Transaction(false, db =>
+        db.Query("""
+            SELECT COALESCE(note, '') FROM approvals WHERE run_id=$p0 AND kind='ask_human'
+            AND turn='' AND status='approve' AND seq > (
+                SELECT seq FROM events WHERE run_id=$p0 AND type='rolecrew.dispatch.previewed'
+                AND json_extract(payload,'$.previewId')=$p1)
+            ORDER BY seq
+            """, row => row.GetString(0), run, previewId));
+
     // Approve resumes the run; reject cancels it. The owner's words join the thread for the lead.
     public void AnswerOwnerQuestion(string run, string id, bool approve, string? note,
         JsonElement? nextPacket = null, JsonElement? nextApproval = null) => Transaction(true, db =>
