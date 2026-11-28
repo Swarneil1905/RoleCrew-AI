@@ -77,7 +77,7 @@ public abstract class RpcServerStub
     public virtual Task<Empty> ApprovalsDecideAsync(DecideApproval parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<Subscription> EventsSubscribeAsync(Subscribe parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<Empty> EventsUnsubscribeAsync(Subscription parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
-    public virtual Task<SpanList> InspectorSpansAsync(RunKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
+    public virtual Task<SpanList> InspectorSpansAsync(TraceRequest parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<RedactedBlob> InspectorBlobAsync(BlobKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<DispatchPreviewed> PreviewGetAsync(PreviewKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
 }

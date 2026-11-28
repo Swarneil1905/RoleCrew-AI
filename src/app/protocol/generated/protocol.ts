@@ -643,16 +643,37 @@ export interface Subscription {
   subscriptionId: string;
 }
 
+export interface TraceRequest {
+  runId: string;
+  afterSeq?: number | null;
+  writeLocalFile?: boolean | null;
+}
+
+export interface TraceAttribute {
+  key: string;
+  value: string;
+}
+
+export interface TraceEvent {
+  seq: number;
+  type: string;
+  at: UtcTimestamp;
+}
+
 export interface Span {
   spanId: string;
   parentSpanId: string | null;
   name: string;
   startedAt: UtcTimestamp;
   endedAt: UtcTimestamp | null;
+  attributes?: Array<TraceAttribute> | null;
+  events?: Array<TraceEvent> | null;
 }
 
 export interface SpanList {
   spans: Array<Span>;
+  localFile?: string | null;
+  nextSeq?: number | null;
 }
 
 export interface BlobKey {
@@ -843,7 +864,7 @@ export interface EventsUnsubscribeRequest extends RpcRequestFields {
 
 export interface InspectorSpansRequest extends RpcRequestFields {
   method: "inspector.spans";
-  params: RunKey;
+  params: TraceRequest;
 }
 
 export interface InspectorBlobRequest extends RpcRequestFields {

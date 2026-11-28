@@ -1039,6 +1039,34 @@ public sealed record Subscription
     public required string SubscriptionId { get; init; }
 }
 
+public sealed record TraceRequest
+{
+    [JsonPropertyName("runId")]
+    public required string RunId { get; init; }
+    [JsonPropertyName("afterSeq")]
+    public long? AfterSeq { get; init; }
+    [JsonPropertyName("writeLocalFile")]
+    public bool? WriteLocalFile { get; init; }
+}
+
+public sealed record TraceAttribute
+{
+    [JsonPropertyName("key")]
+    public required string Key { get; init; }
+    [JsonPropertyName("value")]
+    public required string Value { get; init; }
+}
+
+public sealed record TraceEvent
+{
+    [JsonPropertyName("seq")]
+    public required long Seq { get; init; }
+    [JsonPropertyName("type")]
+    public required string Type { get; init; }
+    [JsonPropertyName("at")]
+    public required DateTimeOffset At { get; init; }
+}
+
 public sealed record Span
 {
     [JsonPropertyName("spanId")]
@@ -1051,12 +1079,20 @@ public sealed record Span
     public required DateTimeOffset StartedAt { get; init; }
     [JsonPropertyName("endedAt")]
     public required DateTimeOffset? EndedAt { get; init; }
+    [JsonPropertyName("attributes")]
+    public IReadOnlyList<TraceAttribute>? Attributes { get; init; }
+    [JsonPropertyName("events")]
+    public IReadOnlyList<TraceEvent>? Events { get; init; }
 }
 
 public sealed record SpanList
 {
     [JsonPropertyName("spans")]
     public required IReadOnlyList<Span> Spans { get; init; }
+    [JsonPropertyName("localFile")]
+    public string? LocalFile { get; init; }
+    [JsonPropertyName("nextSeq")]
+    public long? NextSeq { get; init; }
 }
 
 public sealed record BlobKey
@@ -1329,7 +1365,7 @@ public sealed record EventsUnsubscribeRequest : RpcRequest
 public sealed record InspectorSpansRequest : RpcRequest
 {
     [JsonPropertyName("params")]
-    public required RunKey Params { get; init; }
+    public required TraceRequest Params { get; init; }
 }
 
 public sealed record InspectorBlobRequest : RpcRequest
