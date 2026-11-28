@@ -59,6 +59,19 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(Summary(runs.Get(p.RunId)));
     }
+    private static readonly JsonSerializerOptions LocalFileJson = new(JsonSerializerDefaults.Web);
+    public override async Task<ExportResult> RunsExportAsync(RunExportRequest p, CancellationToken ct)
+    {
+        var transcript = runs.ReadTranscript(p.RunId, ct);
+        if (p.Replay != true)
+            return new ExportResult { ArtifactId = runs.SaveLocalExport("transcript", output =>
+                JsonSerializer.Serialize(output, transcript, LocalFileJson)) };
+        var turns = await InspectorReplay.RunAsync(transcript, ct);
+        ct.ThrowIfCancellationRequested();
+        var file = runs.SaveLocalExport("replay", output => JsonSerializer.Serialize(output, new {
+            runId = transcript.RunId, throughSeq = transcript.LastSeq, runtime = "fake", turns, recordedEvents = transcript.Events }, LocalFileJson));
+        return new ExportResult { ArtifactId = file, ReplayedTurns = turns.Count };
+    }
     public override Task<RunList> RunsListAsync(Empty p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

@@ -989,10 +989,20 @@ public sealed record MessageKey
     public required string MessageId { get; init; }
 }
 
+public sealed record RunExportRequest
+{
+    [JsonPropertyName("runId")]
+    public required string RunId { get; init; }
+    [JsonPropertyName("replay")]
+    public bool? Replay { get; init; }
+}
+
 public sealed record ExportResult
 {
     [JsonPropertyName("artifactId")]
     public required string ArtifactId { get; init; }
+    [JsonPropertyName("replayedTurns")]
+    public long? ReplayedTurns { get; init; }
 }
 
 public sealed record ApprovalList
@@ -1289,7 +1299,7 @@ public sealed record RunsPostMessageRequest : RpcRequest
 public sealed record RunsExportRequest : RpcRequest
 {
     [JsonPropertyName("params")]
-    public required RunKey Params { get; init; }
+    public required RunExportRequest Params { get; init; }
 }
 
 public sealed record ApprovalsListRequest : RpcRequest

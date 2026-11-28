@@ -762,9 +762,14 @@
       "required": ["messageId"],
       "additionalProperties": false
     },
+    "RunExportRequest": {
+      "type": "object",
+      "properties": {"runId": {"type": "string", "minLength": 1}, "replay": {"anyOf": [{"type": "boolean"},{"type": "null"}]}},
+      "required": ["runId"], "additionalProperties": false
+    },
     "ExportResult": {
       "type": "object",
-      "properties": {"artifactId": {"type": "string", "minLength": 1}},
+      "properties": {"artifactId": {"type": "string", "minLength": 1}, "replayedTurns": {"anyOf": [{"type": "integer", "minimum": 0},{"type": "null"}]}},
       "required": ["artifactId"],
       "additionalProperties": false
     },
@@ -967,7 +972,7 @@
           "x-result": {"$ref": "#/$defs/MessageKey"}
         },
         {
-          "properties": {"method": {"const": "runs.export"}, "params": {"$ref": "#/$defs/RunKey"}},
+          "properties": {"method": {"const": "runs.export"}, "params": {"$ref": "#/$defs/RunExportRequest"}},
           "x-result": {"$ref": "#/$defs/ExportResult"}
         },
         {

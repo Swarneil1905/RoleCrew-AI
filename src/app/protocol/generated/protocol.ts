@@ -612,8 +612,14 @@ export interface MessageKey {
   messageId: string;
 }
 
+export interface RunExportRequest {
+  runId: string;
+  replay?: boolean | null;
+}
+
 export interface ExportResult {
   artifactId: string;
+  replayedTurns?: number | null;
 }
 
 export interface ApprovalList {
@@ -812,7 +818,7 @@ export interface RunsPostMessageRequest extends RpcRequestFields {
 
 export interface RunsExportRequest extends RpcRequestFields {
   method: "runs.export";
-  params: RunKey;
+  params: RunExportRequest;
 }
 
 export interface ApprovalsListRequest extends RpcRequestFields {

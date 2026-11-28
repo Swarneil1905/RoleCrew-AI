@@ -51,6 +51,12 @@ internal static partial class Program
             if (store.Snapshot(run.RunId).Approvals.Single().Note != null)
                 throw new Exception("Legacy consent scope was recorded as an owner note.");
             if (store.Snapshot(run.RunId).Thread.Last().Text != "Streamed answer") throw new Exception("Stream was not persisted");
+            var beforeReplay = store.LastSequence(run.RunId);
+            var transcript = await host.RunsExportAsync(new() { RunId = run.RunId }, default);
+            var replay = await host.RunsExportAsync(new() { RunId = run.RunId, Replay = true }, default);
+            if (!File.ReadAllText(transcript.ArtifactId).Contains("Streamed answer") || replay.ReplayedTurns != 1 ||
+                !File.ReadAllText(replay.ArtifactId).Contains("Streamed answer") || fixture.Calls != 1 || store.LastSequence(run.RunId) != beforeReplay)
+                throw new Exception("Inspector export or offline fake-agent replay changed the recorded run.");
             var secret = "sk-proj-" + new string('Q', 32);
             var redacted = await host.RunsStartAsync(new() { CrewId = "ollama:fixture", WorkspaceId = "text-only", Goal = "Never send " + secret }, default);
             var safePreview = await host.PreviewGetAsync(new() { PreviewId = redacted.RunId }, default);
