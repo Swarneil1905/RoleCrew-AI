@@ -22,6 +22,7 @@ internal static partial class Program
         await HuddleCase("model-selected", "Next speaker: coder", ["lead"], "budget", budget: 6000);
         await HuddleCase(null, "unused", [], "budget", budget: 12);
         await HuddleCase(null, "budget change", ["lead", "analyst"], "roster", tighten: true);
+        await HuddleCase(null, "Huddle complete", ["lead", "analyst"], "roster", completionAgent: "analyst");
         await HuddleCase(null, "All done.\nHuddle complete", ["lead"], "explicit");
         await HuddleCase(null, "Huddle complete is a possible marker.", ["lead", "analyst", "coder", "lead", "analyst", "coder"], "roster", maxRounds: 2);
         await HuddleCase("model-selected", "Next speaker: coder", ["lead", "coder", "analyst", "coder", "lead", "analyst"],
@@ -31,7 +32,7 @@ internal static partial class Program
         Console.WriteLine("PASS huddle selection, exact consent, restart, round and budget limits, completion and repeated-point decisions");
     }
 
-    private sealed class HuddleOllama(string leadReply, bool reportUsage, bool secondRound, string? roundNominee) : HttpMessageHandler
+    private sealed class HuddleOllama(string leadReply, bool reportUsage, bool secondRound, string? roundNominee, string? completionAgent = null) : HttpMessageHandler
     {
         internal List<(string Model, string Packet)> Calls { get; } = [];
 
@@ -44,6 +45,7 @@ internal static partial class Program
             if (body.RootElement.TryGetProperty("tools", out _)) throw new Exception("Huddle exposed delegation tools.");
             Calls.Add((model, message.GetProperty("content").GetString()!));
             var reply = secondRound && Calls.Count > 3 ? "Follow-up " + Calls.Count : model == "local-lead" ? leadReply : "Member reply from " + model;
+            if (model == "local-" + completionAgent) reply += "\nHuddle complete";
             if (Calls.Count == 3 && roundNominee != null) reply += "\nNext speaker: " + roundNominee;
             var response = JsonSerializer.Serialize(new { model, done = true, message = new { content = reply },
                 prompt_eval_count = reportUsage ? 3 : (int?)null, eval_count = reportUsage ? 2 : (int?)null });
@@ -52,12 +54,12 @@ internal static partial class Program
     }
 
     private static async Task HuddleCase(string? strategy, string leadReply, string[] expected, string reason, long budget = 32000,
-        bool checkSavedRule = false, bool oversized = false, int maxRounds = 1, bool repeated = false, bool decline = false, bool tighten = false, string? roundNominee = null)
+        bool checkSavedRule = false, bool oversized = false, int maxRounds = 1, bool repeated = false, bool decline = false, bool tighten = false, string? roundNominee = null, string? completionAgent = null)
     {
         var folder = Directory.CreateTempSubdirectory("rolecrew-huddle-").FullName;
         var agents = new AgentLibrary(folder, folder);
         var crews = new CrewLibrary(folder, folder);
-        using var provider = new HuddleOllama(leadReply, budget != 6000, maxRounds > 1, roundNominee);
+        using var provider = new HuddleOllama(leadReply, budget != 6000, maxRounds > 1, roundNominee, completionAgent);
         var calls = provider.Calls;
         RunService Engine() => new(folder, model => new ModelRuntime(new(model.Provider, model.Model, model.Endpoint, model.MaxOutputTokens),
             _ => throw new Exception("Local huddles must not access provider keys."), provider));
@@ -75,6 +77,13 @@ internal static partial class Program
                 throw new Exception("Invalid maximum round count accepted.");
             foreach (var id in new[] { "lead", "analyst", "coder" })
                 yaml = yaml.Replace("agent: " + id + "\n", $"agent: {id}\n{(id == "lead" ? "  " : "    ")}instructions: Private direction for {id}.\n");
+            if (completionAgent != null)
+            {
+                if (crews.Validate("sales", yaml + "\ncompletionAgent: outside", default).Count == 0 ||
+                    crews.Validate("sales", CrewYaml + "\ncompletionAgent: " + completionAgent, default).Count == 0)
+                    throw new Exception("A completion agent must belong to a huddle's roster.");
+                yaml += "\ncompletionAgent: " + completionAgent;
+            }
             if (maxRounds > 1) yaml += "\nmaxRounds: " + maxRounds + "\n";
             crews.Save("sales", yaml, default);
             using var stop = new CancellationTokenSource();
@@ -170,7 +179,7 @@ internal static partial class Program
                 return;
             }
             var terminal = journal.Read(run).Last().Data.Payload.GetProperty("reason").GetString()!;
-            if (!terminal.Contains(budget == 6000 ? "budget" : reason == "explicit" ? "complete" : "round", StringComparison.OrdinalIgnoreCase))
+            if (!terminal.Contains(budget == 6000 ? "budget" : reason == "explicit" || completionAgent != null ? "complete" : "round", StringComparison.OrdinalIgnoreCase))
                 throw new Exception("Missing termination reason: " + terminal);
             if (runs.Get(run).State != "completed" || calls.Count != expected.Length ||
                 !calls.Select(c => c.Model).SequenceEqual(expected.Select(id => "local-" + id)) ||
