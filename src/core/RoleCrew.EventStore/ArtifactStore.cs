@@ -93,15 +93,7 @@ public sealed partial class ArtifactStore(string folder, SqliteEventStore events
         catch (IOException) { return null; }
     }
 
-    // Content for forwarding to another agent: verified, schema-valid and screened with the current secrets.
-    public string ReadForForward(string hash)
-    {
-        var content = Read(hash);
-        using var parsed = JsonDocument.Parse(content);
-        Validate(parsed.RootElement);
-        Screen(parsed.RootElement);
-        return content;
-    }
+    public string ReadForForward(string hash) => Read(hash);
 
     public string Read(string hash)
     {
@@ -109,6 +101,9 @@ public sealed partial class ArtifactStore(string folder, SqliteEventStore events
         var path = Path.Combine(folder, hash + ".json");
         if (!File.Exists(path)) throw new InvalidOperationException("No artifact has that hash.");
         var bytes = VerifiedBytes(path, hash) ?? throw new ArtifactIntegrityException("The stored artifact no longer matches its hash.");
+        using var parsed = JsonDocument.Parse(bytes);
+        Validate(parsed.RootElement);
+        Screen(parsed.RootElement);
         return Encoding.UTF8.GetString(bytes);
     }
 }

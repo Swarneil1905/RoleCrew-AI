@@ -145,12 +145,17 @@ internal static partial class Program
             // Production host path: RunService profile folder, the Host RPC, and the same SQLite file.
             var profile = Sub("host");
             using var stop = new CancellationTokenSource();
-            using var engine = new RunService(profile, _ => throw new InvalidOperationException("No dispatch expected."));
+            string? protectedText = null;
+            using var engine = new RunService(profile, _ => throw new InvalidOperationException("No dispatch expected."),
+                text => protectedText == null ? text : text.Replace(protectedText, "[REDACTED]", StringComparison.Ordinal));
             var host = new HostMethods(stop, new ProfileCredentials(profile), engine);
             var hosted = await DelegateOnce(profile, """{"agentId":"analyst","task":"Explain D8.","inputs":[]}""", "D8 is a refund.", artifactsFor: _ => engine.Artifacts);
             var hash = hosted.Store.Read(Run).Single(e => e.Data.Type == "rolecrew.artifact.recorded").Data.Payload.GetProperty("blobHash").GetString()!;
             var blob = await host.InspectorBlobAsync(new() { Hash = hash }, default);
             Expect(JsonDocument.Parse(blob.Content).RootElement.GetProperty("trace").GetProperty("runId").GetString() == Run, "inspector.blob did not return the artifact.");
+            protectedText = "D8 is a refund.";
+            try { await host.InspectorBlobAsync(new() { Hash = hash }, default); throw new Exception("Inspector returned content protected since the artifact was written."); }
+            catch (InvalidOperationException) { }
             foreach (var wrong in new[] { "..\\events.db", "../x", new string('0', 64), "" })
             {
                 try { await host.InspectorBlobAsync(new() { Hash = wrong }, default); throw new Exception("inspector.blob accepted " + wrong); }
