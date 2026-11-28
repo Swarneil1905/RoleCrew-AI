@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="../src/core/RoleCrew.Engine/RoleCrew.Engine.csproj" />
     <ProjectReference Include="../src/core/RoleCrew.Runtimes.Model/RoleCrew.Runtimes.Model.csproj" />
+    <InternalsVisibleTo Include="RoleCrew.Tests.Evals" />
     <EmbeddedResource Include="tasks.json" LogicalName="tasks.json" />
   </ItemGroup>
 </Project>
