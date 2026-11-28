@@ -33,13 +33,13 @@ public sealed partial class RunService : IDisposable
 
     public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null, TimeSpan? attemptTtl = null, CrewLibrary? crewLibrary = null)
     {
-        budgetLibrary = crewLibrary;
-        store = new(Path.Combine(profilePath, "events.db"), redact: redact, crewTokenLimit: scope =>
-            scope.StartsWith("crew:", StringComparison.Ordinal) ? Volatile.Read(ref budgetLibrary)?.TokenLimit(scope[5..]) : null);
+        store = new(Path.Combine(profilePath, "events.db"), redact: redact);
         policy = new(store);
         Artifacts = new(Path.Combine(profilePath, "artifacts"), store);
         Ledger = new(store);
         this.runtimeFactory = runtimeFactory;
+        budgetLibrary = crewLibrary;
+        store.ReadCrewTokenLimit = scope => Volatile.Read(ref budgetLibrary)?.TokenLimit(scope[5..]);
         this.attemptTtl = attemptTtl ?? TimeSpan.FromMinutes(10);
         if (this.attemptTtl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(attemptTtl));
     }
@@ -81,7 +81,7 @@ public sealed partial class RunService : IDisposable
         {
             var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", CrewLaunchMember.Packet(goal, instructions),
                 4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, crew == null ? maxTokens : crew.MaxTokens ?? Math.Max(16000, maxTokens)))
-                { ToolSchemaBytes = crew == null || huddle != null ? 0 : CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) });
+                { ToolSchemaBytes = crew != null && UsesCrewTools(run) ? CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) : 0 });
             lock (gate)
             {
                 var approval = DispatchApproval(preview, workspace);

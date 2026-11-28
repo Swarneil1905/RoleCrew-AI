@@ -6,6 +6,8 @@ namespace RoleCrew.EventStore;
 
 public sealed partial class SqliteEventStore : IDispatchLedger
 {
+    public Func<string, long?>? ReadCrewTokenLimit { private get; set; }
+
     private const string DispatchTables = """
         CREATE TABLE IF NOT EXISTS dispatch_previews (
           id TEXT PRIMARY KEY, run_id TEXT NOT NULL, crew_id TEXT NOT NULL, preview TEXT NOT NULL,
@@ -68,8 +70,8 @@ public sealed partial class SqliteEventStore : IDispatchLedger
         {
             // File-backed crew tokens also honor the current owner-configured cap. A run or
             // its already-approved preview can tighten that ceiling, never raise it.
-            var fileCrew = scope == "crew" && id.StartsWith("crew:", StringComparison.Ordinal) && crewTokenLimit != null;
-            var configuredTokens = fileCrew ? crewTokenLimit!(id) : null;
+            var fileCrew = scope == "crew" && id.StartsWith("crew:", StringComparison.Ordinal) && ReadCrewTokenLimit != null;
+            var configuredTokens = fileCrew ? ReadCrewTokenLimit!(id) : null;
             var limits = db.Query("SELECT usd,tokens FROM dispatch_limits WHERE scope=$p0 AND id=$p1",
                 r => new DispatchBudget(decimal.Parse(r.GetString(0), CultureInfo.InvariantCulture), r.GetInt64(1)), scope, id);
             if (limits.Count > 0 && (limits[0].MaxUsd != budget.MaxUsd || (!fileCrew && limits[0].MaxTokens != budget.MaxTokens)))
