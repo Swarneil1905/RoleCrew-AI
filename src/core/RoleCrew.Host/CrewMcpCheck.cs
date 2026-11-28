@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using RoleCrew.Domain;
 using RoleCrew.Engine;
 using RoleCrew.Runtimes;
 using RoleCrew.Runtimes.Fake;
@@ -18,21 +17,6 @@ internal static class CrewMcpCheck
         return new("rolecrew-tools-" + Guid.NewGuid().ToString("N"), executable, args);
     }
 
-    // The disposable lead holds a real lease so a stdio client receives exactly the grant a CLI turn gets.
-    private sealed class ProbeRuntime : IAgentRuntime
-    {
-        private readonly FakeRuntime fixture = new(new Dictionary<string, string> { ["lead"] = "turns: [[{delayMs: 30000}, {text: done}]]" },
-            TimeProvider.System, () => Guid.NewGuid().ToString("N"));
-        public TaskCompletionSource<McpServerSpec> Server { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public RuntimeKind Kind => RuntimeKind.CodexAppServer;
-        public Task<RuntimeProbe> ProbeAsync(CancellationToken ct) => Task.FromResult(new RuntimeProbe(true));
-        public Task<IAgentSession> StartSessionAsync(SessionStart start, CancellationToken ct)
-        {
-            Server.SetResult(start.Mcp ?? throw new InvalidOperationException("Missing CLI tool server."));
-            return fixture.StartSessionAsync(start, ct);
-        }
-    }
-
     public static async Task<int> RunAsync()
     {
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -44,7 +28,7 @@ internal static class CrewMcpCheck
                 agents.Save(id, $"---\nname: {id}\ndescription: MCP transport check\n---\n", stop.Token);
             var crews = new CrewLibrary(profile.FullName, profile.FullName);
             crews.Save("check", "name: check\nmode: delegation\nmain: {agent: lead, access: write}\nsubagents: [{agent: analyst}]\n", stop.Token);
-            var probe = new ProbeRuntime();
+            var probe = new CrewTransportProbe();
             using var runs = new RunService(profile.FullName, _ => probe);
             var serving = runs.ServeCrewTools(LocalEndpoint(), stop.Token);
             try
@@ -54,7 +38,7 @@ internal static class CrewMcpCheck
                 runs.Approve(preview.PreviewId, preview.ConsentScope);
                 try
                 {
-                    var server = await probe.Server.Task.WaitAsync(stop.Token);
+                    var server = await probe.Server.WaitAsync(stop.Token);
                     await InspectShim(server, stop.Token);
                 }
                 finally { await runs.StopAsync(run.RunId); }
