@@ -19,7 +19,7 @@ export interface Actor {
 
 export type RunState = "planned" | "running" | "awaiting_approval" | "paused" | "needs_reconciliation" | "completed" | "failed" | "cancelled";
 
-export type ApprovalKind = "write" | "command" | "spawn" | "budget" | "every_step";
+export type ApprovalKind = "write" | "command" | "spawn" | "budget" | "every_step" | "ask_human";
 
 export type ApprovalDecision = "approve" | "reject" | "edit";
 
@@ -42,6 +42,7 @@ export interface RunCreated {
   crewSnapshotHash: string;
   goal: string;
   workspace: string;
+  autonomy?: "watch-only" | "approve-key-steps" | "approve-everything" | null;
 }
 
 export interface RunStateChanged {
@@ -579,6 +580,7 @@ export interface StartRun {
   workspaceId: string;
   goal: string;
   budget?: Budget | null;
+  crewFile?: string | null;
 }
 
 export interface RunList {

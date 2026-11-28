@@ -68,6 +68,7 @@ try
     Assert(local.EstUsd == 0 && local.PriceStatus == "known", "explicit free price");
     policy.Authorize(local.PreviewId, local.ConsentScope);
     Console.WriteLine("Policy: consent, exact packet, unknown price, budgets, concurrency and restart passed.");
+    AutonomyGateChecks.Run();
     return 0;
 }
 finally { Directory.Delete(directory, true); }

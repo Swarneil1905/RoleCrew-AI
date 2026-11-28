@@ -15,3 +15,13 @@ The Host composes the existing ModelRuntime through the runtime interface and th
 All state transitions are validated in the event projection, including recovery events, so raw append callers cannot bypass the state machine. Transition commands compare the expected state inside a write transaction; concurrent contenders commit one transition event. Completed, failed and cancelled runs are terminal. Recovery pauses an orphaned running run even if the previous process stopped before acquiring its attempt lease. Possible external writes continue to require explicit reconciliation.
 
 Run the EventStore and Golden executable suites in Release. Golden includes an injected HTTP handler driving the real Ollama ModelRuntime through Host handlers without contacting a provider. It verifies preview-before-dispatch, exact packet and output cap, persisted chunks, and query results. EventStore checks every state pair, competing transitions, replay and crash recovery. Existing CI executes both suites.
+
+## Ledger rounds and stalls
+
+A run whose ledger has a plan runs the lead one turn per round until every plan item has a `done` step. A run without a plan is one turn, as before.
+
+- A round has advanced when, since that turn began, a plan item or step status changed, a handoff completed (`rolecrew.handoff.completed`), or an artifact was recorded (`rolecrew.artifact.recorded`). The ledger stores the fingerprint of these in the progress record's `mark`.
+- A round that did not advance adds one stall. Advancing resets the count to 0.
+- Every third stall alternates. The first re-plans: the ledger records a decision and the next turn's input asks the lead to revise the plan. The next one asks the owner: the run moves to `awaiting_approval` with an approval of kind `ask_human` and stops between turns. The cycle then starts over.
+- The `ask_human` approval is an ordinary journal row. After a restart it still lists under `approvals.list` and `approvals.decide` still answers it. Approve resumes the lead with the owner's words as input; reject cancels the run. Edit is not accepted.
+- The progress section is one typed record (steps with a status of pending, working, done or blocked, stall count, replans, next speaker, mark). Writers go through `LedgerService.ApplyUpdate`; plain text is rejected and a stored plain-text row is ignored on read.

@@ -24,8 +24,10 @@ public sealed partial class RunService : IDisposable
     private readonly CancellationTokenSource lifetime = new();
     private readonly ConcurrentDictionary<string, Task> tasks = new();
     private readonly object gate = new();
+    private readonly Dictionary<string, AttemptLease> leases = new();
     private readonly Dictionary<string, CancellationTokenSource> cancellations = new();
     private readonly TimeSpan attemptTtl;
+    public LedgerService Ledger { get; }
     public static readonly TimeSpan InterruptDeadline = TimeSpan.FromSeconds(2);
 
     public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null, TimeSpan? attemptTtl = null)
@@ -33,19 +35,29 @@ public sealed partial class RunService : IDisposable
         store = new(Path.Combine(profilePath, "events.db"), redact: redact);
         policy = new(store);
         Artifacts = new(Path.Combine(profilePath, "artifacts"), store);
+        Ledger = new(store);
         this.runtimeFactory = runtimeFactory;
         this.attemptTtl = attemptTtl ?? TimeSpan.FromMinutes(10);
         if (this.attemptTtl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(attemptTtl));
     }
 
-    public RunView Start(string crewId, string workspace, string goal, long maxTokens = 16000, decimal maxUsd = 0)
+    // Host callers use this overload; the crew-file level is passed through the next one once crews load.
+    public RunView Start(string crewId, string workspace, string goal, long maxTokens = 16000, decimal maxUsd = 0) =>
+        Start(crewId, workspace, goal, maxTokens, maxUsd, AutonomyLevel.ApproveKeySteps);
+
+    // Production launch: a crew file name supplies the level. No crew file keeps approve-key-steps.
+    public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, CancellationToken ct = default) =>
+        Start(crewId, workspace, goal, maxTokens, maxUsd,
+            crewFile == null ? AutonomyLevel.ApproveKeySteps : crews?.AutonomyOf(crewFile, ct) ?? throw new InvalidOperationException("Crew files are not available."));
+
+    public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy)
     {
         if (!crewId.StartsWith("ollama:", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(crewId[7..]))
             throw new ArgumentException("Choose a local Ollama crew using ollama:<model>.");
         if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
         var run = Guid.NewGuid().ToString("N");
-        Write(run, "run.created", new { crewId, crewSnapshotHash = Digest(crewId), goal, workspace });
+        Write(run, "run.created", new { crewId, crewSnapshotHash = Digest(crewId), goal, workspace, autonomy = AutonomyName(autonomy) });
         goal = Get(run).Goal; // Use the committed, redacted text for both preview and dispatch.
         Write(run, "message.user_posted", new { to = new[] { "assistant" }, text = goal }, new("user", "owner"));
         try
@@ -147,8 +159,47 @@ public sealed partial class RunService : IDisposable
         lock (gate) { store.PauseForShutdown(); _ = lifetime.CancelAsync(); }
     }
 
+    // The lead runs one turn per round while its plan has unfinished steps; without a plan it is one turn.
     private async Task ExecuteAsync(DispatchPreview preview, CancellationToken ct)
     {
+        while (await ExecuteTurnAsync(preview, ct) is { } input && !ct.IsCancellationRequested)
+            lock (gate) preview = NextTurn(preview, input);
+    }
+
+    // A follow-up turn of an owner-approved run: same agent, packet and budget, a new reserved preview.
+    private DispatchPreview NextTurn(DispatchPreview previous, string input)
+    {
+        var next = policy.Prepare(previous.Request with { Packet = input });
+        return policy.Authorize(next.PreviewId, next.ConsentScope);
+    }
+
+    // Under the gate, after the lead's turn ended. Returns the next turn's input, or null when the run
+    // completed or is waiting for the owner.
+    private string? EndOfRound(string run)
+    {
+        if (!Ledger.IsActive(run))
+        {
+            store.Transition(run, "running", "completed", "Assistant completed its reply.");
+            return null;
+        }
+        var action = Ledger.RecordRound(run, Ledger.Advanced(run), () => store.RequestOwnerQuestion(run, JsonSerializer.SerializeToElement(new
+        {
+            approvalId = Guid.NewGuid().ToString("N"), turnId = (string?)null, agentId = (string?)null, previewId = (string?)null,
+            kind = "ask_human", files = Array.Empty<string>(), estUsd = (string?)null,
+            detail = "The crew has made no progress after re-planning. Tell it how to continue, or stop the run.",
+            rule = "The crew cannot continue without your answer."
+        })));
+        return action switch
+        {
+            StallAction.AskHuman => null,
+            StallAction.Replan => Ledger.Brief(run, "No step has moved for 3 rounds. Revise the plan, then continue with the next unfinished step."),
+            _ => Ledger.Brief(run, "Continue with the next unfinished step.")
+        };
+    }
+
+    private async Task<string?> ExecuteTurnAsync(DispatchPreview preview, CancellationToken ct)
+    {
+        string? followUp = null;
         var request = preview.Request;
         var run = request.RunId;
         AttemptLease? lease = null;
@@ -163,6 +214,8 @@ public sealed partial class RunService : IDisposable
                 ct.ThrowIfCancellationRequested();
                 lease = store.Acquire(run, Guid.NewGuid().ToString("N"), request.AgentId, preview.PreviewId, attemptTtl, AttemptEffect.ReadOnly);
                 IssueCrewToken(lease, request.AgentId);
+                leases[run] = lease;
+                if (Ledger.Read(run).Plan.Count > 0) Ledger.BeginRound(run);
             }
             runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
             await using var session = await runtime.StartSessionAsync(new(request.AgentId), ct);
@@ -174,6 +227,7 @@ public sealed partial class RunService : IDisposable
                     await HandlePermission(lease, preview, permission, session, ct);
                     continue;
                 }
+                string? budgetAsk = null;
                 lock (gate)
                 {
                     ct.ThrowIfCancellationRequested();
@@ -203,6 +257,15 @@ public sealed partial class RunService : IDisposable
                             });
                             break;
                         case RoleCrew.Runtimes.Usage usage:
+                            if (usage.TokensIn.HasValue && usage.TokensOut.HasValue)
+                            {
+                                // Replay-safe: derived from recorded usage, so a run crosses 50% of its token budget once.
+                                var before = store.Read(run).Where(e => e.Data.Type == "rolecrew.usage.recorded")
+                                    .Sum(e => e.Data.Payload.GetProperty("tokensIn").GetInt64() + e.Data.Payload.GetProperty("tokensOut").GetInt64());
+                                var spent = usage.TokensIn.Value + usage.TokensOut.Value;
+                                if (AutonomyGate.CrossesHalf(before, before + spent, request.RunBudget.MaxTokens))
+                                    budgetAsk = $"The run has used over half of its {request.RunBudget.MaxTokens} token budget.";
+                            }
                             policy.Settle(preview.PreviewId, usage.TokensIn, usage.TokensOut, usage.ReportedUsd ?? 0);
                             if (usage.TokensIn.HasValue && usage.TokensOut.HasValue)
                             {
@@ -223,6 +286,9 @@ public sealed partial class RunService : IDisposable
                             throw new InvalidOperationException("Only text output is supported by this crew.");
                     }
                 }
+                if (budgetAsk != null &&
+                    await AskAsync(lease, preview, GateStep.Budget, "budget", budgetAsk, [], gated: true, ct) == ApprovalDecision.Reject)
+                    throw new OperationCanceledException(ct);
             }
             lock (gate)
             {
@@ -230,21 +296,22 @@ public sealed partial class RunService : IDisposable
                 if (!ended) throw new InvalidOperationException("Runtime ended without a terminal event.");
                 if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message });
                 store.Complete(lease);
-                store.Transition(run, "running", "completed", "Assistant completed its reply.");
+                followUp = EndOfRound(run);
             }
         }
         catch (Exception error)
         {
             lock (gate)
             {
-                if (ct.IsCancellationRequested) return;
-                if (lease != null && store.FenceFailedWriter(lease)) return;
+                if (ct.IsCancellationRequested) return null;
+                if (lease != null && store.FenceFailedWriter(lease)) return null;
                 var cancelled = error is OperationCanceledException;
                 if (lease != null) store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failure, cancelled);
                 if (Get(run).State == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
             }
         }
-        finally { RevokeCrewToken(lease); (runtime as IDisposable)?.Dispose(); }
+        finally { lock (gate) leases.Remove(run); RevokeCrewToken(lease); (runtime as IDisposable)?.Dispose(); }
+        return followUp;
     }
 
     private static JsonElement PreviewPayload(DispatchPreview preview)
