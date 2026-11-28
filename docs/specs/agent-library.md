@@ -16,3 +16,19 @@ New definitions save into the user RoleCrew folder. Existing RoleCrew definition
 Limits: 256 KiB per definition, 1024 files across all folders, 4096 YAML parser events, and 16 levels of YAML nesting. YAML aliases and linked/reparse paths are rejected. These bounds protect local loading; repository contents must not be concurrently replaced by an untrusted process during a save. Invalid names cannot become paths. No runtime is started by any library operation.
 
 Format reference: https://code.claude.com/docs/en/sub-agents
+
+## Crew files
+
+`crews.list`, `crews.get`, `crews.save` and `crews.validate` read YAML crew files from `~/.rolecrew/crews` and `<repository>/.rolecrew/crews` (project wins; new crews save to the user folder, existing ones are replaced in place). The filename is the crew ID and must equal `name`.
+
+```yaml
+name: sales
+mode: delegation            # delegation | huddle
+autonomy: approve-key-steps # watch-only | approve-key-steps | approve-everything (default approve-key-steps)
+main: { agent: lead, access: write }                 # access: read (default) | write; worktree defaults to main
+subagents:
+  - { agent: analyst, access: read }
+  - { agent: coder, access: write, worktree: second }
+```
+
+Validation rejects unknown keys, an agent listed twice, an agent missing from the agent library, and any worktree that does not have exactly one writer. Every worktree named by a member (including the default `main`) needs one `access: write` agent, so a worktree with only readers, two writers, or a crew with no writer at all is rejected with a diagnostic naming the worktree. Same YAML safety limits as agent files (256 KiB, no aliases, 16 levels).
