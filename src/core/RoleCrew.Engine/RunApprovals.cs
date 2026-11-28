@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using RoleCrew.Domain;
 using RoleCrew.EventStore;
+using RoleCrew.Policy;
 using RoleCrew.Runtimes;
 
 namespace RoleCrew.Engine;
@@ -26,6 +27,22 @@ public sealed partial class RunService
             files = Array.Empty<string>(), estUsd = preview.EstUsd?.ToString(CultureInfo.InvariantCulture),
             rule = "Review this packet and destination before dispatch.", savableRuleId = rule });
     }
+
+    private static string AutonomyName(AutonomyLevel level) => level switch
+    {
+        AutonomyLevel.WatchOnly => "watch-only",
+        AutonomyLevel.ApproveEverything => "approve-everything",
+        _ => "approve-key-steps",
+    };
+
+    // Runs recorded before autonomy existed keep the middle level.
+    private AutonomyLevel Autonomy(string run) =>
+        store.Read(run).First().Data.Payload.TryGetProperty("autonomy", out var v) ? v.GetString() switch
+        {
+            "watch-only" => AutonomyLevel.WatchOnly,
+            "approve-everything" => AutonomyLevel.ApproveEverything,
+            _ => AutonomyLevel.ApproveKeySteps,
+        } : AutonomyLevel.ApproveKeySteps;
 
     public IReadOnlyList<JsonElement> PendingApprovals(string run)
     {
@@ -93,14 +110,23 @@ public sealed partial class RunService
         var id = Guid.NewGuid().ToString("N"); // Runtime request identifiers may be reused across sessions.
         var reply = new TaskCompletionSource<ApprovalDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
         var kind = eventData.Kind == PermissionKind.EveryStep ? "every_step" : eventData.Kind.ToString().ToLowerInvariant();
+        bool auto;
         lock (gate)
         {
             ct.ThrowIfCancellationRequested();
+            var step = eventData.Kind switch { PermissionKind.Write => GateStep.Write, PermissionKind.Command => GateStep.Command,
+                PermissionKind.Spawn => GateStep.Spawn, PermissionKind.Budget => GateStep.Budget, _ => GateStep.Other };
+            var level = Autonomy(lease.RunId);
+            var firstWrite = step == GateStep.Write && !store.Read(lease.RunId).Any(e => e.Data.Type == "rolecrew.turn.write_intent");
+            auto = !AutonomyGate.NeedsOwner(level, step, firstWrite);
             store.RequestRuntimeApproval(lease, JsonSerializer.SerializeToElement(new { approvalId = id, turnId = lease.TurnId,
                 agentId = preview.Request.AgentId, previewId = preview.PreviewId, kind, detail = eventData.Detail,
                 files = eventData.Paths, estUsd = (string?)null, rule = "The runtime requires permission for this operation." }));
-            pending.Add(id, new(lease, reply));
+            // Still journaled and fenced like an owner approval; the note says the crew's level answered.
+            if (auto) store.DecideRuntimeApproval(lease, id, true, $"Approved by the crew's autonomy level ({AutonomyName(level)}).");
+            else pending.Add(id, new(lease, reply));
         }
+        if (auto) reply.SetResult(ApprovalDecision.Approve);
         try
         {
             var answer = await reply.Task.WaitAsync(ct);

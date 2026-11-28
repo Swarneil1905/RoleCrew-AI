@@ -34,3 +34,15 @@ The executable `tests/RoleCrew.Tests.Policy` suite covers direct authorization
 bypass attempts, exact consent, unknown price, per-run and crew concurrency,
 settlement, limit changes, explicit zero pricing and restart retention. Windows CI
 builds and runs it.
+
+## Autonomy levels
+
+Each run records its crew's `autonomy` on `run.created` (`watch-only`,
+`approve-key-steps`, `approve-everything`; absent means `approve-key-steps`).
+Dispatch consent above is unchanged at every level. The level only decides which
+runtime permission requests stop for the owner (`AutonomyGate`). Watch only asks
+for none. Approve key steps asks for the run's first write, spawning agents,
+shell commands and the spend that crosses 50% of a budget. Approve everything
+asks for every request. A request the level answers is still journaled as a
+decided approval with a note naming the level, and an approved write still
+records its write-intent fence.

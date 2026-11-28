@@ -25,6 +25,7 @@ internal static partial class Program
             throw new InvalidOperationException("Run the golden test from the repository root.");
         await AgentLibraryChecks();
         await RunEngineChecks();
+        await AutonomyChecks();
         await InterruptEngineChecks();
         await HostModelChecks();
         await PatchHistory.Verify();

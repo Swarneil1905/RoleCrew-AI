@@ -35,14 +35,18 @@ public sealed partial class RunService : IDisposable
         if (this.attemptTtl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(attemptTtl));
     }
 
-    public RunView Start(string crewId, string workspace, string goal, long maxTokens = 16000, decimal maxUsd = 0)
+    // Host callers use this overload; the crew-file level is passed through the next one once crews load.
+    public RunView Start(string crewId, string workspace, string goal, long maxTokens = 16000, decimal maxUsd = 0) =>
+        Start(crewId, workspace, goal, maxTokens, maxUsd, AutonomyLevel.ApproveKeySteps);
+
+    public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy)
     {
         if (!crewId.StartsWith("ollama:", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(crewId[7..]))
             throw new ArgumentException("Choose a local Ollama crew using ollama:<model>.");
         if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
         var run = Guid.NewGuid().ToString("N");
-        Write(run, "run.created", new { crewId, crewSnapshotHash = Digest(crewId), goal, workspace });
+        Write(run, "run.created", new { crewId, crewSnapshotHash = Digest(crewId), goal, workspace, autonomy = AutonomyName(autonomy) });
         goal = Get(run).Goal; // Use the committed, redacted text for both preview and dispatch.
         Write(run, "message.user_posted", new { to = new[] { "assistant" }, text = goal }, new("user", "owner"));
         try

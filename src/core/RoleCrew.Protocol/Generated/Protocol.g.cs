@@ -86,6 +86,8 @@ public sealed record RunCreated
     public required string Goal { get; init; }
     [JsonPropertyName("workspace")]
     public required string Workspace { get; init; }
+    [JsonPropertyName("autonomy")]
+    public string? Autonomy { get; init; }
 }
 
 public sealed record RunStateChanged
