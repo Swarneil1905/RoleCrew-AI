@@ -30,6 +30,33 @@ Use five implementation subagents, one issue and worktree per agent. Coordinate 
 | [#39](https://github.com/Swarneil1905/RoleCrew-AI/issues/39) | Persist the task ledger (goal, facts, plan, decisions) and progress ledger (step status, stall count, next speaker). At three stalls, re-plan or ask the owner. Verify behavior across replay or restart. |
 | [#40](https://github.com/Swarneil1905/RoleCrew-AI/issues/40) | Implement per-crew Watch only, Approve key steps and Approve everything. Cover first write, agent spawn, shell command and budget crossing 50%. Integrate the existing approval journal and dispatch policy. |
 
+## Coordination contract for #36–#40
+
+Every branch starts from `origin/main` at `2907046` and must squash-merge cleanly in the rehearsed order. To keep the five PRs independent, each issue owns its files and calls the others only through what main already has.
+
+| Shared point | Owner | Rule for the others |
+| --- | --- | --- |
+| `src/core/RoleCrew.Domain/AutonomyLevel.cs` | #36 and #40 | Both add the byte-identical file below so the squash merges add/add cleanly. Change it only by coordinator decision, in both branches. |
+| Crew file parser, validator and `crews.*` handlers | #36 | YAML key `autonomy: watch-only \| approve-key-steps \| approve-everything`, default `approve-key-steps`. |
+| `DelegationRound.cs`, artifact schemas, handoff-to-trace links | #37 | #38 forwards `delegate` to the existing delegation path and does not reimplement it. |
+| `RoleCrew.CrewMcp`, `RoleCrew.McpShim`, run-scoped tool authority | #38 | Tools write the existing wire events (`LedgerUpdated`, `UserPosted`, approvals). After #37 and #39 land, rebase #38 and route through their services. |
+| Ledger service and stall counting | #39 | Reads and writes `LedgerUpdated` events. Calls the approval API that main has today and does not edit `RunApprovals.cs`. |
+| `RunApprovals.cs`, `DispatchPolicy.cs`, autonomy gating | #40 | Takes the autonomy level as an input. Once #36 lands, run start reads it from the crew file. |
+| `schema/protocol.schema.json` and generated bindings | coordinator | Ask the coordinator before editing. Append new defs and methods at the end of their lists, then regenerate. |
+| `RunService.cs`, `HostMethods.cs` | shared | Keep edits small and list them in the PR body. New tests go in new files. |
+
+```csharp
+namespace RoleCrew.Domain;
+
+// Per-crew rule for when a run stops to ask the owner (crew files #36, approval gating #40).
+public enum AutonomyLevel
+{
+    WatchOnly,
+    ApproveKeySteps,
+    ApproveEverything,
+}
+```
+
 ## Delivery and resumption
 
 1. Read the [Kanban](https://github.com/users/Swarneil1905/projects/2), current PR heads and worktree status before starting or resuming. Move each issue to In Progress when its worker starts. Use one feature branch per issue from current main. The owner keeps merge control.
