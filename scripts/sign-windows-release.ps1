@@ -56,6 +56,11 @@ try {
     '# ' + (@{app='RoleCrew AI';version=$Version;commit=$sourceCommit;sha256=(Get-FileHash -LiteralPath $exe).Hash} | ConvertTo-Json -Compress) |
         Set-Content -LiteralPath $receipt -Encoding ascii
     Sign-ReleaseFile $receipt
+    $signedRecord = Read-Receipt $receipt $pin
+    if ($signedRecord.commit -cne $sourceCommit -or $signedRecord.version -cne $Version -or
+        $signedRecord.sha256 -ne (Get-FileHash -LiteralPath $exe).Hash -or !(Get-AuthenticodeSignature -LiteralPath $receipt).TimeStamperCertificate) {
+        throw 'Release receipt does not bind the signed installer to the release commit and timestamp.'
+    }
     Copy-Item -LiteralPath $receipt -Destination (Join-Path $out 'channel.ps1')
     Write-Host "Signed installer and update receipts ready in $out."
 } finally {

@@ -11,10 +11,6 @@ Sign-ReleaseFile $worker
 foreach ($file in Get-ChildItem -LiteralPath $ApplicationDirectory -Recurse -File) {
     if ($file.Extension -notin '.exe','.dll','.node') { continue }
     if ($file.FullName -eq (Join-Path $ApplicationDirectory 'RoleCrew AI.exe')) { continue } # builder signs the final executable
-    if ($file.Name -notlike 'RoleCrew.*') {
-        & $env:ROLECREW_SIGNTOOL verify /pa /q $file.FullName 2>$null
-        if ($LASTEXITCODE -eq 0) { continue }
-    }
-    Sign-ReleaseFile $file.FullName
+    Protect-PayloadBinary $file
 }
 
