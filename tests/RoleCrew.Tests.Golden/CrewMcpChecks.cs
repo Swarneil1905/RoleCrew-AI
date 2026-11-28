@@ -405,7 +405,8 @@ internal static partial class Program
         {
             try
             {
-                await relay.StandardInput.WriteLineAsync(McpCall("update_ledger", new { section = "facts", op = "append", value = "via stdio" }, 19));
+                relay.StandardInput.NewLine = "\r\n";
+                await relay.StandardInput.WriteLineAsync(McpCall("update_ledger", new { section = "facts", op = "append", value = "via stdio" }, 19).PadRight(1024 * 1024));
                 var line = await relay.StandardOutput.ReadLineAsync(deadline.Token);
                 using var reply = JsonDocument.Parse(line ?? throw new IOException("Core relay exited before replying."));
                 Expect(reply.RootElement.GetProperty("id").GetInt32() == 19 && !McpFailed(reply.RootElement) &&

@@ -29,9 +29,11 @@ internal static class StdioRelay
         {
             await toCore.WriteLineAsync(token);
             using var input = new StreamReader(Console.OpenStandardInput(), utf8);
+            var requests = new RoleCrew.McpFraming.BoundedMcpReader(input);
             await using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true, NewLine = "\n" };
             var replies = Task.Run(async () => { while (await fromCore.ReadLineAsync() is { } reply) await output.WriteLineAsync(reply); });
-            while (await input.ReadLineAsync() is { } line) if (line.Length > 0) await toCore.WriteLineAsync(line);
+            while (await requests.ReadAsync(RoleCrew.McpFraming.BoundedMcpReader.RequestLimit, default) is { } line)
+                if (line.Length > 0) await toCore.WriteLineAsync(line);
             await Task.WhenAny(replies, Task.Delay(1000));
             return 0;
         }

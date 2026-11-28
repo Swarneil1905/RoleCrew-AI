@@ -23,35 +23,6 @@ public static class CrewMcpPipe
         }
     }
 
-    private sealed class Lines(StreamReader reader)
-    {
-        private readonly char[] buffer = new char[4096];
-        private int offset;
-        private int count;
-
-        public async Task<string?> ReadAsync(int limit, CancellationToken ct)
-        {
-            var line = new StringBuilder();
-            while (true)
-            {
-                if (offset == count)
-                {
-                    count = await reader.ReadAsync(buffer.AsMemory(), ct);
-                    offset = 0;
-                    if (count == 0) return null;
-                }
-                var newline = Array.IndexOf(buffer, '\n', offset, count - offset);
-                var length = (newline < 0 ? count : newline) - offset;
-                if (length > limit - line.Length) return null;
-                line.Append(buffer, offset, length);
-                offset += length;
-                if (newline < 0) continue;
-                offset++;
-                return line.ToString().TrimEnd('\r');
-            }
-        }
-    }
-
     private static async Task ConnectionAsync(CrewMcpServer server, NamedPipeServerStream pipe, TimeSpan authTimeout, CancellationToken ct)
     {
         await using (pipe)
@@ -59,14 +30,14 @@ public static class CrewMcpPipe
             try
             {
                 using var reader = new StreamReader(pipe, new UTF8Encoding(false));
-                var lines = new Lines(reader);
-                const int maxRequestChars = 1024 * 1024;
+                var lines = new RoleCrew.McpFraming.BoundedMcpReader(reader);
+                const int maxRequestChars = RoleCrew.McpFraming.BoundedMcpReader.RequestLimit;
                 await using var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
                 string? token;
                 using (var auth = CancellationTokenSource.CreateLinkedTokenSource(ct))
                 {
                     auth.CancelAfter(authTimeout);
-                    token = await lines.ReadAsync(MaxTokenChars, auth.Token);
+                    token = await lines.ReadAsync(MaxTokenChars, auth.Token, allowFinalLine: false);
                 }
                 if (token == null || !server.IsValid(token)) return;
                 var line = await lines.ReadAsync(maxRequestChars, ct);
