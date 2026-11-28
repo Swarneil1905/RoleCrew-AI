@@ -45,6 +45,28 @@ internal static partial class Program
             }
             finally { engine.Dispose(); Directory.Delete(root, true); }
         }
+        {
+            var (root, host, engine) = await LaunchFixture("turns: [[{text: Ready}]]");
+            try
+            {
+                var first = await StartCrewRun(host, "watch-only");
+                var preview = engine.Preview(first.RunId);
+                var rule = engine.PendingApprovals(first.RunId).Single().GetProperty("savableRuleId").GetString()!;
+                engine.Decide(preview.PreviewId, "approve", null, preview.ConsentScope, rule);
+                await engine.WaitAsync(first.RunId);
+                var second = await StartCrewRun(host, "approve-key-steps");
+                if (engine.Get(second.RunId).State != "awaiting_approval" || second.CrewId == first.CrewId)
+                    throw new Exception("Named crews on the same model must not share saved consent.");
+                var differentBudget = await host.RunsStartAsync(new() { CrewId = "ollama:auto", CrewFile = "approve-everything",
+                    WorkspaceId = "repo", Goal = "Do the work", Budget = new() { MaxTokens = 12000, MaxUsd = "0" } }, default);
+                var separate = engine.Preview(differentBudget.RunId);
+                engine.Approve(separate.PreviewId, separate.ConsentScope);
+                await engine.WaitAsync(differentBudget.RunId);
+                if (engine.Get(differentBudget.RunId).State != "completed")
+                    throw new Exception("Named crews on the same model must have independent budget reservations.");
+            }
+            finally { engine.Dispose(); Directory.Delete(root, true); }
+        }
         // A run without a crew file keeps approve-key-steps; an unknown crew file is refused.
         {
             var (root, host, engine) = await LaunchFixture(script);

@@ -64,14 +64,15 @@ public sealed partial class RunService : IDisposable
         var lead = crew?.Lead ?? new CrewLaunchMember("assistant", fallbackModel);
         var workers = crew?.Workers.Select(w => new { agentId = w.AgentId, model = w.Model }).ToArray();
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
-        Write(run, "run.created", new { crewId, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
+        var crewScope = crew == null ? crewId : "crew:" + crew.Name;
+        Write(run, "run.created", new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
             crewFile = crew?.Name, lead = new { agentId = lead.AgentId, model = lead.Model }, workers });
         goal = Get(run).Goal; // Use the committed, redacted text for both preview and dispatch.
         Write(run, "message.user_posted", new { to = new[] { lead.AgentId }, text = goal }, new("user", "owner"));
         try
         {
             var endpoint = provider == "codex-local" ? "http://localhost:11434/v1" : "http://localhost:11434";
-            var preview = policy.Prepare(new DispatchRequest(run, crewId, lead.AgentId, provider, lead.Model, endpoint, goal,
+            var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, provider, lead.Model, endpoint, goal,
                 4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens))
                 { ToolSchemaBytes = crew == null ? 0 : CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) });
             lock (gate)
