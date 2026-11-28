@@ -39,19 +39,64 @@ public sealed partial class ArtifactStore(string folder, SqliteEventStore events
     public string Put(JsonElement artifact)
     {
         Validate(artifact);
+        // Screen decoded names and values: JSON escapes must not hide a credential from the redactor.
+        Screen(artifact);
         var text = JsonSerializer.Serialize(artifact);
-        if (events.Redact(text) != text) throw new InvalidOperationException("A credential appeared in an artifact.");
-        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+        var bytes = new UTF8Encoding(false).GetBytes(text);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        var target = Path.Combine(folder, hash + ".json");
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, hash + ".json"), text, new UTF8Encoding(false));
+        if (File.Exists(target) && VerifiedBytes(target, hash) != null) return hash;
+        // Publish atomically so a crash never leaves a partial file under a hash name.
+        var temp = Path.Combine(folder, hash + "." + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes);
+                stream.Flush(true);
+            }
+            File.Move(temp, target, overwrite: true);
+        }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
         return hash;
+    }
+
+    private void Screen(JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.String: Check(value.GetString()!); break;
+            case JsonValueKind.Array: foreach (var item in value.EnumerateArray()) Screen(item); break;
+            case JsonValueKind.Object:
+                foreach (var property in value.EnumerateObject()) { Check(property.Name); Screen(property.Value); }
+                break;
+        }
+        void Check(string text)
+        {
+            if (events.Redact(text) != text) throw new InvalidOperationException("A credential appeared in an artifact.");
+        }
+    }
+
+    private static byte[]? VerifiedBytes(string path, string hash)
+    {
+        try
+        {
+            var bytes = File.ReadAllBytes(path);
+            return Convert.ToHexStringLower(SHA256.HashData(bytes)) == hash ? bytes : null;
+        }
+        catch (IOException) { return null; }
     }
 
     public string Read(string hash)
     {
-        // The pattern also blocks path separators.
+        if (!HashPattern().IsMatch(hash)) throw new ArtifactIntegrityException("The artifact name is not a content hash.");
         var path = Path.Combine(folder, hash + ".json");
-        if (!HashPattern().IsMatch(hash) || !File.Exists(path)) throw new InvalidOperationException("No artifact has that hash.");
-        return File.ReadAllText(path, Encoding.UTF8);
+        if (!File.Exists(path)) throw new InvalidOperationException("No artifact has that hash.");
+        var bytes = VerifiedBytes(path, hash) ?? throw new ArtifactIntegrityException("The stored artifact no longer matches its hash.");
+        return Encoding.UTF8.GetString(bytes);
     }
 }
+
+// The stored file is missing, truncated or modified. No content is returned.
+public sealed class ArtifactIntegrityException(string message) : InvalidOperationException(message);

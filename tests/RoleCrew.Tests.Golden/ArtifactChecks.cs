@@ -1,6 +1,8 @@
 using System.Text.Json;
 using RoleCrew.Engine;
+using RoleCrew.Domain;
 using RoleCrew.EventStore;
+using RoleCrew.Policy;
 using RoleCrew.Host;
 using RoleCrew.Runtimes.Model;
 using RoleCrew.Runtimes.Fake;
@@ -9,17 +11,22 @@ namespace RoleCrew.Tests.Golden;
 
 internal static partial class Program
 {
-    private sealed record Delegated(SqliteEventStore Store, ArtifactStore Artifacts, ObservedSession Worker, Exception? Error);
+    private sealed record Delegated(SqliteEventStore Store, ArtifactStore Artifacts, ObservedSession Worker, Exception? Error,
+        List<DispatchPreview> Previews, DispatchPolicy Policy);
+
+    private static readonly DispatchRequest WorkerDestination = new(Run, "team", "analyst", "fixture-provider", "fixture-model",
+        "http://fixture.invalid:1", "", 4096, 0, 0, new(0, 100000), new(0, 100000));
 
     private static string Quoted(string text) => JsonSerializer.Serialize(text);
 
     private static async Task<Delegated> DelegateOnce(string folder, string args, string workerReply,
-        Action<SqliteEventStore, ArtifactStore>? seed = null, Func<SqliteEventStore, ArtifactStore>? artifactsFor = null)
+        Action<SqliteEventStore, ArtifactStore>? seed = null, Func<SqliteEventStore, ArtifactStore>? artifactsFor = null,
+        Func<DispatchPreview, string?>? owner = null, Func<string, string>? redact = null, Action? afterSeed = null)
     {
         int id = 0;
         string NextId() => $"art-{++id:D3}";
         var clock = new FixtureClock();
-        var store = new SqliteEventStore(Path.Combine(folder, "events.db"), clock, nextEventId: NextId);
+        var store = new SqliteEventStore(Path.Combine(folder, "events.db"), clock, nextEventId: NextId, redact: redact);
         var artifacts = artifactsFor?.Invoke(store) ?? new ArtifactStore(Path.Combine(folder, "artifacts"), store);
         var scripts = new Dictionary<string, string> {
             ["lead"] = "turns: [[{tool: {name: delegate, args: " + Quoted(args) + "}}], [{text: Done}]]",
@@ -31,13 +38,28 @@ internal static partial class Program
         store.Append(Run, 0, Owner("run.created", new { crewId = "team", crewSnapshotHash = "fixture", goal = Goal, workspace = "sales" }),
             Owner("run.state_changed", new { from = "planned", to = "running", reason = "owner started" }));
         seed?.Invoke(store, artifacts);
+        var policy = new DispatchPolicy(store);
+        var previews = new List<DispatchPreview>();
+        Task<string?> Consent(DispatchPreview preview, CancellationToken ct)
+        {
+            previews.Add(preview);
+            // The owner sees exactly this journaled packet and its pending approval before answering.
+            var shown = store.Read(Run).Last(e => e.Data.Type == "rolecrew.dispatch.previewed").Data.Payload;
+            Expect(shown.GetProperty("packet").GetString() == preview.Request.Packet && shown.GetProperty("model").GetString() == "fixture-model" &&
+                shown.GetProperty("provider").GetString() == "fixture-provider" && shown.GetProperty("endpoint").GetString() == "http://fixture.invalid:1" &&
+                shown.GetProperty("agentId").GetString() == "analyst" && shown.GetProperty("packetHash").GetString() == preview.PacketHash,
+                "The consent preview does not show the exact packet and destination.");
+            Expect(store.PendingApprovals(Run).Any(a => a.GetProperty("approvalId").GetString() == preview.PreviewId), "No pending approval for the handoff packet.");
+            afterSeed?.Invoke();
+            return Task.FromResult(owner == null ? preview.ConsentScope : owner(preview));
+        }
+        var round = new DelegationRound(store, clock, NextId, artifacts, policy, Consent);
         try
         {
-            await new DelegationRound(store, clock, NextId, artifacts).RunAsync(Run, Goal,
-                new("lead", lead, "lead-preview"), new("analyst", worker, "analyst-preview"), default);
-            return new(store, artifacts, worker, null);
+            await round.RunAsync(Run, Goal, new("lead", lead, "lead-preview"), new("analyst", worker, WorkerDestination), default);
+            return new(store, artifacts, worker, null, previews, policy);
         }
-        catch (InvalidOperationException error) { return new(store, artifacts, worker, error); }
+        catch (InvalidOperationException error) { return new(store, artifacts, worker, error, previews, policy); }
     }
 
     private static void SeedArtifact(SqliteEventStore store, ArtifactStore artifacts)
@@ -92,10 +114,10 @@ internal static partial class Program
             ArtifactStore.Validate(body);
             Expect(body.GetProperty("summary").GetString() == "D8 is a refund.", "Report lost the worker answer.");
             var link = body.GetProperty("trace");
-            var workerEnd = events.Single(e => e.Data.Type == "turn.completed" && e.Data.Payload.GetProperty("turnId").GetString() == "worker-reply");
+            var workerEnd = events.Single(e => e.Data.Type == "turn.completed" && e.Data.Payload.GetProperty("turnId").GetString() == "worker-" + started.Data.Payload.GetProperty("handoffId").GetString());
             Expect(link.GetProperty("handoffId").GetString() == started.Data.Payload.GetProperty("handoffId").GetString() &&
                 link.GetProperty("fromSeq").GetInt64() == started.Seq && link.GetProperty("toSeq").GetInt64() == workerEnd.Seq &&
-                link.GetProperty("workerTurnId").GetString() == "worker-reply" && link.GetProperty("runId").GetString() == Run,
+                link.GetProperty("workerTurnId").GetString() == "worker-" + started.Data.Payload.GetProperty("handoffId").GetString() && link.GetProperty("runId").GetString() == Run,
                 "Artifact trace does not span handoff start to the worker's last event.");
 
             // Typed kinds require a conforming JSON reply.
