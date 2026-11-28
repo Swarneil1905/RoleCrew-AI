@@ -16,6 +16,22 @@ public sealed partial class SqliteEventStore
         return 0;
     });
 
+    // A manual pause expires the displayed card. Resume issues a fresh question for the same next packet.
+    public bool RestoreHuddleQuestion(string run) => Transaction(true, db =>
+    {
+        if (State(db, run) != "paused") return false;
+        var request = (string?)db.Scalar("""
+            SELECT json_set(payload,'$.approvalId',$p1) FROM (
+                SELECT a.kind,a.turn,a.status,e.payload FROM approvals a JOIN events e ON e.run_id=a.run_id AND e.seq=a.seq
+                WHERE a.run_id=$p0 ORDER BY a.seq DESC LIMIT 1
+            ) WHERE kind='ask_human' AND turn='' AND status='expired'
+            """, run, Guid.NewGuid().ToString("N"));
+        if (request == null) return false;
+        Record(db, run, "rolecrew.approval.requested", JsonSerializer.Deserialize<JsonElement>(request), SystemActor);
+        ChangeState(db, run, "awaiting_approval", "Answer the repeated-point question to continue the huddle.", Owner("owner"));
+        return true;
+    });
+
     public (string Run, string Kind, string Status)? FindApproval(string id) => Transaction(false, db =>
         db.Query("SELECT run_id,kind,status FROM approvals WHERE approval=$p0",
             r => (Run: r.GetString(0), Kind: r.GetString(1), Status: r.GetString(2)), id) is [var row]
@@ -32,7 +48,7 @@ public sealed partial class SqliteEventStore
 
     // Approve resumes the run; reject cancels it. The owner's words join the thread for the lead.
     public void AnswerOwnerQuestion(string run, string id, bool approve, string? note,
-        JsonElement? nextPacket = null, JsonElement? nextApproval = null) => Transaction(true, db =>
+        JsonElement? nextPacket = null, JsonElement? nextApproval = null, JsonElement? speaker = null, string? stopReason = null) => Transaction(true, db =>
     {
         if (State(db, run) != "awaiting_approval") throw new InvalidOperationException("This question is no longer waiting for you.");
         Decision(db, run, id, approve ? "approve" : "reject", note, null);
@@ -44,7 +60,8 @@ public sealed partial class SqliteEventStore
         if (!string.IsNullOrWhiteSpace(note))
             Record(db, run, "message.user_posted", new { to = new[] { "assistant" }, text = note }, Owner("owner"));
         ChangeState(db, run, "running", "Owner answered the crew.", Owner("owner"));
-        if (nextPacket is { } packet && nextApproval is { } approval) PublishDispatch(db, run, packet, approval);
+        if (stopReason != null) ChangeState(db, run, "completed", stopReason, SystemActor);
+        else if (nextPacket is { } packet && nextApproval is { } approval) PublishDispatch(db, run, packet, approval, speaker);
         return 0;
     });
 }

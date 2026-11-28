@@ -4,6 +4,8 @@ using RoleCrew.Domain;
 
 namespace RoleCrew.EventStore;
 
+public sealed class DispatchBudgetExceededException(string scope) : InvalidOperationException($"The {scope} budget would be exceeded.");
+
 public sealed partial class SqliteEventStore : IDispatchLedger
 {
     public Func<string, long?>? ReadCrewTokenLimit { private get; set; }
@@ -58,13 +60,26 @@ public sealed partial class SqliteEventStore : IDispatchLedger
             throw new InvalidOperationException("Consent does not cover this exact packet and destination.");
         if (!Equals(db.Scalar("SELECT status FROM dispatch_previews WHERE id=$p0", previewId), "preview"))
             throw new InvalidOperationException("This dispatch was already authorized.");
+        CheckBudget(db, preview, recordLimits: true);
+        db.Execute("UPDATE dispatch_previews SET status='reserved',usd=$p1,tokens=$p2 WHERE id=$p0", previewId,
+            Money(preview.EstUsd!.Value), checked(preview.EstTokensIn + preview.EstTokensOut));
+        return preview;
+    }
+
+    public string? HuddleBudgetStop(DispatchPreview preview)
+    {
+        try { Transaction(false, db => { CheckBudget(db, preview, recordLimits: false); return 0; }); }
+        catch (DispatchBudgetExceededException ex) { return ex.Message; }
+        return null;
+    }
+
+    private void CheckBudget(DbSession db, DispatchPreview preview, bool recordLimits)
+    {
         if (preview.EstUsd is not { } usd)
             throw new InvalidOperationException("Record a known price before dispatch; unknown is not zero.");
         long tokens = checked(preview.EstTokensIn + preview.EstTokensOut);
         Check("run", preview.Request.RunId, preview.Request.RunBudget, "run_id");
         Check("crew", preview.Request.CrewId, preview.Request.CrewBudget, "crew_id");
-        db.Execute("UPDATE dispatch_previews SET status='reserved',usd=$p1,tokens=$p2 WHERE id=$p0", previewId, Money(usd), tokens);
-        return preview;
 
         void Check(string scope, string id, DispatchBudget budget, string column)
         {
@@ -86,7 +101,8 @@ public sealed partial class SqliteEventStore : IDispatchLedger
             }
             var tokenCap = configuredTokens ?? limits.FirstOrDefault()?.MaxTokens ?? budget.MaxTokens;
             if (checked(spent + usd) > budget.MaxUsd || checked(used + tokens) > Math.Min(tokenCap, budget.MaxTokens))
-                throw new InvalidOperationException($"The {scope} budget would be exceeded.");
+                throw new DispatchBudgetExceededException(scope);
+            if (!recordLimits) return;
             db.Execute("INSERT OR IGNORE INTO dispatch_limits(scope,id,usd,tokens) VALUES($p0,$p1,$p2,$p3)",
                 // Preserve the default for a named crew when its explicit YAML override is later removed.
                 // Older files with no override can still use a larger initial launch budget.

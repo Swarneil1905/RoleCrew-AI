@@ -99,6 +99,8 @@ public sealed record RunCreated
     public CrewRunMember? Lead { get; init; }
     [JsonPropertyName("workers")]
     public IReadOnlyList<CrewRunMember>? Workers { get; init; }
+    [JsonPropertyName("maxRounds")]
+    public long? MaxRounds { get; init; }
     [JsonPropertyName("speakerSelection")]
     public string? SpeakerSelection { get; init; }
     [JsonPropertyName("goal")]
