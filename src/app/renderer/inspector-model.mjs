@@ -42,3 +42,37 @@ export async function readTrace(client, runId, signal) {
   } while (!signal.aborted);
   return [...spans.values()];
 }
+
+export function traceRange(spans) {
+  let first = Infinity;
+  let last = -Infinity;
+  for (const span of spans) {
+    const start = Date.parse(span.startedAt);
+    first = Math.min(first, start);
+    last = Math.max(last, span.endedAt ? Date.parse(span.endedAt) : start);
+    for (const event of span.events || []) last = Math.max(last, Date.parse(event.at));
+  }
+  return [first,last];
+}
+
+export function traceRefresh(client, runId, publish, reportError) {
+  const controller = new AbortController();
+  let loading = false;
+  let pending = false;
+  async function request() {
+    if (controller.signal.aborted) return;
+    if (loading) { pending = true; return; }
+    loading = true;
+    do {
+      pending = false;
+      try {
+        const spans = await readTrace(client, runId, controller.signal);
+        if (!controller.signal.aborted) publish(spans);
+      } catch (error) {
+        if (!controller.signal.aborted) reportError(error);
+      }
+    } while (pending && !controller.signal.aborted);
+    loading = false;
+  }
+  return {request, stop: () => controller.abort()};
+}

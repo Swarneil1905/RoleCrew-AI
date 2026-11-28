@@ -26,7 +26,7 @@ transport.request = async (method, params) => {
       attributes:[{key:'gen_ai.usage.input_tokens',value:'8'},{key:'rolecrew.cost.usd',value:'0.002'},{key:'rolecrew.preview.id',value:'trace-preview'},{key:'rolecrew.artifact.hash',value:'trace-artifact'}],
       events:[{seq:2,type:'message.completed',at:span.endedAt}]}]};
   }
-  if (method === 'preview.get' && params.previewId === 'trace-preview') return {packet:'Approved test input'};
+  if (method === 'inspector.blob' && params.previewId === 'trace-preview') return {content:'Approved test input'};
   if (method === 'inspector.blob') return {content:'Test artifact content'};
   if (method === 'runs.export') return params.replay ? {artifactId:'replay.json',replayedTurns:2} : {artifactId:'transcript.json'};
   if (method === 'runs.list') return { runs };
