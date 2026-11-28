@@ -37,6 +37,6 @@ Huddle crews accept an optional `speakerSelection` setting. The main agent opens
 - `rule-based` selects the first eligible `@agent-id` mentioned in the previous speaker's reply.
 - `model-selected` asks the speaking model to nominate an eligible member on the final line of its approved reply, using `Next speaker: <agent-id>`.
 
-An unknown, missing or already-used nominee falls back to roster order. Once everyone has spoken, the run completes. The run keeps its launch roster and pending speaker across restarts.
+An unknown, missing or already-used nominee falls back to roster order. Once everyone has spoken, the run completes. The run keeps its launch roster and pending speaker across restarts. An exact saved packet grant can approve a returning speaker. If a shared packet exceeds 768 KiB after JSON escaping, the huddle stops and asks the owner to start a new one with a shorter summary.
 
 Validation rejects unknown keys, an agent listed twice, an agent missing from the agent library, and any worktree that does not have exactly one writer. Every worktree named by a member (including the default `main`) needs one `access: write` agent, so a worktree with only readers, two writers, or a crew with no writer at all is rejected with a diagnostic naming the worktree. Same YAML safety limits as agent files (256 KiB, no aliases, 16 levels).

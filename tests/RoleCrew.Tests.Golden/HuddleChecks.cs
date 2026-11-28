@@ -13,7 +13,8 @@ internal static partial class Program
 {
     private static async Task HuddleChecks()
     {
-        await HuddleCase(null, "Call @coder.", ["lead", "analyst", "coder"], "roster");
+        await HuddleCase(null, "Call @coder.", ["lead", "analyst", "coder"], "roster", checkSavedRule: true);
+        await HuddleCase(null, new string('\u754c', 135000), ["lead"], "roster", oversized: true);
         await HuddleCase("rule-based", "Ask @outside first, then @coder.", ["lead", "coder", "analyst"], "@coder");
         await HuddleCase("model-selected", "I considered @analyst.\nNext speaker: coder", ["lead", "coder", "analyst"], "nominated");
         await HuddleCase("model-selected", "Next speaker: missing", ["lead", "analyst", "coder"], "fallback");
@@ -41,7 +42,8 @@ internal static partial class Program
         }
     }
 
-    private static async Task HuddleCase(string? strategy, string leadReply, string[] expected, string reason, long budget = 32000)
+    private static async Task HuddleCase(string? strategy, string leadReply, string[] expected, string reason, long budget = 32000,
+        bool checkSavedRule = false, bool oversized = false)
     {
         var folder = Directory.CreateTempSubdirectory("rolecrew-huddle-").FullName;
         var agents = new AgentLibrary(folder, folder);
@@ -107,14 +109,46 @@ internal static partial class Program
                     if (calls.Count != 1 || runs.Get(run).State != "cancelled") throw new Exception("Rejected speaker ran.");
                     return;
                 }
-                runs.Approve(preview.PreviewId, preview.ConsentScope);
+                if (i == 1 && checkSavedRule)
+                {
+                    var rule = runs.PendingApprovals(run).Single().GetProperty("savableRuleId").GetString();
+                    runs.Decide(preview.PreviewId, "approve", null, preview.ConsentScope, rule);
+                }
+                else runs.Approve(preview.PreviewId, preview.ConsentScope);
                 await runs.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
                 if (calls[i].Packet != preview.Request.Packet) throw new Exception("Provider received different bytes than approved.");
+            }
+            if (oversized)
+            {
+                if (runs.Get(run).State != "failed" || calls.Count != 1 || runs.PendingApprovals(run).Count != 0 ||
+                    !journal.Read(run).Last().Data.Payload.GetProperty("reason").GetString()!.Contains("shorter"))
+                    throw new Exception("An oversized shared thread produced an unreadable dispatch preview.");
+                return;
             }
             if (runs.Get(run).State != "completed" || calls.Count != expected.Length ||
                 !calls.Select(c => c.Model).SequenceEqual(expected.Select(id => "local-" + id)) ||
                 !journal.Read(run).Where(e => e.Data.Type == "rolecrew.usage.recorded").Select(e => e.Data.Actor.Id).SequenceEqual(expected))
                 throw new Exception("Huddle did not finish exactly one roster pass.");
+            if (checkSavedRule)
+            {
+                crews.Save("sales", yaml, default);
+                var again = runs.Start("ollama:default", "repo", "Discuss the report.", budget, 0, crews, "sales").RunId;
+                var opening = runs.Preview(again);
+                runs.Approve(opening.PreviewId, opening.ConsentScope);
+                // The saved worker grant can schedule its own supervised task as the lead's task finishes.
+                await runs.WaitAsync(again).WaitAsync(TimeSpan.FromSeconds(10));
+                await runs.WaitAsync(again).WaitAsync(TimeSpan.FromSeconds(10));
+                if (calls.Count != expected.Length + 2 || runs.Preview(again).Request.AgentId != expected[2])
+                    throw new Exception("The exact saved worker grant was not honored, or covered a different speaker.");
+                runs.Reject(runs.Preview(again).PreviewId);
+                var changed = runs.Start("ollama:default", "repo", "Discuss a different report.", budget, 0, crews, "sales").RunId;
+                var newOpening = runs.Preview(changed);
+                runs.Approve(newOpening.PreviewId, newOpening.ConsentScope);
+                await runs.WaitAsync(changed).WaitAsync(TimeSpan.FromSeconds(10));
+                if (runs.Preview(changed).Request.AgentId != expected[1] || calls.Count != expected.Length + 3)
+                    throw new Exception("A saved worker grant authorized a different shared thread.");
+                runs.Reject(runs.Preview(changed).PreviewId);
+            }
         }
         finally { runs.Dispose(); Directory.Delete(folder, true); }
     }

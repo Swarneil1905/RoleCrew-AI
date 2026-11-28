@@ -73,8 +73,17 @@ public sealed partial class RunService
         var packet = HuddlePacket(choice.AgentId, thread, strategy, remaining.Where(id => id != choice.AgentId));
         if (member.TryGetProperty("instructions", out var instructions))
             packet = CrewLaunchMember.Packet(packet, instructions.GetString());
+        // The desktop transport allows 1 MiB per frame. Leave room for the preview and RPC/event envelope,
+        // counting JSON escapes (non-ASCII and control characters) before publishing a consent request.
+        if (JsonEncodedText.Encode(packet).EncodedUtf8Bytes.Length > 768 * 1024)
+        {
+            store.CompleteHuddleTurn(lease, null, "This huddle exceeds the dispatch preview size limit. Start a new huddle with a shorter summary.");
+            return;
+        }
         var preview = policy.Prepare(current.Request with { AgentId = choice.AgentId, Model = member.GetProperty("model").GetString()!, Packet = packet });
-        store.CompleteHuddleTurn(lease, (PreviewPayload(preview), DispatchApproval(preview, Workspace(run)),
-            SpeakerChoice(choice.AgentId, strategy, choice.Reason)));
+        var approval = DispatchApproval(preview, Workspace(run));
+        store.CompleteHuddleTurn(lease, (PreviewPayload(preview), approval, SpeakerChoice(choice.AgentId, strategy, choice.Reason)));
+        var rule = approval.GetProperty("savableRuleId").GetString()!;
+        if (store.HasCrewRule(rule)) Launch(preview, preview.ConsentScope, approval, rule, automatic: true);
     }
 }
