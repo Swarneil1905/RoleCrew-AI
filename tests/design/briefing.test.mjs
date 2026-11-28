@@ -67,6 +67,9 @@ test('quoted sheet identity and quarter labels survive citation matching',()=>{
   assert.deepEqual(draft("See 'Brien'!E1 and Sales!F1.").missing,["'Brien'!E1","Sales!F1"]);
   assert.deepEqual(draft("Q3 net sales use 'O''Brien'!$E$1 and 'Sales$'!F1.").missing,[]);
   assert.deepEqual(draft("See cells Q3 and D7.").missing,['Q3']);
+  push('message.user_posted',{kind:'user',id:'owner'},{text:'Sales!Q3 = 0'});
+  assert.deepEqual(draft("Q3 sales doubled.").sources,[]);
+  assert.equal(draft("See cell Q3.").sources[0].label,'Sales!Q3');
 });
 
 test('huddle control trailers are omitted from the document and preserved in the thread',()=>{

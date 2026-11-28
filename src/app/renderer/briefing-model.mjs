@@ -66,7 +66,7 @@ export function briefingFor(history, selectedKey) {
     for (const match of masked.matchAll(/(?<![\w$])\$?([a-z]{1,3})\$?([1-9]\d{0,6})\b/gi)) {
       const id = (match[1]+match[2]).toLowerCase();
       // Q1–Q4 commonly denote reporting periods. Treat them as cells in a cell context.
-      if (/^q[1-4]$/.test(id) && !cells.has(id) && !match[0].includes('$') && !/\bcells?\b/i.test(text)) continue;
+      if (/^q[1-4]$/.test(id) && !match[0].includes('$') && !/\bcells?\b/i.test(text)) continue;
       refs.push({key:cells.get(id) || 'unresolved:'+id,label:match[0]});
     }
     // Two endpoint excerpts cannot support a claim about every row in a range.
