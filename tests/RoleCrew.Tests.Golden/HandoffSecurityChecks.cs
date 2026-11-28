@@ -25,6 +25,14 @@ internal static partial class Program
         throw new Exception(message);
     }
 
+    private static async Task ExpectRefusalAsync(Func<Task> action, string message)
+    {
+        try { await action(); }
+        catch (InvalidOperationException) { return; }
+        catch (ArgumentException) { return; }
+        throw new Exception(message);
+    }
+
     private static async Task HandoffSecurityChecks()
     {
         var folder = Directory.CreateTempSubdirectory("rolecrew-handoff-");
@@ -125,6 +133,19 @@ internal static partial class Program
             });
             Expect(dup.Error == null && dup.Worker.Inputs.Count == 1, "Duplicate artifact ids broke delegation: " + dup.Error);
 
+            // 6b. M1: an artifact stored before a secret was registered is refused at forward time, before any preview exists.
+            var armed = false;
+            var late = await DelegateOnce(Sub("late"), input, "x", (s, a) =>
+            {
+                var hash = a.Put(JsonDocument.Parse("{\"kind\":\"report\",\"summary\":\"has " + Marker + "\",\"findings\":[],"
+                    + "\"trace\":{\"runId\":\"sales\",\"handoffId\":\"h0\",\"fromAgent\":\"lead\",\"toAgent\":\"analyst\",\"workerTurnId\":\"t0\",\"fromSeq\":1,\"toSeq\":2}}").RootElement);
+                s.Append(Run, s.LastSequence(Run), new EventData("seed-event", "rolecrew.artifact.recorded", new("system", null),
+                    DateTimeOffset.UnixEpoch, JsonSerializer.SerializeToElement(new { artifactId = "seed-artifact", kind = "report", blobHash = hash })));
+                armed = true;
+            }, redact: text => armed ? Redactor(text) : text);
+            Expect(late.Error != null && late.Previews.Count == 0 && late.Worker.Inputs.Count == 0 &&
+                !late.Store.Read(Run).Any(e => e.Data.Type == "rolecrew.dispatch.previewed"), "A late-registered secret in an attachment reached consent or the worker.");
+
             // 7. Production entry point: RunService.DelegateAsync with owner decisions through the Host approval RPCs.
             var profile = Sub("service");
             var seen = new List<string>();
@@ -138,45 +159,112 @@ internal static partial class Program
             var host = new HostMethods(stop, new ProfileCredentials(profile), engine);
             var raw = new SqliteEventStore(Path.Combine(profile, "events.db"));
             EventData Owner(string type, object payload) => new(Guid.NewGuid().ToString("N"), type, new("user", "owner"), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(payload));
-            var run = "svc-run";
-            raw.Append(run, 0, Owner("run.created", new { crewId = "ollama:lead", crewSnapshotHash = "x", goal = Goal, workspace = "sales" }),
-                Owner("run.state_changed", new { from = "planned", to = "running", reason = "owner started" }));
-            var leadPreview = new RoleCrew.Policy.DispatchPolicy(raw).Prepare(new(run, "ollama:lead", "ollama:lead", "ollama", "lead",
-                "http://localhost:11434", Goal, 4096, 0, 0, new(0, 100000), new(0, 100000)));
-            var lease = raw.Acquire(run, "lead-turn", "ollama:lead", leadPreview.PreviewId, TimeSpan.FromMinutes(5), AttemptEffect.ReadOnly);
-            async Task<string> OwnerDecides()
+            (string Run, AttemptLease Lease, DispatchPreview Lead) MakeRun(string name, TimeSpan ttl)
+            {
+                raw.Append(name, 0, Owner("run.created", new { crewId = "ollama:lead", crewSnapshotHash = "x", goal = Goal, workspace = "sales" }));
+                var lead = new RoleCrew.Policy.DispatchPolicy(raw).Prepare(new(name, "ollama:lead", "ollama:lead", "ollama", "lead",
+                    "http://localhost:11434", Goal, 4096, 0, 0, new(0, 100000), new(0, 100000)));
+                // The run's own dispatch, published and approved as RunService.Start does.
+                raw.PublishDispatch(name, JsonSerializer.SerializeToElement(new { previewId = lead.PreviewId, agentId = "ollama:lead", provider = "ollama", model = "lead",
+                    packetHash = lead.PacketHash, estTokensIn = lead.EstTokensIn, estTokensOut = lead.EstTokensOut, estUsd = "0", consent = "Review required",
+                    rule = (string?)null, packet = Goal, endpoint = "http://localhost:11434", consentScope = lead.ConsentScope }),
+                    JsonSerializer.SerializeToElement(new { approvalId = lead.PreviewId, previewId = lead.PreviewId, agentId = "ollama:lead", kind = "every_step",
+                        detail = "Send the instruction to lead", files = Array.Empty<string>(), estUsd = "0", rule = "Review.", savableRuleId = "rule-" + name }), "planned");
+                raw.ApproveDispatch(lead.PreviewId, lead.ConsentScope, JsonSerializer.SerializeToElement(new { savableRuleId = "rule-" + name }), null, false, null);
+                return (name, raw.Acquire(name, "lead-turn", "ollama:lead", lead.PreviewId, ttl, AttemptEffect.ReadOnly), lead);
+            }
+            async Task<string> PendingId(string name)
             {
                 for (var i = 0; i < 200; i++)
                 {
-                    var pending = (await host.ApprovalsListAsync(new() { RunId = run }, default)).Approvals;
+                    var pending = (await host.ApprovalsListAsync(new() { RunId = name }, default)).Approvals;
                     if (pending.Count == 1) return pending[0].ApprovalId;
                     await Task.Delay(25);
                 }
                 throw new Exception("The handoff never asked the owner.");
             }
-            var running = engine.DelegateAsync(run, lease, "ollama:analyst", "Explain D8.", [], "report", default);
-            var approvalId = await OwnerDecides();
-            var shownPacket = engine.PreviewJson(run);
+            Task Decide(string id, bool approve, string? scope) => host.ApprovalsDecideAsync(new() { ApprovalId = id,
+                Decision = approve ? RoleCrew.Protocol.ApprovalDecision.Approve : RoleCrew.Protocol.ApprovalDecision.Reject, ConsentScope = scope }, default);
+            string ScopeOf(string id) => engine.PreviewJson(id).GetProperty("consentScope").GetString()!;
+            string StateOf(string name) => engine.Get(name).State;
+
+            var main = MakeRun("svc-run", TimeSpan.FromMinutes(5));
+            var running = engine.DelegateAsync(main.Run, main.Lease, "ollama:analyst", "Explain D8.", [], "report", default);
+            var approvalId = await PendingId(main.Run);
+            var shownPacket = engine.PreviewJson(approvalId);
             Expect(shownPacket.GetProperty("previewId").GetString() == approvalId && shownPacket.GetProperty("packet").GetString() == "Explain D8." &&
                 shownPacket.GetProperty("model").GetString() == "analyst" && shownPacket.GetProperty("provider").GetString() == "ollama",
                 "The Host preview does not show the worker packet and destination.");
-            await host.ApprovalsDecideAsync(new() { ApprovalId = approvalId, Decision = RoleCrew.Protocol.ApprovalDecision.Approve,
-                ConsentScope = shownPacket.GetProperty("consentScope").GetString() }, default);
+            // M2: a decision naming some other preview (the lead's own) is refused and does not consume the pending slot.
+            await ExpectRefusalAsync(() => Decide(main.Lead.PreviewId, true, main.Lead.ConsentScope), "A decision for another preview was accepted.");
+            Expect(!running.IsCompleted && seen.Count == 0 && StateOf(main.Run) == "awaiting_approval", "A wrong id consumed the handoff slot.");
+            await Decide(approvalId, true, shownPacket.GetProperty("consentScope").GetString());
+            await ExpectRefusalAsync(() => Decide(approvalId, true, shownPacket.GetProperty("consentScope").GetString()), "A second decision was accepted.");
             var result = await running;
             Expect(result.Reply == "D8 is a refund." && result.ArtifactId.Length > 0 && seen is ["ollama/analyst@http://localhost:11434"],
                 "RunService delegation did not use the approved destination or return the reply.");
-            var recorded = raw.Read(run).Single(e => e.Data.Type == "rolecrew.artifact.recorded").Data.Payload;
+            var recorded = raw.Read(main.Run).Single(e => e.Data.Type == "rolecrew.artifact.recorded").Data.Payload;
             Expect(recorded.GetProperty("artifactId").GetString() == result.ArtifactId &&
                 (await host.InspectorBlobAsync(new() { Hash = recorded.GetProperty("blobHash").GetString()! }, default)).Content.Contains("D8 is a refund."),
                 "The delegated artifact is not readable through inspector.blob.");
-            // A second delegation answered with the first consent scope is refused and sends nothing.
-            var stale = engine.DelegateAsync(run, lease, "ollama:analyst", "Explain D9.", [], "report", default);
-            var secondId = await OwnerDecides();
-            await host.ApprovalsDecideAsync(new() { ApprovalId = secondId, Decision = RoleCrew.Protocol.ApprovalDecision.Approve,
-                ConsentScope = shownPacket.GetProperty("consentScope").GetString() }, default);
-            try { await stale; throw new Exception("A stale consent scope authorized a new handoff."); }
-            catch (InvalidOperationException) { }
-            Expect(seen.Count == 1, "A refused handoff started a worker session.");
+            // L4: the run's own preview, not the handoff packet, drives resume.
+            Expect(engine.PreviewJson(main.Run).GetProperty("previewId").GetString() == main.Lead.PreviewId, "Preview(run) returned a handoff packet.");
+            await engine.PauseAsync(main.Run);
+            engine.Resume(main.Run);
+            Expect(raw.Read(main.Run).Last(e => e.Data.Type == "rolecrew.dispatch.previewed").Data.Payload.GetProperty("packet").GetString() == Goal,
+                "Resume republished a handoff packet as the run's dispatch.");
+
+            // M2: reject, cancellation and an answer for the wrong scope each settle the approval and run; the packet never launches.
+            foreach (var how in new[] { "reject", "cancel", "scope" })
+            {
+                var r = MakeRun("svc-" + how, TimeSpan.FromMinutes(5));
+                using var cancel = new CancellationTokenSource();
+                var before = seen.Count;
+                var attempt = engine.DelegateAsync(r.Run, r.Lease, "ollama:analyst", "Explain D9.", [], "report", cancel.Token);
+                var id = await PendingId(r.Run);
+                var scope = ScopeOf(id);
+                if (how == "reject") await Decide(id, false, null);
+                else if (how == "cancel") cancel.Cancel();
+                else await Decide(id, true, "wrong-" + scope);
+                try { await attempt; throw new Exception("The handoff survived " + how); }
+                catch (Exception error) when (error is InvalidOperationException or OperationCanceledException) { }
+                Expect(StateOf(r.Run) == "cancelled" && (await host.ApprovalsListAsync(new() { RunId = r.Run }, default)).Approvals.Count == 0,
+                    "The run or its approval was left unsettled after " + how);
+                await ExpectRefusalAsync(() => Decide(id, true, scope), "A late approval was accepted after " + how);
+                Expect(seen.Count == before && !raw.Read(r.Run).Any(e => e.Data.Type == "turn.started" && e.Data.Payload.GetProperty("turnId").GetString() != "lead-turn"),
+                    "A refused packet was dispatched after " + how);
+            }
+
+            // L3: the lead's attempt expired while the owner decided; nothing is reserved or sent.
+            var shortLived = MakeRun("svc-expired", TimeSpan.FromMilliseconds(600));
+            var expiring = engine.DelegateAsync(shortLived.Run, shortLived.Lease, "ollama:analyst", "Explain D10.", [], "report", default);
+            var expiringId = await PendingId(shortLived.Run);
+            await Task.Delay(900);
+            await Decide(expiringId, true, ScopeOf(expiringId));
+            try { await expiring; throw new Exception("An expired lease sent a packet."); } catch (InvalidOperationException) { }
+            Expect(StateOf(shortLived.Run) == "cancelled" && seen.Count == 1, "An expired attempt left the run unsettled or started a worker.");
+            // Nothing was reserved: the packet is still unauthorized in the ledger (reserving it now would fail if it had been).
+            new RoleCrew.Policy.DispatchPolicy(raw).Authorize(expiringId, ScopeOf(expiringId));
+
+            // L5: worker model names are validated.
+            foreach (var bad in new[] { "ollama:bad model", "ollama:x@evil", "ollama:", "ollama:a\nb", "ollama:" + new string('a', 200) })
+            {
+                var again = MakeRun("svc-bad-" + Math.Abs(bad.GetHashCode()), TimeSpan.FromMinutes(5));
+                await ExpectRefusalAsync(() => engine.DelegateAsync(again.Run, again.Lease, bad, "t", [], "report", default),
+                    "Accepted worker " + bad);
+            }
+
+            // L7: the hash pattern is anchored, and stale temporary files are removed.
+            var pathStore = new SqliteEventStore(Path.Combine(Sub("pattern"), "events.db"));
+            var patternArtifacts = new ArtifactStore(Path.Combine(Sub("pattern"), "artifacts"), pathStore);
+            var stale = Path.Combine(Sub("pattern"), "artifacts");
+            Directory.CreateDirectory(stale);
+            var staleFile = Path.Combine(stale, new string('b', 64) + ".cafe.tmp");
+            File.WriteAllText(staleFile, "partial");
+            File.SetLastWriteTimeUtc(staleFile, DateTime.UtcNow.AddHours(-3));
+            var kept = patternArtifacts.Put(JsonDocument.Parse("""{"kind":"report","summary":"s","findings":[],"trace":{"runId":"r","handoffId":"h","fromAgent":"a","toAgent":"b","workerTurnId":"t","fromSeq":1,"toSeq":2}}""").RootElement);
+            ExpectRefusal<ArtifactIntegrityException>(() => patternArtifacts.Read(kept + "\n"), "A trailing newline passed the hash pattern.");
+            Expect(!File.Exists(staleFile), "A stale temporary file was kept.");
             Console.WriteLine("PASS handoff packet consent, decoded credential screening, artifact integrity and RunService.DelegateAsync");
         }
         finally { folder.Delete(true); }

@@ -23,7 +23,7 @@ public sealed partial class ArtifactStore(string folder, SqliteEventStore events
         return registry;
     }
 
-    [GeneratedRegex("^[0-9a-f]{64}$")] private static partial Regex HashPattern();
+    [GeneratedRegex("^[0-9a-f]{64}\\z")] private static partial Regex HashPattern();
 
     public static bool IsKind(string? kind) => kind != null && Schemas.ContainsKey(kind);
 
@@ -46,6 +46,11 @@ public sealed partial class ArtifactStore(string folder, SqliteEventStore events
         var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
         var target = Path.Combine(folder, hash + ".json");
         Directory.CreateDirectory(folder);
+        foreach (var stale in Directory.EnumerateFiles(folder, "*.tmp"))
+        {
+            try { if (File.GetLastWriteTimeUtc(stale) < DateTime.UtcNow.AddHours(-1)) File.Delete(stale); }
+            catch (IOException) { /* Best effort: another writer may own it. */ }
+        }
         if (File.Exists(target) && VerifiedBytes(target, hash) != null) return hash;
         // Publish atomically so a crash never leaves a partial file under a hash name.
         var temp = Path.Combine(folder, hash + "." + Guid.NewGuid().ToString("N") + ".tmp");
@@ -86,6 +91,16 @@ public sealed partial class ArtifactStore(string folder, SqliteEventStore events
             return Convert.ToHexStringLower(SHA256.HashData(bytes)) == hash ? bytes : null;
         }
         catch (IOException) { return null; }
+    }
+
+    // Content for forwarding to another agent: verified, schema-valid and screened with the current secrets.
+    public string ReadForForward(string hash)
+    {
+        var content = Read(hash);
+        using var parsed = JsonDocument.Parse(content);
+        Validate(parsed.RootElement);
+        Screen(parsed.RootElement);
+        return content;
     }
 
     public string Read(string hash)

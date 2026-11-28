@@ -20,7 +20,7 @@ public sealed record HandoffResult(string HandoffId, string ArtifactId, string R
 public delegate Task<string?> HandoffConsent(DispatchPreview preview, CancellationToken ct);
 
 public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, Func<string> nextId, ArtifactStore artifacts,
-    DispatchPolicy policy, HandoffConsent consent)
+    DispatchPolicy policy, HandoffConsent consent, Action<DispatchPreview>? prepared = null)
 {
     public async Task RunAsync(string run, string goal, ReadOnlyParticipant lead, ReadOnlyWorker worker, CancellationToken ct)
     {
@@ -68,24 +68,39 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
         foreach (var input in inputs)
         {
             if (!known.TryGetValue(input, out var inputHash)) throw new InvalidOperationException("Every input must be an artifact recorded in this run.");
-            var content = artifacts.Read(inputHash);
-            using var parsed = JsonDocument.Parse(content);
-            ArtifactStore.Validate(parsed.RootElement);
-            attached.Add(content);
+            // Integrity, schema and decoded credential screening run now, with today's secrets, not only when stored.
+            attached.Add(artifacts.ReadForForward(inputHash));
         }
         var packet = attached.Count == 0 ? task : task + "\n\nInputs:\n" + string.Join('\n', attached);
 
         // The preview is built from the final packet. The owner approves these bytes and this destination.
         var preview = policy.Prepare(worker.Destination with { RunId = run, AgentId = worker.AgentId, Packet = packet });
         var approval = ApprovalEvent(preview, attached.Count);
+        prepared?.Invoke(preview);
         store.PublishDispatch(run, PreviewEvent(preview), approval, "running");
-        var scope = await consent(preview, ct);
+        // Every exit other than approval settles the pending approval and the run (a rejection cancels the run).
+        void Settle(string note)
+        {
+            try { store.RejectDispatch(run, preview.PreviewId, approval, note); }
+            catch (InvalidOperationException) { /* Already settled. */ }
+        }
+        string? scope;
+        try { scope = await consent(preview, ct); }
+        catch { Settle("The handoff was not answered."); throw; }
         if (scope == null)
         {
-            store.RejectDispatch(run, preview.PreviewId, approval, "Owner rejected the handoff.");
+            Settle("Owner rejected the handoff.");
             throw new InvalidOperationException("The owner rejected the handoff packet.");
         }
-        var authorized = store.ApproveDispatch(preview.PreviewId, scope, approval, null, false, null);
+        var lease = store.Snapshot(run).Turns.SingleOrDefault(t => t.LeaseId == sender.LeaseId);
+        if (lease is not { Status: "active" } || lease.Expires <= clock.GetUtcNow())
+        {
+            Settle("The lead's attempt expired before the packet was approved.");
+            throw new InvalidOperationException("The lead's attempt expired before the packet was approved.");
+        }
+        DispatchPreview authorized;
+        try { authorized = store.ApproveDispatch(preview.PreviewId, scope, approval, null, false, null); }
+        catch { Settle("The consent did not cover this packet."); throw; }
         var sent = authorized.Request.Packet;
         if (authorized.PreviewId != preview.PreviewId || authorized.PacketHash != preview.PacketHash || Digest(sent) != preview.PacketHash || sent != packet)
             throw new InvalidOperationException("The authorized packet differs from the one shown to the owner.");
@@ -139,7 +154,8 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
     private static JsonElement ApprovalEvent(DispatchPreview preview, int attachments) =>
         JsonSerializer.SerializeToElement(new { approvalId = preview.PreviewId, previewId = preview.PreviewId, agentId = preview.Request.AgentId,
             kind = "every_step",
-            detail = $"Send the task{(attachments == 0 ? "" : $" and {attachments} attached artifact{(attachments == 1 ? "" : "s")}")} to {preview.Request.Model}",
+            // Fixed text: the destination and packet are shown by the preview, never spliced into this line.
+            detail = attachments == 0 ? "Send the task to the worker agent" : $"Send the task and {attachments} attached artifact{(attachments == 1 ? "" : "s")} to the worker agent",
             files = Array.Empty<string>(), estUsd = preview.EstUsd?.ToString(CultureInfo.InvariantCulture),
             rule = "Review this packet and destination before it is sent.", savableRuleId = (string?)null });
 
