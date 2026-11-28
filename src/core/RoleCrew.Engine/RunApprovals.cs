@@ -94,8 +94,13 @@ public sealed partial class RunService
             if (store.FindApproval(id) is { Kind: "ask_human", Status: "pending" } question)
             {
                 if (decision == "edit") throw new ArgumentException("Answer approve to continue or reject to stop.");
-                store.AnswerOwnerQuestion(question.Run, id, decision == "approve", note);
-                if (decision == "approve") Resume(question.Run, note);
+                if (decision == "approve")
+                {
+                    var prompt = Ledger.Brief(question.Run, string.IsNullOrWhiteSpace(note) ? "The owner says: continue." : "The owner says: " + note);
+                    var next = policy.Prepare(Preview(question.Run).Request with { Packet = prompt });
+                    store.AnswerOwnerQuestion(question.Run, id, true, note, PreviewPayload(next), DispatchApproval(next, Workspace(question.Run)));
+                }
+                else store.AnswerOwnerQuestion(question.Run, id, false, note);
                 return;
             }
             var preview = policy.GetPreview(id);
@@ -114,17 +119,6 @@ public sealed partial class RunService
                 case "edit": Replace(id, note!, preview, null); break;
             }
         }
-    }
-
-    // Continues the lead after the owner answered: the owner's words, then the ledger brief.
-    private void Resume(string run, string? answer)
-    {
-        var next = NextTurn(Preview(run), Ledger.Brief(run, string.IsNullOrWhiteSpace(answer) ? "The owner says: continue." : "The owner says: " + answer));
-        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        cancellations[run] = cancellation;
-        var execution = Task.Run(() => ExecuteAsync(next, cancellation.Token));
-        tasks[run] = execution;
-        _ = ExpireAsync(run, cancellation, execution);
     }
 
     private void Replace(string id, string instruction, DispatchPreview previous, AttemptLease? lease)

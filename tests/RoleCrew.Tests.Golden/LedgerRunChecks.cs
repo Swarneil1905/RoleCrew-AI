@@ -31,6 +31,7 @@ internal static partial class Program
                 var started = await host.RunsStartAsync(new() { CrewId = "ollama:auto", WorkspaceId = "repo", Goal = "Ship it",
                     Budget = new() { MaxTokens = 10_000_000, MaxUsd = "0" } }, default);
                 var run = started.RunId;
+                LedgerExpect(engine.Ledger.Read(run).Goal == "Ship it", "initial run goal is available to the lead");
                 engine.Ledger.SetPlan(run, [new("a", "Step a"), new("b", "Step b")]);
                 var preview = engine.Preview(run);
                 engine.Approve(preview.PreviewId, preview.ConsentScope);
@@ -51,6 +52,9 @@ internal static partial class Program
                     engine.Ledger.SetStep(run, "a", StepStatus.Done);
                     engine.Ledger.SetStep(run, "b", StepStatus.Done); // The owner's answer unblocks the lead; it finishes the plan.
                     await host.ApprovalsDecideAsync(new() { ApprovalId = pending.ApprovalId, Decision = ApprovalDecision.Approve, Note = "Skip the flaky step" }, default);
+                    var followUp = engine.Preview(run);
+                    LedgerExpect(engine.Get(run).State == "awaiting_approval" && followUp.Request.Packet.Contains("Skip the flaky step"), "answer is previewed for consent before dispatch");
+                    engine.Approve(followUp.PreviewId, followUp.ConsentScope);
                     await WaitForState(engine, run, "completed");
                     LedgerExpect(new SqliteEventStore(Path.Combine(root, "events.db")).Read(run).Any(e => e.Data.Type == "message.user_posted" &&
                         e.Data.Payload.GetProperty("text").GetString() == "Skip the flaky step"), "owner answer is recorded in the thread");
@@ -76,6 +80,13 @@ internal static partial class Program
         {
             var row = engine.PendingApprovals(run).FirstOrDefault(x => x.TryGetProperty("kind", out var k) && k.GetString() == "ask_human");
             if (row.ValueKind != JsonValueKind.Undefined) return row;
+            foreach (var request in engine.PendingApprovals(run))
+            {
+                if (!request.TryGetProperty("savableRuleId", out _)) continue;
+                var preview = engine.Preview(request.GetProperty("previewId").GetString()!);
+                LedgerExpect(preview.Request.Packet.Contains("Step a"), "follow-up previews include the current ledger plan");
+                engine.Approve(preview.PreviewId, preview.ConsentScope);
+            }
             await Task.Delay(20, limit.Token);
         }
     }
