@@ -76,16 +76,32 @@ public sealed record Budget
     public required long? MaxTokens { get; init; }
 }
 
+public sealed record CrewRunMember
+{
+    [JsonPropertyName("agentId")]
+    public required string AgentId { get; init; }
+    [JsonPropertyName("model")]
+    public required string Model { get; init; }
+}
+
 public sealed record RunCreated
 {
     [JsonPropertyName("crewId")]
     public required string CrewId { get; init; }
     [JsonPropertyName("crewSnapshotHash")]
     public required string CrewSnapshotHash { get; init; }
+    [JsonPropertyName("crewFile")]
+    public string? CrewFile { get; init; }
+    [JsonPropertyName("lead")]
+    public CrewRunMember? Lead { get; init; }
+    [JsonPropertyName("workers")]
+    public IReadOnlyList<CrewRunMember>? Workers { get; init; }
     [JsonPropertyName("goal")]
     public required string Goal { get; init; }
     [JsonPropertyName("workspace")]
     public required string Workspace { get; init; }
+    [JsonPropertyName("autonomy")]
+    public string? Autonomy { get; init; }
 }
 
 public sealed record RunStateChanged
@@ -930,6 +946,8 @@ public sealed record StartRun
     public required string Goal { get; init; }
     [JsonPropertyName("budget")]
     public Budget? Budget { get; init; }
+    [JsonPropertyName("crewFile")]
+    public string? CrewFile { get; init; }
 }
 
 public sealed record RunList

@@ -37,11 +37,20 @@ export interface Budget {
   maxTokens: number | null;
 }
 
+export interface CrewRunMember {
+  agentId: string;
+  model: string;
+}
+
 export interface RunCreated {
   crewId: string;
   crewSnapshotHash: string;
+  crewFile?: string | null;
+  lead?: CrewRunMember | null;
+  workers?: Array<CrewRunMember> | null;
   goal: string;
   workspace: string;
+  autonomy?: "watch-only" | "approve-key-steps" | "approve-everything" | null;
 }
 
 export interface RunStateChanged {
@@ -579,6 +588,7 @@ export interface StartRun {
   workspaceId: string;
   goal: string;
   budget?: Budget | null;
+  crewFile?: string | null;
 }
 
 export interface RunList {

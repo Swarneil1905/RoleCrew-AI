@@ -72,13 +72,23 @@
       "required": ["maxUsd", "maxTokens"],
       "additionalProperties": false
     },
+    "CrewRunMember": {
+      "type": "object",
+      "properties": {"agentId": {"type": "string", "minLength": 1}, "model": {"type": "string", "minLength": 1}},
+      "required": ["agentId", "model"],
+      "additionalProperties": false
+    },
     "RunCreated": {
       "type": "object",
       "properties": {
         "crewId": {"type": "string", "minLength": 1},
         "crewSnapshotHash": {"type": "string", "minLength": 1},
+        "crewFile": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "lead": {"anyOf": [{"$ref": "#/$defs/CrewRunMember"},{"type": "null"}]},
+        "workers": {"anyOf": [{"type": "array", "items": {"$ref": "#/$defs/CrewRunMember"}},{"type": "null"}]},
         "goal": {"type": "string"},
-        "workspace": {"type": "string", "minLength": 1}
+        "workspace": {"type": "string", "minLength": 1},
+        "autonomy": {"anyOf": [{"type": "string", "enum": ["watch-only", "approve-key-steps", "approve-everything"]},{"type": "null"}]}
       },
       "required": ["crewId", "crewSnapshotHash", "goal", "workspace"],
       "additionalProperties": false
@@ -717,7 +727,8 @@
         "crewId": {"type": "string", "minLength": 1},
         "workspaceId": {"type": "string", "minLength": 1},
         "goal": {"type": "string"},
-        "budget": {"anyOf": [{"$ref": "#/$defs/Budget"},{"type": "null"}]}
+        "budget": {"anyOf": [{"$ref": "#/$defs/Budget"},{"type": "null"}]},
+        "crewFile": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
       },
       "required": ["crewId", "workspaceId", "goal"],
       "additionalProperties": false

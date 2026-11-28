@@ -26,6 +26,8 @@ internal static partial class Program
         await AgentLibraryChecks();
         await CrewLibraryChecks();
         await RunEngineChecks();
+        await AutonomyChecks();
+        await AutonomyLaunchChecks();
         await ArtifactChecks();
         await HandoffSecurityChecks();
         await InterruptEngineChecks();
