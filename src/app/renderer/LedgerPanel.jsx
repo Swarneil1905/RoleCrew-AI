@@ -1,4 +1,5 @@
 import React, {memo} from 'react';
+import {Icon} from '../design/Icon.js';
 import {spendLabel} from './ledger-model.mjs';
 import './ledger-panel.css';
 
@@ -15,7 +16,7 @@ export const LedgerPanel = memo(function LedgerPanel({model}) {
       <section><h3>Plan</h3>{model.plan.length ? <ol className="ledger-plan">
         {model.plan.map(step => {
           const state = states[model.statuses.get(step.id)] || 'Pending';
-          return <li key={step.id}><span aria-hidden="true">{state === 'Done' ? '☑' : '☐'}</span>
+          return <li key={step.id}><Icon name={state === 'Pending' ? 'idle' : state.toLowerCase()} />
             <div>{step.text}<small>{step.owner || 'Unassigned'} · {state}</small></div></li>;
         })}
       </ol> : <p className="muted">No steps recorded.</p>}
