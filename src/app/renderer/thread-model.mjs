@@ -108,6 +108,9 @@ export class ThreadHistory {
           }
           break;
         }
+        case 'run.created':
+          this.huddleStrategy = p.speakerSelection;
+          break;
         case 'rolecrew.huddle.speaker_selected':
           Object.assign(this.row(event, 'decision'), { text: p.agentId + ' speaks next', note: p.reason });
           break;

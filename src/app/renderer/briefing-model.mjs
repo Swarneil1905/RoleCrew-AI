@@ -20,8 +20,17 @@ function splitClaims(line) {
   return Array.from(sentences.segment(masked), s => line.slice(s.index, s.index+s.segment.length).trim());
 }
 
+function documentText(text, strategy) {
+  if (!strategy) return text;
+  const lines = text.trimEnd().split(/\r?\n/);
+  const tail = lines.at(-1).trim();
+  if (tail === 'Huddle complete' || (strategy === 'model-selected' && /^Next speaker: [a-z0-9][a-z0-9-]{0,63}$/.test(tail))) lines.pop();
+  return lines.join('\n').trimEnd();
+}
+
 export function briefingFor(history, selectedKey) {
-  const replies = history.rows.filter(row => row.kind === 'message' && row.actorKind === 'agent' && row.complete && history.successfulTurns.has(row.turnId) && row.text.trim());
+  const replies = history.rows.filter(row => row.kind === 'message' && row.actorKind === 'agent' && row.complete && history.successfulTurns.has(row.turnId))
+    .map(row => ({...row,text:documentText(row.text,history.huddleStrategy)})).filter(row => row.text.trim());
   const reply = replies.find(row => row.key === selectedKey) || replies.findLast(row => role(row.actor,['editor'])) || replies.at(-1);
   if (!reply) return null;
   const sources = new Map();

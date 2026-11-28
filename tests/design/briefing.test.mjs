@@ -56,3 +56,17 @@ test('a second sentence cannot borrow evidence from a preceding sentence',()=>{
   push('message.completed',{kind:'agent',id:'editor'},{messageId:'mixed',text:'Net is 120 (Sales!D7). Refunds doubled.'});
   assert.equal(briefingFor(history).unsupported,1);
 });
+
+test('huddle control trailers are omitted from the document and preserved in the thread',()=>{
+  const {history,push}=runHistory();
+  push('run.created',{kind:'system'},{speakerSelection:'model-selected'});
+  for(const trailer of ['Next speaker: debate-skeptic','Huddle complete']) {
+    push('message.completed',{kind:'agent',id:'editor'},{messageId:trailer,text:'Sales were 120 (Sales!D7).\n'+trailer});
+    const doc=briefingFor(history);
+    assert.equal(doc.unsupported,0);
+    assert.equal(doc.claims.length,1);
+    assert.ok(history.rows.find(row=>row.key===doc.key).text.endsWith(trailer));
+  }
+  push('message.completed',{kind:'agent',id:'editor'},{messageId:'control',text:'Huddle complete'});
+  assert.ok(!briefingFor(history).choices.some(c=>c.key==='message:control'));
+});
