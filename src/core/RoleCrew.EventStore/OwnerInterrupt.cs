@@ -6,10 +6,16 @@ public sealed partial class SqliteEventStore
     // ignores cancellation can no longer append to the interrupted attempt.
     public void InterruptRun(string runId, string ownerId, bool stop) => Transaction(true, db =>
     {
+        InterruptRun(db, runId, ownerId, stop);
+        return 0;
+    });
+
+    private void InterruptRun(DbSession db, string runId, string ownerId, bool stop)
+    {
         var actor = Owner(ownerId);
         var state = State(db, runId);
         var target = stop ? "cancelled" : "paused";
-        if (state == target) return 0;
+        if (state == target) return;
         if (state is "completed" or "failed" or "cancelled" ||
             (!stop && state is not ("awaiting_approval" or "running")))
             throw new InvalidOperationException("This run cannot be interrupted in its current state.");
@@ -24,8 +30,7 @@ public sealed partial class SqliteEventStore
             if (!stop && attempt.MayWrite) target = "needs_reconciliation";
         }
         ChangeState(db, runId, target, stop ? "Owner stopped the run" : "Owner paused the run", actor);
-        return 0;
-    });
+    }
 
     public void ResumeForApproval(string runId, string ownerId) => Transaction(true, db =>
     {

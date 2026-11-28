@@ -27,9 +27,14 @@ public sealed partial class SqliteEventStore
     {
         if (State(db, run) != "awaiting_approval") throw new InvalidOperationException("This question is no longer waiting for you.");
         Decision(db, run, id, approve ? "approve" : "reject", note, null);
-        if (approve && !string.IsNullOrWhiteSpace(note))
+        if (!approve)
+        {
+            InterruptRun(db, run, "owner", stop: true);
+            return 0;
+        }
+        if (!string.IsNullOrWhiteSpace(note))
             Record(db, run, "message.user_posted", new { to = new[] { "assistant" }, text = note }, Owner("owner"));
-        ChangeState(db, run, approve ? "running" : "cancelled", approve ? "Owner answered the crew." : "Owner stopped the run.", Owner("owner"));
+        ChangeState(db, run, "running", "Owner answered the crew.", Owner("owner"));
         if (nextPacket is { } packet && nextApproval is { } approval) PublishDispatch(db, run, packet, approval);
         return 0;
     });

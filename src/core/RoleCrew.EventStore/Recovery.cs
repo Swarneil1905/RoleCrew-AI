@@ -92,7 +92,7 @@ public sealed partial class SqliteEventStore
         foreach (var attempt in active)
         {
             var cause = Interrupt(db, attempt.Run, attempt.Turn, attempt.Lease, attempt.Risk, shuttingDown ? "cancel" : "crash");
-            if (State(db, attempt.Run) is not ("cancelled" or "needs_reconciliation"))
+            if (ShouldPauseInterruptedAttempt(db, attempt.Run, attempt.Risk))
                 ChangeState(db, attempt.Run, attempt.Risk ? "needs_reconciliation" : "paused",
                     shuttingDown ? "core shutting down" : "previous core stopped", SystemActor, cause);
         }
@@ -111,12 +111,22 @@ public sealed partial class SqliteEventStore
         foreach (var attempt in expired)
         {
             var id = Interrupt(db, attempt.Run, attempt.Turn, attempt.Lease, attempt.Risk, "crash");
-            var current = State(db, attempt.Run);
-            if (current != "needs_reconciliation" && current != "cancelled")
+            if (ShouldPauseInterruptedAttempt(db, attempt.Run, attempt.Risk))
                 ChangeState(db, attempt.Run, attempt.Risk ? "needs_reconciliation" : "paused", "attempt lease expired", SystemActor, id);
         }
         return 0;
     }
+
+    private static bool HasPendingOwnerQuestion(DbSession db, string run) => db.Scalar("""
+        SELECT 1 FROM approvals WHERE run_id=$p0 AND kind='ask_human' AND turn='' AND status='pending' LIMIT 1
+        """, run) != null;
+
+    private static bool ShouldPauseInterruptedAttempt(DbSession db, string run, bool risk) => State(db, run) switch
+    {
+        "cancelled" or "needs_reconciliation" => false,
+        "awaiting_approval" when !risk && HasPendingOwnerQuestion(db, run) => false,
+        _ => true
+    };
 
     private string Interrupt(DbSession db, string run, string turn, string lease, bool risk, string reason) =>
         Record(db, run, "turn.interrupted", new { turnId = turn, reason, mayHaveWritten = risk }, SystemActor, lease);
@@ -150,7 +160,11 @@ public sealed partial class SqliteEventStore
             ChangeState(db, run, "cancelled", "owner stopped recovery", owner, id);
         }
         else if ((long)db.Scalar("SELECT count(*) FROM turns WHERE run_id=$p0 AND status='uncertain'",run)! == 0)
+        {
             ChangeState(db, run, "running", "owner reconciled interrupted writes", owner, id);
+            if (HasPendingOwnerQuestion(db, run))
+                ChangeState(db, run, "awaiting_approval", "The crew needs your answer to continue.", owner, id);
+        }
         return 0;
     });
 }

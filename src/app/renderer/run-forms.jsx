@@ -2,19 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { Icon } from '../design/Icon.js';
 
 const errorText = error => error?.message || 'The request could not be completed.';
-export function NewRun({ client, onCreated }) {
+export function NewRun({ client, connected, onCreated }) {
   const [model, setModel] = useState('');
   const [crews, setCrews] = useState([]);
   const [crewFile, setCrewFile] = useState('');
-  const [runtime, setRuntime] = useState('ollama');
   const [crewError, setCrewError] = useState('');
   useEffect(() => {
+    if (!connected) return;
+    setCrewError('');
     let active = true;
     client.request('crews.list', {}).then(result => {
       if (active) setCrews(result.crews);
     }, reason => { if (active) setCrewError(errorText(reason)); });
     return () => { active = false; };
-  }, [client]);
+  }, [client, connected]);
   const [goal, setGoal] = useState('');
   const [workspace, setWorkspace] = useState('');
   const [busy, setBusy] = useState(false);
@@ -24,7 +25,7 @@ export function NewRun({ client, onCreated }) {
     if (busy) return;
     setBusy(true); setError('');
     try {
-      const result = await client.request('runs.start', { crewId: `${crewFile ? runtime : 'ollama'}:${model.trim()}`, ...(crewFile && { crewFile }), workspaceId: workspace.trim(), goal: goal.trim() });
+      const result = await client.request('runs.start', { crewId: `ollama:${model.trim()}`, ...(crewFile && { crewFile }), workspaceId: workspace.trim(), goal: goal.trim() });
       onCreated(result);
     } catch (error) { setError(errorText(error)); }
     finally { setBusy(false); }
@@ -39,9 +40,6 @@ export function NewRun({ client, onCreated }) {
       <label>Workspace<input required value={workspace} onChange={event => setWorkspace(event.target.value)} placeholder="Enter your workspace path or label" autoComplete="off" /></label></div>
       {crews.length > 0 && <label>Crew<select value={crewFile} onChange={event => setCrewFile(event.target.value)}>
         <option value="">Single agent</option>{crews.map(crew => <option value={crew.crewId} key={crew.crewId}>{crew.crewId}</option>)}
-      </select></label>}
-      {crewFile && <label>Lead runtime<select value={runtime} onChange={event => setRuntime(event.target.value)}>
-        <option value="ollama">Ollama</option><option value="codex-local">Codex CLI · local Ollama</option>
       </select></label>}
       {crewError && <p role="status" className="muted">Couldn’t load saved crews. {crewError}</p>}
       <label>Goal<textarea required rows={4} value={goal} onChange={event => setGoal(event.target.value)} placeholder="What would you like your agent to do?" /></label>

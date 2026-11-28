@@ -27,7 +27,10 @@ public sealed partial class SqliteEventStore
                 RunStateMachine.Require(Field("from")!, Field("to")!);
                 Changed(db.Execute("UPDATE runs SET state=$p1 WHERE run_id=$p0 AND state=$p2", run, Field("to"), Field("from")));
                 if (Field("to") is "paused" or "cancelled" or "failed" or "needs_reconciliation")
-                    db.Execute("UPDATE approvals SET status='expired' WHERE run_id=$p0 AND status='pending'", run);
+                    db.Execute("""
+                        UPDATE approvals SET status='expired' WHERE run_id=$p0 AND status='pending'
+                        AND NOT ($p1='needs_reconciliation' AND kind='ask_human' AND turn='')
+                        """, run, Field("to"));
                 break;
             case "turn.started":
                 Changed(db.Execute("""
