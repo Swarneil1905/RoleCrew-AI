@@ -42,6 +42,10 @@ public sealed class CrewLibrary(string userHome, string repositoryRoot)
         }
         return new(crew.Name, crew.Autonomy, Member(crew.Main), crew.Subagents.Select(Member).ToArray()) { MaxTokens = crew.MaxTokens, SpeakerSelection = crew.SpeakerSelection };
     }
+    public void Save(string id, string yaml, CancellationToken ct) { lock (registry) registry.Save(id, yaml, Known(ct), ct); }
+    public IReadOnlyList<LibraryDiagnostic> Validate(string id, string yaml, CancellationToken ct) =>
+        registry.Validate(id, yaml, Known(ct)).Select(x => new LibraryDiagnostic(x.Path, x.Line, x.Message, x.Fix)).ToArray();
+
     public IReadOnlyList<string> RehearsalMembers(string id, string yaml, CancellationToken ct)
     {
         var errors = registry.Validate(id, yaml, Known(ct));
@@ -49,10 +53,12 @@ public sealed class CrewLibrary(string userHome, string repositoryRoot)
         var crew = CrewRegistry.Parse(yaml, out _)!;
         return crew.Subagents.Prepend(crew.Main).Select(member => member.AgentId).ToArray();
     }
-    public void Save(string id, string yaml, CancellationToken ct, bool createOnly = false, string? expectedYaml = null)
+    public void Save(string id, string yaml, CancellationToken ct, bool createOnly, string? expectedYaml)
     {
-        lock (registry) registry.Save(id, yaml, Known(ct), ct, createOnly, expectedYaml);
+        lock (registry)
+        {
+            if (!registry.TrySave(id, yaml, Known(ct), ct, createOnly, expectedYaml)) throw new LibraryConflictException();
+        }
     }
-    public IReadOnlyList<LibraryDiagnostic> Validate(string id, string yaml, CancellationToken ct) =>
-        registry.Validate(id, yaml, Known(ct)).Select(x => new LibraryDiagnostic(x.Path, x.Line, x.Message, x.Fix)).ToArray();
+
 }

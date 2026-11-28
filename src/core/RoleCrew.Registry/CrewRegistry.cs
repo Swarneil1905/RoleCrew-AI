@@ -171,15 +171,17 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
     public IReadOnlyList<(string CrewId, string Yaml)> List(CancellationToken ct) => Load(ct).OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => (x.Key, x.Value.Yaml)).ToArray();
     public string Get(string id, CancellationToken ct) => Load(ct).TryGetValue(id, out var entry) ? entry.Yaml : throw new KeyNotFoundException("Crew not found: " + id);
 
-    public void Save(string id, string yaml, IReadOnlySet<string>? knownAgents, CancellationToken ct, bool createOnly = false, string? expectedYaml = null)
+    public void Save(string id, string yaml, IReadOnlySet<string>? knownAgents, CancellationToken ct) => TrySave(id, yaml, knownAgents, ct);
+
+    public bool TrySave(string id, string yaml, IReadOnlySet<string>? knownAgents, CancellationToken ct, bool createOnly = false, string? expectedYaml = null)
     {
         ct.ThrowIfCancellationRequested();
         var errors = Validate(id, yaml, knownAgents);
         if (errors.Count != 0) throw new ArgumentException(string.Join("; ", errors.Select(x => x.Path + ": " + x.Message)));
         var exists = Load(ct).TryGetValue(id, out var entry);
-        if (createOnly && exists) throw new LibraryConflictException();
+        if (createOnly && exists) return false;
         if (!createOnly && expectedYaml != null && (!exists || entry.Yaml != expectedYaml))
-            throw new LibraryConflictException();
+            return false;
         var path = exists ? entry.File : Path.Combine(home, ".rolecrew", "crews", id + ".yaml");
         var folder = Path.GetDirectoryName(path)!;
         CheckLinks(folder);
@@ -196,6 +198,7 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
             File.Move(temporary, path, exists);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        return true;
     }
 
     private static void CheckLinks(string path)

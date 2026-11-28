@@ -41,7 +41,7 @@ public sealed class PipeRpcServer(string pipeName, string launchToken, RpcServer
         {
             try { await Success(request.Id, await handler.DispatchAsync(request, cancellation.Token)); }
             catch (OperationCanceledException) { await Failure(request.Id, -32800, "Request cancelled."); }
-            catch (RoleCrew.Domain.LibraryConflictException conflict) { await Failure(request.Id, -32009, conflict.Message); }
+            catch (RoleCrew.Engine.LibraryConflictException conflict) { await Failure(request.Id, -32009, conflict.Message); }
             catch (NotSupportedException) { await Failure(request.Id, -32601, "Method not implemented."); }
             catch (Exception) { await Failure(request.Id, -32603, "Request failed."); }
             finally { requests.TryRemove(request.Id, out _); cancellation.Dispose(); }
