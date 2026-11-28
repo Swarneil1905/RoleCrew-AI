@@ -4,6 +4,7 @@ import { Icon } from '../design/Icon.js';
 import { clampLayout, closeTab, readLayout, runState } from './workbench-state.js';
 import { NewRun, RunPreview, RunControls, Connections } from './run-forms.jsx';
 import { OutputHost } from './AgentOutput.jsx';
+import { CrewSetup } from './CrewSetup.jsx';
 import './workbench.css';
 
 const client = new RpcClient(window.rolecrew);
@@ -57,6 +58,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [connected, setConnected] = useState(false);
   const [tabs, setTabs] = useState({ tabs: ['welcome'], active: 'welcome' });
   const [section, setSection] = useState('runs');
+  const [crewOpened, setCrewOpened] = useState(false);
   const [outputHost, setOutputHost] = useState(null);
   const [panel, setPanel] = useState('Trace');
   const [query, setQuery] = useState('');
@@ -119,7 +121,7 @@ export function Workbench({ renderThread, renderRunControls }) {
     <header className="titlebar"><span className="brand-mark">R<span>·</span></span><strong>RoleCrew AI</strong><span className="title-divider">/</span><span className="muted">Workbench</span><div className="title-actions"><button onClick={() => updateLayout({ sidebarOpen: !layout.sidebarOpen })} aria-expanded={layout.sidebarOpen} aria-label="Toggle sidebar" title="Toggle sidebar (Ctrl+B)">Sidebar</button><button onClick={() => updateLayout({ panelOpen: !layout.panelOpen })} aria-expanded={layout.panelOpen} title="Toggle bottom panel (Ctrl+J)">Panel</button></div></header>
     <div className="workspace-grid">
       <nav className="activity-bar" aria-label="Activity bar" data-focus-region>
-        {[['runs', 'Runs'], ['connections', 'Connections'], ['settings', 'Settings']].map(([id, name]) => <button key={id} aria-label={name} aria-pressed={section === id} title={name} onClick={() => setSection(id)}><Icon name={id} size={20} /></button>)}
+        {[['runs', 'Runs'], ['crews', 'Crews'], ['connections', 'Connections'], ['settings', 'Settings']].map(([id, name]) => <button key={id} aria-label={name} aria-pressed={section === id} title={name} onClick={() => { setSection(id); if (id === 'crews') setCrewOpened(true); }}><Icon name={id} size={20} /></button>)}
         <span className="activity-spacer" /><span className="local-indicator" title="Local desktop">RC</span>
       </nav>
       {layout.sidebarOpen && <><aside className="sidebar" aria-label="Runs sidebar" data-focus-region style={{ width: layout.sidebarWidth }}>
@@ -132,19 +134,20 @@ export function Workbench({ renderThread, renderRunControls }) {
         </div><div className="sidebar-footer"><Icon name="connections" /><span>Local workspace<br /><small>Owned by you</small></span></div>
       </aside><ResizeHandle direction="vertical" value={layout.sidebarWidth} min={200} max={420} onChange={sidebarWidth => updateLayout({ sidebarWidth })} /></>}
       <div className="editor-column">
-        <div className="editor-tabs" data-focus-region><Tabs label="Editor" items={section === 'runs' ? editorItems : [{ id: section, label: section === 'settings' ? 'Settings' : 'Connections', icon: section }]} active={section === 'runs' ? tabs.active : section} onSelect={active => setTabs(previous => ({ ...previous, active }))} onClose={close} /></div>
+        <div className="editor-tabs" data-focus-region><Tabs label="Editor" items={section === 'runs' ? editorItems : [{ id: section, label: { settings: 'Settings', connections: 'Connections', crews: 'Crew setup' }[section], icon: section }]} active={section === 'runs' ? tabs.active : section} onSelect={active => { if (section === 'runs') setTabs(previous => ({ ...previous, active })); }} onClose={close} /></div>
         <div className="run-toolbar" aria-label="Run controls" role="region">
           <span className="run-toolbar-context">{run ? <><span className="run-toolbar-goal" title={run.goal}>{run.goal}</span><Status state={run.state} /></> : 'Select a run to control it'}</span>
           <div key={run?.runId || 'no-run'}>{run && renderRunControls ? renderRunControls({ run, client, refresh }) : <RunControls run={run} client={client} refresh={refresh} />}</div>
         </div>
         <OutputHost.Provider value={outputHost}><main className="editor-main" data-focus-region tabIndex={-1}>
           <section id="Editor-body" role="tabpanel" aria-labelledby={`Editor-${section === 'runs' ? tabs.active : section}`}>
-            {section === 'settings' ? <div className="detail-content"><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><label>Appearance<select value={layout.theme} onChange={event => updateLayout({ theme: event.target.value })}><option value="system">Follow system</option><option value="dark">Workbench dark</option><option value="light">Native light</option></select></label><p className="muted">Appearance and panel sizes are saved in this desktop profile.</p><button onClick={() => setLayout(clampLayout({}, height))}>Reset layout</button></div>
+            {section === 'crews' ? null : section === 'settings' ? <div className="detail-content"><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><label>Appearance<select value={layout.theme} onChange={event => updateLayout({ theme: event.target.value })}><option value="system">Follow system</option><option value="dark">Workbench dark</option><option value="light">Native light</option></select></label><p className="muted">Appearance and panel sizes are saved in this desktop profile.</p><button onClick={() => setLayout(clampLayout({}, height))}>Reset layout</button></div>
               : section === 'connections' ? <Connections client={client} /> : tabs.active === 'welcome' ? <NewRun client={client} connected={connected} onCreated={created => { setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]); open(created); refresh(); }} />
               : run ? <div className="run-detail"><div className="run-heading"><div><div className="eyebrow">RUN · {run.runId}</div><h1>{run.goal}</h1><Status state={run.state} /></div></div>
                 {!renderThread && <RunPreview key={run.runId} run={run} client={client} refresh={refresh} />}
                 {renderThread ? renderThread({ run, client, refresh }) : <div className="detail-content"><h2>Run details</h2><dl><dt>Crew</dt><dd>{run.crewId}</dd><dt>Recorded events</dt><dd>{run.lastSeq}</dd></dl></div>}</div>
               : <div className="detail-content"><h1>Run unavailable</h1><p>Refresh the run list to try again.</p><button onClick={refresh}>Refresh runs</button></div>}
+            {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={connected} /></div>}
           </section>
         </main></OutputHost.Provider>
         {layout.panelOpen && <><ResizeHandle direction="horizontal" value={layout.panelHeight} min={120} max={Math.max(120, height / 2)} onChange={panelHeight => updateLayout({ panelHeight })} />

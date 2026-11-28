@@ -10,6 +10,43 @@ internal static partial class Program
 {
     private const string CrewYaml = "name: sales\nmode: delegation\nmain:\n  agent: lead\n  access: write\nsubagents:\n  - agent: analyst\n    access: read\n  - agent: coder\n    access: write\n    worktree: second\n";
 
+    private static async Task EditedBudgetChecks(string root, CrewLibrary crews, CrewFile source)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(root, "edited-budget")).FullName;
+        const string script = "turns: [[{text: Done}, {usage: {tokensIn: 1200, tokensOut: 200, usd: 0}}]]";
+        using var runs = new RunService(folder, _ => new RoleCrew.Runtimes.Fake.FakeRuntime(
+            new Dictionary<string, string> { ["lead"] = script }, TimeProvider.System, () => Guid.NewGuid().ToString("N")));
+        var first = runs.Start("ollama:local", "workspace", "First", 9000, 0, crews, "sales");
+        var firstPreview = runs.Preview(first.RunId);
+        if (firstPreview.Request.RunBudget.MaxTokens != 9000 || firstPreview.Request.CrewBudget.MaxTokens != 12000)
+            throw new Exception("A per-run override changed the crew budget.");
+        runs.Approve(firstPreview.PreviewId, firstPreview.ConsentScope);
+        await runs.WaitAsync(first.RunId);
+        var pending = runs.Start("ollama:local", "workspace", "Pending", 10000, 0, crews, "sales");
+        var previous = runs.Preview(pending.RunId);
+        var tightened = previous.EstTokensIn + previous.EstTokensOut + 500;
+        if (tightened > previous.Request.RunBudget.MaxTokens) throw new Exception("Budget fixture cannot satisfy the immutable run limit.");
+        crews.Save("sales", source.Yaml.Replace("12000", tightened.ToString(System.Globalization.CultureInfo.InvariantCulture)), default);
+        try { runs.Approve(previous.PreviewId, previous.ConsentScope); throw new Exception("Lowered cap lost prior spend."); }
+        catch (InvalidOperationException error) when (error.Message.Contains("crew budget")) { }
+        crews.Save("sales", source.Yaml.Replace("12000", "18000"), default);
+        var next = runs.Start("ollama:local", "workspace", "Second", null, 0, crews, "sales");
+        var preview = runs.Preview(next.RunId);
+        if (preview.Request.CrewBudget.MaxTokens != 18000 || runs.Preview(pending.RunId).Request.RunBudget.MaxTokens != 10000)
+            throw new Exception("Editing the crew cap rewrote a pending run budget.");
+        runs.Approve(preview.PreviewId, preview.ConsentScope);
+        await runs.WaitAsync(next.RunId);
+        if (runs.Get(next.RunId).State != "completed") throw new Exception("Revised crew budget blocked dispatch.");
+        crews.Save("sales", CrewYaml, default);
+        var normal = runs.Start("ollama:local", "workspace", "No override", 9000, 0, crews, "sales");
+        var restored = runs.Preview(normal.RunId);
+        if (restored.Request.CrewBudget.MaxTokens != 16000 || restored.Request.RunBudget.MaxTokens != 9000)
+            throw new Exception("Clearing the crew override allowed a per-run cap to pin the crew below its default.");
+        runs.Approve(restored.PreviewId, restored.ConsentScope);
+        await runs.WaitAsync(normal.RunId);
+        crews.Save("sales", source.Yaml, default);
+    }
+
     private static async Task CrewLibraryChecks()
     {
         var root = Path.Combine(Path.GetTempPath(), "rolecrew-crews-" + Guid.NewGuid().ToString("N"));
@@ -23,7 +60,25 @@ internal static partial class Program
             foreach (var name in new[] { "lead", "analyst", "coder" })
                 await host.AgentsSaveAsync(new AgentFile { AgentId = name, Markdown = $"---\nname: {name}\ndescription: {name} role\n---\nWork.\n" }, default);
             var file = new CrewFile { CrewId = "sales", Yaml = CrewYaml };
+            var edited = file with { Yaml = CrewYaml.Replace("mode: delegation", "mode: delegation\nmaxTokens: 12000")
+                .Replace("agent: lead", "agent: lead\n  runtime: ollama\n  instructions: Check the totals.") };
+            var rehearsal = await host.CrewsTestAsync(edited, default);
+            if (!rehearsal.Agents.SequenceEqual(["lead", "analyst", "coder"]) || Directory.Exists(Path.Combine(home, ".rolecrew", "crews")) || runs.List().Count != 0)
+                throw new Exception("Testing an unsaved crew must exercise every fake participant without persisting anything.");
+            try { await host.CrewsTestAsync(edited with { Yaml = edited.Yaml.Replace("agent: coder", "agent: lead") }, default); throw new Exception("Invalid rehearsal started"); }
+            catch (ArgumentException) { }
+            await host.CrewsSaveAsync(edited, default);
+            try { await host.CrewsSaveAsync(file with { CreateOnly = true }, default); throw new Exception("Overwrote an existing crew."); } catch (LibraryConflictException) { }
+            try { await host.CrewsSaveAsync(file with { ExpectedYaml = CrewYaml }, default); throw new Exception("Overwrote a concurrent edit."); } catch (LibraryConflictException) { }
+            try { await host.AgentsSaveAsync(new AgentFile { AgentId = "lead", Markdown = "---\nname: lead\ndescription: replacement\n---\n", CreateOnly = true }, default); throw new Exception("Replaced library agent."); } catch (LibraryConflictException) { }
+            var launch = host.Crews.Load("sales", "local", default);
+            if (launch.MaxTokens != 12000 || launch.Lead.Instructions != "Check the totals.") throw new Exception("Crew inspector settings lost.");
+            var configured = runs.Start("ollama:local", "workspace", "Review orders", 16000, 0, host.Crews, "sales");
+            var prepared = runs.Preview(configured.RunId).Request;
+            if (prepared.RunBudget.MaxTokens != 12000 || prepared.Packet != "Check the totals.\n\nReview orders") throw new Exception("Crew limits or instructions omitted from preview.");
+
             if ((await host.CrewsValidateAsync(file, default)).Errors.Count != 0) throw new Exception("Valid crew rejected");
+            await EditedBudgetChecks(root, host.Crews, edited);
             // One writer plus readers in a single worktree is valid; so is a crew with one writer in each of two worktrees (CrewYaml).
             if ((await host.CrewsValidateAsync(file with { Yaml = CrewYaml.Replace("    access: write\n    worktree: second\n", "    access: read\n") }, default)).Errors.Count != 0) throw new Exception("One writer plus readers rejected");
             var parsed = CrewRegistry.Parse(CrewYaml, out var parseErrors);
@@ -32,9 +87,14 @@ internal static partial class Program
             foreach (var (text, level) in new[] { ("watch-only", AutonomyLevel.WatchOnly), ("approve-key-steps", AutonomyLevel.ApproveKeySteps), ("approve-everything", AutonomyLevel.ApproveEverything) })
                 if (CrewRegistry.Parse(CrewYaml.Replace("mode:", "autonomy: " + text + "\nmode:"), out _)?.Autonomy != level) throw new Exception("Autonomy " + text);
             if (CrewRegistry.Parse(CrewYaml.Replace("delegation", "huddle"), out _)?.Mode != "huddle") throw new Exception("Huddle mode");
+            var configuredHuddle = CrewYaml.Replace("delegation", "huddle\nspeakerSelection: model-selected\nmaxTokens: 12000");
+            if (CrewRegistry.Parse(configuredHuddle, out _) is not { SpeakerSelection: "model-selected", MaxTokens: 12000 })
+                throw new Exception("Crew setup lost the huddle strategy or budget.");
             // Each case must produce a diagnostic with a path and a fix.
             foreach (var bad in new[] {
                 CrewYaml.Replace("delegation", "swarm"),
+                CrewYaml.Replace("mode:", "maxTokens: -1\nmode:"),
+                CrewYaml.Replace("agent: lead", "agent: lead\n  runtime: typo"),
                 CrewYaml.Replace("mode:", "autonomy: whenever\nmode:"),
                 CrewYaml.Replace("name: sales\n", ""),
                 CrewYaml.Replace("subagents:\n", "extra: 1\nsubagents:\n"),

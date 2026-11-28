@@ -83,6 +83,8 @@ public sealed record CrewRunMember
     public required string AgentId { get; init; }
     [JsonPropertyName("model")]
     public required string Model { get; init; }
+    [JsonPropertyName("instructions")]
+    public string? Instructions { get; init; }
 }
 
 public sealed record RunCreated
@@ -97,6 +99,8 @@ public sealed record RunCreated
     public CrewRunMember? Lead { get; init; }
     [JsonPropertyName("workers")]
     public IReadOnlyList<CrewRunMember>? Workers { get; init; }
+    [JsonPropertyName("speakerSelection")]
+    public string? SpeakerSelection { get; init; }
     [JsonPropertyName("goal")]
     public required string Goal { get; init; }
     [JsonPropertyName("workspace")]
@@ -775,6 +779,8 @@ public sealed record AgentFile
     public required string AgentId { get; init; }
     [JsonPropertyName("markdown")]
     public required string Markdown { get; init; }
+    [JsonPropertyName("createOnly")]
+    public bool? CreateOnly { get; init; }
 }
 
 public sealed record CrewFile
@@ -783,6 +789,24 @@ public sealed record CrewFile
     public required string CrewId { get; init; }
     [JsonPropertyName("yaml")]
     public required string Yaml { get; init; }
+    [JsonPropertyName("createOnly")]
+    public bool? CreateOnly { get; init; }
+    [JsonPropertyName("expectedYaml")]
+    public string? ExpectedYaml { get; init; }
+}
+
+public sealed record CrewCatalog
+{
+    [JsonPropertyName("agentIds")]
+    public required IReadOnlyList<string> AgentIds { get; init; }
+    [JsonPropertyName("crewIds")]
+    public required IReadOnlyList<string> CrewIds { get; init; }
+}
+
+public sealed record CrewTestResult
+{
+    [JsonPropertyName("agents")]
+    public required IReadOnlyList<string> Agents { get; init; }
 }
 
 public sealed record ValidationError
@@ -1128,6 +1152,8 @@ public sealed record CancelRequest
 [JsonDerivedType(typeof(CrewsGetRequest), "crews.get")]
 [JsonDerivedType(typeof(CrewsSaveRequest), "crews.save")]
 [JsonDerivedType(typeof(CrewsValidateRequest), "crews.validate")]
+[JsonDerivedType(typeof(CrewsCatalogRequest), "crews.catalog")]
+[JsonDerivedType(typeof(CrewsTestRequest), "crews.test")]
 [JsonDerivedType(typeof(WorkspacesOpenRequest), "workspaces.open")]
 [JsonDerivedType(typeof(WorkspacesStatusRequest), "workspaces.status")]
 [JsonDerivedType(typeof(RunsStartRequest), "runs.start")]
@@ -1257,6 +1283,18 @@ public sealed record CrewsSaveRequest : RpcRequest
 }
 
 public sealed record CrewsValidateRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required CrewFile Params { get; init; }
+}
+
+public sealed record CrewsCatalogRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required Empty Params { get; init; }
+}
+
+public sealed record CrewsTestRequest : RpcRequest
 {
     [JsonPropertyName("params")]
     public required CrewFile Params { get; init; }
@@ -1392,6 +1430,8 @@ public static class RpcMethods
         CrewsGetRequest => ("#/$defs/CrewFile", typeof(CrewFile)),
         CrewsSaveRequest => ("#/$defs/CrewKey", typeof(CrewKey)),
         CrewsValidateRequest => ("#/$defs/ValidationResult", typeof(ValidationResult)),
+        CrewsCatalogRequest => ("#/$defs/CrewCatalog", typeof(CrewCatalog)),
+        CrewsTestRequest => ("#/$defs/CrewTestResult", typeof(CrewTestResult)),
         WorkspacesOpenRequest => ("#/$defs/WorkspaceStatus", typeof(WorkspaceStatus)),
         WorkspacesStatusRequest => ("#/$defs/WorkspaceStatus", typeof(WorkspaceStatus)),
         RunsStartRequest => ("#/$defs/RunSummary", typeof(RunSummary)),

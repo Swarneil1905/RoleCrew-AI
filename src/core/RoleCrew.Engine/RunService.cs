@@ -20,6 +20,7 @@ public sealed partial class RunService : IDisposable
     public ArtifactStore Artifacts { get; }
     public string ReadArtifact(string hash) => Artifacts.Read(hash);
     private readonly DispatchPolicy policy;
+    private CrewLibrary? budgetLibrary;
     private readonly Func<ModelSelection, IAgentRuntime> runtimeFactory;
     private readonly CancellationTokenSource lifetime = new();
     private readonly ConcurrentDictionary<string, Task> tasks = new();
@@ -30,7 +31,7 @@ public sealed partial class RunService : IDisposable
     public LedgerService Ledger { get; }
     public static readonly TimeSpan InterruptDeadline = TimeSpan.FromSeconds(2);
 
-    public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null, TimeSpan? attemptTtl = null)
+    public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null, TimeSpan? attemptTtl = null, CrewLibrary? crewLibrary = null)
     {
         store = new(Path.Combine(profilePath, "events.db"), redact: redact);
         exportDirectory = Path.Combine(Path.GetFullPath(profilePath), "exports");
@@ -38,6 +39,8 @@ public sealed partial class RunService : IDisposable
         Artifacts = new(Path.Combine(profilePath, "artifacts"), store);
         Ledger = new(store);
         this.runtimeFactory = runtimeFactory;
+        budgetLibrary = crewLibrary;
+        store.ReadCrewTokenLimit = scope => Volatile.Read(ref budgetLibrary)?.TokenLimit(scope[5..]);
         this.attemptTtl = attemptTtl ?? TimeSpan.FromMinutes(10);
         if (this.attemptTtl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(attemptTtl));
     }
@@ -46,11 +49,12 @@ public sealed partial class RunService : IDisposable
         Start(crewId, workspace, goal, maxTokens, maxUsd, AutonomyLevel.ApproveKeySteps);
 
     // Production launch: a crew file name supplies the level. No crew file keeps approve-key-steps.
-    public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, CancellationToken ct = default)
+    public RunView Start(string crewId, string workspace, string goal, long? maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, CancellationToken ct = default)
     {
         var model = LocalModel(crewId);
         var crew = crewFile == null ? null : crews?.Load(crewFile, model, ct) ?? throw new InvalidOperationException("Crew files are not available.");
-        return Start(crewId, workspace, goal, maxTokens, maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew);
+        if (crew != null) Volatile.Write(ref budgetLibrary, crews);
+        return Start(crewId, workspace, goal, Math.Min(maxTokens ?? crew?.MaxTokens ?? 16000, crew?.MaxTokens ?? long.MaxValue), maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew);
     }
 
     public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy) =>
@@ -63,18 +67,20 @@ public sealed partial class RunService : IDisposable
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
         var run = Guid.NewGuid().ToString("N");
         var lead = crew?.Lead ?? new CrewLaunchMember("assistant", fallbackModel);
-        var workers = crew?.Workers.Select(w => new { agentId = w.AgentId, model = w.Model }).ToArray();
+        var workers = crew?.Workers.Select(w => new { agentId = w.AgentId, model = w.Model, instructions = w.Instructions }).ToArray();
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
         var crewScope = crew == null ? crewId : "crew:" + crew.Name;
         Write(run, "run.created", new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
-            crewFile = crew?.Name, lead = new { agentId = lead.AgentId, model = lead.Model }, workers });
-        goal = Get(run).Goal; // Use the committed, redacted text for both preview and dispatch.
+            crewFile = crew?.Name, speakerSelection = crew?.SpeakerSelection, lead = new { agentId = lead.AgentId, model = lead.Model, instructions = lead.Instructions }, workers });
+        var recorded = store.Read(run)[0].Data.Payload;
+        var instructions = recorded.GetProperty("lead").GetProperty("instructions").GetString();
+        goal = recorded.GetProperty("goal").GetString()!; // Use the committed, redacted text for both preview and dispatch.
         Write(run, "message.user_posted", new { to = new[] { lead.AgentId }, text = goal }, new("user", "owner"));
         try
         {
-            var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", goal,
-                4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens))
-                { ToolSchemaBytes = crew == null ? 0 : CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) });
+            var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", CrewLaunchMember.Packet(goal, instructions),
+                4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, crew == null ? maxTokens : crew.MaxTokens ?? Math.Max(16000, maxTokens)))
+                { ToolSchemaBytes = crew != null && UsesCrewTools(run) ? CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) : 0 });
             lock (gate)
             {
                 var approval = DispatchApproval(preview, workspace);

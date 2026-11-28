@@ -6,6 +6,8 @@ namespace RoleCrew.EventStore;
 
 public sealed partial class SqliteEventStore : IDispatchLedger
 {
+    public Func<string, long?>? ReadCrewTokenLimit { private get; set; }
+
     private const string DispatchTables = """
         CREATE TABLE IF NOT EXISTS dispatch_previews (
           id TEXT PRIMARY KEY, run_id TEXT NOT NULL, crew_id TEXT NOT NULL, preview TEXT NOT NULL,
@@ -48,7 +50,7 @@ public sealed partial class SqliteEventStore : IDispatchLedger
         return preview;
     });
 
-    private static DispatchPreview Reserve(DbSession db, string previewId, string consentScope)
+    private DispatchPreview Reserve(DbSession db, string previewId, string consentScope)
     {
         db.Execute(DispatchTables);
         var preview = ReadPreview(db, previewId);
@@ -66,10 +68,13 @@ public sealed partial class SqliteEventStore : IDispatchLedger
 
         void Check(string scope, string id, DispatchBudget budget, string column)
         {
-            // Limits are pinned at first dispatch: another run cannot raise a crew's cap.
+            // File-backed crew tokens also honor the current owner-configured cap. A run or
+            // its already-approved preview can tighten that ceiling, never raise it.
+            var fileCrew = scope == "crew" && id.StartsWith("crew:", StringComparison.Ordinal) && ReadCrewTokenLimit != null;
+            var configuredTokens = fileCrew ? ReadCrewTokenLimit!(id) : null;
             var limits = db.Query("SELECT usd,tokens FROM dispatch_limits WHERE scope=$p0 AND id=$p1",
                 r => new DispatchBudget(decimal.Parse(r.GetString(0), CultureInfo.InvariantCulture), r.GetInt64(1)), scope, id);
-            if (limits.Count > 0 && limits[0] != budget)
+            if (limits.Count > 0 && (limits[0].MaxUsd != budget.MaxUsd || (!fileCrew && limits[0].MaxTokens != budget.MaxTokens)))
                 throw new InvalidOperationException("Budget changed; create a new approved budget scope.");
             decimal spent = 0;
             long used = 0;
@@ -79,10 +84,13 @@ public sealed partial class SqliteEventStore : IDispatchLedger
                 spent = checked(spent + entry.Usd);
                 used = checked(used + entry.Tokens);
             }
-            if (checked(spent + usd) > budget.MaxUsd || checked(used + tokens) > budget.MaxTokens)
+            var tokenCap = configuredTokens ?? limits.FirstOrDefault()?.MaxTokens ?? budget.MaxTokens;
+            if (checked(spent + usd) > budget.MaxUsd || checked(used + tokens) > Math.Min(tokenCap, budget.MaxTokens))
                 throw new InvalidOperationException($"The {scope} budget would be exceeded.");
             db.Execute("INSERT OR IGNORE INTO dispatch_limits(scope,id,usd,tokens) VALUES($p0,$p1,$p2,$p3)",
-                scope, id, Money(budget.MaxUsd), budget.MaxTokens);
+                // Preserve the default for a named crew when its explicit YAML override is later removed.
+                // Older files with no override can still use a larger initial launch budget.
+                scope, id, Money(budget.MaxUsd), configuredTokens.HasValue ? 16000 : budget.MaxTokens);
         }
     }
 

@@ -69,7 +69,7 @@ internal sealed class EventContract(IEnumerable<string>? knownSecrets, Func<stri
                 var value = element.GetString()!;
                 if (field == "patch") return JsonValue.Create(Scrub(value));
                 if (field is "text" or "detail" or "goal" or "value" or "message" or "note" or "reason"
-                    or "recovery" or "task" or "consent" or "stopReason" or "summary")
+                    or "instructions" or "recovery" or "task" or "consent" or "stopReason" or "summary")
                     return JsonValue.Create(Scrub(value));
                 CheckId(value);
                 return JsonValue.Create(value);

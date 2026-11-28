@@ -7,7 +7,7 @@
   "scripts": {
     "build": "esbuild renderer/index.jsx --bundle --minify --loader:.woff2=file --outfile=dist/renderer.js && esbuild preload/index.cjs --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload.cjs",
     "test": "node --test ../../tests/RoleCrew.Tests.Architecture/layout.test.mjs ../../tests/design/*.test.mjs ../../tests/desktop/workbench.test.mjs",
-    "pretest:desktop": "npm run build",
+    "pretest:desktop": "dotnet build ../core/RoleCrew.Host/RoleCrew.Host.csproj -c Release --nologo && npm run build",
     "test:desktop": "node --test ../../tests/desktop/startup.test.cjs ../../tests/desktop/workbench-ui.test.cjs",
     "prestart": "dotnet build ../core/RoleCrew.Host/RoleCrew.Host.csproj -c Release --nologo && npm run build",
     "start": "electron .",
@@ -18,7 +18,8 @@
     "@tanstack/react-virtual": "3.14.28",
     "koffi": "3.3.8",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "electron": "45.5.0",

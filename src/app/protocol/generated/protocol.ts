@@ -40,6 +40,7 @@ export interface Budget {
 export interface CrewRunMember {
   agentId: string;
   model: string;
+  instructions?: string | null;
 }
 
 export interface RunCreated {
@@ -48,6 +49,7 @@ export interface RunCreated {
   crewFile?: string | null;
   lead?: CrewRunMember | null;
   workers?: Array<CrewRunMember> | null;
+  speakerSelection?: "round-robin" | "rule-based" | "model-selected" | null;
   goal: string;
   workspace: string;
   autonomy?: "watch-only" | "approve-key-steps" | "approve-everything" | null;
@@ -485,11 +487,23 @@ export interface RunSummary {
 export interface AgentFile {
   agentId: string;
   markdown: string;
+  createOnly?: boolean | null;
 }
 
 export interface CrewFile {
   crewId: string;
   yaml: string;
+  createOnly?: boolean | null;
+  expectedYaml?: string | null;
+}
+
+export interface CrewCatalog {
+  agentIds: Array<string>;
+  crewIds: Array<string>;
+}
+
+export interface CrewTestResult {
+  agents: Array<string>;
 }
 
 export interface ValidationError {
@@ -781,6 +795,16 @@ export interface CrewsValidateRequest extends RpcRequestFields {
   params: CrewFile;
 }
 
+export interface CrewsCatalogRequest extends RpcRequestFields {
+  method: "crews.catalog";
+  params: Empty;
+}
+
+export interface CrewsTestRequest extends RpcRequestFields {
+  method: "crews.test";
+  params: CrewFile;
+}
+
 export interface WorkspacesOpenRequest extends RpcRequestFields {
   method: "workspaces.open";
   params: OpenWorkspace;
@@ -890,6 +914,8 @@ export type RpcRequest =
   | CrewsGetRequest
   | CrewsSaveRequest
   | CrewsValidateRequest
+  | CrewsCatalogRequest
+  | CrewsTestRequest
   | WorkspacesOpenRequest
   | WorkspacesStatusRequest
   | RunsStartRequest
@@ -929,6 +955,8 @@ export const resultSchemas = {
   "crews.get": "#/$defs/CrewFile",
   "crews.save": "#/$defs/CrewKey",
   "crews.validate": "#/$defs/ValidationResult",
+  "crews.catalog": "#/$defs/CrewCatalog",
+  "crews.test": "#/$defs/CrewTestResult",
   "workspaces.open": "#/$defs/WorkspaceStatus",
   "workspaces.status": "#/$defs/WorkspaceStatus",
   "runs.start": "#/$defs/RunSummary",
@@ -968,6 +996,8 @@ export interface MethodResults {
   "crews.get": CrewFile;
   "crews.save": CrewKey;
   "crews.validate": ValidationResult;
+  "crews.catalog": CrewCatalog;
+  "crews.test": CrewTestResult;
   "workspaces.open": WorkspaceStatus;
   "workspaces.status": WorkspaceStatus;
   "runs.start": RunSummary;
@@ -991,7 +1021,7 @@ export interface MethodResults {
 export interface RpcSuccess {
   jsonrpc: "2.0";
   id: string;
-  result: HelloResult | Empty | SetupChecks | ConnectionList | ConnectionSummary | ConnectionTest | AgentList | AgentFile | AgentKey | ValidationResult | CrewList | CrewFile | CrewKey | WorkspaceStatus | RunSummary | RunList | MessageKey | ExportResult | ApprovalList | Subscription | SpanList | RedactedBlob | DispatchPreviewed;
+  result: HelloResult | Empty | SetupChecks | ConnectionList | ConnectionSummary | ConnectionTest | AgentList | AgentFile | AgentKey | ValidationResult | CrewList | CrewFile | CrewKey | CrewCatalog | CrewTestResult | WorkspaceStatus | RunSummary | RunList | MessageKey | ExportResult | ApprovalList | Subscription | SpanList | RedactedBlob | DispatchPreviewed;
 }
 
 export interface ErrorDetail {
