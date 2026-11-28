@@ -19,7 +19,7 @@ export interface Actor {
 
 export type RunState = "planned" | "running" | "awaiting_approval" | "paused" | "needs_reconciliation" | "completed" | "failed" | "cancelled";
 
-export type ApprovalKind = "write" | "command" | "spawn" | "budget" | "every_step";
+export type ApprovalKind = "write" | "command" | "spawn" | "budget" | "every_step" | "ask_human";
 
 export type ApprovalDecision = "approve" | "reject" | "edit";
 

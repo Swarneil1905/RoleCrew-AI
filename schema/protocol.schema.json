@@ -44,7 +44,7 @@
         "cancelled"
       ]
     },
-    "ApprovalKind": {"type": "string", "enum": ["write", "command", "spawn", "budget", "every_step"]},
+    "ApprovalKind": {"type": "string", "enum": ["write", "command", "spawn", "budget", "every_step", "ask_human"]},
     "ApprovalDecision": {"type": "string", "enum": ["approve", "reject", "edit"]},
     "Recipients": {
       "oneOf": [
