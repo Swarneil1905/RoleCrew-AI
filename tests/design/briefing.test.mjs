@@ -57,6 +57,18 @@ test('a second sentence cannot borrow evidence from a preceding sentence',()=>{
   assert.equal(briefingFor(history).unsupported,1);
 });
 
+test('quoted sheet identity and quarter labels survive citation matching',()=>{
+  const {history,push}=runHistory();
+  push('message.user_posted',{kind:'user',id:'owner'},{text:"'O''Brien'!E1 = 10\n'Sales$'!F1 = 12"});
+  const draft = text => {
+    push('message.completed',{kind:'agent',id:'editor'},{messageId:text,text});
+    return briefingFor(history).claims[0];
+  };
+  assert.deepEqual(draft("See 'Brien'!E1 and Sales!F1.").missing,["'Brien'!E1","Sales!F1"]);
+  assert.deepEqual(draft("Q3 net sales use 'O''Brien'!$E$1 and 'Sales$'!F1.").missing,[]);
+  assert.deepEqual(draft("See cells Q3 and D7.").missing,['Q3']);
+});
+
 test('huddle control trailers are omitted from the document and preserved in the thread',()=>{
   const {history,push}=runHistory();
   push('run.created',{kind:'system'},{speakerSelection:'model-selected'});
