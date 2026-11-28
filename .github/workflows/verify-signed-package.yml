@@ -68,3 +68,12 @@ jobs:
             Remove-Item -LiteralPath ("Cert:/CurrentUser/My/" + $cert.Thumbprint) -DeleteKey
             Remove-Item -LiteralPath ("Cert:/CurrentUser/My/" + $ca.Thumbprint) -DeleteKey
           }
+      - name: Verify fixture identity and recovery startup cleanup
+        if: always()
+        shell: pwsh
+        run: |
+          $remaining=Get-ChildItem Cert:/CurrentUser/My,Cert:/CurrentUser/Root,Cert:/LocalMachine/Root | Where-Object Subject -in 'CN=Ephemeral RoleCrew package fixture CA','CN=RoleCrew disposable beta test'
+          if ($remaining) {throw 'Temporary test CA or signing certificate remains on the runner.'}
+          $key=Get-ItemProperty 'HKCU:/Software/Microsoft/Windows/CurrentVersion/RunOnce' -ErrorAction SilentlyContinue
+          if ($key.PSObject.Properties.Name -contains '!RoleCrew AI update recovery') {throw 'The rehearsal left recovery registered.'}
+          Write-Host 'No temporary publisher, trust anchor or startup recovery entry remains.'
