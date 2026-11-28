@@ -71,6 +71,8 @@ public sealed partial class RunService
         var member = workers.Single(w => w.GetProperty("agentId").GetString() == choice.AgentId);
         var thread = string.Join("\n\n", messages.Select(m => $"{m.ActorId}: {m.Text}"));
         var packet = HuddlePacket(choice.AgentId, thread, strategy, remaining.Where(id => id != choice.AgentId));
+        if (member.TryGetProperty("instructions", out var instructions))
+            packet = CrewLaunchMember.Packet(packet, instructions.GetString());
         var preview = policy.Prepare(current.Request with { AgentId = choice.AgentId, Model = member.GetProperty("model").GetString()!, Packet = packet });
         store.CompleteHuddleTurn(lease, (PreviewPayload(preview), DispatchApproval(preview, Workspace(run)),
             SpeakerChoice(choice.AgentId, strategy, choice.Reason)));

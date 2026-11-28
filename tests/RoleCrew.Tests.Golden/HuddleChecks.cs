@@ -59,6 +59,8 @@ internal static partial class Program
             if (crews.Validate("sales", CrewYaml.Replace("delegation", "huddle\nspeakerSelection: unknown"), default).Count == 0 ||
                 crews.Validate("sales", CrewYaml.Replace("delegation", "delegation\nspeakerSelection: round-robin"), default).Count == 0)
                 throw new Exception("Invalid speaker strategy accepted.");
+            foreach (var id in new[] { "lead", "analyst", "coder" })
+                yaml = yaml.Replace("agent: " + id + "\n", $"agent: {id}\n{(id == "lead" ? "  " : "    ")}instructions: Private direction for {id}.\n");
             crews.Save("sales", yaml, default);
             using var stop = new CancellationTokenSource();
             var host = new HostMethods(stop, new ProfileCredentials(folder), runs) { Crews = crews };
@@ -72,6 +74,9 @@ internal static partial class Program
                 if (runs.Get(run).State != "awaiting_approval" || preview.Request.AgentId != id || calls.Count != i ||
                     preview.Request.Model != "local-" + id || runs.UsesCrewTools(run) || !preview.Request.Packet.Contains("Discuss the report."))
                     throw new Exception($"Incorrect huddle preview for {id} ({strategy}).");
+                if (!preview.Request.Packet.StartsWith($"Private direction for {id}.\n\n") ||
+                    expected.Where(other => other != id).Any(other => preview.Request.Packet.Contains($"Private direction for {other}.")))
+                    throw new Exception("Huddle mixed the speakers' private instructions.");
                 if (i > 0 && !preview.Request.Packet.Contains(leadReply)) throw new Exception("Missing shared thread.");
                 if (i == 2 && !preview.Request.Packet.Contains("Member reply from local-" + expected[1]))
                     throw new Exception("Third speaker did not receive the second speaker's reply.");

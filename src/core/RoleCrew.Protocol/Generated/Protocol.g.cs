@@ -83,6 +83,8 @@ public sealed record CrewRunMember
     public required string AgentId { get; init; }
     [JsonPropertyName("model")]
     public required string Model { get; init; }
+    [JsonPropertyName("instructions")]
+    public string? Instructions { get; init; }
 }
 
 public sealed record RunCreated

@@ -5,6 +5,10 @@ namespace RoleCrew.EventStore;
 
 public sealed partial class SqliteEventStore
 {
+    public JsonElement RunCreated(string run) => Transaction(false, db =>
+        JsonSerializer.Deserialize<JsonElement>((string?)db.Scalar("SELECT payload FROM events WHERE run_id=$p0 AND seq=1", run)
+            ?? throw new InvalidOperationException("Unknown run.")));
+
     public IReadOnlyList<JsonElement> PendingApprovals(string run) => Transaction(false, db =>
         db.Query("""
             SELECT e.payload FROM approvals a JOIN events e ON e.run_id=a.run_id AND e.seq=a.seq

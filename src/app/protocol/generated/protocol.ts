@@ -40,6 +40,7 @@ export interface Budget {
 export interface CrewRunMember {
   agentId: string;
   model: string;
+  instructions?: string | null;
 }
 
 export interface RunCreated {
