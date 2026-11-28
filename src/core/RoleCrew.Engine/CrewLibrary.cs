@@ -42,7 +42,7 @@ public sealed class CrewLibrary(string userHome, string repositoryRoot)
         }
         return new(crew.Name, crew.Autonomy, Member(crew.Main), crew.Subagents.Select(Member).ToArray()) { MaxTokens = crew.MaxTokens, SpeakerSelection = crew.SpeakerSelection };
     }
-    public void Save(string id, string yaml, CancellationToken ct) => registry.Save(id, yaml, Known(ct), ct);
+    public void Save(string id, string yaml, CancellationToken ct) { lock (registry) registry.Save(id, yaml, Known(ct), ct); }
     public IReadOnlyList<LibraryDiagnostic> Validate(string id, string yaml, CancellationToken ct) =>
         registry.Validate(id, yaml, Known(ct)).Select(x => new LibraryDiagnostic(x.Path, x.Line, x.Message, x.Fix)).ToArray();
 }
