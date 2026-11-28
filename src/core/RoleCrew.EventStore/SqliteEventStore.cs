@@ -10,12 +10,10 @@ public sealed partial class SqliteEventStore
     private readonly TimeProvider clock;
     private readonly EventContract contract;
     private readonly Func<string> nextEventId;
-    private readonly Func<string, long?>? crewTokenLimit;
 
     public SqliteEventStore(string databasePath, TimeProvider? clock = null, IEnumerable<string>? knownSecrets = null,
-        Func<string>? nextEventId = null, Func<string, string>? redact = null, Func<string, long?>? crewTokenLimit = null)
+        Func<string>? nextEventId = null, Func<string, string>? redact = null)
     {
-        this.crewTokenLimit = crewTokenLimit;
         this.clock = clock ?? TimeProvider.System;
         this.nextEventId = nextEventId ?? (() => Guid.NewGuid().ToString("N"));
         contract = new EventContract(knownSecrets, redact);
