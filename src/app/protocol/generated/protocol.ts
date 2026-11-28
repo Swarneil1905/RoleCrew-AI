@@ -49,6 +49,7 @@ export interface RunCreated {
   crewFile?: string | null;
   lead?: CrewRunMember | null;
   workers?: Array<CrewRunMember> | null;
+  speakerSelection?: "round-robin" | "rule-based" | "model-selected" | null;
   goal: string;
   workspace: string;
   autonomy?: "watch-only" | "approve-key-steps" | "approve-everything" | null;

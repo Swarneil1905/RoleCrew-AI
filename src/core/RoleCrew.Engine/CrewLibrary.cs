@@ -12,6 +12,7 @@ public sealed record CrewLaunchMember(string AgentId, string Model)
 public sealed record CrewLaunch(string Name, AutonomyLevel Autonomy, CrewLaunchMember Lead, IReadOnlyList<CrewLaunchMember> Workers)
 {
     public long? MaxTokens { get; init; }
+    public string? SpeakerSelection { get; init; }
 }
 public sealed class CrewLibrary(string userHome, string repositoryRoot)
 {
@@ -39,7 +40,7 @@ public sealed class CrewLibrary(string userHome, string repositoryRoot)
                 throw new InvalidDataException($"Choose a valid local model for '{member.AgentId}'.");
             return new(member.AgentId, model) { Instructions = member.Instructions };
         }
-        return new(crew.Name, crew.Autonomy, Member(crew.Main), crew.Subagents.Select(Member).ToArray()) { MaxTokens = crew.MaxTokens };
+        return new(crew.Name, crew.Autonomy, Member(crew.Main), crew.Subagents.Select(Member).ToArray()) { MaxTokens = crew.MaxTokens, SpeakerSelection = crew.SpeakerSelection };
     }
     public IReadOnlyList<string> RehearsalMembers(string id, string yaml, CancellationToken ct)
     {

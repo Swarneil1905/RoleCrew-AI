@@ -17,6 +17,7 @@ public sealed record CrewMember(string AgentId, bool Writer, string Worktree)
 public sealed record CrewDefinition(string Name, string Mode, AutonomyLevel Autonomy, CrewMember Main, IReadOnlyList<CrewMember> Subagents)
 {
     public long? MaxTokens { get; init; }
+    public string? SpeakerSelection { get; init; }
 }
 
 /// <summary>File-backed crew definitions (YAML). Parsing and validation start nothing.</summary>
@@ -37,6 +38,7 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
          "required":["name","mode","main","subagents"],"properties":{
           "name":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
           "mode":{"enum":["delegation","huddle"]},
+          "speakerSelection":{"enum":["round-robin","rule-based","model-selected"]},
           "maxTokens":{"type":"integer","minimum":1,"maximum":9007199254740991},
           "autonomy":{"enum":["watch-only","approve-key-steps","approve-everything"]},
           "main":$m,
@@ -125,8 +127,15 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
                 Runtime = node["runtime"]?.GetValue<string>(),
                 Instructions = node["instructions"]?.GetValue<string>()
             };
-            return new(obj["name"]!.GetValue<string>(), obj["mode"]!.GetValue<string>(), level, ToMember(obj["main"]), obj["subagents"]!.AsArray().Select(ToMember).ToArray())
-                { MaxTokens = (long?)obj["maxTokens"]?.GetValue<decimal>() };
+            var strategy = obj["speakerSelection"]?.GetValue<string>();
+            var mode = obj["mode"]!.GetValue<string>();
+            if (strategy != null && mode != "huddle")
+            {
+                errors.Add(new("/speakerSelection", null, "Speaker selection requires a huddle.", "Set mode to huddle or remove speakerSelection."));
+                return null;
+            }
+            return new(obj["name"]!.GetValue<string>(), mode, level, ToMember(obj["main"]), obj["subagents"]!.AsArray().Select(ToMember).ToArray())
+                { MaxTokens = (long?)obj["maxTokens"]?.GetValue<decimal>(), SpeakerSelection = mode == "huddle" ? strategy ?? "round-robin" : null };
         }
         catch (YamlException ex) { errors.Add(new("/yaml", ex.Start.Line, "Invalid YAML: " + ex.Message, "Correct the YAML syntax and remove duplicate keys or aliases.")); }
         catch (ArgumentException ex) { errors.Add(new("/yaml", null, ex.Message, "Use a YAML mapping with unique string keys and nesting at most 16 levels.")); }

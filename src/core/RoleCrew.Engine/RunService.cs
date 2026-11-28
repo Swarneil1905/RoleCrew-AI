@@ -66,7 +66,7 @@ public sealed partial class RunService : IDisposable
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
         var crewScope = crew == null ? crewId : "crew:" + crew.Name;
         Write(run, "run.created", new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
-            crewFile = crew?.Name, lead = new { agentId = lead.AgentId, model = lead.Model, instructions = lead.Instructions }, workers });
+            crewFile = crew?.Name, speakerSelection = crew?.SpeakerSelection, lead = new { agentId = lead.AgentId, model = lead.Model, instructions = lead.Instructions }, workers });
         var recorded = store.Read(run)[0].Data.Payload;
         var instructions = recorded.GetProperty("lead").GetProperty("instructions").GetString();
         goal = recorded.GetProperty("goal").GetString()!; // Use the committed, redacted text for both preview and dispatch.

@@ -49,6 +49,9 @@ internal static partial class Program
             foreach (var (text, level) in new[] { ("watch-only", AutonomyLevel.WatchOnly), ("approve-key-steps", AutonomyLevel.ApproveKeySteps), ("approve-everything", AutonomyLevel.ApproveEverything) })
                 if (CrewRegistry.Parse(CrewYaml.Replace("mode:", "autonomy: " + text + "\nmode:"), out _)?.Autonomy != level) throw new Exception("Autonomy " + text);
             if (CrewRegistry.Parse(CrewYaml.Replace("delegation", "huddle"), out _)?.Mode != "huddle") throw new Exception("Huddle mode");
+            var configuredHuddle = CrewYaml.Replace("delegation", "huddle\nspeakerSelection: model-selected\nmaxTokens: 12000");
+            if (CrewRegistry.Parse(configuredHuddle, out _) is not { SpeakerSelection: "model-selected", MaxTokens: 12000 })
+                throw new Exception("Crew setup lost the huddle strategy or budget.");
             // Each case must produce a diagnostic with a path and a fix.
             foreach (var bad in new[] {
                 CrewYaml.Replace("delegation", "swarm"),
