@@ -1,0 +1,179 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Json.Schema;
+using RoleCrew.Domain;
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
+
+namespace RoleCrew.Registry;
+
+public sealed record CrewMember(string AgentId, bool Writer, string Worktree);
+public sealed record CrewDefinition(string Name, string Mode, AutonomyLevel Autonomy, CrewMember Main, IReadOnlyList<CrewMember> Subagents);
+
+/// <summary>File-backed crew definitions (YAML). Parsing and validation start nothing.</summary>
+public sealed class CrewRegistry(string userHome, string repositoryRoot)
+{
+    private const int MaxBytes = 256 * 1024;
+    private static readonly Regex Identifier = new("^[a-z0-9][a-z0-9-]{0,63}\\z", RegexOptions.CultureInvariant);
+    private const string Member = """
+        {"type":"object","required":["agent"],"additionalProperties":false,"properties":{
+          "agent":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
+          "access":{"enum":["read","write"]},
+          "worktree":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"}}}
+        """;
+    private static readonly JsonSchema Schema = JsonSchema.FromText("""
+        {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,
+         "required":["name","mode","main","subagents"],"properties":{
+          "name":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
+          "mode":{"enum":["delegation","huddle"]},
+          "autonomy":{"enum":["watch-only","approve-key-steps","approve-everything"]},
+          "main":$m,
+          "subagents":{"type":"array","minItems":1,"maxItems":64,"items":$m}}}
+        """.Replace("$m", Member), new BuildOptions { SchemaRegistry = new SchemaRegistry() });
+    private readonly string home = Path.GetFullPath(userHome);
+    private readonly string repo = Path.GetFullPath(repositoryRoot);
+
+    public IReadOnlyList<AgentDiagnostic> Validate(string id, string yaml, IReadOnlySet<string>? knownAgents = null)
+    {
+        var errors = new List<AgentDiagnostic>();
+        if (!Identifier.IsMatch(id)) errors.Add(new("/crewId", null, "Invalid crew identifier.", "Use 1–64 lowercase letters, digits or hyphens, beginning with a letter or digit."));
+        var crew = Parse(yaml, out var parseErrors);
+        errors.AddRange(parseErrors);
+        if (crew == null) return errors;
+        if (crew.Name != id) errors.Add(new("/name", null, "Name does not match crewId.", "Use the crew name as crewId."));
+        var members = crew.Subagents.Prepend(crew.Main).ToArray();
+        foreach (var dup in members.GroupBy(x => x.AgentId).Where(x => x.Count() > 1))
+            errors.Add(new("/subagents", null, $"Agent '{dup.Key}' appears more than once.", "List each agent once, as the main agent or as one subagent."));
+        // Every worktree a member names needs exactly one writer, so a worktree of readers only is also an error.
+        foreach (var tree in members.GroupBy(x => x.Worktree))
+        {
+            var writers = tree.Count(x => x.Writer);
+            if (writers == 1) continue;
+            errors.Add(new("/worktree/" + tree.Key, null, writers == 0 ? $"Worktree '{tree.Key}' has no writer." : $"Worktree '{tree.Key}' has {writers} writers.",
+                writers == 0 ? $"Set access: write on one agent in worktree '{tree.Key}', or move its agents to a worktree that has a writer."
+                    : "Give each writer its own worktree, or set access: read on all but one."));
+        }
+        if (knownAgents != null)
+            foreach (var missing in members.Select(x => x.AgentId).Where(x => !knownAgents.Contains(x)).Distinct())
+                errors.Add(new("/agent/" + missing, null, $"Agent '{missing}' is not in the agent library.", "Create the agent first or pick an existing one."));
+        return errors;
+    }
+
+    /// <summary>Returns null with diagnostics when the YAML is unsafe or does not match the crew schema.</summary>
+    public static CrewDefinition? Parse(string yaml, out List<AgentDiagnostic> errors)
+    {
+        errors = [];
+        if (Encoding.UTF8.GetByteCount(yaml) > MaxBytes)
+        {
+            errors.Add(new("/yaml", null, "Crew file exceeds 256 KiB.", "Shorten the crew file.")); return null;
+        }
+        try
+        {
+            var text = yaml.TrimStart('﻿');
+            // Reject aliases before representation-model expansion and bound parser work.
+            var parser = new Parser(new StringReader(text));
+            var depth = 0; var nodes = 0;
+            while (parser.MoveNext())
+            {
+                if (++nodes > 4096) throw new ArgumentException("YAML exceeds 4096 nodes.");
+                if (parser.Current is YamlDotNet.Core.Events.AnchorAlias) throw new ArgumentException("YAML aliases are not supported.");
+                if (parser.Current is YamlDotNet.Core.Events.MappingStart or YamlDotNet.Core.Events.SequenceStart)
+                    if (++depth > 16) throw new ArgumentException("YAML nesting exceeds 16 levels.");
+                if (parser.Current is YamlDotNet.Core.Events.MappingEnd or YamlDotNet.Core.Events.SequenceEnd) depth--;
+            }
+            var stream = new YamlStream();
+            stream.Load(new StringReader(text));
+            if (stream.Documents.Count != 1) throw new ArgumentException("Use exactly one YAML mapping.");
+            var json = AgentRegistry.ConvertNode(stream.Documents[0].RootNode, 0);
+            var result = Schema.Evaluate(JsonSerializer.SerializeToElement(json), new EvaluationOptions { OutputFormat = OutputFormat.List });
+            if (!result.IsValid)
+            {
+                var found = new List<AgentDiagnostic>();
+                void Collect(EvaluationResults evaluation)
+                {
+                    if (evaluation.Errors != null)
+                        foreach (var error in evaluation.Errors)
+                            found.Add(new(evaluation.InstanceLocation.ToString() is { Length: > 0 } path ? path : "/yaml", null, error.Value,
+                                "Use the crew format: name, mode (delegation or huddle), optional autonomy, main and subagents with agent, access and worktree."));
+                    foreach (var detail in evaluation.Details ?? []) Collect(detail);
+                }
+                Collect(result);
+                errors.AddRange(found.Count > 0 ? found : [new("/yaml", null, "Crew file does not match the crew schema.", "Check required fields and allowed values.")]);
+                return null;
+            }
+            var obj = (JsonObject)json!;
+            var level = obj["autonomy"]?.GetValue<string>() switch
+            {
+                "watch-only" => AutonomyLevel.WatchOnly,
+                "approve-everything" => AutonomyLevel.ApproveEverything,
+                _ => AutonomyLevel.ApproveKeySteps,
+            };
+            static CrewMember ToMember(JsonNode? node) => new(node!["agent"]!.GetValue<string>(), node["access"]?.GetValue<string>() == "write", node["worktree"]?.GetValue<string>() ?? "main");
+            return new(obj["name"]!.GetValue<string>(), obj["mode"]!.GetValue<string>(), level, ToMember(obj["main"]), obj["subagents"]!.AsArray().Select(ToMember).ToArray());
+        }
+        catch (YamlException ex) { errors.Add(new("/yaml", ex.Start.Line, "Invalid YAML: " + ex.Message, "Correct the YAML syntax and remove duplicate keys or aliases.")); }
+        catch (ArgumentException ex) { errors.Add(new("/yaml", null, ex.Message, "Use a YAML mapping with unique string keys and nesting at most 16 levels.")); }
+        return null;
+    }
+
+    // Project scope wins over user scope.
+    private IEnumerable<string> Folders() => [Path.Combine(home, ".rolecrew", "crews"), Path.Combine(repo, ".rolecrew", "crews")];
+
+    private Dictionary<string, (string Yaml, string File)> Load(CancellationToken ct)
+    {
+        var result = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
+        var count = 0;
+        foreach (var folder in Folders())
+        {
+            CheckLinks(folder);
+            if (!Directory.Exists(folder)) continue;
+            var paths = Directory.EnumerateFiles(folder, "*.yaml").Take(1025).ToArray();
+            if ((count += paths.Length) > 1024) throw new IOException("Crew library exceeds 1024 files.");
+            foreach (var path in paths.Order(StringComparer.Ordinal))
+            {
+                ct.ThrowIfCancellationRequested();
+                var id = Path.GetFileNameWithoutExtension(path);
+                if (!Identifier.IsMatch(id)) continue;
+                CheckLinks(path);
+                if (new FileInfo(path).Length > MaxBytes) throw new IOException($"Crew file exceeds 256 KiB: {path}");
+                result[id] = (new UTF8Encoding(false, true).GetString(File.ReadAllBytes(path)), path);
+            }
+        }
+        return result;
+    }
+
+    public IReadOnlyList<(string CrewId, string Yaml)> List(CancellationToken ct) => Load(ct).OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => (x.Key, x.Value.Yaml)).ToArray();
+    public string Get(string id, CancellationToken ct) => Load(ct).TryGetValue(id, out var entry) ? entry.Yaml : throw new KeyNotFoundException("Crew not found: " + id);
+
+    public void Save(string id, string yaml, IReadOnlySet<string>? knownAgents, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var errors = Validate(id, yaml, knownAgents);
+        if (errors.Count != 0) throw new ArgumentException(string.Join("; ", errors.Select(x => x.Path + ": " + x.Message)));
+        var path = Load(ct).TryGetValue(id, out var entry) ? entry.File : Path.Combine(home, ".rolecrew", "crews", id + ".yaml");
+        var folder = Path.GetDirectoryName(path)!;
+        CheckLinks(folder);
+        Directory.CreateDirectory(folder);
+        CheckLinks(path);
+        var temporary = Path.Combine(folder, "." + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(Encoding.UTF8.GetBytes(yaml)); stream.Flush(true);
+            }
+            ct.ThrowIfCancellationRequested();
+            File.Move(temporary, path, true);
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
+    private static void CheckLinks(string path)
+    {
+        for (var current = Path.GetFullPath(path); current != null; current = Path.GetDirectoryName(current))
+            if ((File.Exists(current) || Directory.Exists(current)) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Linked crew paths are not supported: " + current);
+    }
+}

@@ -6,6 +6,8 @@ Claude Code is the only AI developer on this repo. The owner (Swarneil) reviews 
 
 ## Sources of truth
 
+- For current ownership, the last verified build, and the next batch, read [the engineering handoff](docs/plan/ENGINEERING-HANDOFF.md).
+
 - Work items: the GitHub Project board for this repo. One issue = one branch = one PR. Read the issue before starting.
 - Plan and timeline: `docs/plan/ROADMAP.md`, plus `docs/plan/phase-N.md` for the current phase.
 - Decisions: `docs/adr/` (MADR format). Do not reverse an ADR without writing a new one.
