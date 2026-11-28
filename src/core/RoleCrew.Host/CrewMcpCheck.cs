@@ -34,8 +34,8 @@ internal static class CrewMcpCheck
             try
             {
                 var run = runs.Start("ollama:diagnostic", profile.FullName, "Check crew tools", 16000, 0, crews, "check", stop.Token);
-                var preview = runs.Preview(run.RunId);
-                runs.Approve(preview.PreviewId, preview.ConsentScope);
+                var preview = runs.PreviewJson(run.RunId);
+                runs.Approve(preview.GetProperty("previewId").GetString()!, preview.GetProperty("consentScope").GetString()!);
                 try
                 {
                     var server = await probe.Server.WaitAsync(stop.Token);
