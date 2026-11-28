@@ -3,12 +3,17 @@ const { app, nativeTheme } = require('electron');
 // Capture the real window on Windows sessions without a hardware compositor.
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('disable-gpu-compositing');
-const { EventEmitter } = require('node:events');
+const { EventEmitter, once } = require('node:events');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
-const timeout = setTimeout(() => app.exit(1), 25000);
+let operation = 'start Electron';
+const timeout = setTimeout(() => {
+  console.error('Workbench walkthrough timed out during', operation);
+  app.exit(1);
+}, 25000);
 const requests = [];
 const runs = [];
+let listError = '';
 const transport = new EventEmitter();
 const preview = { previewId: 'preview-1', agentId: 'Analyst', provider: 'ollama', model: 'test-model',
   endpoint: 'http://localhost:11434', packet: '  owner-entered test prompt\nsecond line <&>',
@@ -29,7 +34,10 @@ transport.request = async (method, params) => {
   if (method === 'inspector.blob' && params.previewId === 'trace-preview') return {content:'Approved test input'};
   if (method === 'inspector.blob') return {content:'Test artifact content'};
   if (method === 'runs.export') return params.replay ? {artifactId:'replay.json',replayedTurns:2} : {artifactId:'transcript.json'};
-  if (method === 'runs.list') return { runs };
+  if (method === 'runs.list') {
+    if (listError) throw new Error(listError);
+    return { runs };
+  }
   if (method === 'crews.catalog') return { crewIds: ['sales'], agentIds: [] };
   if (method === 'runs.start') {
     const run = { runId: 'test-run', crewId: params.crewId, goal: params.goal, state: 'awaiting_approval', lastSeq: 2 };
@@ -59,8 +67,11 @@ app.once('browser-window-created', (_event, window) => {
   window.show();
   const contents = window.webContents;
   contents.once('did-finish-load', async () => {
-    const js = expression => contents.executeJavaScript(expression);
-    const until = expression => js(`new Promise((resolve,reject)=>{const start=Date.now();function check(){if(${expression})resolve(true);else if(Date.now()-start>5000)reject(new Error('Timed out: '+${JSON.stringify(expression)}));else setTimeout(check,20)}check()})`);
+    const js = (expression, label = expression) => {
+      operation = label;
+      return contents.executeJavaScript(expression);
+    };
+    const until = expression => js(`new Promise((resolve,reject)=>{const start=Date.now();function check(){if(${expression})resolve(true);else if(Date.now()-start>5000)reject(new Error('Timed out: '+${JSON.stringify(expression)}));else setTimeout(check,20)}check()})`, expression);
     const click = text => js(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(text)}).click()`);
     const key = (key, ctrlKey = false) => js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(key)},ctrlKey:${ctrlKey},bubbles:true,cancelable:true}))`);
     try {
@@ -82,7 +93,10 @@ app.once('browser-window-created', (_event, window) => {
       await key('ArrowRight');
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='276'`);
       assert.equal(await js(`JSON.parse(localStorage.getItem('rolecrew.workbench.layout.v1')).sidebarWidth`), 276);
+      operation = 'reload Workbench';
+      const reloaded = once(contents, 'did-finish-load');
       contents.reload();
+      await reloaded;
       await until(`document.querySelector('[aria-label="Resize sidebar"]')?.getAttribute('aria-valuenow')==='276'`);
       await js(`document.querySelector('[aria-label="Resize bottom panel"]').focus()`);
       await key('End');
@@ -199,6 +213,36 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js(scheme), "light", "explicit light overrides a dark system preference");
       window.setSize(1920, 1080);
       await until(`innerWidth>1600`);
+      await js(`document.querySelector('nav[aria-label="Navigation pane"] button[aria-label="Runs"]').click()`);
+      await until(`document.querySelector('table[aria-label="Recorded runs"] tbody')?.rows.length===2`);
+      assert.match(await js(`document.querySelector('table').innerText`), /Second independent run/);
+      await js(`document.querySelector('[aria-label="Command bar"] [aria-label="Refresh runs"]').click()`);
+      runs[0].state = 'awaiting_approval';
+      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+      await until(`document.querySelector('table tbody tr')?.innerText.includes('Waiting for you')`);
+      await js(`document.querySelector('table tbody button').click()`);
+      await until(`document.querySelector('[aria-label="Run detail"] .approval-card')`);
+      assert.match(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), /request in the thread/i);
+      assert.equal(await js(`document.querySelector('.run-heading h1').innerText`), runs[0].goal);
+      await click('Show what will be sent');
+      await until(`document.querySelector('dialog[open] pre')?.textContent === ${JSON.stringify(preview.packet)}`);
+      await click('Close');
+      listError = 'Run history temporarily unavailable';
+      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+      await until(`document.querySelector('.analyst-message[role="alert"]')?.innerText.includes('Run history temporarily unavailable')`);
+      listError = '';
+      await js(`document.querySelector('.analyst-message button').click()`);
+      await until(`!document.querySelector('.analyst-message[role="alert"]')`);
+      await js(`document.querySelectorAll('table tbody button')[1].click()`);
+      await until(`document.querySelector('.run-heading h1')?.innerText==='Second independent run'`);
+      assert.equal(await js(`!!document.querySelector('.analyst-message[role="status"]')`), false);
+      runs[1].state = 'awaiting_approval';
+      transport.emit('batch', {params:{runId:'second-run',events:[event(9, 'rolecrew.approval.requested',
+        { approvalId:'period-question', kind:'ask_human', detail:'Which reporting period?', files:[] })]}});
+      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+      await until(`document.querySelector('.approval-form')?.innerText.includes('Your answer')`);
+      assert.equal(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), 'Waiting for you. Review the request in the thread.');
+      operation = 'capture Native light screenshot';
       writeFileSync(path.join(screenshotDir, 'light-1920.png'), (await contents.capturePage()).toPNG());
       window.setSize(1024, 640);
       await until(`innerWidth<1100`);
@@ -208,6 +252,7 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false, '200% zoom must not overflow');
       contents.setZoomFactor(1);
       await until(`innerWidth>900`);
+      await js(`document.querySelector('[aria-label="Settings"]').click()`);
       await click('Reset layout');
       await until(scheme + " === 'dark' && document.documentElement.dataset.theme === 'system'");
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='260'`);
