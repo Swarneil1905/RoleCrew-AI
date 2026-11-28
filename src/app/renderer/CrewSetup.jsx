@@ -143,12 +143,13 @@ export function CrewSetup({ client, connected }) {
           <label>Crew name<input aria-label="Crew name" readOnly={!!file} placeholder="e.g. research-crew" value={data.name ?? ''} onChange={e => setValue(['name'], e.target.value)} /></label>
           <label>Mode<select aria-label="Mode" value={data.mode} onChange={e => change(next => {
             next.set('mode', e.target.value);
-            if (e.target.value === 'delegation') next.delete('speakerSelection');
+            if (e.target.value === 'delegation') { next.delete('speakerSelection'); next.delete('maxRounds'); }
           })}><option value="delegation">Delegation</option><option value="huddle">Huddle</option></select></label>
           {data.mode === 'huddle' && <label>Speaker selection<select aria-label="Speaker selection" value={data.speakerSelection ?? ''} onChange={e => setValue(['speakerSelection'], e.target.value)}>
             <option value="">Default (round robin)</option><option value="round-robin">Round robin</option>
             <option value="rule-based">Rule based (first mention)</option><option value="model-selected">Model selected</option>
           </select></label>}
+          {data.mode === 'huddle' && <label>Maximum rounds<input aria-label="Maximum rounds" type="number" min="1" max="100" step="1" placeholder="1" value={data.maxRounds ?? ''} onChange={e => setValue(['maxRounds'], e.target.value === '' ? '' : Number(e.target.value))} /></label>}
           <h3>Main agent</h3>{row(data.main, true)}
           <h3>Subagents</h3>{workers.length ? workers.map(who => row(who, false)) : <p className="muted">Add a subagent from the library.</p>}
         </section>

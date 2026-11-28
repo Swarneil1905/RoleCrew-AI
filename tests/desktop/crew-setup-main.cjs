@@ -34,10 +34,13 @@ app.once('browser-window-created', (_, window) => {
       await set('Autonomy', 'approve-everything');
       await set('Mode', 'huddle');
       await set('Speaker selection', 'model-selected');
+      await set('Maximum rounds', '4');
       await set('Mode', 'delegation');
       assert.equal(await js(field('Speaker selection') + ' === null'), true);
       await set('Mode', 'huddle');
       assert.equal(await js(field('Speaker selection') + '.value'), '');
+      assert.equal(await js(field('Maximum rounds') + '.value'), '');
+      await set('Maximum rounds', '2');
       await set('Speaker selection', 'rule-based');
       await click('Add setup-reviewer as subagent');
       await set('Write access', 'write');
@@ -58,6 +61,7 @@ app.once('browser-window-created', (_, window) => {
       await click('Edit setup-lead');
       assert.equal(await js(field('Instructions') + '.value'), 'Check the data.');
       assert.equal(await js(field('Crew token budget') + '.value'), '12400');
+      assert.equal(await js(field('Maximum rounds') + '.value'), '2');
       assert.equal(await js(field('Mode') + '.value'), 'huddle');
       assert.equal(await js(field('Speaker selection') + '.value'), 'rule-based');
       assert.equal(await js(field('Runtime') + '.value'), 'ollama');
