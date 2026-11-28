@@ -45,11 +45,13 @@ internal static partial class Program
                 throw new Exception("Wrong crew tool set.");
 
             // Authority: unknown token, and a valid token naming a different run, both write nothing.
-            var before = (store.LastSequence(a.Run), store.LastSequence(b.Run));
+            // The fake turn streams text concurrently, so count only what the tools write.
+            int Tooled(string run) => store.Read(run).Count(e => e.Data.Type is "message.user_posted" or "rolecrew.ledger.updated" && e.Data.Actor.Kind == "agent");
+            var before = (Tooled(a.Run), Tooled(b.Run));
             if (!Failed(await Send("forged", Call("post_message", new { text = "x" }))) ||
                 !Failed(await Send(a.Token, Call("post_message", new { runId = b.Run, text = "x" }))) ||
                 !Failed(await Send(b.Token, Call("update_ledger", new { runId = a.Run, section = "facts", op = "append", value = "x" }))) ||
-                (store.LastSequence(a.Run), store.LastSequence(b.Run)) != before)
+                (Tooled(a.Run), Tooled(b.Run)) != before)
                 throw new Exception("A call crossed runs.");
 
             if (Failed(await Send(a.Token, Call("post_message", new { to = new[] { "analyst" }, text = "hello" }))) ||
