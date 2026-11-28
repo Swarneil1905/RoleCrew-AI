@@ -1,0 +1,72 @@
+name: Publish Windows beta
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the signed prerelease draft targeting the current main SHA
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: publish-windows-beta
+  cancel-in-progress: false
+env:
+  BETA_TAG: ${{ inputs.tag }}
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # GitHub lists private draft releases only for callers with push access.
+      actions: read
+    outputs:
+      fingerprint: ${{ steps.stage.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/beta-draft.mjs stage
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-beta-candidate
+          path: candidate/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+  install:
+    needs: stage
+    runs-on: windows-2025
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: signed-beta-candidate
+          path: candidate
+      - name: Verify the signed receipt and install in a fresh Windows profile
+        shell: pwsh
+        env:
+          PUBLISHER_PIN: ${{ vars.ROLECREW_SIGNER_THUMBPRINT }}
+        run: ./scripts/release/test-beta-candidate.ps1 -Tag $env:BETA_TAG -Commit $env:GITHUB_SHA -PublisherThumbprint $env:PUBLISHER_PIN -Directory candidate
+  publish:
+    needs: [stage, install]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Publish the verified prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_FINGERPRINT: ${{ needs.stage.outputs.fingerprint }}
+        run: node scripts/release/beta-draft.mjs publish
