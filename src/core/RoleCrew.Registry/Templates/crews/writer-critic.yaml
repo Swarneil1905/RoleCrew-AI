@@ -1,0 +1,14 @@
+name: writer-critic
+mode: huddle
+speakerSelection: round-robin
+completionAgent: draft-critic
+autonomy: approve-everything
+maxTokens: 16000
+main:
+  agent: draft-writer
+  access: write
+  instructions: Draft the requested piece for the stated reader. Preserve the supplied facts and respect the requested length and voice.
+subagents:
+  - agent: draft-critic
+    access: read
+    instructions: Check the draft against the audience and source facts. Identify the most important weakness and return the edited copy.

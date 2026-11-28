@@ -26,7 +26,7 @@ internal static partial class Program
             const string imported = "---\r\nname: reviewer\r\ndescription: |\r\n  Review the sales numbers.\r\ntools: Read, Grep\r\nmodel: sonnet\r\n---\r\nReview the evidence.\r\n";
             File.WriteAllText(Path.Combine(imports, "old-filename.md"), imported);
             var agents = (await host.AgentsListAsync(new(), default)).Agents;
-            if (agents.Count != 5 || !agents.Single(x => x.AgentId == "analyst").Markdown.Contains("Check project sales") ||
+            if (agents.Count != 9 || !agents.Single(x => x.AgentId == "analyst").Markdown.Contains("Check project sales") ||
                 agents.Single(x => x.AgentId == "reviewer").Markdown != imported) throw new Exception("Import or precedence mismatch");
             foreach (var bad in new[] { "description: test", "name: analyst\ndescription: [wrong]", "name: analyst\nname: other\ndescription: value" })
             {
@@ -46,7 +46,7 @@ internal static partial class Program
             File.Delete(Path.Combine(projectAgents, "broken.md"));
             var userImports = Directory.CreateDirectory(Path.Combine(home, ".claude", "agents")).FullName;
             File.WriteAllText(Path.Combine(userImports, "personal-file.md"), imported.Replace("reviewer", "personal"));
-            if ((await host.AgentsListAsync(new(), default)).Agents.Count != 6) throw new Exception("User Claude agents not loaded");
+            if ((await host.AgentsListAsync(new(), default)).Agents.Count != agents.Count + 1) throw new Exception("User Claude agents not loaded");
             var editedImport = new AgentFile { AgentId = "reviewer", Markdown = imported + "\nKeep evidence.\n" };
             await host.AgentsSaveAsync(editedImport, default);
             if (File.ReadAllText(Path.Combine(imports, "old-filename.md")) != imported ||

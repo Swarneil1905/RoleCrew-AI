@@ -1,0 +1,14 @@
+name: bug-fix
+mode: huddle
+speakerSelection: round-robin
+completionAgent: patch-reviewer
+autonomy: approve-everything
+maxTokens: 16000
+main:
+  agent: patch-author
+  access: write
+  instructions: Prepare a minimal unified diff for the supplied faulty code. Include a regression test and identify any unverified assumptions. Return the proposed patch in the conversation.
+subagents:
+  - agent: patch-reviewer
+    access: read
+    instructions: Review the proposed patch against the reproduction and its regression test. Identify any remaining correctness issue and return a reviewed patch or a precise revision request.

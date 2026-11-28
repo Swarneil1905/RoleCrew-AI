@@ -8,6 +8,8 @@ internal static partial class Program
 {
     private static async Task DebateCompletion()
     {
+        await CheckWritingPreset("bug-fix", "patch-author", "patch-reviewer");
+        await CheckWritingPreset("writer-critic", "draft-writer", "draft-critic");
         const string id = "analyst-debate";
         var folder = Directory.CreateTempSubdirectory("rolecrew-debate-").FullName;
         var crews = new CrewLibrary(folder, folder);
@@ -46,5 +48,30 @@ internal static partial class Program
                 throw new Exception("The shipped editor must finish after both earlier roles.");
         }
         finally { runs.Dispose(); Directory.Delete(folder, true); }
+    }
+
+    private static async Task CheckWritingPreset(string id, string author, string reviewer)
+    {
+        var folder = Directory.CreateTempSubdirectory("rolecrew-template-").FullName;
+        try
+        {
+            var crews = new CrewLibrary(folder, folder);
+            const string draft = "Draft for independent review.";
+            using var provider = new HuddleOllama(draft + "\nHuddle complete", true, false, null);
+            using var runs = new RunService(folder, m => new ModelRuntime(new(m.Provider, m.Model, m.Endpoint, m.MaxOutputTokens),
+                _ => throw new Exception("Local template requested a key."), provider));
+            var run = runs.Start("ollama:local-lead", "repo", "Review this sample.", null, 0, crews, id).RunId;
+            foreach (var member in new[] { author, reviewer })
+            {
+                var preview = runs.Preview(run);
+                if (preview.Request.AgentId != member || (member == reviewer && !preview.Request.Packet.Contains(draft)))
+                    throw new Exception($"{id} lost the approved author-to-reviewer handoff.");
+                runs.Approve(preview.PreviewId, preview.ConsentScope);
+                await runs.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
+            }
+            if (runs.Get(run).State != "completed" || provider.Calls.Count != 2)
+                throw new Exception($"{id} did not finish its two approved turns.");
+        }
+        finally { Directory.Delete(folder, true); }
     }
 }
