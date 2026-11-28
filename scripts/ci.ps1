@@ -57,6 +57,13 @@ try {
     Invoke-Check node @('--test', 'tests/desktop/workbench-ui.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/sidecar.test.cjs', 'tests/desktop/lifecycle.test.cjs')
     Invoke-Check npm @('test', '--prefix', 'schema')
+    if (-not (Test-Path 'evals/packages.lock.json' -PathType Leaf)) {
+        throw 'Missing packages.lock.json for RoleCrew.Evals.csproj.'
+    }
+    $evalProject = 'tests/RoleCrew.Tests.Evals/RoleCrew.Tests.Evals.csproj'
+    Invoke-Check dotnet @('restore', $evalProject, '--locked-mode', '-m:1')
+    Invoke-Check dotnet @('build', $evalProject, '-c', 'Release', '--no-restore', '-m:1', '--nologo')
+    Invoke-Check dotnet @('run', '--project', $evalProject, '-c', 'Release', '--no-build', '--no-restore')
     foreach ($project in $projects[2..4]) {
         Invoke-Check dotnet @('run', '--project', $project, '-c', 'Release', '--no-build', '--no-restore')
     }

@@ -1,0 +1,12 @@
+[
+  {"id":"sql-null-count","kind":"coding","prompt":"SELECT COUNT(DISTINCT value) FROM samples","samples":[null,3,3,7,null,-2],"expected":3},
+  {"id":"sql-case","kind":"coding","prompt":"SELECT SUM(CASE WHEN value < 0 THEN -value ELSE 0 END) FROM samples","samples":[-8,3,-2,null,4],"expected":10},
+  {"id":"sql-having","kind":"coding","prompt":"SELECT COUNT(*) FROM (SELECT value FROM samples GROUP BY value HAVING COUNT(*) >= 2)","samples":[8,5,8,1,5,5,3],"expected":2},
+  {"id":"sql-offset","kind":"coding","prompt":"SELECT DISTINCT value FROM samples ORDER BY value DESC LIMIT 1 OFFSET 1","samples":[7,20,20,9,3],"expected":9},
+  {"id":"sql-lag","kind":"coding","prompt":"SELECT MAX(delta) FROM (SELECT value - LAG(value) OVER (ORDER BY position) AS delta FROM samples)","samples":[10,8,20,17,24],"expected":12},
+  {"id":"sales-total","kind":"analyst","prompt":"What is the total net sales amount after returns?","samples":[85,-12,20,-3,15],"expected":105},
+  {"id":"queue-range","kind":"analyst","prompt":"What is the range of the observed queue lengths?","samples":[7,12,4,19,5],"expected":15},
+  {"id":"median-latency","kind":"analyst","prompt":"What is the median latency in milliseconds, averaging the middle pair for an even count?","samples":[80,19,300,20,42,40],"expected":41},
+  {"id":"inventory-change","kind":"analyst","prompt":"What is the change in inventory from the first observation to the last (last minus first)?","samples":[52,36,70,38],"expected":-14},
+  {"id":"trimmed-mean","kind":"analyst","prompt":"What is the trimmed mean of the measurements after dropping exactly one lowest and one highest observation?","samples":[2,10,12,14,82],"expected":12}
+]
