@@ -24,6 +24,7 @@ internal static partial class Program
         if (!File.Exists(Path.Combine(Project, "RoleCrew.Tests.Golden.csproj")))
             throw new InvalidOperationException("Run the golden test from the repository root.");
         await AgentLibraryChecks();
+        await CrewLibraryChecks();
         await RunEngineChecks();
         await AutonomyChecks();
         await InterruptEngineChecks();
