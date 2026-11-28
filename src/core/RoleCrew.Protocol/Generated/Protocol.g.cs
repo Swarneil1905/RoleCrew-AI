@@ -1098,7 +1098,9 @@ public sealed record SpanList
 public sealed record BlobKey
 {
     [JsonPropertyName("hash")]
-    public required string Hash { get; init; }
+    public string? Hash { get; init; }
+    [JsonPropertyName("previewId")]
+    public string? PreviewId { get; init; }
 }
 
 public sealed record RedactedBlob

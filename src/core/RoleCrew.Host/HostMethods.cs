@@ -66,7 +66,7 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         if (p.Replay != true)
             return new ExportResult { ArtifactId = runs.SaveLocalExport("transcript", output =>
                 JsonSerializer.Serialize(output, transcript, LocalFileJson)) };
-        var turns = await InspectorReplay.RunAsync(transcript, ct);
+        var turns = await InspectorReplay.RunAsync(transcript, runs.RedactInspectorText, ct);
         ct.ThrowIfCancellationRequested();
         var file = runs.SaveLocalExport("replay", output => JsonSerializer.Serialize(output, new {
             runId = transcript.RunId, throughSeq = transcript.LastSeq, runtime = "fake", turns, recordedEvents = transcript.Events }, LocalFileJson));
@@ -124,7 +124,12 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public override Task<RedactedBlob> InspectorBlobAsync(BlobKey p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult(new RedactedBlob { Content = runs.ReadArtifact(p.Hash) });
+        var content = (p.Hash, p.PreviewId) switch {
+            ({ } hash, null) => runs.ReadArtifact(hash),
+            (null, { } preview) => runs.ReadInspectorPacket(preview),
+            _ => throw new ArgumentException("Choose an artifact or a preview packet.")
+        };
+        return Task.FromResult(new RedactedBlob { Content = content });
     }
     public override Task<Empty> ConnectionsSetKeyAsync(SetConnectionKey p, CancellationToken ct)
     {

@@ -677,7 +677,8 @@ export interface SpanList {
 }
 
 export interface BlobKey {
-  hash: string;
+  hash?: string | null;
+  previewId?: string | null;
 }
 
 export interface RedactedBlob {

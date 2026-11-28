@@ -851,8 +851,15 @@
     },
     "BlobKey": {
       "type": "object",
-      "properties": {"hash": {"type": "string", "minLength": 1}},
-      "required": ["hash"],
+      "properties": {
+        "hash": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "previewId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
+      },
+      "required": [],
+      "oneOf": [
+        {"required": ["hash"], "properties": {"hash": {"type": "string"}, "previewId": {"type": "null"}}},
+        {"required": ["previewId"], "properties": {"previewId": {"type": "string"}, "hash": {"type": "null"}}}
+      ],
       "additionalProperties": false
     },
     "RedactedBlob": {

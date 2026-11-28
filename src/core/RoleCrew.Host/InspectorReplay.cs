@@ -13,7 +13,7 @@ internal static class InspectorReplay
 {
     // Historical tool calls use empty simulated arguments and results. No invoker, workspace or
     // network runtime is attached to these sessions.
-    internal static async Task<List<ReplayedTurn>> RunAsync(RunTranscript transcript, CancellationToken ct)
+    internal static async Task<List<ReplayedTurn>> RunAsync(RunTranscript transcript, Func<string, string> redact, CancellationToken ct)
     {
         var turns = new List<ReplayedTurn>();
         var byAttempt = transcript.Events.Where(e => e.Attempt != null).ToLookup(e => e.Attempt!.Value);
@@ -54,7 +54,7 @@ internal static class InspectorReplay
             }
             var ended = events.LastOrDefault(e => e.Type is "turn.completed" or "turn.interrupted");
             var outcome = ended?.Attributes.GetValueOrDefault("stopReason") ?? (ended == null ? "in progress" : "interrupted");
-            turns.Add(new(start.Seq, agent, turn, outcome, text.ToString(), tools));
+            turns.Add(new(start.Seq, agent, turn, outcome, redact(text.ToString()), tools));
         }
         return turns;
     }

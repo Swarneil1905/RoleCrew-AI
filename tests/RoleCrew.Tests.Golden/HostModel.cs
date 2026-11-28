@@ -71,6 +71,7 @@ internal static partial class Program
             if (expired.EndedAt == null || !expired.Attributes!.Any(a => a.Key == "rolecrew.outcome" && a.Value == "expired"))
                 throw new Exception("A stopped run still has a pending approval span.");
             if (store.RunSummary(redacted.RunId).Goal != safePreview.Packet || store.RunSummaries().Count != 2) throw new Exception("Summary differs from safe packet");
+            await VerifyArchivedContent(folder, preview.PreviewId);
             foreach (var file in Directory.EnumerateFiles(folder))
                 if (Encoding.UTF8.GetString(File.ReadAllBytes(file)).Contains(secret)) throw new Exception("Credential persisted outside events");
             Console.WriteLine("PASS Host RPC handlers enforce preview before ModelRuntime HTTP streaming and persist the response");

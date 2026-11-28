@@ -15,6 +15,9 @@ public sealed partial class RunService
         "name", "toolCallId", "artifactId", "kind", "blobHash", "decision", "from", "to", "stopReason",
         "tokensIn", "tokensOut", "usd", "priceStatus", "status", "ok", "code", "argsDigest", "resultDigest"];
 
+    public string RedactInspectorText(string text) => store.Redact(text);
+    public string ReadInspectorPacket(string previewId) => store.Redact(policy.GetPreview(previewId).Request.Packet);
+
     public RunTranscript ReadTranscript(string run, CancellationToken ct)
     {
         var journal = store.Read(run);
