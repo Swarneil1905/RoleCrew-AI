@@ -26,6 +26,8 @@ internal static partial class Program
         await AgentLibraryChecks();
         await CrewLibraryChecks();
         await RunEngineChecks();
+        await ArtifactChecks();
+        await HandoffSecurityChecks();
         await InterruptEngineChecks();
         await HostModelChecks();
         await PatchHistory.Verify();
@@ -109,10 +111,11 @@ internal static partial class Program
                 clock.GetUtcNow(), JsonSerializer.SerializeToElement(payload));
             store.Append(Run, 0, OwnerEvent("run.created", new { crewId="team", crewSnapshotHash="fixture", goal=Goal, workspace="sales" }),
                 OwnerEvent("run.state_changed", new { from="planned", to="running", reason="owner started" }));
-            var round = new DelegationRound(store, clock, NextId);
+            var round = new DelegationRound(store, clock, NextId, new ArtifactStore(Path.Combine(folder.FullName, "artifacts"), store),
+                new RoleCrew.Policy.DispatchPolicy(store), (preview, _) => Task.FromResult<string?>(preview.ConsentScope));
             try
             {
-                await round.RunAsync(Run, Goal, new("lead", lead, "lead-preview"), new("analyst", worker, "analyst-preview"), default);
+                await round.RunAsync(Run, Goal, new("lead", lead, "lead-preview"), new("analyst", worker, WorkerDestination), default);
             }
             catch (Exception error) when (outcome != Outcome.Completed && error is InvalidOperationException or OperationCanceledException)
             {
@@ -148,11 +151,15 @@ internal static partial class Program
             if (snapshot.State != "completed" || snapshot.Turns.Count != 3 || snapshot.Turns.Any(t => t.Status != "completed") ||
                 snapshot.Thread.Count != 3 || snapshot.Thread.Any(m => !m.Complete))
                 throw new Exception("The persisted turns and messages are incomplete.");
-            var lines = reopened.Read(Run).Select(e => JsonSerializer.Serialize(new {
+            // Preview ids and consent scopes are random by design; the journal keeps them as stable placeholders.
+            var random = reopened.Read(Run).Where(e => e.Data.Type == "rolecrew.dispatch.previewed").SelectMany(e => new[] {
+                e.Data.Payload.GetProperty("previewId").GetString()!, e.Data.Payload.GetProperty("consentScope").GetString()! }).ToArray();
+            string Stable(string line) { for (var i = 0; i < random.Length; i++) line = line.Replace(random[i], (i % 2 == 0 ? "preview-" : "scope-") + (i / 2 + 1)); return line; }
+            var lines = reopened.Read(Run).Select(e => Stable(JsonSerializer.Serialize(new {
                 runId=e.RunId, seq=e.Seq, eventId=e.Data.EventId, type=e.Data.Type, version=e.Data.Version,
                 actor=new { kind=e.Data.Actor.Kind, id=e.Data.Actor.Id }, at=e.Data.At.UtcDateTime,
                 causationId=e.Data.CausationId, correlationId=e.Data.CorrelationId, payload=e.Data.Payload
-            }));
+            })));
             return Encoding.UTF8.GetBytes(string.Join('\n', lines) + "\n");
         }
         finally { folder.Delete(true); }
