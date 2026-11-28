@@ -20,6 +20,7 @@ public sealed partial class RunService : IDisposable
     public ArtifactStore Artifacts { get; }
     public string ReadArtifact(string hash) => Artifacts.Read(hash);
     private readonly DispatchPolicy policy;
+    private CrewLibrary? budgetLibrary;
     private readonly Func<ModelSelection, IAgentRuntime> runtimeFactory;
     private readonly CancellationTokenSource lifetime = new();
     private readonly ConcurrentDictionary<string, Task> tasks = new();
@@ -30,9 +31,11 @@ public sealed partial class RunService : IDisposable
     public LedgerService Ledger { get; }
     public static readonly TimeSpan InterruptDeadline = TimeSpan.FromSeconds(2);
 
-    public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null, TimeSpan? attemptTtl = null)
+    public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null, TimeSpan? attemptTtl = null, CrewLibrary? crewLibrary = null)
     {
-        store = new(Path.Combine(profilePath, "events.db"), redact: redact);
+        budgetLibrary = crewLibrary;
+        store = new(Path.Combine(profilePath, "events.db"), redact: redact, crewTokenLimit: scope =>
+            scope.StartsWith("crew:", StringComparison.Ordinal) ? Volatile.Read(ref budgetLibrary)?.TokenLimit(scope[5..]) : null);
         policy = new(store);
         Artifacts = new(Path.Combine(profilePath, "artifacts"), store);
         Ledger = new(store);
@@ -49,6 +52,7 @@ public sealed partial class RunService : IDisposable
     {
         var model = LocalModel(crewId);
         var crew = crewFile == null ? null : crews?.Load(crewFile, model, ct) ?? throw new InvalidOperationException("Crew files are not available.");
+        if (crew != null) Volatile.Write(ref budgetLibrary, crews);
         return Start(crewId, workspace, goal, Math.Min(maxTokens ?? crew?.MaxTokens ?? 16000, crew?.MaxTokens ?? long.MaxValue), maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew);
     }
 
@@ -74,7 +78,7 @@ public sealed partial class RunService : IDisposable
         try
         {
             var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", CrewLaunchMember.Packet(goal, instructions),
-                4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens))
+                4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, crew == null ? maxTokens : crew.MaxTokens ?? Math.Max(16000, maxTokens)))
                 { ToolSchemaBytes = crew == null ? 0 : CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) });
             lock (gate)
             {

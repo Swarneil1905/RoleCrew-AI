@@ -10,6 +10,43 @@ internal static partial class Program
 {
     private const string CrewYaml = "name: sales\nmode: delegation\nmain:\n  agent: lead\n  access: write\nsubagents:\n  - agent: analyst\n    access: read\n  - agent: coder\n    access: write\n    worktree: second\n";
 
+    private static async Task EditedBudgetChecks(string root, CrewLibrary crews, CrewFile source)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(root, "edited-budget")).FullName;
+        const string script = "turns: [[{text: Done}, {usage: {tokensIn: 1200, tokensOut: 200, usd: 0}}]]";
+        using var runs = new RunService(folder, _ => new RoleCrew.Runtimes.Fake.FakeRuntime(
+            new Dictionary<string, string> { ["lead"] = script }, TimeProvider.System, () => Guid.NewGuid().ToString("N")));
+        var first = runs.Start("ollama:local", "workspace", "First", 9000, 0, crews, "sales");
+        var firstPreview = runs.Preview(first.RunId);
+        if (firstPreview.Request.RunBudget.MaxTokens != 9000 || firstPreview.Request.CrewBudget.MaxTokens != 12000)
+            throw new Exception("A per-run override changed the crew budget.");
+        runs.Approve(firstPreview.PreviewId, firstPreview.ConsentScope);
+        await runs.WaitAsync(first.RunId);
+        var pending = runs.Start("ollama:local", "workspace", "Pending", 10000, 0, crews, "sales");
+        var previous = runs.Preview(pending.RunId);
+        var tightened = previous.EstTokensIn + previous.EstTokensOut + 500;
+        if (tightened > previous.Request.RunBudget.MaxTokens) throw new Exception("Budget fixture cannot satisfy the immutable run limit.");
+        crews.Save("sales", source.Yaml.Replace("12000", tightened.ToString(System.Globalization.CultureInfo.InvariantCulture)), default);
+        try { runs.Approve(previous.PreviewId, previous.ConsentScope); throw new Exception("Lowered cap lost prior spend."); }
+        catch (InvalidOperationException error) when (error.Message.Contains("crew budget")) { }
+        crews.Save("sales", source.Yaml.Replace("12000", "18000"), default);
+        var next = runs.Start("ollama:local", "workspace", "Second", null, 0, crews, "sales");
+        var preview = runs.Preview(next.RunId);
+        if (preview.Request.CrewBudget.MaxTokens != 18000 || runs.Preview(pending.RunId).Request.RunBudget.MaxTokens != 10000)
+            throw new Exception("Editing the crew cap rewrote a pending run budget.");
+        runs.Approve(preview.PreviewId, preview.ConsentScope);
+        await runs.WaitAsync(next.RunId);
+        if (runs.Get(next.RunId).State != "completed") throw new Exception("Revised crew budget blocked dispatch.");
+        crews.Save("sales", CrewYaml, default);
+        var normal = runs.Start("ollama:local", "workspace", "No override", 9000, 0, crews, "sales");
+        var restored = runs.Preview(normal.RunId);
+        if (restored.Request.CrewBudget.MaxTokens != 16000 || restored.Request.RunBudget.MaxTokens != 9000)
+            throw new Exception("Clearing the crew override allowed a per-run cap to pin the crew below its default.");
+        runs.Approve(restored.PreviewId, restored.ConsentScope);
+        await runs.WaitAsync(normal.RunId);
+        crews.Save("sales", source.Yaml, default);
+    }
+
     private static async Task CrewLibraryChecks()
     {
         var root = Path.Combine(Path.GetTempPath(), "rolecrew-crews-" + Guid.NewGuid().ToString("N"));
@@ -41,6 +78,7 @@ internal static partial class Program
             if (prepared.RunBudget.MaxTokens != 12000 || prepared.Packet != "Check the totals.\n\nReview orders") throw new Exception("Crew limits or instructions omitted from preview.");
 
             if ((await host.CrewsValidateAsync(file, default)).Errors.Count != 0) throw new Exception("Valid crew rejected");
+            await EditedBudgetChecks(root, host.Crews, edited);
             // One writer plus readers in a single worktree is valid; so is a crew with one writer in each of two worktrees (CrewYaml).
             if ((await host.CrewsValidateAsync(file with { Yaml = CrewYaml.Replace("    access: write\n    worktree: second\n", "    access: read\n") }, default)).Errors.Count != 0) throw new Exception("One writer plus readers rejected");
             var parsed = CrewRegistry.Parse(CrewYaml, out var parseErrors);

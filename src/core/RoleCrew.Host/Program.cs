@@ -33,9 +33,10 @@ try
     }
     IAgentRuntime Runtime(ModelSelection selection) => ModelRuntime.ForProfile(
         new(selection.Provider, selection.Model, selection.Endpoint, selection.MaxOutputTokens), bootstrap.profilePath, selection.Provider);
-    using var runs = new RunService(bootstrap.profilePath, Runtime, credentials.Scrub);
+    var crews = new CrewLibrary(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.CurrentDirectory);
+    using var runs = new RunService(bootstrap.profilePath, Runtime, credentials.Scrub, crewLibrary: crews);
     var crewServing = runs.ServeCrewTools(CrewMcpCheck.LocalEndpoint(), stop.Token);
-    var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken, new HostMethods(stop, credentials, runs), Read, journal.LastSequence);
+    var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken, new HostMethods(stop, credentials, runs) { Crews = crews }, Read, journal.LastSequence);
     var serving = server.RunAsync(stop.Token, () => Console.WriteLine("READY"));
     var eof = Task.Run(async () => { while (await Console.In.ReadLineAsync() != null) { } await stop.CancelAsync(); });
     try { await await Task.WhenAny(serving, crewServing); }
