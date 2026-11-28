@@ -1,44 +1,44 @@
+<img src="src/app/brand/rolecrew.png" alt="" width="64">
+
 # RoleCrew AI
 
-RoleCrew AI is a desktop multi-agent orchestrator. You build a crew from agents (API models and coding CLIs such as Claude Code, Codex and Gemini CLI), pick one main agent and its subagents, and watch, review and approve the conversation between them.
+RoleCrew AI is a Windows desktop workbench for giving a project to a team of AI agents. You choose the crew, see what each member will receive, and follow the conversation through handoff and review.
 
-## Build the foundation
+## Install the Windows beta
 
-Use Windows x64, the .NET 10 SDK and Node.js 22.12 or later in the 22 LTS line. From this checkout:
+Download the signed x64 installer attached to a beta on the [Releases page](https://github.com/Swarneil1905/RoleCrew-AI/releases). If there is no published beta there yet, use the source build below. The installer includes the desktop app and its .NET core. The local crew example also needs [Ollama for Windows](https://ollama.com/download/windows) and an installed chat model. Run `ollama list` to find its exact name.
 
-```sh
-dotnet build src/core/RoleCrew.sln
-cd src/app
-npm ci
-npm run build
-npm test
-npm run test:desktop
-npm start
+## Run an analyst debate
+
+1. Open **RoleCrew AI**. In **New run**, enter your installed Ollama model name, give the workspace a name, and select **Analyst debate**.
+2. Paste the following into **Goal**.
+
+   ```text
+   Which warehouse has the higher return rate? Show your calculation and cite each cell.
+   North!B2 = 12 returns from 200 orders
+   South!B2 = 9 returns from 90 orders
+   ```
+
+3. Select **Preview run**, inspect the destination and exact packet, then approve each dispatch. The Analyst proposes an answer, the Skeptic checks it, and the Editor writes the briefing.
+4. Select the Editor’s claim to inspect its evidence and any objections. North had more returns, but South had the higher rate (10% versus 6%). Check the arithmetic before accepting the briefing. The cells in this example are excerpts from the goal. A row reference opens the recorded excerpt.
+
+## Other crews and controls
+
+- **Bug fix** drafts a patch from code you provide, then hands it to a reviewer. The local model returns the proposed patch in the conversation.
+- **Writer + critic** produces a draft and a critique against your audience and source material.
+- **Crew setup** lets you edit the roster, instructions, budgets and approval rules. **Inspector** replays a recorded run and exports a transcript. Inspect transcripts before sharing them.
+- In **Settings**, you can choose the light or dark layout. Diagnostic collection is off by default. If you enable it, you can inspect the local reliability report before sharing it.
+
+If a local run stalls, check that Ollama is running, that the model tag matches `ollama list`, and that the thread has no pending approval or owner question. If a tool was interrupted mid-write, inspect the run’s reconciliation state before trying it again. The [Workbench guide](docs/guide/index.html) is viewable offline in a browser. The [User guide workflow](https://github.com/Swarneil1905/RoleCrew-AI/actions/workflows/user-guide.yml) also packages it as a downloadable artifact.
+
+## Build from source
+
+On Windows x64, install the .NET 10 SDK and Node.js 22.12 or newer in the 22 LTS line, then run these commands from the repository root.
+
+```powershell
+dotnet build src/core/RoleCrew.sln -c Release
+npm ci --prefix src/app
+npm start --prefix src/app
 ```
 
-The desktop smoke test and launcher use the pinned Electron binary. Its first launch downloads that binary. The smoke test opens the React page in a disposable profile and checks renderer isolation.
-
-Run the scripted agent contract with `dotnet run --project tests/RoleCrew.Tests.Contract -c Release`. Each fake agent has a YAML script with one step list per turn. The [analyst fixture](tests/RoleCrew.Tests.Contract/fixtures/analyst.yaml) streams a reply, requests permission and reports a simulated tool result. The adapter takes a clock and an ID generator from its caller. Tools and provider failures run entirely in memory.
-
-Run the SQLite recovery suite from the repo root with `dotnet run --project tests/RoleCrew.Tests.EventStore -c Release`. It kills a worker after a file write, opens its database in a fresh process and checks whether the write is repeated.
-
-Run `dotnet run --project tests/RoleCrew.Tests.Golden -c Release` from the repo root to compare the scripted two-agent delegation with its recorded SQLite events. To replace the reference after an intentional behavior change, append `-- --update-golden` and review the diff in `tests/RoleCrew.Tests.Golden/delegation.jsonl`.
-
-| Path | Contents |
-|---|---|
-| `src/core/` | .NET solution for the domain, protocol, policy, engine, runtime adapters, workspace services, host and MCP shim |
-| `src/app/` | Electron main process, sandboxed preload and React renderer |
-| `schema/` | Protocol definitions and code generation, starting with #4 |
-| `tests/` | Repository layout and desktop startup checks |
-| `docs/adr/`, `docs/specs/`, `docs/plan/`, `docs/research/` | Architecture decisions, acceptance criteria, roadmap and research |
-| `evals/` | Evaluation harness planned for #48 |
-
-This foundation opens a window titled RoleCrew AI. The host and MCP shim build as executables and report that their transports are unavailable. Core startup, protocol calls and run controls arrive in later issues.
-
-The original C# and Avalonia app is frozen in [`legacy/`](legacy/) as a behavior reference.
-
-## Project history
-
-RoleCrew AI originated as the Agent Hub desktop work in [LocalMind](https://github.com/Swarneil1905/LocalMind). This repository was created on November 22, 2026. At the owner's request, its imported Git timeline is reconstructed across November 2–22, 2026, at three or four commits per day. The dates displayed on those commits represent that schedule. The commit messages retain each source commit's LocalMind ID and original author and committer dates. The last two commits incorporate previously uncommitted files and the repository split.
-
-Development evidence, private planning material, and earlier build outputs are stored locally. The legacy application keeps its original internal project and assembly names for compatibility.
+The Electron and React workbench lives in `src/app`, the .NET orchestration core in `src/core`, and the frozen Avalonia prototype in `legacy`. See the [Windows checks](scripts/README.md), [architecture decisions](docs/adr/) and [beta release checklist](docs/release/beta-checklist.md). The project originated in [LocalMind](https://github.com/Swarneil1905/LocalMind).
