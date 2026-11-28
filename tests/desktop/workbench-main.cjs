@@ -3,10 +3,14 @@ const { app, nativeTheme } = require('electron');
 // Capture the real window on Windows sessions without a hardware compositor.
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('disable-gpu-compositing');
-const { EventEmitter } = require('node:events');
+const { EventEmitter, once } = require('node:events');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
-const timeout = setTimeout(() => app.exit(1), 25000);
+let operation = 'start Electron';
+const timeout = setTimeout(() => {
+  console.error('Workbench walkthrough timed out during', operation);
+  app.exit(1);
+}, 25000);
 const requests = [];
 const runs = [];
 let listError = '';
@@ -63,8 +67,11 @@ app.once('browser-window-created', (_event, window) => {
   window.show();
   const contents = window.webContents;
   contents.once('did-finish-load', async () => {
-    const js = expression => contents.executeJavaScript(expression);
-    const until = expression => js(`new Promise((resolve,reject)=>{const start=Date.now();function check(){if(${expression})resolve(true);else if(Date.now()-start>5000)reject(new Error('Timed out: '+${JSON.stringify(expression)}));else setTimeout(check,20)}check()})`);
+    const js = (expression, label = expression) => {
+      operation = label;
+      return contents.executeJavaScript(expression);
+    };
+    const until = expression => js(`new Promise((resolve,reject)=>{const start=Date.now();function check(){if(${expression})resolve(true);else if(Date.now()-start>5000)reject(new Error('Timed out: '+${JSON.stringify(expression)}));else setTimeout(check,20)}check()})`, expression);
     const click = text => js(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(text)}).click()`);
     const key = (key, ctrlKey = false) => js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(key)},ctrlKey:${ctrlKey},bubbles:true,cancelable:true}))`);
     try {
@@ -86,7 +93,10 @@ app.once('browser-window-created', (_event, window) => {
       await key('ArrowRight');
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='276'`);
       assert.equal(await js(`JSON.parse(localStorage.getItem('rolecrew.workbench.layout.v1')).sidebarWidth`), 276);
+      operation = 'reload Workbench';
+      const reloaded = once(contents, 'did-finish-load');
       contents.reload();
+      await reloaded;
       await until(`document.querySelector('[aria-label="Resize sidebar"]')?.getAttribute('aria-valuenow')==='276'`);
       await js(`document.querySelector('[aria-label="Resize bottom panel"]').focus()`);
       await key('End');
@@ -232,6 +242,7 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
       await until(`document.querySelector('.approval-form')?.innerText.includes('Your answer')`);
       assert.equal(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), 'Waiting for you. Review the request in the thread.');
+      operation = 'capture Native light screenshot';
       writeFileSync(path.join(screenshotDir, 'light-1920.png'), (await contents.capturePage()).toPNG());
       window.setSize(1024, 640);
       await until(`innerWidth<1100`);
