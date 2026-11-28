@@ -17,6 +17,8 @@ public sealed record ModelSelection(string Provider, string Model, string Endpoi
 public sealed partial class RunService : IDisposable
 {
     private readonly SqliteEventStore store;
+    public ArtifactStore Artifacts { get; }
+    public string ReadArtifact(string hash) => Artifacts.Read(hash);
     private readonly DispatchPolicy policy;
     private readonly Func<ModelSelection, IAgentRuntime> runtimeFactory;
     private readonly CancellationTokenSource lifetime = new();
@@ -30,6 +32,7 @@ public sealed partial class RunService : IDisposable
     {
         store = new(Path.Combine(profilePath, "events.db"), redact: redact);
         policy = new(store);
+        Artifacts = new(Path.Combine(profilePath, "artifacts"), store);
         this.runtimeFactory = runtimeFactory;
         this.attemptTtl = attemptTtl ?? TimeSpan.FromMinutes(10);
         if (this.attemptTtl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(attemptTtl));

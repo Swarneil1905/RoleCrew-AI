@@ -2,18 +2,27 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using RoleCrew.Domain;
 using RoleCrew.EventStore;
+using RoleCrew.Policy;
 using RoleCrew.Runtimes;
 using Usage = RoleCrew.Runtimes.Usage;
 
 namespace RoleCrew.Engine;
 
-// The caller owns both sessions and their approved read-only dispatch previews.
+// The caller owns the lead session and its approved read-only dispatch preview.
 public sealed record ReadOnlyParticipant(string AgentId, IAgentSession Session, string PreviewId);
+// The worker packet is built per handoff, so the caller supplies only its destination, prices and budgets.
+public sealed record ReadOnlyWorker(string AgentId, IAgentSession Session, DispatchRequest Destination);
+public sealed record HandoffResult(string HandoffId, string ArtifactId, string Reply);
+// Shows the owner the exact packet and destination. Returns the consent scope, or null to reject.
+public delegate Task<string?> HandoffConsent(DispatchPreview preview, CancellationToken ct);
 
-public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, Func<string> nextId)
+public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, Func<string> nextId, ArtifactStore artifacts,
+    DispatchPolicy policy, HandoffConsent consent)
 {
-    public async Task RunAsync(string run, string goal, ReadOnlyParticipant lead, ReadOnlyParticipant worker, CancellationToken ct)
+    public async Task RunAsync(string run, string goal, ReadOnlyParticipant lead, ReadOnlyWorker worker, CancellationToken ct)
     {
         if (lead.AgentId == worker.AgentId || ReferenceEquals(lead.Session, worker.Session))
             throw new ArgumentException("A handoff needs two different participants.");
@@ -23,28 +32,116 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
             var args = call.Args;
             if (args.ValueKind != JsonValueKind.Object ||
                 !args.TryGetProperty("agentId", out var target) || target.ValueKind != JsonValueKind.String || target.GetString() != worker.AgentId ||
-                !args.TryGetProperty("task", out var task) || task.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(task.GetString()) ||
-                !args.TryGetProperty("inputs", out var inputs) || inputs.ValueKind != JsonValueKind.Array || inputs.GetArrayLength() != 0)
+                !args.TryGetProperty("task", out var task) || task.ValueKind != JsonValueKind.String ||
+                !args.TryGetProperty("inputs", out var inputs) || inputs.ValueKind != JsonValueKind.Array ||
+                inputs.EnumerateArray().Any(i => i.ValueKind != JsonValueKind.String))
                 throw new InvalidOperationException("Expected a text task for the configured worker.");
-            Write(sender, lead, "rolecrew.handoff.started", new { handoffId = call.ToolCallId, fromAgent = lead.AgentId,
-                toAgent = worker.AgentId, task = task.GetString(), inputs });
-            // The lead stream stays suspended until the worker has actually finished.
-            try { reply = await RunTurn(run, "worker-reply", task.GetString()!, worker, null, ct); }
-            catch (Exception error)
+            var kind = "report";
+            if (args.TryGetProperty("artifact", out var requested))
             {
-                bool cancelled = error is OperationCanceledException;
-                var handoff = Event(sender, lead, "rolecrew.handoff.completed", new { handoffId = call.ToolCallId,
-                    artifactId = (string?)null, status = cancelled ? "cancelled" : "failed" });
-                store.TryFailReadOnly(sender, cancelled ? "run.cancelled" : "handoff.failed", cancelled, handoff);
-                throw;
+                if (requested.ValueKind != JsonValueKind.String) throw new InvalidOperationException("Expected the artifact kind plan, report, diff or review.");
+                kind = requested.GetString()!;
             }
-            Write(sender, lead, "rolecrew.handoff.completed", new { handoffId = call.ToolCallId, artifactId = (string?)null, status = "completed" });
+            reply = (await HandoffAsync(sender, lead.AgentId, worker, call.ToolCallId, task.GetString()!,
+                inputs.EnumerateArray().Select(i => i.GetString()!).ToArray(), kind, ct)).Reply;
             return reply;
         }
 
         await RunTurn(run, "lead-request", goal, lead, Delegate, ct);
         await RunTurn(run, "lead-reply", reply!, lead, null, ct);
     }
+
+    // Runs one handoff inside the lead's active attempt. Nothing reaches the worker before the owner approves the final packet.
+    public async Task<HandoffResult> HandoffAsync(AttemptLease sender, string leadAgent, ReadOnlyWorker worker, string handoffId,
+        string task, IReadOnlyList<string> inputs, string kind, CancellationToken ct)
+    {
+        var run = sender.RunId;
+        var lead = new ReadOnlyParticipant(leadAgent, null!, "");
+        if (string.IsNullOrWhiteSpace(task)) throw new InvalidOperationException("Expected a text task for the configured worker.");
+        if (!ArtifactStore.IsKind(kind)) throw new InvalidOperationException("Expected the artifact kind plan, report, diff or review.");
+        // Inputs name artifacts already recorded in this run (the first record of an id wins). Their stored,
+        // integrity-checked and schema-valid content travels with the task.
+        var known = new Dictionary<string, string>();
+        foreach (var e in store.Read(run).Where(e => e.Data.Type == "rolecrew.artifact.recorded"))
+            known.TryAdd(e.Data.Payload.GetProperty("artifactId").GetString()!, e.Data.Payload.GetProperty("blobHash").GetString()!);
+        var attached = new List<string>();
+        foreach (var input in inputs)
+        {
+            if (!known.TryGetValue(input, out var inputHash)) throw new InvalidOperationException("Every input must be an artifact recorded in this run.");
+            var content = artifacts.Read(inputHash);
+            using var parsed = JsonDocument.Parse(content);
+            ArtifactStore.Validate(parsed.RootElement);
+            attached.Add(content);
+        }
+        var packet = attached.Count == 0 ? task : task + "\n\nInputs:\n" + string.Join('\n', attached);
+
+        // The preview is built from the final packet. The owner approves these bytes and this destination.
+        var preview = policy.Prepare(worker.Destination with { RunId = run, AgentId = worker.AgentId, Packet = packet });
+        var approval = ApprovalEvent(preview, attached.Count);
+        store.PublishDispatch(run, PreviewEvent(preview), approval, "running");
+        var scope = await consent(preview, ct);
+        if (scope == null)
+        {
+            store.RejectDispatch(run, preview.PreviewId, approval, "Owner rejected the handoff.");
+            throw new InvalidOperationException("The owner rejected the handoff packet.");
+        }
+        var authorized = store.ApproveDispatch(preview.PreviewId, scope, approval, null, false, null);
+        var sent = authorized.Request.Packet;
+        if (authorized.PreviewId != preview.PreviewId || authorized.PacketHash != preview.PacketHash || Digest(sent) != preview.PacketHash || sent != packet)
+            throw new InvalidOperationException("The authorized packet differs from the one shown to the owner.");
+
+        var workerTurn = "worker-" + handoffId;
+        Write(sender, lead, "rolecrew.handoff.started", new { handoffId, fromAgent = leadAgent, toAgent = worker.AgentId, task, inputs });
+        var startedSeq = store.LastSequence(run);
+        // The lead stream stays suspended until the worker has actually finished.
+        string reply;
+        string artifactId;
+        try
+        {
+            reply = await RunTurn(run, workerTurn, sent, new(worker.AgentId, worker.Session, preview.PreviewId), null, ct);
+            var trace = new { runId = run, handoffId, fromAgent = leadAgent, toAgent = worker.AgentId,
+                workerTurnId = workerTurn, fromSeq = startedSeq, toSeq = store.LastSequence(run) };
+            var body = new JsonObject();
+            if (kind == "report") { body["summary"] = reply; body["findings"] = new JsonArray(); }
+            else
+            {
+                try { body = JsonNode.Parse(reply) as JsonObject ?? throw new JsonException(); }
+                catch (JsonException) { throw new InvalidOperationException("The worker did not return a " + kind + " artifact."); }
+            }
+            body["kind"] = kind;
+            body["trace"] = JsonSerializer.SerializeToNode(trace);
+            var hash = artifacts.Put(JsonSerializer.SerializeToElement(body));
+            artifactId = nextId();
+            Write(sender, lead, "rolecrew.artifact.recorded", new { artifactId, kind, blobHash = hash });
+        }
+        catch (Exception error)
+        {
+            bool cancelled = error is OperationCanceledException;
+            var handoff = Event(sender, lead, "rolecrew.handoff.completed", new { handoffId,
+                artifactId = (string?)null, status = cancelled ? "cancelled" : "failed" });
+            store.TryFailReadOnly(sender, cancelled ? "run.cancelled" : "handoff.failed", cancelled, handoff);
+            throw;
+        }
+        Write(sender, lead, "rolecrew.handoff.completed", new { handoffId, artifactId, status = "completed" });
+        return new(handoffId, artifactId, reply);
+    }
+
+    private static JsonElement PreviewEvent(DispatchPreview preview)
+    {
+        var p = preview.Request;
+        return JsonSerializer.SerializeToElement(new { previewId = preview.PreviewId, agentId = p.AgentId, provider = p.Provider, model = p.Model,
+            packetHash = preview.PacketHash, estTokensIn = preview.EstTokensIn, estTokensOut = preview.EstTokensOut,
+            estUsd = preview.EstUsd?.ToString(CultureInfo.InvariantCulture), consent = "Review required", rule = (string?)null,
+            packet = p.Packet, endpoint = p.Endpoint, consentScope = preview.ConsentScope });
+    }
+
+    // One-time decision: no savable rule, so a saved crew rule can never approve a handoff packet.
+    private static JsonElement ApprovalEvent(DispatchPreview preview, int attachments) =>
+        JsonSerializer.SerializeToElement(new { approvalId = preview.PreviewId, previewId = preview.PreviewId, agentId = preview.Request.AgentId,
+            kind = "every_step",
+            detail = $"Send the task{(attachments == 0 ? "" : $" and {attachments} attached artifact{(attachments == 1 ? "" : "s")}")} to {preview.Request.Model}",
+            files = Array.Empty<string>(), estUsd = preview.EstUsd?.ToString(CultureInfo.InvariantCulture),
+            rule = "Review this packet and destination before it is sent.", savableRuleId = (string?)null });
 
     private async Task<string> RunTurn(string run, string turnId, string input, ReadOnlyParticipant who,
         Func<AttemptLease, ToolCallStarted, Task<string>>? delegateCall, CancellationToken ct)
