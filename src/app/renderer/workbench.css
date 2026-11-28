@@ -82,6 +82,9 @@ kbd { padding: var(--space-2) var(--space-4); border: 1px solid var(--border-con
 .detail-content { padding: var(--space-32); max-width: 900px; }
 .detail-content > h1 { margin-top: var(--space-12); }
 .detail-content select { max-width: 300px; }
+.diagnostics-settings { margin-top: var(--space-24); padding-top: var(--space-16); border-top: 1px solid var(--border-subtle); }
+.diagnostics-settings label { flex-direction: row; align-items: center; margin-block: var(--space-8); }
+.diagnostics-settings input { width: 16px; height: 16px; min-height: 0; accent-color: var(--accent); }
 .run-heading { display: flex; justify-content: space-between; gap: var(--space-24); padding: var(--space-24); border-bottom: 1px solid var(--border-subtle); }
 .run-heading h1 { margin: var(--space-8) 0 var(--space-12); overflow-wrap: anywhere; }
 .run-controls { flex: none; max-width: 320px; }
