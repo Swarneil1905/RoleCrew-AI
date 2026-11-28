@@ -212,7 +212,7 @@ app.once('browser-window-created', (_event, window) => {
       await until(`document.querySelector('table tbody tr')?.innerText.includes('Waiting for you')`);
       await js(`document.querySelector('table tbody button').click()`);
       await until(`document.querySelector('[aria-label="Run detail"] .approval-card')`);
-      assert.match(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), /approval/i);
+      assert.match(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), /request in the thread/i);
       assert.equal(await js(`document.querySelector('.run-heading h1').innerText`), runs[0].goal);
       await click('Show what will be sent');
       await until(`document.querySelector('dialog[open] pre')?.textContent === ${JSON.stringify(preview.packet)}`);
@@ -226,6 +226,12 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelectorAll('table tbody button')[1].click()`);
       await until(`document.querySelector('.run-heading h1')?.innerText==='Second independent run'`);
       assert.equal(await js(`!!document.querySelector('.analyst-message[role="status"]')`), false);
+      runs[1].state = 'awaiting_approval';
+      transport.emit('batch', {params:{runId:'second-run',events:[event(9, 'rolecrew.approval.requested',
+        { approvalId:'period-question', kind:'ask_human', detail:'Which reporting period?', files:[] })]}});
+      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+      await until(`document.querySelector('.approval-form')?.innerText.includes('Your answer')`);
+      assert.equal(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), 'Waiting for you. Review the request in the thread.');
       writeFileSync(path.join(screenshotDir, 'light-1920.png'), (await contents.capturePage()).toPNG());
       window.setSize(1024, 640);
       await until(`innerWidth<1100`);

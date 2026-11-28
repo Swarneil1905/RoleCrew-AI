@@ -29,7 +29,7 @@ function AnalystRuns({ runs, active, open, loading, query, onFilter, error }) {
   </section>;
 }
 function RunNotice({ state }) {
-  if (state === 'awaiting_approval') return <div className="analyst-message" role="status"><Icon name="waiting" />Approval needed. Review the pending request in the thread.</div>;
+  if (state === 'awaiting_approval') return <div className="analyst-message" role="status"><Icon name="waiting" />Waiting for you. Review the request in the thread.</div>;
   if (state === 'failed' || state === 'needs_reconciliation') return <div className="analyst-message" role="alert"><Icon name="failed" />{state === 'failed' ? 'This run failed.' : 'This run needs reconciliation.'} Review its recorded events.</div>;
   return null;
 }
