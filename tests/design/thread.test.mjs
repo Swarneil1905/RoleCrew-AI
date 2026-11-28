@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ThreadHistory } from '../../src/app/renderer/thread-model.mjs';
+import { ThreadHistory, handoffTraceEvents } from '../../src/app/renderer/thread-model.mjs';
 
 function fixture() {
   const history = new ThreadHistory();
@@ -57,4 +57,29 @@ test('production dispatch previews enter Needs you and the owner decision surviv
   history.append([record('run.state_changed', { from:'awaiting_approval', to:'running', reason:'Owner approved' })]);
   assert.equal(history.visible('Needs you').length, 0);
   assert.equal(history.visible('Decisions')[0].state, 'Approved');
+});
+
+test('overlapping handoffs retain their committed ranges across batches and ignore replayed or outside events', () => {
+  const { history, record } = fixture();
+  const emit = (type, payload) => ({ ...record(type, payload), runId: 'sales' });
+  const before = emit('message.user_posted', {text:'Before'});
+  const start = id => emit('rolecrew.handoff.started', {handoffId:id, fromAgent:'Lead', toAgent:'Analyst'});
+  const end = id => emit('rolecrew.handoff.completed', {handoffId:id, status:'ok'});
+  const a = start('a'), b = start('b');
+  const evidence = emit('message.delta', {turnId:'t',messageId:'m',text:'[REDACTED]'});
+  history.append([before, a, b, evidence]);
+  const lastA = end('a'), lastB = end('b');
+  history.append([evidence, lastA, lastB, emit('message.user_posted', {text:'After'})]);
+  const [first, second] = history.visible('Handoffs');
+  const trace = {runId:'sales', handoffId:'a', fromSeq:a.seq, toSeq:evidence.seq};
+  assert.deepEqual(handoffTraceEvents(first.trace, trace), [a,b,evidence]);
+  assert.deepEqual(handoffTraceEvents(second.trace, {...trace, handoffId:'b', fromSeq:b.seq, toSeq:lastA.seq}), [b,evidence,lastA]);
+  assert.deepEqual(handoffTraceEvents(first.trace, {...trace, runId:'other'}), []);
+  assert.deepEqual(handoffTraceEvents(first.trace, {...trace, handoffId:'other'}), []);
+  assert.equal(first.trace.events, second.trace.events);
+  assert.deepEqual(first.trace.events, [a,b,evidence,lastA,lastB]);
+  assert.equal(history.handoffEvents, null);
+  history.append([start('aborted'), emit('run.state_changed', {to:'cancelled'})]);
+  assert.equal(history.handoffEvents, null);
+  assert.equal(history.visible('Handoffs').at(-1).trace, undefined);
 });

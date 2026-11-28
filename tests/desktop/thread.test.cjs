@@ -22,12 +22,23 @@ test('Electron thread scrolls 10,000 rows, filters and expands recorded calls', 
       add('rolecrew.workspace.diff_updated',{proposalId:'t/review',state:'proposed',files:[
         {path:'reports/a.txt',added:1,removed:1,patch:'@@ -40 +80 @@\\n-old\\n+new'},
         {path:'reports/b.txt',added:2,removed:0}],added:3,removed:1});
-      function add(type,payload) { history.append([{seq:++seq, at:'2026-11-27T14:00:00Z', actor:{kind:'user'},type,payload}]); }
+      function add(type,payload) { history.append([{runId:'sales',seq:++seq, at:'2026-11-27T14:00:00Z', actor:{kind:'user'},type,payload}]); }
       for(let i=0;i<10000;i++) add('message.user_posted',{text:'Entry '+i,to:'all'});
       add('tool.started',{toolCallId:'read1',name:'read_file',turnId:'turn1',argsDigest:'document-input'});
       window.decisions = [];
+      let trace;
+      const readArtifact = async () => ({content:JSON.stringify({kind:'report',summary:'Sales reviewed',findings:[],trace})});
       function App() {
         const [revision,update]=useState(0);
+        window.handoff = () => {
+          const fromSeq = seq + 1;
+          add('rolecrew.handoff.started', {handoffId:'review',fromAgent:'Lead',toAgent:'Analyst',task:'Review sales'});
+          for (let i=0;i<20;i++) add('message.user_posted',{text:'Source [REDACTED] '+i});
+          trace = {runId:'sales',handoffId:'review',fromAgent:'Lead',toAgent:'Analyst',fromSeq,toSeq:seq};
+          add('rolecrew.artifact.recorded',{artifactId:'report',kind:'report',blobHash:'fixture-report'});
+          add('rolecrew.handoff.completed',{handoffId:'review',status:'completed',artifactId:'report'});
+          update(v=>v+1);
+        };
         window.appendActivity = () => {add('message.user_posted',{text:'Later entry',to:'all'});update(v=>v+1);};
         window.ownerQuestion = () => {
           add('rolecrew.approval.requested', {approvalId:'owner-question', kind:'ask_human', detail:'Which period?', files:[]});
@@ -42,7 +53,7 @@ test('Electron thread scrolls 10,000 rows, filters and expands recorded calls', 
             detail:'Write report '+id, files:['reports/output.csv'], rule:'Review file writes', savableRuleId:'rule-'+id });
           update(v=>v+1);
         };
-        return <ThreadLog history={history} revision={revision} onDecision={async params=>{
+        return <ThreadLog history={history} revision={revision} readArtifact={readArtifact} onDecision={async params=>{
           window.decisions.push(params);
           add('rolecrew.approval.decided',params);update(v=>v+1);
         }}/>;

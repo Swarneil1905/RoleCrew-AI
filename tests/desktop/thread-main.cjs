@@ -16,7 +16,7 @@ app.whenReady().then(async () => {
     await win.loadFile(process.argv.at(-1));
     await until("document.body.innerText.includes('Entry 9999')");
     assert.ok(await evaluate("document.querySelectorAll('.thread-row').length < 60"));
-    await evaluate("document.querySelector('[role=log]').scrollTop=0");
+    await evaluate("const log=document.querySelector('[role=log]'); log.scrollTop=0; log.dispatchEvent(new Event('scroll'));");
     await until("document.body.innerText.includes('Entry 0')");
     await evaluate('window.appendActivity()');
     await until("document.querySelector('.thread-follow') !== null");
@@ -89,6 +89,30 @@ app.whenReady().then(async () => {
     await until("document.body.innerText.includes('Only the change counts were recorded')");
     await evaluate("document.querySelector('.diff-review header button').click()");
     assert.equal(await evaluate("document.activeElement.className"),'diff-trigger');
+    await evaluate('window.handoff()');
+    await click('Handoffs');
+    await until("!!document.querySelector('.thread-content button[aria-expanded=false]')");
+    await evaluate("document.querySelector('.thread-content button[aria-expanded=false]').click()");
+    await until("!!document.querySelector('.handoff-trace-link')");
+    await evaluate("document.querySelector('.handoff-trace-link').focus()");
+    win.webContents.debugger.attach();
+    await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
+    async function key(key, code, windowsVirtualKeyCode) {
+      for (const type of ['keyDown','keyUp'])
+        await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent', {type,key,code,windowsVirtualKeyCode,
+          text:type === 'keyDown' ? ({Enter:'\r',' ':' '}[key] || '') : ''});
+    }
+    await key('Enter','Enter',13);
+    await until("!!document.querySelector('.handoff-trace[open]')");
+    assert.equal(await evaluate("document.querySelectorAll('.handoff-trace summary').length"),20);
+    await click('Next');
+    await until("document.querySelector('.handoff-trace summary')?.textContent.includes('message.user_posted') && document.querySelectorAll('.handoff-trace summary').length===1");
+    await evaluate("document.querySelector('.handoff-trace summary').focus()");
+    await key(' ','Space',32);
+    await until("document.querySelector('.handoff-trace details[open] pre')?.innerText.includes('Source [REDACTED] 19')");
+    assert.match(await evaluate("document.querySelector('.handoff-trace summary').textContent"), /#\d+.*message\.user_posted.*user/);
+    await key('Escape','Escape',27);
+    await until("document.activeElement?.classList.contains('handoff-trace-link') && !document.querySelector('.handoff-trace')");
     app.exit(0);
   } catch(error) {
     console.error(error);

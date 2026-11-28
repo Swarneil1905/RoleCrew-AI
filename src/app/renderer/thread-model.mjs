@@ -11,6 +11,8 @@ export class ThreadHistory {
   branches = new Map();
   indexed = new Map();
   streaming = new Map();
+  openHandoffs = new Set();
+  handoffEvents = null;
   lastSeq = 0;
   dispatchDecision = null;
   lastApprovalSeq = 0;
@@ -37,6 +39,26 @@ export class ThreadHistory {
       if (event.seq <= this.lastSeq) continue;
       this.lastSeq = event.seq;
       const p = event.payload;
+      // Overlapping handoffs share the same committed envelopes. Outside a handoff
+      // the thread keeps only its ordinary row projections.
+      if (event.type === 'rolecrew.handoff.started') {
+        this.handoffEvents ??= [];
+        this.openHandoffs.add(p.handoffId);
+        this.row(event, 'handoff', p.handoffId).trace = {
+          events: this.handoffEvents, start: this.handoffEvents.length, runId: event.runId, handoffId: p.handoffId
+        };
+      }
+      if (this.handoffEvents) {
+        this.handoffEvents.push(event);
+        if (event.type === 'rolecrew.handoff.completed' && this.openHandoffs.delete(p.handoffId)) {
+          this.row(event, 'handoff', p.handoffId).trace.end = this.handoffEvents.length;
+        }
+        if (event.type === 'run.state_changed' && ['completed', 'cancelled', 'failed', 'paused', 'needs_reconciliation'].includes(p.to)) {
+          for (const id of this.openHandoffs) delete this.indexed.get('handoff:' + id).trace;
+          this.openHandoffs.clear();
+        }
+        if (!this.openHandoffs.size) this.handoffEvents = null;
+      }
       switch (event.type) {
         case 'message.started':
         case 'message.delta':
@@ -147,4 +169,10 @@ export class ThreadHistory {
       }
     }
   }
+}
+
+export function handoffTraceEvents(record, trace) {
+  if (!record || !Number.isInteger(record.end) || record.runId !== trace.runId || record.handoffId !== trace.handoffId ||
+      !Number.isSafeInteger(trace.fromSeq) || !Number.isSafeInteger(trace.toSeq) || trace.fromSeq > trace.toSeq) return [];
+  return record.events.slice(record.start, record.end).filter(event => event.seq >= trace.fromSeq && event.seq <= trace.toSeq);
 }
