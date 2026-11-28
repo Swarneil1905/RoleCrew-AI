@@ -3,6 +3,7 @@ import { RpcClient } from '../protocol/generated/client.ts';
 import { Icon } from '../design/Icon.js';
 import { clampLayout, closeTab, readLayout, runState } from './workbench-state.js';
 import { NewRun, RunPreview, RunControls, Connections } from './run-forms.jsx';
+import { RunInspector } from './RunInspector.jsx';
 import { OutputHost } from './AgentOutput.jsx';
 import './workbench.css';
 
@@ -153,7 +154,7 @@ export function Workbench({ renderThread, renderRunControls }) {
             <div id="Panel-body" role="tabpanel" aria-labelledby={`Panel-${panel}`} className="panel-body">
               {panel === 'Output' ? <div ref={setOutputHost}>{!run || section !== 'runs' ? <p>Open a run to see its command output.</p> : null}</div> : panel === 'Checks' ? <><span className={connected ? 'state-done' : 'state-waiting'}><Icon name={connected ? 'done' : 'waiting'} /> {connected ? 'Core connected' : loading ? 'Connecting to core…' : 'Core needs attention'}</span><p className="muted">{connected ? 'Run history is available from the local core.' : error || 'Waiting for the local core.'}</p>{!connected && <button onClick={refresh}>Retry connection</button>}</>
                 : panel === 'Events' ? <><p>{run ? `${run.lastSeq} recorded events for this run.` : 'Select a run to inspect its recorded activity.'}</p><p className="muted">Messages and approvals appear in the run Thread.</p></>
-                : <><p>{run ? 'Open the run Thread to inspect its activity.' : 'No run selected.'}</p><p className="muted">No trace data loaded.</p></>}
+                : run && section === 'runs' ? <RunInspector key={run.runId} run={run} client={client} /> : <p>Select a run to inspect its trace.</p>}
             </div>
           </section></>}
       </div>
