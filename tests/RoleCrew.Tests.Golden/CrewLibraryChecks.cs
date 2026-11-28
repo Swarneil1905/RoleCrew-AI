@@ -24,6 +24,8 @@ internal static partial class Program
                 await host.AgentsSaveAsync(new AgentFile { AgentId = name, Markdown = $"---\nname: {name}\ndescription: {name} role\n---\nWork.\n" }, default);
             var file = new CrewFile { CrewId = "sales", Yaml = CrewYaml };
             if ((await host.CrewsValidateAsync(file, default)).Errors.Count != 0) throw new Exception("Valid crew rejected");
+            // One writer plus readers in a single worktree is valid; so is a crew with one writer in each of two worktrees (CrewYaml).
+            if ((await host.CrewsValidateAsync(file with { Yaml = CrewYaml.Replace("    access: write\n    worktree: second\n", "    access: read\n") }, default)).Errors.Count != 0) throw new Exception("One writer plus readers rejected");
             var parsed = CrewRegistry.Parse(CrewYaml, out var parseErrors);
             if (parseErrors.Count != 0 || parsed is not { Mode: "delegation", Autonomy: AutonomyLevel.ApproveKeySteps } || parsed.Main.AgentId != "lead" ||
                 parsed.Subagents.Count != 2 || parsed.Main.Worktree != "main") throw new Exception("Crew parse or defaults wrong");
@@ -39,6 +41,8 @@ internal static partial class Program
                 CrewYaml.Replace("    access: read\n", "    access: read\n  - agent: lead\n"),
                 CrewYaml.Replace("    worktree: second\n", ""),            // two writers in one worktree
                 CrewYaml.Replace("agent: analyst", "agent: ghost"),          // unknown agent
+                CrewYaml.Replace("  access: write\nsubagents", "  access: read\nsubagents"),   // worktree main has only readers
+                CrewYaml.Replace("  access: write\nsubagents", "  access: read\nsubagents").Replace("access: write", "access: read"), // no writer at all
                 CrewYaml.Replace("name: sales", "name: other"),              // name must equal crewId
                 CrewYaml.Replace("name: sales", "name: &a sales\nalias: *a") })
             {

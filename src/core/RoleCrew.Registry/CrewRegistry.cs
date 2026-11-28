@@ -46,8 +46,15 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
         var members = crew.Subagents.Prepend(crew.Main).ToArray();
         foreach (var dup in members.GroupBy(x => x.AgentId).Where(x => x.Count() > 1))
             errors.Add(new("/subagents", null, $"Agent '{dup.Key}' appears more than once.", "List each agent once, as the main agent or as one subagent."));
-        foreach (var shared in members.Where(x => x.Writer).GroupBy(x => x.Worktree).Where(x => x.Count() > 1))
-            errors.Add(new("/worktree/" + shared.Key, null, $"Worktree '{shared.Key}' has {shared.Count()} writers.", "Give each writer its own worktree, or set access: read on all but one."));
+        // Every worktree a member names needs exactly one writer, so a worktree of readers only is also an error.
+        foreach (var tree in members.GroupBy(x => x.Worktree))
+        {
+            var writers = tree.Count(x => x.Writer);
+            if (writers == 1) continue;
+            errors.Add(new("/worktree/" + tree.Key, null, writers == 0 ? $"Worktree '{tree.Key}' has no writer." : $"Worktree '{tree.Key}' has {writers} writers.",
+                writers == 0 ? $"Set access: write on one agent in worktree '{tree.Key}', or move its agents to a worktree that has a writer."
+                    : "Give each writer its own worktree, or set access: read on all but one."));
+        }
         if (knownAgents != null)
             foreach (var missing in members.Select(x => x.AgentId).Where(x => !knownAgents.Contains(x)).Distinct())
                 errors.Add(new("/agent/" + missing, null, $"Agent '{missing}' is not in the agent library.", "Create the agent first or pick an existing one."));
