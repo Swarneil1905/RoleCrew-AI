@@ -10,7 +10,8 @@ internal static partial class Program
     private static async Task VerifyRunTrace(string profile)
     {
         using var stop = new CancellationTokenSource();
-        using var runs = new RunService(profile, _ => throw new Exception("Tracing contacted a runtime."), value => value.Replace("fixture-model", "[REDACTED]"));
+        using var runs = new RunService(profile, _ => throw new Exception("Tracing contacted a runtime."),
+            value => value == "11" ? "[REDACTED]" : value.Replace("fixture-model", "[REDACTED]"));
         var host = new HostMethods(stop, new ProfileCredentials(profile), runs);
         var spans = (await host.InspectorSpansAsync(new() { RunId = Run }, default)).Spans;
         var worker = spans.Single(s => s.Name == "invoke_agent" && s.Attributes!.Any(a => a.Key == "gen_ai.agent.id" && a.Value == "analyst"));
@@ -31,7 +32,8 @@ internal static partial class Program
         var file = (await host.InspectorSpansAsync(new() { RunId = Run, WriteLocalFile = true }, default)).LocalFile!;
         var json = File.ReadAllText(file);
         if (!Path.GetFullPath(file).StartsWith(Path.Combine(profile, "exports") + Path.DirectorySeparatorChar) ||
-            json.Contains("Sales!D8") || json.Contains("fixture-model") || json.Contains("scope-") || json.Contains("fixture.invalid"))
+            json.Contains("Sales!D8") || json.Contains("fixture-model") || json.Contains("scope-") || json.Contains("fixture.invalid") ||
+            json.Contains("\"intValue\":\"[REDACTED]\""))
             throw new Exception("The local trace leaked content or privileged metadata.");
         using var doc = JsonDocument.Parse(json);
         var exported = doc.RootElement.GetProperty("resourceSpans")[0].GetProperty("scopeSpans")[0].GetProperty("spans");
