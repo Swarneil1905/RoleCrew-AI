@@ -19,6 +19,16 @@ function emitEvents(events) {
 }
 transport.request = async (method, params) => {
   requests.push({ method, params });
+  if (method === 'inspector.spans') {
+    if (params.writeLocalFile) return {spans:[],localFile:'local-trace.json'};
+    const span = {spanId:'turn',parentSpanId:null,name:'invoke_agent',startedAt:'2026-11-27T14:00:00Z',endedAt:'2026-11-27T14:00:01Z',attributes:[],events:[]};
+    return {spans:[span,{...span,spanId:'call',parentSpanId:'turn',name:'chat',
+      attributes:[{key:'gen_ai.usage.input_tokens',value:'8'},{key:'rolecrew.cost.usd',value:'0.002'},{key:'rolecrew.preview.id',value:'trace-preview'},{key:'rolecrew.artifact.hash',value:'trace-artifact'}],
+      events:[{seq:2,type:'message.completed',at:span.endedAt}]}]};
+  }
+  if (method === 'inspector.blob' && params.previewId === 'trace-preview') return {content:'Approved test input'};
+  if (method === 'inspector.blob') return {content:'Test artifact content'};
+  if (method === 'runs.export') return params.replay ? {artifactId:'replay.json',replayedTurns:2} : {artifactId:'transcript.json'};
   if (method === 'runs.list') return { runs };
   if (method === 'crews.catalog') return { crewIds: ['sales'], agentIds: [] };
   if (method === 'runs.start') {
@@ -93,6 +103,14 @@ app.once('browser-window-created', (_event, window) => {
       await until(`!!document.querySelector('.thread-row .approval-card')`);
       assert.equal(requests.find(request => request.method === 'runs.start').params.crewFile, 'sales');
       assert.match(await js(`document.querySelector('.approval-card').textContent`), /Price unknown/);
+      await until("document.querySelectorAll('.span-list button').length === 2");
+      await js("document.querySelectorAll('.span-list button')[1].click()");
+      await until("document.querySelector('.span-details').innerText.includes('message.completed')");
+      await click('View packet'); await until("document.querySelector('.span-details pre')?.textContent === 'Approved test input'");
+      await click('View returned artifact'); await until("document.querySelector('.span-details').textContent.includes('Test artifact content')");
+      await click('Export transcript'); await until("document.querySelector('.run-inspector output')?.textContent.includes('transcript.json')");
+      await click('Replay with fake agents'); await until("document.querySelector('.run-inspector output')?.textContent.includes('Replayed 2 turns')");
+      await click('Save trace'); await until("document.querySelector('.run-inspector output')?.textContent.includes('local-trace.json')");
       await js(`document.querySelector('[data-packet]').focus()`);
       await click('Show what will be sent');
       await until(`!!document.querySelector('dialog[open] pre')`);

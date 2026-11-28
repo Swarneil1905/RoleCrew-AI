@@ -1,0 +1,22 @@
+.run-inspector header,.inspector-actions,.inspector-ruler,.run-inspector nav { display:flex; align-items:center; gap:var(--space-8); flex-wrap:wrap; }
+.run-inspector header,.inspector-ruler { justify-content:space-between; }
+.run-inspector output,.span-details pre { display:block; overflow-wrap:anywhere; white-space:pre-wrap; padding:var(--space-8); background:var(--bg-app); }
+.run-inspector button { font-size:var(--type-label-size); }
+.inspector-columns { margin-top:var(--space-12); display:grid; grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); gap:var(--space-16); }
+.inspector-ruler,.span-list small,.span-details time { color:var(--text-muted); font-size:var(--type-label-size); }
+.span-list,.span-details ol { list-style:none; padding:0; margin:0; }
+.span-list button { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(2rem,1fr) auto; align-items:center; width:100%; gap:var(--space-8); text-align:start; border:0; border-radius:0; border-bottom:1px solid var(--border-subtle); background:transparent; padding:var(--space-4); }
+.span-list button[aria-pressed="true"] { background:var(--bg-selected); }
+.span-caption { padding-inline-start:calc(var(--span-depth) * var(--space-8)); overflow-wrap:anywhere; }
+.span-list small { display:block; }
+.span-measures { text-align:end; font-variant-numeric:tabular-nums; }
+.span-track { position:relative; height:var(--space-8); border-radius:var(--radius-control); background:var(--bg-raised); }
+.span-track i { position:absolute; height:100%; min-width:2px; background:var(--accent); border-radius:inherit; }
+.span-details { min-width:0; border-inline-start:1px solid var(--border-subtle); padding-inline-start:var(--space-12); overflow-wrap:anywhere; }
+.span-details h3,.span-details h4 { font-size:var(--type-body-size); margin:var(--space-4) 0; }
+.span-details dl { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:var(--space-4); font-size:var(--type-label-size); }
+.span-details dt { color:var(--text-muted); }
+.span-details dd { margin:0; }
+.span-details li { border-bottom:1px solid var(--border-subtle); padding:var(--space-4) 0; }
+.run-inspector nav { margin-block:var(--space-8); }
+@media(max-width:900px) { .inspector-columns { grid-template-columns:1fr; } .span-details { border-inline-start:0; border-top:1px solid var(--border-subtle); padding:var(--space-8) 0; } }

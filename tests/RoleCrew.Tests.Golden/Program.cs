@@ -157,6 +157,22 @@ internal static partial class Program
             if (snapshot.State != "completed" || snapshot.Turns.Count != 3 || snapshot.Turns.Any(t => t.Status != "completed") ||
                 snapshot.Thread.Count != 3 || snapshot.Thread.Any(m => !m.Complete))
                 throw new Exception("The persisted turns and messages are incomplete.");
+            using (var inspect = new RunService(folder.FullName, _ => throw new Exception("Replay reached a provider."),
+                value => value.Replace("refund of €42", "[REDACTED]")))
+            using (var stop = new CancellationTokenSource())
+            {
+                var host = new RoleCrew.Host.HostMethods(stop, new RoleCrew.Runtimes.Model.ProfileCredentials(folder.FullName), inspect);
+                var transcript = await host.RunsExportAsync(new() { RunId = Run }, default);
+                var replay = await host.RunsExportAsync(new() { RunId = Run, Replay = true }, default);
+                var output = File.ReadAllText(transcript.ArtifactId);
+                using var played = JsonDocument.Parse(File.ReadAllText(replay.ArtifactId));
+                var turns = played.RootElement.GetProperty("turns");
+                if (replay.ReplayedTurns != 3 || turns[0].GetProperty("simulatedTools")[0].GetProperty("name").GetString() != "delegate" ||
+                    !turns[1].GetProperty("text").GetString()!.Contains("[REDACTED]") ||
+                    !output.Contains("[REDACTED]") || output.Contains("consentScope") ||
+                    played.RootElement.GetProperty("throughSeq").GetInt64() != snapshot.LastSeq || reopened.LastSequence(Run) != snapshot.LastSeq)
+                    throw new Exception("Fake-agent delegation replay lost a turn or revealed newly registered credentials.");
+            }
             // Preview ids and consent scopes are random by design; the journal keeps them as stable placeholders.
             var random = reopened.Read(Run).Where(e => e.Data.Type == "rolecrew.dispatch.previewed").SelectMany(e => new[] {
                 e.Data.Payload.GetProperty("previewId").GetString()!, e.Data.Payload.GetProperty("consentScope").GetString()! }).ToArray();
