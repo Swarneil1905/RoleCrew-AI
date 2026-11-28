@@ -15,7 +15,9 @@ test('ledger replays plan ownership, progress, decisions and precise spend from 
     ledger('facts','append','CSV source'), ledger('decisions','append','Draft'), ledger('decisions','remove','Draft'),
     ledger('decisions','append','Use net sales'),
     ledger('progress','set',JSON.stringify({steps:[{id:'a',status:'working'}],stallCount:2,replans:0})),
-    ledger('progress','append','legacy note'), bill('analyst','0.000000001'),
+    ledger('progress','append','legacy note'),
+    ledger('plan','append',JSON.stringify({id:'legacy',text:'Old plan',owner:{name:'lead'}})),
+    ledger('progress','append',JSON.stringify({steps:[{id:'a',status:{}}],stallCount:'4',replans:0})), bill('analyst','0.000000001'),
     bill('analyst','0.10'), bill('analyst',null), bill('lead','0'), bill('reviewer',null)
   ];
   history.append(entries);

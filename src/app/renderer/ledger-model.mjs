@@ -3,6 +3,12 @@ function record(value) {
   try { return JSON.parse(value); } catch { return null; }
 }
 
+const stepStates = new Set(['pending','working','done','blocked']);
+function validProgress(p) {
+  return Array.isArray(p?.steps) && p.steps.every(s => typeof s?.id === 'string' && stepStates.has(s.status)) &&
+    Number.isInteger(p.stallCount) && p.stallCount >= 0 && Number.isInteger(p.replans) && p.replans >= 0;
+}
+
 const usdScale = 1_000_000_000n;
 function usdUnits(amount) {
   const [whole, fraction = ''] = amount.split('.');
@@ -34,11 +40,12 @@ export class LedgerModel {
       ? previous.filter(entry => entry !== value) : [...previous, value];
     this.sections.set(section, values);
     if (section === 'plan') {
-      this.plan = values.map(record).filter(item => typeof item?.id === 'string' && typeof item?.text === 'string');
+      this.plan = values.map(record).filter(item => typeof item?.id === 'string' && typeof item?.text === 'string' &&
+        (item.owner == null || typeof item.owner === 'string'));
     }
     if (section === 'progress') {
-      const current = values.map(record).findLast(p => Array.isArray(p?.steps) && p.stallCount >= 0 && p.replans >= 0);
-      this.statuses = new Map((current?.steps || []).filter(step => typeof step?.id === 'string').map(step => [step.id, step.status]));
+      const current = values.map(record).findLast(validProgress);
+      this.statuses = new Map((current?.steps || []).map(step => [step.id, step.status]));
       this.stalls = current?.stallCount || 0;
     }
     this.revision++;
