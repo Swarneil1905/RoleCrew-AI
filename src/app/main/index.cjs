@@ -35,6 +35,7 @@ ipcMain.handle('rolecrew:request', (event, method, params) => {
 async function openWindow() {
   window = new BrowserWindow({
     title: 'RoleCrew AI',
+    icon: path.join(__dirname, '../brand/rolecrew.png'),
     width: 1280,
     height: 800,
     webPreferences: {

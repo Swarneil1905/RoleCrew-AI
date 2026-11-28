@@ -34,6 +34,7 @@ app.once('browser-window-created', (_event, window) => {
         })
       `);
       assert.equal(result.heading, 'RoleCrew AI');
+      await contents.executeJavaScript("document.querySelector('img.brand-mark').decode()");
       assert.equal(result.require, 'undefined');
       assert.equal(result.process, 'undefined');
       assert.equal(result.electron, 'undefined');
