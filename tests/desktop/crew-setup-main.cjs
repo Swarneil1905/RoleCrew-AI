@@ -23,6 +23,10 @@ app.once('browser-window-created', (_, window) => {
     }`);
     try {
       await until("document.querySelector('.status-bar')?.textContent.includes('Core connected')");
+      const preset = "[...document.querySelectorAll('.new-run button')].find(b => b.textContent === 'Analyst debate')";
+      await until(preset);
+      await js(preset + '.click()');
+      assert.equal(await js("document.querySelector('.new-run select').value"), 'analyst-debate');
       await click('Crews');
       await until("document.querySelector('[value=\"setup-test\"]')");
       await set('Saved crew', 'setup-test');

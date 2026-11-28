@@ -57,6 +57,20 @@ internal static partial class Program
             using var stop = new CancellationTokenSource();
             using var runs = new RunService(root, _ => throw new Exception("Crew library launched a runtime"));
             var host = new HostMethods(stop, new ProfileCredentials(root), runs) { Agents = new AgentLibrary(home, repo), Crews = new CrewLibrary(home, repo) };
+            const string presetId = "analyst-debate";
+            var template = await host.CrewsGetAsync(new() { CrewId = presetId }, default);
+            var debate = host.Crews.Load(presetId, "local-test", default);
+            if (debate.SpeakerSelection != "round-robin" || debate.MaxTokens != 24000 ||
+                !debate.Workers.Prepend(debate.Lead).Select(m => m.AgentId).SequenceEqual(["debate-analyst", "debate-skeptic", "debate-editor"]) ||
+                debate.Workers.Prepend(debate.Lead).Any(m => m.Model != "local-test" || string.IsNullOrWhiteSpace(m.Instructions)))
+                throw new Exception("Debate preset must launch all three bounded roles from an empty profile.");
+            var custom = template.Yaml.Replace("24000", "22000");
+            host.Crews.Save(presetId, custom, default, false, template.Yaml);
+            if (new CrewLibrary(home, repo).Get(presetId, default).Yaml != custom ||
+                new CrewLibrary(repo, repo).Get(presetId, default).Yaml != template.Yaml)
+                throw new Exception("Editing the preset must save a user copy and preserve the shipped template.");
+            File.Delete(Path.Combine(home, ".rolecrew", "crews", presetId + ".yaml"));
+            Directory.Delete(Path.Combine(home, ".rolecrew", "crews"));
             foreach (var name in new[] { "lead", "analyst", "coder" })
                 await host.AgentsSaveAsync(new AgentFile { AgentId = name, Markdown = $"---\nname: {name}\ndescription: {name} role\n---\nWork.\n" }, default);
             var file = new CrewFile { CrewId = "sales", Yaml = CrewYaml };
@@ -124,7 +138,7 @@ internal static partial class Program
             File.WriteAllText(Path.Combine(projectCrews, "sales.yaml"), CrewYaml.Replace("coder", "lead2"));
             if (!(await host.CrewsGetAsync(new() { CrewId = "sales" }, default)).Yaml.Contains("lead2")) throw new Exception("Project crew must override user crew");
             var listed = (await host.CrewsListAsync(new(), default)).Crews;
-            if (listed.Count != 1 || listed[0].CrewId != "sales") throw new Exception("Crew list mismatch");
+            if (!listed.Select(x => x.CrewId).SequenceEqual(["analyst-debate", "sales"])) throw new Exception("Crew list mismatch");
             // A saved crew is edited in its project file, never duplicated into the user folder.
             await host.CrewsSaveAsync(file, default);
             if (File.ReadAllText(Path.Combine(projectCrews, "sales.yaml")) != CrewYaml) throw new Exception("Existing project crew not replaced in place");

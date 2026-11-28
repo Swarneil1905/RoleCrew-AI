@@ -123,7 +123,7 @@ public sealed class AgentRegistry(string userHome, string repositoryRoot)
     }
 
     // Project scope wins over user scope; RoleCrew wins over Claude within a scope.
-    private IEnumerable<string> Folders() => new[] { Path.Combine(home, ".claude", "agents"), Path.Combine(home, ".rolecrew", "agents"), Path.Combine(repo, ".claude", "agents"), Path.Combine(repo, ".rolecrew", "agents") };
+    private IEnumerable<string> Folders() => new[] { Path.Combine(AppContext.BaseDirectory, "Templates", "agents"), Path.Combine(home, ".claude", "agents"), Path.Combine(home, ".rolecrew", "agents"), Path.Combine(repo, ".claude", "agents"), Path.Combine(repo, ".rolecrew", "agents") };
     private Dictionary<string, (AgentDefinition Definition, string File)> Load(CancellationToken ct)
     {
         var result = new Dictionary<string, (AgentDefinition, string)>(StringComparer.Ordinal);
