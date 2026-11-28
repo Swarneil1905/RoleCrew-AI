@@ -1,0 +1,41 @@
+# RoleCrew engineering handoff
+
+Last verified 2026-11-28. Claude Code owns implementation and coordination for issues #36–#40. Swarneil reviews and merges the PRs. The project board and Git record delivery. This file carries the context needed to resume in a fresh session.
+
+## Where the product stands
+
+The owner wants to give a crew a real project, see who is working, talk to one agent or the team, inspect the deliverable, and trace a surprising result back to its source. The spreadsheet dashboard is the first product journey. The current Workbench uses Electron and React with a separate .NET 10 core. The Avalonia app under `legacy/` and the two prototypes under `docs/prototypes/` are design and behavior references. Keep the Workbench compact, use its design tokens, and show real recorded activity.
+
+Main at `2907046` contains PRs #87 through #91. The complete combined Windows suite passed in the previous handoff. GitHub Windows checks and independent reviews passed on the five final PR heads. Issues #21–#35 have shipped. Leave #9 In Progress until Windows CI can actually be required.
+
+| Available today | Boundary to carry forward |
+| --- | --- |
+| SQLite journal, replay, leases, stop/resume, dispatch consent and budget checks | Preserve restart behavior, fencing, recorded decisions and credential scrubbing. |
+| Codex app-server and pinned Claude/Gemini ACP adapters | Real startup handshakes were verified. Turn, tool and approval tests used protocol peers. The Workbench New Run form launches Ollama. |
+| Workbench thread, approval packet viewer, diff and per-agent output | Windows Electron tests exercised the controls. Output shows running tools and captures command text at completion. |
+| File-backed agent registry with validate/list/get/save | Reads user and repository definitions and imports Claude agent files. Repository scope currently uses the host working directory. Saving an import preserves the source. |
+| Scripted delegation golden trace and isolated writer worktrees | Exercise the production host paths as well as the deterministic fixtures. Distinguish each in the handback. |
+
+Start with `CLAUDE.md`, `docs/plan/ROADMAP.md`, `docs/adr/`, `docs/specs/agent-library.md`, `docs/specs/run-lifecycle.md`, `docs/specs/dispatch-policy.md` and `docs/specs/workspaces.md`. The actual issue bodies carry the acceptance criteria. Some older issue footers refer to planning files absent from the current checkout.
+
+## Current batch
+
+Use five implementation subagents, one issue and worktree per agent. Coordinate shared protocol fields and the delegation/ledger interfaces before overlapping edits. Give fresh reviewers the issue, base and head SHA, and test entry points. Each reviewer works independently of the author.
+
+| Issue | Deliverable and starting point |
+| --- | --- |
+| [#36](https://github.com/Swarneil1905/RoleCrew-AI/issues/36) | Load and validate a crew file with one main agent, named subagents, delegation or huddle mode, and exactly one writer per worktree. Start with the registry, workspace manager and generated crew RPCs. The prepared local branch is `codex/36-crew-definition`. |
+| [#37](https://github.com/Swarneil1905/RoleCrew-AI/issues/37) | Give the main agent `delegate(agent, task, inputs)`. Validate Plan, Report, Diff and Review artifacts against schemas and link each handoff to its full trace. Start with `DelegationRound.cs` and the Golden suite. |
+| [#38](https://github.com/Swarneil1905/RoleCrew-AI/issues/38) | Expose `post_message`, `delegate`, `request_review`, `update_ledger` and `ask_human` to CLI agents through the crew MCP server. Bind authority to the originating run and exercise rejection across two disposable runs. Inspect the CrewMcp and McpShim projects. |
+| [#39](https://github.com/Swarneil1905/RoleCrew-AI/issues/39) | Persist the task ledger (goal, facts, plan, decisions) and progress ledger (step status, stall count, next speaker). At three stalls, re-plan or ask the owner. Verify behavior across replay or restart. |
+| [#40](https://github.com/Swarneil1905/RoleCrew-AI/issues/40) | Implement per-crew Watch only, Approve key steps and Approve everything. Cover first write, agent spawn, shell command and budget crossing 50%. Integrate the existing approval journal and dispatch policy. |
+
+## Delivery and resumption
+
+1. Read the [Kanban](https://github.com/users/Swarneil1905/projects/2), current PR heads and worktree status before starting or resuming. Move each issue to In Progress when its worker starts. Use one feature branch per issue from current main. The owner keeps merge control.
+2. Write a failing acceptance test, implement through the normal entry point, and run focused checks. Generate the C# and TS bindings from `schema/protocol.schema.json` when the wire contract changes. Keep fixtures out of production paths.
+3. Open one PR per issue with base `main`, `Closes #N`, test evidence and remaining limits. Fix fresh-review findings and obtain a verdict on the final change. Inspect the named hosted **Windows checks** job on the current head before moving a card to **Done / Verified locally**.
+4. In a disposable checkout, rehearse the same sequential **squash merges** the owner will perform. Run `pwsh -NoProfile -File scripts/ci.ps1` on the combined tree. Previously, stacked PRs merged into retired parents, and ordinary test merges missed a shared-file squash conflict. Record the tested merge order.
+5. Update this handoff when stopping or transferring ownership. Record each issue's branch/worktree, PR and head SHA, fresh verdict, CI run and board state, plus the next action or blocker. Cite the evidence for live model calls, protocol fixtures, desktop UI checks and anything still unverified. Keep credentials and private inputs out of this file. After the owner merges, verify the commits on main and set delivery to **Merged**.
+
+At transfer, #36–#40 were open and their cards were Todo. No code or CI evidence for those five issues is claimed in this starting snapshot. Until the #36 branch lands, workers in sibling worktrees can read this handoff from the prepared #36 worktree.
