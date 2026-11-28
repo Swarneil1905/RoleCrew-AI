@@ -1,16 +1,17 @@
 name: analyst-debate
 mode: huddle
 speakerSelection: round-robin
+completionAgent: debate-editor
 autonomy: approve-everything
 maxTokens: 24000
 main:
   agent: debate-analyst
   access: read
-  instructions: Calculate the result from the supplied data. Cite the exact source locations and values. State any assumptions that could change the result.
+  instructions: Calculate the result from the supplied data. Cite the exact source locations and values. State any assumptions that could change the result. Pass your findings to the Skeptic for review.
 subagents:
   - agent: debate-skeptic
     access: read
-    instructions: Check the analyst's arithmetic, assumptions and cited values. Identify a specific unsupported claim or state what you independently verified.
+    instructions: Check the analyst's arithmetic, assumptions and cited values. Identify a specific unsupported claim or state what you independently verified. Pass your review to the Editor.
   - agent: debate-editor
     access: write
-    instructions: Write the final briefing. Reconcile the analyst's result with the skeptic's objections and retain source references. Flag any unresolved point.
+    instructions: Write the final briefing. Reconcile the analyst's result with the skeptic's objections and retain source references. Flag any unresolved point. When the briefing is ready, finish with the standalone line 'Huddle complete'.

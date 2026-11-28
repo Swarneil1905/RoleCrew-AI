@@ -38,7 +38,7 @@ Huddle crews accept an optional `speakerSelection` setting. The main agent opens
 - `rule-based` selects the first eligible `@agent-id` mentioned in the previous speaker's reply.
 - `model-selected` asks the speaking model to nominate an eligible member on the final line of its approved reply, using `Next speaker: <agent-id>`.
 
-An unknown, missing or already-used nominee falls back to roster order. The optional huddle-only `maxRounds` setting accepts integers from 1 to 100 and defaults to one full roster pass, including for older runs. A speaker can finish early by ending its own reply with the exact standalone line `Huddle complete`. The core also stops when the next packet would exceed the run or crew budget, including outstanding reservations.
+An unknown, missing or already-used nominee falls back to roster order. The optional huddle-only `maxRounds` setting accepts integers from 1 to 100 and defaults to one full roster pass, including for older runs. A speaker can finish early by ending its own reply with the exact standalone line `Huddle complete`. An optional huddle-only `completionAgent` restricts this signal to one roster member. Other speakers hand off normally. A running huddle keeps the completion agent from its launch. The core also stops when the next packet would exceed the run or crew budget, including outstanding reservations.
 
 If another turn remains, a reply that repeats a previous contribution pauses the discussion for the owner. The comparison ignores case, punctuation, whitespace and the trailing speaker nomination. The owner can decline to stop or send direction to the next speaker, whose updated packet needs its own approval. The pending question survives restarts and manual pause/resume.
 
@@ -52,6 +52,6 @@ In **Crews**, select a saved crew or assign a main agent and subagents to a new 
 
 ## Analyst debate
 
-Choose **Analyst debate** on New Run, then enter the workspace, model and question. The Analyst calculates, the Skeptic challenges the evidence and the Editor writes the briefing. They inherit the selected model. The preset uses a single round in roster order, a 24,000-token crew cap and explicit approvals. The Editor holds the writer role.
+Choose **Analyst debate** on New Run, then enter the workspace, model and question. The Analyst calculates, the Skeptic challenges the evidence and the Editor writes the briefing. They inherit the selected model. The preset uses a single round in roster order, a 24,000-token crew cap and explicit approvals. The Editor holds the writer role and is the only speaker who can explicitly end the debate. The Analyst and Skeptic hand off their contributions.
 
 The desktop ships the crew YAML and three agent definitions under `Templates` with the core. Project definitions take precedence over the user's library, which takes precedence over the shipped files. Editing a shipped crew saves a personal override.

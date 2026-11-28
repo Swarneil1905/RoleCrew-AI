@@ -39,11 +39,18 @@ app.once('browser-window-created', (_, window) => {
       await set('Mode', 'huddle');
       await set('Speaker selection', 'model-selected');
       await set('Maximum rounds', '4');
+      await set('Who can complete the huddle', 'setup-lead');
       await set('Mode', 'delegation');
       assert.equal(await js(field('Speaker selection') + ' === null'), true);
       await set('Mode', 'huddle');
       assert.equal(await js(field('Speaker selection') + '.value'), '');
       assert.equal(await js(field('Maximum rounds') + '.value'), '');
+      assert.equal(await js(field('Who can complete the huddle') + '.value'), '');
+      await set('Who can complete the huddle', 'setup-analyst');
+      await click('Remove setup-analyst');
+      assert.equal(await js(field('Who can complete the huddle') + '.selectedOptions[0].textContent'), 'setup-analyst (removed from roster)');
+      await click('Add setup-analyst as subagent');
+      assert.equal(await js(field('Who can complete the huddle') + '.selectedOptions[0].textContent'), 'setup-analyst');
       await set('Maximum rounds', '2');
       await set('Speaker selection', 'rule-based');
       await click('Add setup-reviewer as subagent');
@@ -66,6 +73,7 @@ app.once('browser-window-created', (_, window) => {
       assert.equal(await js(field('Instructions') + '.value'), 'Check the data.');
       assert.equal(await js(field('Crew token budget') + '.value'), '12400');
       assert.equal(await js(field('Maximum rounds') + '.value'), '2');
+      assert.equal(await js(field('Who can complete the huddle') + '.value'), 'setup-analyst');
       assert.equal(await js(field('Mode') + '.value'), 'huddle');
       assert.equal(await js(field('Speaker selection') + '.value'), 'rule-based');
       assert.equal(await js(field('Runtime') + '.value'), 'ollama');
