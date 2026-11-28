@@ -24,6 +24,12 @@ internal static class AcpContract
             finally { File.Delete(manifest); Directory.Delete(packageDirectory); }
             var runtime = new AcpRuntime(new("node", [Path.Combine(cwd, "fixtures", "acp-agent.cjs"), provider], cwd));
             RuntimeContract.Check((await runtime.ProbeAsync(default)).Available, "ACP initialization probe");
+            foreach (var (acpKind, expected) in new (string?, PermissionKind)[] {
+                ("edit", PermissionKind.Write), ("delete", PermissionKind.Write), ("move", PermissionKind.Write),
+                ("execute", PermissionKind.Command), ("fetch", PermissionKind.Command), ("switch_mode", PermissionKind.Command),
+                ("other", PermissionKind.Command), (null, PermissionKind.Command), ("future-kind", PermissionKind.Command),
+                ("read", PermissionKind.EveryStep), ("search", PermissionKind.EveryStep), ("think", PermissionKind.EveryStep) })
+                RuntimeContract.Check(AcpRuntime.PermissionKindFor(acpKind) == expected, "ACP kind mapping " + (acpKind ?? "null"));
             foreach (var mode in new[] { "minimal-permission", "partial", "normal", "deny", "cancel", "error", "malformed", "unsafe", "exit", "wrong-session", "orphan" })
             {
                 if (mode == "orphan" && !OperatingSystem.IsWindows()) continue;
@@ -34,7 +40,7 @@ internal static class AcpContract
                     events.Add(item);
                     if (item is PermissionRequested permission)
                     {
-                        if (mode == "minimal-permission") RuntimeContract.Check(permission.Detail == "Agent operation" && permission.Paths.Count == 0 && permission.Kind == PermissionKind.EveryStep, "ACP partial permission has a safe descriptive fallback");
+                        if (mode == "minimal-permission") RuntimeContract.Check(permission.Detail == "Agent operation" && permission.Paths.Count == 0 && permission.Kind == PermissionKind.Command, "ACP partial permission has a safe descriptive fallback");
                         if (mode == "partial") RuntimeContract.Check(permission.Detail == "Write final report" && permission.Paths.SequenceEqual(new[] { "final.md" }) && permission.Kind == PermissionKind.Write, "ACP permission inherits accumulated metadata and ignores null patches");
                         await RuntimeContract.MustReject(() => session.RespondAsync("unknown", ApprovalDecision.Approve, default));
                         if (mode == "cancel") await session.CancelAsync(default);
