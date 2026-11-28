@@ -8,7 +8,7 @@ files:
   - dist/**
   - brand/rolecrew.png
 extraResources:
-  - from: ../../artifacts/windows-package/core
+  - from: ../../artifacts/windows-package/${env.ROLECREW_PACKAGE_STAGE}/core
     to: core
 asarUnpack:
   - "**/*.node"
