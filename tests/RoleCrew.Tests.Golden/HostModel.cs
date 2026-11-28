@@ -60,6 +60,10 @@ internal static partial class Program
             if (telemetry.Contains(secret) || telemetry.Contains("Never send") || telemetry.Contains(safePreview.ConsentScope!) ||
                 !trace.Spans.Any(s => s.Name == "approval" && s.EndedAt == null))
                 throw new Exception("An open approval, packet or credential was exported incorrectly.");
+            await host.RunsStopAsync(new() { RunId = redacted.RunId }, default);
+            var expired = (await host.InspectorSpansAsync(new() { RunId = redacted.RunId }, default)).Spans.Single(s => s.Name == "approval");
+            if (expired.EndedAt == null || !expired.Attributes!.Any(a => a.Key == "rolecrew.outcome" && a.Value == "expired"))
+                throw new Exception("A stopped run still has a pending approval span.");
             if (store.RunSummary(redacted.RunId).Goal != safePreview.Packet || store.RunSummaries().Count != 2) throw new Exception("Summary differs from safe packet");
             foreach (var file in Directory.EnumerateFiles(folder))
                 if (Encoding.UTF8.GetString(File.ReadAllBytes(file)).Contains(secret)) throw new Exception("Credential persisted outside events");

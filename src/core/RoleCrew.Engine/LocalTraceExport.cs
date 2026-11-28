@@ -15,9 +15,16 @@ public sealed partial class RunService
         static object Attr(string key, object value) => new { key, value };
         object Encode(RecordedSpan span)
         {
-            var attributes = span.Attributes.Select(a => Attr(a.Key,
-                a.Key is "gen_ai.usage.input_tokens" or "gen_ai.usage.output_tokens" or "rolecrew.packet.bytes"
-                    ? (object)new { intValue = a.Value } : StringValue(a.Value))).ToList();
+            var attributes = new List<object>();
+            foreach (var (key, value) in span.Attributes)
+            {
+                if (key is "gen_ai.usage.input_tokens" or "gen_ai.usage.output_tokens" or "rolecrew.packet.bytes")
+                {
+                    if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                        attributes.Add(Attr(key, new { intValue = value }));
+                }
+                else attributes.Add(Attr(key, StringValue(value)));
+            }
             if (span.EndedAt == null) attributes.Add(Attr("rolecrew.incomplete", new { boolValue = true }));
             var end = span.EndedAt ?? last;
             return new { traceId, spanId = span.SpanId, parentSpanId = span.ParentSpanId, name = span.Name,

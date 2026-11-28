@@ -28,7 +28,7 @@ public sealed partial class RunService
         var leases = new Dictionary<string, RecordedSpan>();
         var chats = new Dictionary<string, RecordedSpan>();
         var tools = new Dictionary<(string, string), RecordedSpan>();
-        var approvals = new Dictionary<string, RecordedSpan>();
+        var approvals = new Dictionary<string, (RecordedSpan Span, bool OwnerQuestion)>();
         var handoffs = new Dictionary<string, RecordedSpan>();
         var artifacts = new Dictionary<string, string>();
         var previews = new Dictionary<string, JsonElement>();
@@ -72,7 +72,18 @@ public sealed partial class RunService
             switch (data.Type)
             {
                 case "run.state_changed":
-                    if (Get("to") is "completed" or "failed" or "cancelled") root.EndedAt = data.At;
+                    var state = Get("to");
+                    if (state is "completed" or "failed" or "cancelled") root.EndedAt = data.At;
+                    if (state is "paused" or "cancelled" or "failed" or "needs_reconciliation")
+                    {
+                        foreach (var pending in approvals.ToArray())
+                        {
+                            if (state == "needs_reconciliation" && pending.Value.OwnerQuestion) continue;
+                            pending.Value.Span.EndedAt = data.At;
+                            Attribute(pending.Value.Span, "rolecrew.outcome", "expired");
+                            approvals.Remove(pending.Key);
+                        }
+                    }
                     break;
                 case "rolecrew.dispatch.previewed":
                     previews[Get("previewId")!] = payload;
@@ -105,14 +116,23 @@ public sealed partial class RunService
                     Attribute(current, "gen_ai.tool.name", Get("name"));
                     break;
                 case "tool.completed":
-                    if (!tools.TryGetValue(toolKey, out var tool)) break;
+                    if (!tools.Remove(toolKey, out var tool)) break;
                     current = tool;
                     current.EndedAt = data.At;
                     if (payload.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.False)
                         Attribute(current, "rolecrew.outcome", "failed");
                     break;
                 case "rolecrew.handoff.started":
-                    current = handoffs[callId] = Start("handoff", e, tools.GetValueOrDefault(toolKey) ?? current);
+                    var caller = tools.GetValueOrDefault(toolKey);
+                    if (caller == null && turn != null)
+                    {
+                        // ModelRuntime and the handoff coordinator issue independent IDs. When only one
+                        // delegate call is open on this attempt it is the suspended caller.
+                        var candidates = tools.Where(t => t.Key.Item1 == turn.SpanId &&
+                            t.Value.Attributes.GetValueOrDefault("gen_ai.tool.name") == "delegate").Take(2).ToArray();
+                        if (candidates.Length == 1) caller = candidates[0].Value;
+                    }
+                    current = handoffs[callId] = Start("handoff", e, caller ?? current);
                     Attribute(current, "rolecrew.from.agent", Get("fromAgent"));
                     Attribute(current, "rolecrew.to.agent", Get("toAgent"));
                     break;
@@ -127,13 +147,14 @@ public sealed partial class RunService
                     Attribute(current, "rolecrew.artifact.hash", artifacts.GetValueOrDefault(Get("artifactId") ?? ""));
                     break;
                 case "rolecrew.approval.requested":
-                    current = approvals[Get("approvalId")!] = Start("approval", e, current);
+                    current = Start("approval", e, current);
+                    approvals[Get("approvalId")!] = (current, Get("kind") == "ask_human" && turnId.Length == 0);
                     Attribute(current, "rolecrew.approval.kind", Get("kind"));
                     Preview(current, Get("previewId"));
                     break;
                 case "rolecrew.approval.decided":
-                    if (!approvals.TryGetValue(Get("approvalId")!, out var approval)) break;
-                    current = approval;
+                    if (!approvals.Remove(Get("approvalId")!, out var approval)) break;
+                    current = approval.Span;
                     current.EndedAt = data.At;
                     Attribute(current, "rolecrew.approval.decision", Get("decision"));
                     break;
