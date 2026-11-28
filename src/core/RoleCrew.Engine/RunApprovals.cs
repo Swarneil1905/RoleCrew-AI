@@ -120,32 +120,65 @@ public sealed partial class RunService
     private async Task HandlePermission(AttemptLease lease, DispatchPreview preview, PermissionRequested eventData,
         IAgentSession session, CancellationToken ct)
     {
+        var kind = eventData.Kind == PermissionKind.EveryStep ? "every_step" : eventData.Kind.ToString().ToLowerInvariant();
+        var step = eventData.Kind switch { PermissionKind.Write => GateStep.Write, PermissionKind.Command => GateStep.Command,
+            PermissionKind.Spawn => GateStep.Spawn, PermissionKind.Budget => GateStep.Budget, _ => GateStep.Other };
+        var answer = await AskAsync(lease, preview, step, kind, eventData.Detail, eventData.Paths, gated: true, ct);
+        await session.RespondAsync(eventData.RequestId, answer, ct);
+    }
+
+    // One path for every owner question: journaled request, the crew's level (when gated), a pending
+    // entry that Decide resolves, then the recorded decision. Run active, outside the gate lock.
+    private async Task<ApprovalDecision> AskAsync(AttemptLease lease, DispatchPreview preview, GateStep step, string kind,
+        string detail, IReadOnlyList<string> files, bool gated, CancellationToken ct)
+    {
         var id = Guid.NewGuid().ToString("N"); // Runtime request identifiers may be reused across sessions.
         var reply = new TaskCompletionSource<ApprovalDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var kind = eventData.Kind == PermissionKind.EveryStep ? "every_step" : eventData.Kind.ToString().ToLowerInvariant();
         bool auto;
         lock (gate)
         {
             ct.ThrowIfCancellationRequested();
-            var step = eventData.Kind switch { PermissionKind.Write => GateStep.Write, PermissionKind.Command => GateStep.Command,
-                PermissionKind.Spawn => GateStep.Spawn, PermissionKind.Budget => GateStep.Budget, _ => GateStep.Other };
             var events = store.Read(lease.RunId);
             var level = AutonomyFrom(events[0].Data.Payload);
             var firstWrite = step == GateStep.Write && !WriteApproved(events);
-            auto = !AutonomyGate.NeedsOwner(level, step, firstWrite);
+            auto = gated && !AutonomyGate.NeedsOwner(level, step, firstWrite);
             store.RequestRuntimeApproval(lease, JsonSerializer.SerializeToElement(new { approvalId = id, turnId = lease.TurnId,
-                agentId = preview.Request.AgentId, previewId = preview.PreviewId, kind, detail = eventData.Detail,
-                files = eventData.Paths, estUsd = (string?)null, rule = "The runtime requires permission for this operation." }));
+                agentId = preview.Request.AgentId, previewId = preview.PreviewId, kind, detail,
+                files, estUsd = (string?)null, rule = "The runtime requires permission for this operation." }));
             // Still journaled and fenced like an owner approval; the note says the crew's level answered.
             if (auto) store.DecideRuntimeApproval(lease, id, true, $"Approved by the crew's autonomy level ({AutonomyName(level)}).", automatic: true);
             else pending.Add(id, new(lease, reply));
         }
-        if (auto) reply.SetResult(ApprovalDecision.Approve);
-        try
-        {
-            var answer = await reply.Task.WaitAsync(ct);
-            await session.RespondAsync(eventData.RequestId, answer, ct);
-        }
+        if (auto) return ApprovalDecision.Approve;
+        try { return await reply.Task.WaitAsync(ct); }
         finally { lock (gate) pending.Remove(id); }
+    }
+
+    private (AttemptLease Lease, DispatchPreview Preview) Active(string run)
+    {
+        lock (gate)
+            return leases.TryGetValue(run, out var lease) ? (lease, Preview(run)) : throw new InvalidOperationException("The run has no active turn.");
+    }
+
+    /// <summary>
+    /// Called by the delegation path before it starts a worker. Gated by the crew's level (asks at approve key steps
+    /// and approve everything). Returns true when the worker may start. Throws if the run has no active turn.
+    /// </summary>
+    public Task<bool> RequestSpawnAsync(string run, string agentId, string packetHash, CancellationToken ct)
+    {
+        var (lease, preview) = Active(run); // Throws now, not inside the task, when no turn is active.
+        return Approved(AskAsync(lease, preview, GateStep.Spawn, "spawn", $"Start {agentId} with packet {packetHash}", [], gated: true, ct));
+    }
+
+    private static async Task<bool> Approved(Task<ApprovalDecision> answer) => await answer == ApprovalDecision.Approve;
+
+    /// <summary>
+    /// Ungated question to the owner, for requests that must always be answered by a person (for example ledger
+    /// escalations). <paramref name="kind"/> is the wire approval kind. The answer arrives through Decide.
+    /// </summary>
+    public Task<bool> RequestOwnerAsync(string run, string kind, string detail, IReadOnlyList<string> files, CancellationToken ct)
+    {
+        var (lease, preview) = Active(run);
+        return Approved(AskAsync(lease, preview, GateStep.Other, kind, detail, files, gated: false, ct));
     }
 }

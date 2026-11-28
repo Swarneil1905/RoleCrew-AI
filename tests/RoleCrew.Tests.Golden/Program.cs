@@ -27,6 +27,7 @@ internal static partial class Program
         await CrewLibraryChecks();
         await RunEngineChecks();
         await AutonomyChecks();
+        await AutonomyLaunchChecks();
         await InterruptEngineChecks();
         await HostModelChecks();
         await PatchHistory.Verify();

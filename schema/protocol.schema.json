@@ -718,7 +718,8 @@
         "crewId": {"type": "string", "minLength": 1},
         "workspaceId": {"type": "string", "minLength": 1},
         "goal": {"type": "string"},
-        "budget": {"anyOf": [{"$ref": "#/$defs/Budget"},{"type": "null"}]}
+        "budget": {"anyOf": [{"$ref": "#/$defs/Budget"},{"type": "null"}]},
+        "crewFile": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
       },
       "required": ["crewId", "workspaceId", "goal"],
       "additionalProperties": false

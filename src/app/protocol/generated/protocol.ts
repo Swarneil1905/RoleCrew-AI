@@ -580,6 +580,7 @@ export interface StartRun {
   workspaceId: string;
   goal: string;
   budget?: Budget | null;
+  crewFile?: string | null;
 }
 
 export interface RunList {

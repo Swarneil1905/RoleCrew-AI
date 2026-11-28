@@ -932,6 +932,8 @@ public sealed record StartRun
     public required string Goal { get; init; }
     [JsonPropertyName("budget")]
     public Budget? Budget { get; init; }
+    [JsonPropertyName("crewFile")]
+    public string? CrewFile { get; init; }
 }
 
 public sealed record RunList
