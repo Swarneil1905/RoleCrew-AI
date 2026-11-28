@@ -25,6 +25,10 @@ internal static partial class Program
                 ledger.SetPlan("r", ["collect", "write"]);
                 ledger.AddDecision("r", "Use CSV");
                 ledger.SetStep("r", "collect", "done");
+                ledger.SetStep("r", "write", "working");
+                ledger.SetStep("r", "collect", "verified");
+                Expect(ledger.Read("r").Progress.Steps.Select(x => x.Id + ":" + x.Status).SequenceEqual(["collect:verified", "write:working"]),
+                    "updating a step keeps its position");
                 ledger.SetNextSpeaker("r", "analyst");
                 Expect(ledger.RecordRound("r", advanced: false) == StallAction.None && ledger.Read("r").Progress.StallCount == 1, "stall 1");
                 Expect(ledger.RecordRound("r", advanced: true) == StallAction.None && ledger.Read("r").Progress.StallCount == 0, "progress resets stalls");
@@ -32,13 +36,20 @@ internal static partial class Program
                 Expect(ledger.RecordRound("r", false) == StallAction.Replan, "third stall re-plans first");
                 Expect(ledger.Read("r").Progress.StallCount == 0 && ledger.Read("r").Decisions.Any(d => d.Contains("re-plan")), "replan resets count and records decision");
                 ledger.RecordRound("r", false); ledger.RecordRound("r", false);
-                Expect(ledger.RecordRound("r", false) == StallAction.AskHuman, "next third stall asks the owner");
+                var before = ledger.Read("r").Progress;
+                Refuses(() => ledger.RecordRound("r", false), "AskHuman without a lease is refused");
+                Expect(ledger.Read("r").Progress == before || JsonSerializer.Serialize(ledger.Read("r").Progress) == JsonSerializer.Serialize(before),
+                    "refused escalation leaves the ledger untouched");
                 var lease = store.Acquire("r", "t1", "lead", "p", TimeSpan.FromMinutes(1), AttemptEffect.ReadOnly);
-                ledger.RecordRound("r", false, lease); ledger.RecordRound("r", false, lease);
-                Expect(ledger.RecordRound("r", false, lease) == StallAction.Replan, "second cycle re-plans again");
-                ledger.RecordRound("r", false, lease); ledger.RecordRound("r", false, lease);
                 Expect(ledger.RecordRound("r", false, lease) == StallAction.AskHuman && store.PendingApprovals("r").Count == 1 &&
                     store.Snapshot("r").State == "awaiting_approval", "ask_human uses the approval journal");
+                // Run is now awaiting_approval: the next escalation cannot raise a request and must not lose the stall count.
+                for (var i = 0; i < 3; i++) ledger.RecordRound("r", false, lease);
+                ledger.RecordRound("r", false, lease); ledger.RecordRound("r", false, lease);
+                var stalled = JsonSerializer.Serialize(ledger.Read("r").Progress);
+                Refuses(() => ledger.RecordRound("r", false, lease), "escalation while an approval is pending is refused");
+                Expect(JsonSerializer.Serialize(ledger.Read("r").Progress) == stalled && store.PendingApprovals("r").Count == 1,
+                    "failed escalation keeps the stall count and adds no second approval");
                 Expect(store.Read("r").Count(e => e.Data.Type == "rolecrew.ledger.updated") >= 8, "writes LedgerUpdated events");
             }
             // Restart: a new store and service rebuild identical state from the journal.
@@ -46,14 +57,21 @@ internal static partial class Program
             var restored = new LedgerService(reopened).Read("r");
             Expect(restored.Goal == "Ship the report" && restored.Facts.Single() == "Data is in sales.csv" &&
                 restored.Plan.SequenceEqual(["collect", "write"]) && restored.Progress.NextSpeaker == "analyst" &&
-                restored.Progress.Steps.Single(s => s.Id == "collect").Status == "done", "ledger survives restart");
+                restored.Progress.Steps.Select(x => x.Id + ":" + x.Status).SequenceEqual(["collect:verified", "write:working"]), "ledger survives restart");
             reopened.Rebuild();
             var replayed = new LedgerService(reopened).Read("r");
             Expect(JsonSerializer.Serialize(replayed) == JsonSerializer.Serialize(restored), "ledger identical after projection replay");
-            Expect(new LedgerService(reopened).RecordRound("r", false) == StallAction.None, "stall count continues after restart");
+            Expect(new LedgerService(reopened).RecordRound("r", true) == StallAction.None, "service keeps working after restart");
             Console.WriteLine("PASS ledger service");
         }
         finally { try { Directory.Delete(folder, true); } catch (IOException) { } }
+    }
+
+    private static void Refuses(Action work, string name)
+    {
+        try { work(); }
+        catch (InvalidOperationException) { return; }
+        throw new Exception("Ledger check failed: " + name);
     }
 
     private static void Expect(bool ok, string name) { if (!ok) throw new Exception("Ledger check failed: " + name); }

@@ -36,38 +36,50 @@ public sealed class LedgerService(SqliteEventStore store)
     }
 
     public void SetStep(string run, string stepId, string status) =>
-        Update(run, p => p with { Steps = p.Steps.Where(s => s.Id != stepId).Append(new(stepId, status)).ToArray() });
+        Update(run, p => p with { Steps = p.Steps.Any(s => s.Id == stepId)
+        ? p.Steps.Select(s => s.Id == stepId ? s with { Status = status } : s).ToArray()
+        : p.Steps.Append(new(stepId, status)).ToArray() });
 
     public void SetNextSpeaker(string run, string agentId) => Update(run, p => p with { NextSpeaker = agentId });
 
     public RunLedger Read(string run) => Build(store.Snapshot(run).Ledger);
 
-    // Call once per round. A round that did not advance counts as a stall; the third stall
-    // re-plans once, and the next one asks the owner (ask_human) through the approval journal.
+    // Call once per round. A round that did not advance is a stall; progress resets the count.
+    // Every third stall alternates: the first re-plans (Replan), the next asks the owner
+    // (AskHuman) and clears the alternation, so the cycle is Replan, AskHuman, Replan, ...
+    // AskHuman needs the coordinator's lease. The approval is requested BEFORE the ledger
+    // update, and a refused request (no lease, run not running, approval already pending)
+    // throws with the ledger untouched, so a stall is never lost. A crash between the two
+    // writes leaves a pending approval and an unreset count, which re-escalates later.
     public StallAction RecordRound(string run, bool advanced, AttemptLease? lease = null)
     {
-        StallAction action = StallAction.None;
-        Update(run, p =>
+        lock (gate)
         {
-            if (advanced) return p with { StallCount = 0 };
-            if (p.StallCount + 1 < StallLimit) return p with { StallCount = p.StallCount + 1 };
-            action = p.Replans == 0 ? StallAction.Replan : StallAction.AskHuman;
-            return p with { StallCount = 0, Replans = p.Replans == 0 ? 1 : 0 };
-        }, extra: () => action switch
-        {
-            StallAction.Replan => Event("decisions", "append", "Stalled 3 rounds in a row; re-plan before the next step."),
-            StallAction.AskHuman => Event("decisions", "append", "Still stalled after re-planning; asked the owner."),
-            _ => null
-        });
-        if (action == StallAction.AskHuman && lease != null)
-            store.RequestRuntimeApproval(lease, JsonSerializer.SerializeToElement(new
+            var p = Build(store.Snapshot(run).Ledger).Progress;
+            var stall = !advanced && p.StallCount + 1 >= StallLimit;
+            var action = !stall ? StallAction.None : p.Replans == 0 ? StallAction.Replan : StallAction.AskHuman;
+            if (action == StallAction.AskHuman)
             {
-                approvalId = Guid.NewGuid().ToString("N"), turnId = lease.TurnId, agentId = (string?)null,
-                previewId = (string?)null, kind = "ask_human", files = Array.Empty<string>(), estUsd = (string?)null,
-                detail = "The crew has stalled after re-planning. Tell it how to continue.",
-                rule = "The crew cannot make progress without you."
-            }));
-        return action;
+                if (lease == null || lease.RunId != run) throw new InvalidOperationException("Asking the owner needs the coordinator's attempt lease.");
+                store.RequestRuntimeApproval(lease, JsonSerializer.SerializeToElement(new
+                {
+                    approvalId = Guid.NewGuid().ToString("N"), turnId = lease.TurnId, agentId = (string?)null,
+                    previewId = (string?)null, kind = "ask_human", files = Array.Empty<string>(), estUsd = (string?)null,
+                    detail = "The crew has stalled after re-planning. Tell it how to continue.",
+                    rule = "The crew cannot make progress without you."
+                }));
+            }
+            Update(run, q => advanced ? q with { StallCount = 0 }
+                : action == StallAction.None ? q with { StallCount = q.StallCount + 1 }
+                : q with { StallCount = 0, Replans = action == StallAction.Replan ? 1 : 0 },
+                () => action switch
+                {
+                    StallAction.Replan => Event("decisions", "append", "Stalled 3 rounds in a row; re-plan before the next step."),
+                    StallAction.AskHuman => Event("decisions", "append", "Still stalled after re-planning; asked the owner."),
+                    _ => null
+                });
+            return action;
+        }
     }
 
     private void Update(string run, Func<ProgressLedger, ProgressLedger> change, Func<EventData?>? extra = null)
