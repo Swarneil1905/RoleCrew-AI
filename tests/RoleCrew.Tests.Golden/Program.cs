@@ -152,6 +152,7 @@ internal static partial class Program
             store.Append(Run, store.LastSequence(Run), new EventData(NextId(), "run.state_changed", new("system", null),
                 clock.GetUtcNow(), JsonSerializer.SerializeToElement(new { from = "running", to = "completed", reason = "round finished" })));
             var reopened = new SqliteEventStore(database, clock);
+            await VerifyRunTrace(folder.FullName);
             var snapshot = reopened.Snapshot(Run);
             if (snapshot.State != "completed" || snapshot.Turns.Count != 3 || snapshot.Turns.Any(t => t.Status != "completed") ||
                 snapshot.Thread.Count != 3 || snapshot.Thread.Any(m => !m.Complete))

@@ -90,6 +90,24 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         runs.Decide(p.ApprovalId, p.Decision.ToString().ToLowerInvariant(), p.Note, p.ConsentScope, p.AlwaysAllowRuleId);
         return Task.FromResult(new Empty());
     }
+    public override Task<SpanList> InspectorSpansAsync(TraceRequest p, CancellationToken ct)
+    {
+        var spans = runs.InspectSpans(p.RunId, ct);
+        // Bounded event windows keep ordinary streaming runs below the pipe frame limit.
+        var after = p.AfterSeq ?? 0;
+        var last = spans.SelectMany(s => s.Events).Max(e => e.Seq);
+        var end = Math.Min(last, after + 256);
+        bool InPage(long seq) => seq > after && seq <= end;
+        return Task.FromResult(new SpanList {
+            LocalFile = p.WriteLocalFile == true ? runs.ExportLocalTrace(p.RunId, spans) : null,
+            NextSeq = end < last ? end : null,
+            Spans = spans.Where(s => InPage(s.StartSeq) || s.Events.Any(e => InPage(e.Seq))).Select(s => new RoleCrew.Protocol.Span { SpanId = s.SpanId, ParentSpanId = s.ParentSpanId,
+                Name = s.Name, StartedAt = s.StartedAt, EndedAt = s.EndedAt,
+                Attributes = s.Attributes.Select(a => new TraceAttribute { Key = a.Key, Value = a.Value }).ToArray(),
+                Events = s.Events.Where(e => InPage(e.Seq)).Select(e => new TraceEvent { Seq = e.Seq, Type = e.Type, At = e.At }).ToArray()
+            }).ToArray()
+        });
+    }
     public override Task<RedactedBlob> InspectorBlobAsync(BlobKey p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

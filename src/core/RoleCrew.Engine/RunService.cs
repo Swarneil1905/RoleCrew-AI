@@ -33,6 +33,7 @@ public sealed partial class RunService : IDisposable
     public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null, TimeSpan? attemptTtl = null)
     {
         store = new(Path.Combine(profilePath, "events.db"), redact: redact);
+        exportDirectory = Path.Combine(Path.GetFullPath(profilePath), "exports");
         policy = new(store);
         Artifacts = new(Path.Combine(profilePath, "artifacts"), store);
         Ledger = new(store);
