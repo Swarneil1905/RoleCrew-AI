@@ -61,13 +61,14 @@ public sealed partial class RunService : IDisposable
         var lead = crew?.Lead ?? new CrewLaunchMember("assistant", crewId[7..]);
         var workers = crew?.Workers.Select(w => new { agentId = w.AgentId, model = w.Model }).ToArray();
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
-        Write(run, "run.created", new { crewId, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
+        var crewScope = crew == null ? crewId : "crew:" + crew.Name;
+        Write(run, "run.created", new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
             crewFile = crew?.Name, lead = new { agentId = lead.AgentId, model = lead.Model }, workers });
         goal = Get(run).Goal; // Use the committed, redacted text for both preview and dispatch.
         Write(run, "message.user_posted", new { to = new[] { lead.AgentId }, text = goal }, new("user", "owner"));
         try
         {
-            var preview = policy.Prepare(new(run, crewId, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", goal,
+            var preview = policy.Prepare(new(run, crewScope, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", goal,
                 4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens)));
             lock (gate)
             {

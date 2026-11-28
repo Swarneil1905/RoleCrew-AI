@@ -69,6 +69,8 @@ Launch and callers:
   then records its lead, workers, models and autonomy when the run starts. A member's
   model defaults to the selected local model when omitted or set to `inherit`.
   Older runs retain their original single-agent behavior.
+  Named crews reserve budgets and scope consent rules under `crew:<file-id>`.
+  Selecting the same model for two crews keeps their reservations and saved decisions independent.
 - The delegation path calls `RunService.RequestSpawnAsync(run, agentId, packetHash, ct)`
   before starting a worker. It is gated by the level and returns true when the worker
   may start. It throws `InvalidOperationException` when the run has no active turn.
