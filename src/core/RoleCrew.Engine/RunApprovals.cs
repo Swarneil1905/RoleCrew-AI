@@ -90,6 +90,19 @@ public sealed partial class RunService
                 return;
             }
 
+            // A question asked between turns (a stalled crew) is recovered from the journal, so it survives a restart.
+            if (store.FindApproval(id) is { Kind: "ask_human", Status: "pending" } question)
+            {
+                if (decision == "edit") throw new ArgumentException("Answer approve to continue or reject to stop.");
+                if (decision == "approve")
+                {
+                    var prompt = Ledger.Brief(question.Run, string.IsNullOrWhiteSpace(note) ? "The owner says: continue." : "The owner says: " + note);
+                    var next = policy.Prepare(Preview(question.Run).Request with { Packet = prompt });
+                    store.AnswerOwnerQuestion(question.Run, id, true, note, PreviewPayload(next), DispatchApproval(next, Workspace(question.Run)));
+                }
+                else store.AnswerOwnerQuestion(question.Run, id, false, note);
+                return;
+            }
             if (DecideHandoff(id, decision, note, consentScope, alwaysAllowRuleId)) return;
             var preview = policy.GetPreview(id);
             var run = preview.Request.RunId;

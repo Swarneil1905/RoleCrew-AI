@@ -1,0 +1,36 @@
+using System.Text.Json;
+
+namespace RoleCrew.EventStore;
+
+// Owner questions asked between turns (no attempt lease), such as a stalled crew. They are plain
+// journal rows, so a restarted core finds them again and approvals.decide can still answer them.
+public sealed partial class SqliteEventStore
+{
+    public void RequestOwnerQuestion(string run, JsonElement request, params EventData[] ledgerEvents) => Transaction(true, db =>
+    {
+        if (State(db, run) != "running" || db.Scalar("SELECT 1 FROM turns WHERE run_id=$p0 AND status IN ('active','uncertain')", run) != null)
+            throw new InvalidOperationException("The run must be between turns to ask the owner.");
+        if (ledgerEvents.Length > 0) AppendBatch(db, run, Head(db, run), ledgerEvents, null);
+        Record(db, run, "rolecrew.approval.requested", request, SystemActor);
+        ChangeState(db, run, "awaiting_approval", "The crew needs your answer to continue.", SystemActor);
+        return 0;
+    });
+
+    public (string Run, string Kind, string Status)? FindApproval(string id) => Transaction(false, db =>
+        db.Query("SELECT run_id,kind,status FROM approvals WHERE approval=$p0",
+            r => (Run: r.GetString(0), Kind: r.GetString(1), Status: r.GetString(2)), id) is [var row]
+            ? ((string Run, string Kind, string Status)?)row : null);
+
+    // Approve resumes the run; reject cancels it. The owner's words join the thread for the lead.
+    public void AnswerOwnerQuestion(string run, string id, bool approve, string? note,
+        JsonElement? nextPacket = null, JsonElement? nextApproval = null) => Transaction(true, db =>
+    {
+        if (State(db, run) != "awaiting_approval") throw new InvalidOperationException("This question is no longer waiting for you.");
+        Decision(db, run, id, approve ? "approve" : "reject", note, null);
+        if (approve && !string.IsNullOrWhiteSpace(note))
+            Record(db, run, "message.user_posted", new { to = new[] { "assistant" }, text = note }, Owner("owner"));
+        ChangeState(db, run, approve ? "running" : "cancelled", approve ? "Owner answered the crew." : "Owner stopped the run.", Owner("owner"));
+        if (nextPacket is { } packet && nextApproval is { } approval) PublishDispatch(db, run, packet, approval);
+        return 0;
+    });
+}

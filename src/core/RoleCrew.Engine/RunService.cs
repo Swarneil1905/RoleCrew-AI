@@ -27,12 +27,14 @@ public sealed partial class RunService : IDisposable
     private readonly Dictionary<string, AttemptLease> leases = new();
     private readonly Dictionary<string, CancellationTokenSource> cancellations = new();
     private readonly TimeSpan attemptTtl;
+    public LedgerService Ledger { get; }
     public static readonly TimeSpan InterruptDeadline = TimeSpan.FromSeconds(2);
 
     public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null, TimeSpan? attemptTtl = null)
     {
         store = new(Path.Combine(profilePath, "events.db"), redact: redact);
         policy = new(store);
+        Ledger = new(store);
         Artifacts = new(Path.Combine(profilePath, "artifacts"), store);
         this.runtimeFactory = runtimeFactory;
         this.attemptTtl = attemptTtl ?? TimeSpan.FromMinutes(10);
@@ -181,8 +183,55 @@ public sealed partial class RunService : IDisposable
         lock (gate) { store.PauseForShutdown(); _ = lifetime.CancelAsync(); }
     }
 
+    // The lead runs one turn per round while its plan has unfinished steps; without a plan it is one turn.
     private async Task ExecuteAsync(DispatchPreview preview, CancellationToken ct)
     {
+        if (await ExecuteTurnAsync(preview, ct) is not { } input) return;
+        lock (gate)
+        {
+            var run = preview.Request.RunId;
+            if (ct.IsCancellationRequested || Get(run).State != "running") return;
+            try
+            {
+                // The ledger changes the packet. Only an owner decision on the new preview may start its turn.
+                var next = policy.Prepare(preview.Request with { Packet = input });
+                store.PublishDispatch(run, PreviewPayload(next), DispatchApproval(next, Workspace(run)), "running");
+            }
+            catch (Exception)
+            {
+                store.Transition(run, "running", "failed", "Could not prepare the follow-up dispatch.");
+                throw;
+            }
+        }
+    }
+
+    // Under the gate, after the lead's turn ended. Returns the next turn's input, or null when the run
+    // completed or is waiting for the owner.
+    private string? EndOfRound(string run)
+    {
+        if (!Ledger.IsActive(run))
+        {
+            store.Transition(run, "running", "completed", "Assistant completed its reply.");
+            return null;
+        }
+        var action = Ledger.RecordRound(run, Ledger.Advanced(run), () => JsonSerializer.SerializeToElement(new
+        {
+            approvalId = Guid.NewGuid().ToString("N"), turnId = (string?)null, agentId = (string?)null, previewId = (string?)null,
+            kind = "ask_human", files = Array.Empty<string>(), estUsd = (string?)null,
+            detail = "The crew has made no progress after re-planning. Tell it how to continue, or stop the run.",
+            rule = "The crew cannot continue without your answer."
+        }));
+        return action switch
+        {
+            StallAction.AskHuman => null,
+            StallAction.Replan => Ledger.Brief(run, "No step has moved for 3 rounds. Revise the plan, then continue with the next unfinished step."),
+            _ => Ledger.Brief(run, "Continue with the next unfinished step.")
+        };
+    }
+
+    private async Task<string?> ExecuteTurnAsync(DispatchPreview preview, CancellationToken ct)
+    {
+        string? followUp = null;
         var request = preview.Request;
         var run = request.RunId;
         AttemptLease? lease = null;
@@ -197,6 +246,7 @@ public sealed partial class RunService : IDisposable
                 ct.ThrowIfCancellationRequested();
                 lease = store.Acquire(run, Guid.NewGuid().ToString("N"), request.AgentId, preview.PreviewId, attemptTtl, AttemptEffect.ReadOnly);
                 leases[run] = lease;
+                if (Ledger.Read(run).Plan.Count > 0) Ledger.BeginRound(run);
             }
             runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
             await using var session = await runtime.StartSessionAsync(new(request.AgentId), ct);
@@ -263,21 +313,22 @@ public sealed partial class RunService : IDisposable
                 if (!ended) throw new InvalidOperationException("Runtime ended without a terminal event.");
                 if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message }, request.AgentId);
                 store.Complete(lease);
-                store.Transition(run, "running", "completed", "Assistant completed its reply.");
+                followUp = EndOfRound(run);
             }
         }
         catch (Exception error)
         {
             lock (gate)
             {
-                if (ct.IsCancellationRequested) return;
-                if (lease != null && store.FenceFailedWriter(lease)) return;
+                if (ct.IsCancellationRequested) return null;
+                if (lease != null && store.FenceFailedWriter(lease)) return null;
                 var cancelled = error is OperationCanceledException;
                 if (lease != null) store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failure, cancelled);
                 if (Get(run).State == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
             }
         }
         finally { lock (gate) leases.Remove(run); (runtime as IDisposable)?.Dispose(); }
+        return followUp;
     }
 
     // Caller holds the run gate. A complete receipt updates both the reservation and the replayable usage total.

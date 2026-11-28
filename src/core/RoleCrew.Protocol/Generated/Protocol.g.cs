@@ -46,6 +46,7 @@ public enum ApprovalKind
     [JsonStringEnumMemberName("spawn")] Spawn,
     [JsonStringEnumMemberName("budget")] Budget,
     [JsonStringEnumMemberName("every_step")] EveryStep,
+    [JsonStringEnumMemberName("ask_human")] AskHuman,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<ApprovalDecision>))]
