@@ -49,6 +49,8 @@ export interface RunCreated {
   crewFile?: string | null;
   lead?: CrewRunMember | null;
   workers?: Array<CrewRunMember> | null;
+  completionAgent?: string | null;
+  maxRounds?: number | null;
   speakerSelection?: "round-robin" | "rule-based" | "model-selected" | null;
   goal: string;
   workspace: string;

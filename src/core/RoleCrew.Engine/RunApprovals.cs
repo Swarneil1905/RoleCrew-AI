@@ -95,7 +95,13 @@ public sealed partial class RunService
             if (store.FindApproval(id) is { Kind: "ask_human", Status: "pending" } question)
             {
                 if (decision == "edit") throw new ArgumentException("Answer approve to continue or reject to stop.");
-                if (decision == "approve" && leases.ContainsKey(question.Run))
+                if (alwaysAllowRuleId != null) throw new InvalidOperationException("This question needs a one-time answer.");
+                if (decision == "approve" && HuddleStrategy(store.RunCreated(question.Run)) is { } strategy)
+                {
+                    var request = store.PendingApprovals(question.Run).Single(p => p.GetProperty("approvalId").GetString() == id);
+                    AnswerHuddleQuestion(question.Run, request, note, strategy);
+                }
+                else if (decision == "approve" && leases.ContainsKey(question.Run))
                 {
                     store.AnswerOwnerQuestion(question.Run, id, true, note);
                 }
@@ -116,6 +122,8 @@ public sealed partial class RunService
             var run = preview.Request.RunId;
             if (Get(run).State != "awaiting_approval" || Preview(run).PreviewId != id || pending.Values.Any(x => x.Lease.RunId == run))
                 throw new InvalidOperationException("This dispatch is no longer awaiting consent.");
+            if (store.PendingApprovals(run).Any(p => p.GetProperty("kind").GetString() == "ask_human"))
+                throw new InvalidOperationException("Answer the pending owner question before dispatch.");
             var approval = DispatchApproval(preview, Workspace(run));
             switch (decision)
             {

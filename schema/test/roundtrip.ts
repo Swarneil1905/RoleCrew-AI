@@ -70,6 +70,9 @@ test('both validators agree on the handshake, RPC correlation and the event cata
   check('all seven event families', 'batch', batch(...samples.map((e, i) => ({ ...e, seq: i + 1 }))), true);
   check('unknown price', 'batch', batch(event('rolecrew.usage.recorded', { turnId: 'turn', tokensIn: 1, tokensOut: 0, usd: null, priceStatus: 'unknown' })), true);
   const speaker = { agentId: 'analyst', strategy: 'rule-based', reason: 'The lead mentioned @analyst.' };
+  const huddle = { crewId: 'crew', crewSnapshotHash: 'hash', goal: 'Review', workspace: 'local', speakerSelection: 'round-robin' };
+  check('huddle round limit', 'batch', batch(event('run.created', { ...huddle, maxRounds: 2, completionAgent: 'editor' })), true);
+  check('invalid huddle round limit', 'batch', batch(event('run.created', { ...huddle, maxRounds: 0 })), false);
   check('huddle speaker', 'batch', batch(event('rolecrew.huddle.speaker_selected', speaker)), true);
   check('unknown huddle strategy', 'batch', batch(event('rolecrew.huddle.speaker_selected', { ...speaker, strategy: 'unknown' })), false);
   check('huddle requires a reason', 'batch', batch(event('rolecrew.huddle.speaker_selected', { ...speaker, reason: '' })), false);

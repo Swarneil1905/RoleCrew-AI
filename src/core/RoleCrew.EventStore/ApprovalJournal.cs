@@ -47,16 +47,21 @@ public sealed partial class SqliteEventStore
 
     // The old turn, the next speaker and the pending consent advance together across restarts.
     public void CompleteHuddleTurn(AttemptLease lease, (JsonElement Packet, JsonElement Approval, JsonElement Speaker)? next,
-        string? failure = null)
+        string? stopReason = null, bool failed = false, JsonElement? question = null)
         => Transaction(true, db =>
     {
         RequireActive(db, lease);
         if (State(db, lease.RunId) != "running") throw new InvalidOperationException("The huddle is no longer running.");
         CompleteTurn(db, lease);
-        if (next is { } dispatch)
+        if (question is { } request)
+        {
+            Record(db, lease.RunId, "rolecrew.approval.requested", request, SystemActor);
+            ChangeState(db, lease.RunId, "awaiting_approval", "A huddle member repeated an earlier point. Review the question.", SystemActor);
+        }
+        else if (next is { } dispatch)
             PublishDispatch(db, lease.RunId, dispatch.Packet, dispatch.Approval, dispatch.Speaker);
         else
-            ChangeState(db, lease.RunId, failure == null ? "completed" : "failed", failure ?? "Every huddle member has spoken.", SystemActor, lease.LeaseId);
+            ChangeState(db, lease.RunId, failed ? "failed" : "completed", stopReason ?? throw new ArgumentNullException(nameof(stopReason)), SystemActor, lease.LeaseId);
         return 0;
     });
 

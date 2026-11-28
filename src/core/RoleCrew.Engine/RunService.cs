@@ -71,13 +71,13 @@ public sealed partial class RunService : IDisposable
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
         var crewScope = crew == null ? crewId : "crew:" + crew.Name;
         Write(run, "run.created", new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
-            crewFile = crew?.Name, speakerSelection = crew?.SpeakerSelection, lead = new { agentId = lead.AgentId, model = lead.Model, instructions = lead.Instructions }, workers });
+            crewFile = crew?.Name, maxRounds = crew?.MaxRounds, completionAgent = crew?.CompletionAgent, speakerSelection = crew?.SpeakerSelection, lead = new { agentId = lead.AgentId, model = lead.Model, instructions = lead.Instructions }, workers });
         var recorded = store.Read(run)[0].Data.Payload;
         var instructions = recorded.GetProperty("lead").GetProperty("instructions").GetString();
         goal = recorded.GetProperty("goal").GetString()!; // Use the committed, redacted text for both preview and dispatch.
         Write(run, "message.user_posted", new { to = new[] { lead.AgentId }, text = goal }, new("user", "owner"));
         var huddle = crew?.SpeakerSelection;
-        if (huddle != null) goal = HuddlePacket(lead.AgentId, goal, huddle, crew!.Workers.Select(w => w.AgentId));
+        if (huddle != null) goal = HuddlePacket(lead.AgentId, goal, huddle, crew!.Workers.Select(w => w.AgentId), crew.CompletionAgent);
         try
         {
             var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", CrewLaunchMember.Packet(goal, instructions),
@@ -85,6 +85,11 @@ public sealed partial class RunService : IDisposable
                 { ToolSchemaBytes = crew != null && UsesCrewTools(run) ? CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) : 0 });
             lock (gate)
             {
+                if (huddle != null && store.HuddleBudgetStop(preview) is { } stop)
+                {
+                    store.Transition(run, "planned", "cancelled", stop);
+                    return Get(run);
+                }
                 var approval = DispatchApproval(preview, workspace);
                 store.PublishDispatch(run, PreviewPayload(preview), approval, "planned", huddle == null ? null :
                     SpeakerChoice(lead.AgentId, huddle, "The crew's main agent opens the huddle."));
@@ -138,7 +143,13 @@ public sealed partial class RunService : IDisposable
         var run = preview.Request.RunId;
         if (HandoffPreviewIds(store.Read(run)).Contains(preview.PreviewId))
             throw new InvalidOperationException("A handoff packet runs only inside its lead's attempt.");
-        preview = store.ApproveDispatch(preview.PreviewId, consentScope, approval, rule, automatic, note);
+        try { preview = store.ApproveDispatch(preview.PreviewId, consentScope, approval, rule, automatic, note); }
+        catch (DispatchBudgetExceededException ex) when (HuddleStrategy(store.RunCreated(run)) != null)
+        {
+            // A different run may consume the shared crew budget while this preview is open.
+            store.Transition(run, "awaiting_approval", "cancelled", ex.Message);
+            return;
+        }
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         cancellations[run] = cancellation;
         var execution = Task.Run(() => ExecuteAsync(preview, cancellation.Token));
@@ -175,6 +186,7 @@ public sealed partial class RunService : IDisposable
         lock (gate)
         {
             if (Get(run).State != "paused") throw new InvalidOperationException("Only a paused run can resume.");
+            if (HuddleStrategy(store.RunCreated(run)) != null && store.RestoreHuddleQuestion(run)) return Get(run);
             var previous = Preview(run);
             var reply = OwnerContinuation(previous);
             var preview = policy.Prepare(reply == null ? previous.Request : previous.Request with { Packet = reply });

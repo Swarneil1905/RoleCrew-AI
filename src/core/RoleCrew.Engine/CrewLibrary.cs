@@ -11,6 +11,8 @@ public sealed record CrewLaunchMember(string AgentId, string Model)
 }
 public sealed record CrewLaunch(string Name, AutonomyLevel Autonomy, CrewLaunchMember Lead, IReadOnlyList<CrewLaunchMember> Workers)
 {
+    public string? CompletionAgent { get; init; }
+    public int? MaxRounds { get; init; }
     public long? MaxTokens { get; init; }
     public string? SpeakerSelection { get; init; }
 }
@@ -49,7 +51,7 @@ public sealed class CrewLibrary(string userHome, string repositoryRoot)
                 throw new InvalidDataException($"Choose a valid local model for '{member.AgentId}'.");
             return new(member.AgentId, model) { Instructions = member.Instructions };
         }
-        return new(crew.Name, crew.Autonomy, Member(crew.Main), crew.Subagents.Select(Member).ToArray()) { MaxTokens = crew.MaxTokens, SpeakerSelection = crew.SpeakerSelection };
+        return new(crew.Name, crew.Autonomy, Member(crew.Main), crew.Subagents.Select(Member).ToArray()) { CompletionAgent = crew.CompletionAgent, MaxRounds = crew.MaxRounds, MaxTokens = crew.MaxTokens, SpeakerSelection = crew.SpeakerSelection };
     }
     public void Save(string id, string yaml, CancellationToken ct) { lock (registry) registry.Save(id, yaml, Known(ct), ct); }
     public IReadOnlyList<LibraryDiagnostic> Validate(string id, string yaml, CancellationToken ct) =>

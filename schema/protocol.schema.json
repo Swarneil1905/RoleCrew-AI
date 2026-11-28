@@ -86,6 +86,8 @@
         "crewFile": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "lead": {"anyOf": [{"$ref": "#/$defs/CrewRunMember"},{"type": "null"}]},
         "workers": {"anyOf": [{"type": "array", "items": {"$ref": "#/$defs/CrewRunMember"}},{"type": "null"}]},
+        "completionAgent": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "maxRounds": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 100},{"type": "null"}]},
         "speakerSelection": {"anyOf": [{"type": "string", "enum": ["round-robin", "rule-based", "model-selected"]},{"type": "null"}]},
         "goal": {"type": "string"},
         "workspace": {"type": "string", "minLength": 1},
