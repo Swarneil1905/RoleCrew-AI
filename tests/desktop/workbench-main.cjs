@@ -9,6 +9,7 @@ const path = require('node:path');
 const timeout = setTimeout(() => app.exit(1), 25000);
 const requests = [];
 const runs = [];
+let listError = '';
 const transport = new EventEmitter();
 const preview = { previewId: 'preview-1', agentId: 'Analyst', provider: 'ollama', model: 'test-model',
   endpoint: 'http://localhost:11434', packet: '  owner-entered test prompt\nsecond line <&>',
@@ -29,7 +30,10 @@ transport.request = async (method, params) => {
   if (method === 'inspector.blob' && params.previewId === 'trace-preview') return {content:'Approved test input'};
   if (method === 'inspector.blob') return {content:'Test artifact content'};
   if (method === 'runs.export') return params.replay ? {artifactId:'replay.json',replayedTurns:2} : {artifactId:'transcript.json'};
-  if (method === 'runs.list') return { runs };
+  if (method === 'runs.list') {
+    if (listError) throw new Error(listError);
+    return { runs };
+  }
   if (method === 'crews.catalog') return { crewIds: ['sales'], agentIds: [] };
   if (method === 'runs.start') {
     const run = { runId: 'test-run', crewId: params.crewId, goal: params.goal, state: 'awaiting_approval', lastSeq: 2 };
@@ -199,6 +203,29 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js(scheme), "light", "explicit light overrides a dark system preference");
       window.setSize(1920, 1080);
       await until(`innerWidth>1600`);
+      await js(`document.querySelector('nav[aria-label="Navigation pane"] button[aria-label="Runs"]').click()`);
+      await until(`document.querySelector('table[aria-label="Recorded runs"] tbody')?.rows.length===2`);
+      assert.match(await js(`document.querySelector('table').innerText`), /Second independent run/);
+      await js(`document.querySelector('[aria-label="Command bar"] [aria-label="Refresh runs"]').click()`);
+      runs[0].state = 'awaiting_approval';
+      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+      await until(`document.querySelector('table tbody tr')?.innerText.includes('Waiting for you')`);
+      await js(`document.querySelector('table tbody button').click()`);
+      await until(`document.querySelector('[aria-label="Run detail"] .approval-card')`);
+      assert.match(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), /approval/i);
+      assert.equal(await js(`document.querySelector('.run-heading h1').innerText`), runs[0].goal);
+      await click('Show what will be sent');
+      await until(`document.querySelector('dialog[open] pre')?.textContent === ${JSON.stringify(preview.packet)}`);
+      await click('Close');
+      listError = 'Run history temporarily unavailable';
+      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+      await until(`document.querySelector('.analyst-message[role="alert"]')?.innerText.includes('Run history temporarily unavailable')`);
+      listError = '';
+      await js(`document.querySelector('.analyst-message button').click()`);
+      await until(`!document.querySelector('.analyst-message[role="alert"]')`);
+      await js(`document.querySelectorAll('table tbody button')[1].click()`);
+      await until(`document.querySelector('.run-heading h1')?.innerText==='Second independent run'`);
+      assert.equal(await js(`!!document.querySelector('.analyst-message[role="status"]')`), false);
       writeFileSync(path.join(screenshotDir, 'light-1920.png'), (await contents.capturePage()).toPNG());
       window.setSize(1024, 640);
       await until(`innerWidth<1100`);
@@ -208,6 +235,7 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false, '200% zoom must not overflow');
       contents.setZoomFactor(1);
       await until(`innerWidth>900`);
+      await js(`document.querySelector('[aria-label="Settings"]').click()`);
       await click('Reset layout');
       await until(scheme + " === 'dark' && document.documentElement.dataset.theme === 'system'");
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='260'`);
