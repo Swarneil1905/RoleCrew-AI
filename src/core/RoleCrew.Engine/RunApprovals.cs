@@ -103,6 +103,7 @@ public sealed partial class RunService
                 else store.AnswerOwnerQuestion(question.Run, id, false, note);
                 return;
             }
+            if (DecideHandoff(id, decision, note, consentScope, alwaysAllowRuleId)) return;
             var preview = policy.GetPreview(id);
             var run = preview.Request.RunId;
             if (Get(run).State != "awaiting_approval" || Preview(run).PreviewId != id || pending.Values.Any(x => x.Lease.RunId == run))

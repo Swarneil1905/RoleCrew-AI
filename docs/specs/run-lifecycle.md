@@ -26,3 +26,8 @@ A run whose ledger has a plan runs the lead one turn per round until every plan 
 - Each follow-up round presents the updated goal, plan, facts and decisions in a fresh dispatch preview. The owner approves that packet before it reaches the lead.
 - Stall escalation records the updated ledger and the pending question atomically. After restart, `approvals.list` still shows the question. An owner answer publishes the new dispatch preview in the same transaction. Rejecting the question cancels the run.
 - The progress section is one typed record (steps with a status of pending, working, done or blocked, stall count, replans, next speaker, mark). Writers go through `LedgerService.ApplyUpdate`; plain text is rejected and a stored plain-text row is ignored on read.
+## Delegated handoffs
+
+A lead's `delegate` call builds one final worker packet: the task plus the full content of each input artifact. Every input is re-read with an integrity check, schema validation and credential screening of its decoded values before the packet exists. The packet and its destination appear as a pending one-time approval (`approvals.list`, `preview.get` with the approval ID). Approve to send exactly those bytes. A saved rule never approves a handoff packet, and a handoff packet is never started as an ordinary run.
+
+Rejecting a packet, cancelling the wait, or answering with the wrong consent scope settles the approval and cancels the run, the same as rejecting a dispatch. The lead's tool call fails with that reason. If the lead's attempt expired while the owner decided, nothing is reserved or sent and the run is cancelled. Pausing and resuming a run republishes the run's own preview, not a handoff packet.

@@ -77,12 +77,26 @@ public sealed record Budget
     public required long? MaxTokens { get; init; }
 }
 
+public sealed record CrewRunMember
+{
+    [JsonPropertyName("agentId")]
+    public required string AgentId { get; init; }
+    [JsonPropertyName("model")]
+    public required string Model { get; init; }
+}
+
 public sealed record RunCreated
 {
     [JsonPropertyName("crewId")]
     public required string CrewId { get; init; }
     [JsonPropertyName("crewSnapshotHash")]
     public required string CrewSnapshotHash { get; init; }
+    [JsonPropertyName("crewFile")]
+    public string? CrewFile { get; init; }
+    [JsonPropertyName("lead")]
+    public CrewRunMember? Lead { get; init; }
+    [JsonPropertyName("workers")]
+    public IReadOnlyList<CrewRunMember>? Workers { get; init; }
     [JsonPropertyName("goal")]
     public required string Goal { get; init; }
     [JsonPropertyName("workspace")]
@@ -1400,6 +1414,114 @@ public sealed record RpcFailure
     public required string? Id { get; init; }
     [JsonPropertyName("error")]
     public required RpcError Error { get; init; }
+}
+
+public sealed record ArtifactTrace
+{
+    [JsonPropertyName("runId")]
+    public required string RunId { get; init; }
+    [JsonPropertyName("handoffId")]
+    public required string HandoffId { get; init; }
+    [JsonPropertyName("fromAgent")]
+    public required string FromAgent { get; init; }
+    [JsonPropertyName("toAgent")]
+    public required string ToAgent { get; init; }
+    [JsonPropertyName("workerTurnId")]
+    public required string WorkerTurnId { get; init; }
+    [JsonPropertyName("fromSeq")]
+    public required long FromSeq { get; init; }
+    [JsonPropertyName("toSeq")]
+    public required long ToSeq { get; init; }
+}
+
+public sealed record PlanStep
+{
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
+    [JsonPropertyName("detail")]
+    public required string Detail { get; init; }
+}
+
+public sealed record PlanArtifact
+{
+    [JsonPropertyName("kind")]
+    public required string Kind { get; init; }
+    [JsonPropertyName("goal")]
+    public required string Goal { get; init; }
+    [JsonPropertyName("steps")]
+    public required IReadOnlyList<PlanStep> Steps { get; init; }
+    [JsonPropertyName("trace")]
+    public required ArtifactTrace Trace { get; init; }
+}
+
+public sealed record ReportArtifact
+{
+    [JsonPropertyName("kind")]
+    public required string Kind { get; init; }
+    [JsonPropertyName("summary")]
+    public required string Summary { get; init; }
+    [JsonPropertyName("findings")]
+    public required IReadOnlyList<string> Findings { get; init; }
+    [JsonPropertyName("trace")]
+    public required ArtifactTrace Trace { get; init; }
+}
+
+public sealed record DiffFile
+{
+    [JsonPropertyName("path")]
+    public required string Path { get; init; }
+    [JsonPropertyName("patch")]
+    public required string Patch { get; init; }
+}
+
+public sealed record DiffArtifact
+{
+    [JsonPropertyName("kind")]
+    public required string Kind { get; init; }
+    [JsonPropertyName("files")]
+    public required IReadOnlyList<DiffFile> Files { get; init; }
+    [JsonPropertyName("trace")]
+    public required ArtifactTrace Trace { get; init; }
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<ReviewVerdict>))]
+public enum ReviewVerdict
+{
+    [JsonStringEnumMemberName("approve")] Approve,
+    [JsonStringEnumMemberName("request_changes")] RequestChanges,
+    [JsonStringEnumMemberName("comment")] Comment,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<ReviewSeverity>))]
+public enum ReviewSeverity
+{
+    [JsonStringEnumMemberName("info")] Info,
+    [JsonStringEnumMemberName("warning")] Warning,
+    [JsonStringEnumMemberName("blocker")] Blocker,
+}
+
+public sealed record ReviewFinding
+{
+    [JsonPropertyName("severity")]
+    public required ReviewSeverity Severity { get; init; }
+    [JsonPropertyName("message")]
+    public required string Message { get; init; }
+    [JsonPropertyName("path")]
+    public required string? Path { get; init; }
+}
+
+public sealed record ReviewArtifact
+{
+    [JsonPropertyName("kind")]
+    public required string Kind { get; init; }
+    [JsonPropertyName("verdict")]
+    public required ReviewVerdict Verdict { get; init; }
+    [JsonPropertyName("summary")]
+    public required string Summary { get; init; }
+    [JsonPropertyName("findings")]
+    public required IReadOnlyList<ReviewFinding> Findings { get; init; }
+    [JsonPropertyName("trace")]
+    public required ArtifactTrace Trace { get; init; }
 }
 
 public static class ProtocolVersion

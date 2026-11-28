@@ -15,11 +15,11 @@ public sealed record AgentDiagnostic(string Path, long? Line, string Message, st
 public sealed class AgentRegistry(string userHome, string repositoryRoot)
 {
     private const int MaxBytes = 256 * 1024;
-    private static readonly Regex Identifier = new("^[a-z0-9][a-z0-9-]{0,63}$", RegexOptions.CultureInvariant);
+    private static readonly Regex Identifier = new("^[a-z0-9][a-z0-9-]{0,63}\\z", RegexOptions.CultureInvariant);
     private static readonly JsonSchema Schema = JsonSchema.FromText("""
         {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object",
          "required":["name","description"],"properties":{
-          "name":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}$"},
+          "name":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
           "description":{"type":"string","minLength":1},
           "model":{"type":"string","minLength":1},
           "tools":{"oneOf":[{"type":"string"},{"type":"array","items":{"type":"string"}}]},
@@ -40,18 +40,27 @@ public sealed class AgentRegistry(string userHome, string repositoryRoot)
         return errors;
     }
 
-    private static void Parse(string markdown, List<AgentDiagnostic> errors, out string? name)
+    public static string? ModelOf(AgentDefinition agent)
+    {
+        var errors = new List<AgentDiagnostic>();
+        var model = Parse(agent.Markdown, errors, out var name);
+        if (errors.Count != 0 || name != agent.AgentId)
+            throw new InvalidDataException($"Agent '{agent.AgentId}' has an invalid definition.");
+        return model;
+    }
+
+    private static string? Parse(string markdown, List<AgentDiagnostic> errors, out string? name)
     {
         name = null;
         if (Encoding.UTF8.GetByteCount(markdown) > MaxBytes)
         {
-            errors.Add(new("/markdown", null, "Definition exceeds 256 KiB.", "Shorten the definition.")); return;
+            errors.Add(new("/markdown", null, "Definition exceeds 256 KiB.", "Shorten the definition.")); return null;
         }
         var lines = markdown.TrimStart('\uFEFF').Replace("\r\n", "\n").Split('\n');
         var end = Array.FindIndex(lines, 1, x => x == "---");
         if (lines[0] != "---" || end < 0)
         {
-            errors.Add(new("/frontmatter", 1, "Missing YAML frontmatter delimiters.", "Start with --- and close YAML with another --- line.")); return;
+            errors.Add(new("/frontmatter", 1, "Missing YAML frontmatter delimiters.", "Start with --- and close YAML with another --- line.")); return null;
         }
         try
         {
@@ -82,9 +91,11 @@ public sealed class AgentRegistry(string userHome, string repositoryRoot)
             }
             if (!result.IsValid) Collect(result);
             if (json is JsonObject obj && obj["name"] is JsonValue value && value.TryGetValue<string>(out var text)) name = text;
+            if (result.IsValid) return json?["model"]?.GetValue<string>();
         }
         catch (YamlException ex) { errors.Add(new("/frontmatter", ex.Start.Line + 2, "Invalid YAML: " + ex.Message, "Correct the YAML syntax and remove duplicate keys or aliases.")); }
         catch (ArgumentException ex) { errors.Add(new("/frontmatter", 2, ex.Message, "Use a YAML mapping with unique string keys and nesting at most 16 levels.")); }
+        return null;
     }
 
     internal static JsonNode? ConvertNode(YamlNode node, int depth)

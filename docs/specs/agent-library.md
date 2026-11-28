@@ -31,4 +31,4 @@ subagents:
   - { agent: coder, access: write, worktree: second }
 ```
 
-Validation rejects unknown keys, an agent listed twice, an agent missing from the agent library, and more than one writer in the same worktree. Same YAML safety limits as agent files (256 KiB, no aliases, 16 levels).
+Validation rejects unknown keys, an agent listed twice, an agent missing from the agent library, and any worktree that does not have exactly one writer. Every worktree named by a member (including the default `main`) needs one `access: write` agent, so a worktree with only readers, two writers, or a crew with no writer at all is rejected with a diagnostic naming the worktree. Same YAML safety limits as agent files (256 KiB, no aliases, 16 levels).

@@ -35,6 +35,8 @@ internal static partial class Program
                 if (issues.Count == 0 || issues.Any(x => string.IsNullOrWhiteSpace(x.Path) || string.IsNullOrWhiteSpace(x.Fix))) throw new Exception("Expected field diagnostics");
                 try { await host.AgentsSaveAsync(invalid, default); throw new Exception("Saved invalid definition"); } catch (ArgumentException) { }
             }
+            var newline = new AgentFile { AgentId = "foo\n", Markdown = "---\nname: |\n  foo\ndescription: value\n---\nText" };
+            if ((await host.AgentsValidateAsync(newline, default)).Errors.Count == 0) throw new Exception("Agent id and name with trailing newline accepted");
             var traversal = file with { AgentId = "../analyst" };
             if ((await host.AgentsValidateAsync(traversal, default)).Errors.Count == 0) throw new Exception("Invalid file identifier accepted");
             File.WriteAllText(Path.Combine(projectAgents, "broken.md"), "---\nname: [\n---\nRepair me");

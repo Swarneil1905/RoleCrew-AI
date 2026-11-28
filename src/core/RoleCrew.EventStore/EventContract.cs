@@ -32,7 +32,7 @@ internal sealed class EventContract(IEnumerable<string>? knownSecrets, Func<stri
             ["$ref"] = contract.BaseUri + "#/$defs/WireEvent" }), options);
     }
 
-    private string Scrub(string text)
+    internal string Scrub(string text)
     {
         foreach (var secret in secrets) text = text.Replace(secret, "[REDACTED]", StringComparison.Ordinal);
         return Credential.Replace(redact?.Invoke(text) ?? text, "[REDACTED]");

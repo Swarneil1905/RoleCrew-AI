@@ -37,9 +37,17 @@ export interface Budget {
   maxTokens: number | null;
 }
 
+export interface CrewRunMember {
+  agentId: string;
+  model: string;
+}
+
 export interface RunCreated {
   crewId: string;
   crewSnapshotHash: string;
+  crewFile?: string | null;
+  lead?: CrewRunMember | null;
+  workers?: Array<CrewRunMember> | null;
   goal: string;
   workspace: string;
   autonomy?: "watch-only" | "approve-key-steps" | "approve-everything" | null;
@@ -980,6 +988,64 @@ export interface RpcFailure {
   jsonrpc: "2.0";
   id: string | null;
   error: RpcError;
+}
+
+export interface ArtifactTrace {
+  runId: string;
+  handoffId: string;
+  fromAgent: string;
+  toAgent: string;
+  workerTurnId: string;
+  fromSeq: number;
+  toSeq: number;
+}
+
+export interface PlanStep {
+  title: string;
+  detail: string;
+}
+
+export interface PlanArtifact {
+  kind: "plan";
+  goal: string;
+  steps: Array<PlanStep>;
+  trace: ArtifactTrace;
+}
+
+export interface ReportArtifact {
+  kind: "report";
+  summary: string;
+  findings: Array<string>;
+  trace: ArtifactTrace;
+}
+
+export interface DiffFile {
+  path: string;
+  patch: string;
+}
+
+export interface DiffArtifact {
+  kind: "diff";
+  files: Array<DiffFile>;
+  trace: ArtifactTrace;
+}
+
+export type ReviewVerdict = "approve" | "request_changes" | "comment";
+
+export type ReviewSeverity = "info" | "warning" | "blocker";
+
+export interface ReviewFinding {
+  severity: ReviewSeverity;
+  message: string;
+  path: string | null;
+}
+
+export interface ReviewArtifact {
+  kind: "review";
+  verdict: ReviewVerdict;
+  summary: string;
+  findings: Array<ReviewFinding>;
+  trace: ArtifactTrace;
 }
 
 export const protocolVersion = "1.1.0" as const;

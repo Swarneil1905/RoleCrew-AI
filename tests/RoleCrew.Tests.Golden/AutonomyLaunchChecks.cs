@@ -35,10 +35,35 @@ internal static partial class Program
                 var started = await StartCrewRun(host, name);
                 if (engine.AutonomyOf(started.RunId) != level) throw new Exception($"{name}: crew file level did not reach the run.");
                 var preview = engine.Preview(started.RunId);
+                if (preview.Request.AgentId != "lead" || preview.Request.Model != "auto" ||
+                    !engine.UsesCrewTools(started.RunId) || engine.CrewWorkers(started.RunId)["analyst"] != "analyst-model")
+                    throw new Exception("The selected crew roster and model must survive launch.");
                 engine.Approve(preview.PreviewId, preview.ConsentScope);
                 var seen = await AnswerAll(engine, started.RunId, "approve");
                 if (engine.Get(started.RunId).State != "completed" || !seen.SequenceEqual(asked))
                     throw new Exception($"{name}: asked [{string.Join(",", seen)}], expected [{string.Join(",", asked)}], state {engine.Get(started.RunId).State}.");
+            }
+            finally { engine.Dispose(); Directory.Delete(root, true); }
+        }
+        {
+            var (root, host, engine) = await LaunchFixture("turns: [[{text: Ready}]]");
+            try
+            {
+                var first = await StartCrewRun(host, "watch-only");
+                var preview = engine.Preview(first.RunId);
+                var rule = engine.PendingApprovals(first.RunId).Single().GetProperty("savableRuleId").GetString()!;
+                engine.Decide(preview.PreviewId, "approve", null, preview.ConsentScope, rule);
+                await engine.WaitAsync(first.RunId);
+                var second = await StartCrewRun(host, "approve-key-steps");
+                if (engine.Get(second.RunId).State != "awaiting_approval" || second.CrewId == first.CrewId)
+                    throw new Exception("Named crews on the same model must not share saved consent.");
+                var differentBudget = await host.RunsStartAsync(new() { CrewId = "ollama:auto", CrewFile = "approve-everything",
+                    WorkspaceId = "repo", Goal = "Do the work", Budget = new() { MaxTokens = 12000, MaxUsd = "0" } }, default);
+                var separate = engine.Preview(differentBudget.RunId);
+                engine.Approve(separate.PreviewId, separate.ConsentScope);
+                await engine.WaitAsync(differentBudget.RunId);
+                if (engine.Get(differentBudget.RunId).State != "completed")
+                    throw new Exception("Named crews on the same model must have independent budget reservations.");
             }
             finally { engine.Dispose(); Directory.Delete(root, true); }
         }
@@ -51,6 +76,22 @@ internal static partial class Program
                     Budget = new() { MaxTokens = 10000, MaxUsd = "0" } }, default);
                 if (engine.AutonomyOf(plain.RunId) != AutonomyLevel.ApproveKeySteps) throw new Exception("No crew file must default to approve-key-steps.");
                 try { await StartCrewRun(host, "ghost"); throw new Exception("Unknown crew file started a run."); } catch (KeyNotFoundException) { }
+                var edited = Path.Combine(root, "user", ".rolecrew", "crews", "watch-only.yaml");
+                File.WriteAllText(edited, File.ReadAllText(edited).Replace("agent: analyst", "agent: missing"));
+                try { await StartCrewRun(host, "watch-only"); throw new Exception("Hand-edited invalid crew started."); } catch (InvalidDataException) { }
+            }
+            finally { engine.Dispose(); Directory.Delete(root, true); }
+        }
+        {
+            var (root, host, engine) = await LaunchFixture("turns: [[{usage: {tokensIn: 5, tokensOut: 6, usd: 0.60}}]]");
+            try
+            {
+                var run = (await host.RunsStartAsync(new() { CrewId = "ollama:auto", WorkspaceId = "repo", Goal = "Summarize",
+                    Budget = new() { MaxTokens = 10000, MaxUsd = "1" } }, default)).RunId;
+                var preview = engine.Preview(run);
+                engine.Approve(preview.PreviewId, preview.ConsentScope);
+                var asks = await AnswerAll(engine, run, "approve");
+                if (!asks.SequenceEqual(["budget"])) throw new Exception("Crossing only the dollar budget must ask the owner.");
             }
             finally { engine.Dispose(); Directory.Delete(root, true); }
         }
@@ -138,12 +179,12 @@ internal static partial class Program
         var root = Path.Combine(Path.GetTempPath(), "rolecrew-launch-" + Guid.NewGuid().ToString("N"));
         var home = Path.Combine(root, "user"); var repo = Path.Combine(root, "repo");
         Directory.CreateDirectory(home); Directory.CreateDirectory(repo);
-        var engine = new RunService(root, _ => new FakeRuntime(new Dictionary<string, string> { ["assistant"] = script },
+        var engine = new RunService(root, _ => new FakeRuntime(new Dictionary<string, string> { ["assistant"] = script, ["lead"] = script },
             TimeProvider.System, () => Guid.NewGuid().ToString("N")));
         var host = new HostMethods(new CancellationTokenSource(), new ProfileCredentials(root), engine)
             { Agents = new AgentLibrary(home, repo), Crews = new CrewLibrary(home, repo) };
         foreach (var agent in new[] { "lead", "analyst" })
-            await host.AgentsSaveAsync(new AgentFile { AgentId = agent, Markdown = $"---\nname: {agent}\ndescription: {agent} role\n---\nWork.\n" }, default);
+            await host.AgentsSaveAsync(new AgentFile { AgentId = agent, Markdown = $"---\nname: {agent}\ndescription: {agent} role\nmodel: {(agent == "analyst" ? "ollama:analyst-model" : "inherit")}\n---\nWork.\n" }, default);
         foreach (var level in new[] { "watch-only", "approve-key-steps", "approve-everything" })
             await host.CrewsSaveAsync(new CrewFile { CrewId = level, Yaml = $"name: {level}\nautonomy: {level}\nmode: delegation\nmain:\n  agent: lead\n  access: write\nsubagents:\n  - agent: analyst\n    access: read\n" }, default);
         return (root, host, engine);

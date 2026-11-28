@@ -51,11 +51,11 @@ Limits of the key-step triggers:
 
 - First write means no approved Write-kind request earlier in the run. An approved
   command or spawn does not count, even though it also records write intent.
-- Budget: when a usage report moves the run's recorded token total from at or below
-  half of its token budget to above it, the run asks as a Budget request through
+- Budget: when a receipt moves recorded tokens or USD from at or below half of
+  its corresponding run budget to above it, the run asks as a Budget request through
   the same pending path (approve key steps and approve everything; watch only never
-  asks). The total is derived from journaled usage, so it fires once per run and
-  survives restart. Only tokens are checked; USD is not yet.
+  asks). Totals are derived from the usage journal and survive restart. Local
+  models with zero rates cost zero unless the runtime supplies a receipt.
 - ACP kinds `edit`, `delete` and `move` ask as writes. `read`, `search` and `think`
   map to EveryStep and are answered automatically at approve key steps and watch
   only. Every other kind (`execute`, `fetch`, `switch_mode`, `other`, missing or
@@ -65,9 +65,12 @@ Limits of the key-step triggers:
 
 Launch and callers:
 
-- `runs.start` takes an optional `crewFile` (a crew file id). The run records that
-  crew's `autonomy`. Without it the run is `approve-key-steps`. An unknown crew file
-  fails the start.
+- `runs.start` accepts a crew file id. The host validates the on-disk crew and members,
+  then records its lead, workers, models and autonomy when the run starts. A member's
+  model defaults to the selected local model when omitted or set to `inherit`.
+  Older runs retain their original single-agent behavior.
+  Named crews reserve budgets and scope consent rules under `crew:<file-id>`.
+  Selecting the same model for two crews keeps their reservations and saved decisions independent.
 - The delegation path calls `RunService.RequestSpawnAsync(run, agentId, packetHash, ct)`
   before starting a worker. It is gated by the level and returns true when the worker
   may start. It throws `InvalidOperationException` when the run has no active turn.
