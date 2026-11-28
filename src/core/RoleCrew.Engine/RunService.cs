@@ -36,28 +36,38 @@ public sealed partial class RunService : IDisposable
         if (this.attemptTtl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(attemptTtl));
     }
 
-    // Host callers use this overload; the crew-file level is passed through the next one once crews load.
     public RunView Start(string crewId, string workspace, string goal, long maxTokens = 16000, decimal maxUsd = 0) =>
         Start(crewId, workspace, goal, maxTokens, maxUsd, AutonomyLevel.ApproveKeySteps);
 
     // Production launch: a crew file name supplies the level. No crew file keeps approve-key-steps.
-    public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, CancellationToken ct = default) =>
-        Start(crewId, workspace, goal, maxTokens, maxUsd,
-            crewFile == null ? AutonomyLevel.ApproveKeySteps : crews?.AutonomyOf(crewFile, ct) ?? throw new InvalidOperationException("Crew files are not available."));
+    public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, CancellationToken ct = default)
+    {
+        if (!crewId.StartsWith("ollama:", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(crewId[7..]))
+            throw new ArgumentException("Choose a local Ollama crew using ollama:<model>.");
+        var crew = crewFile == null ? null : crews?.Load(crewFile, crewId[7..], ct) ?? throw new InvalidOperationException("Crew files are not available.");
+        return Start(crewId, workspace, goal, maxTokens, maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew);
+    }
 
-    public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy)
+    public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy) =>
+        Start(crewId, workspace, goal, maxTokens, maxUsd, autonomy, null);
+
+    private RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy, CrewLaunch? crew)
     {
         if (!crewId.StartsWith("ollama:", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(crewId[7..]))
             throw new ArgumentException("Choose a local Ollama crew using ollama:<model>.");
         if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
         var run = Guid.NewGuid().ToString("N");
-        Write(run, "run.created", new { crewId, crewSnapshotHash = Digest(crewId), goal, workspace, autonomy = AutonomyName(autonomy) });
+        var lead = crew?.Lead ?? new CrewLaunchMember("assistant", crewId[7..]);
+        var workers = crew?.Workers.Select(w => new { agentId = w.AgentId, model = w.Model }).ToArray();
+        var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
+        Write(run, "run.created", new { crewId, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
+            crewFile = crew?.Name, lead = new { agentId = lead.AgentId, model = lead.Model }, workers });
         goal = Get(run).Goal; // Use the committed, redacted text for both preview and dispatch.
-        Write(run, "message.user_posted", new { to = new[] { "assistant" }, text = goal }, new("user", "owner"));
+        Write(run, "message.user_posted", new { to = new[] { lead.AgentId }, text = goal }, new("user", "owner"));
         try
         {
-            var preview = policy.Prepare(new(run, crewId, "assistant", "ollama", crewId[7..], "http://localhost:11434", goal,
+            var preview = policy.Prepare(new(run, crewId, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", goal,
                 4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens)));
             lock (gate)
             {
@@ -76,6 +86,14 @@ public sealed partial class RunService : IDisposable
     }
 
     private static RunView View(RunSummaryRecord run) => new(run.RunId, run.CrewId, run.Goal, run.State, run.LastSeq);
+    public IReadOnlyDictionary<string, string> CrewWorkers(string run)
+    {
+        var created = store.Read(run)[0].Data.Payload;
+        return created.TryGetProperty("workers", out var workers) && workers.ValueKind == JsonValueKind.Array
+            ? workers.EnumerateArray().ToDictionary(w => w.GetProperty("agentId").GetString()!, w => w.GetProperty("model").GetString()!, StringComparer.Ordinal)
+            : new Dictionary<string, string>();
+    }
+    public bool UsesCrewTools(string run) => CrewWorkers(run).Count > 0;
     public RunView Get(string run) => View(store.RunSummary(run));
     public IReadOnlyList<RunView> List() => store.RunSummaries().Select(View).ToArray();
     public DispatchPreview Preview(string id)
@@ -196,11 +214,11 @@ public sealed partial class RunService : IDisposable
                         case TextDelta delta:
                             if (message != delta.MessageId)
                             {
-                                if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message });
+                                if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message }, request.AgentId);
                                 message = delta.MessageId;
-                                WriteTurn(lease, "message.started", new { turnId = lease.TurnId, messageId = message });
+                                WriteTurn(lease, "message.started", new { turnId = lease.TurnId, messageId = message }, request.AgentId);
                             }
-                            WriteTurn(lease, "message.delta", new { turnId = lease.TurnId, messageId = message, text = delta.Text });
+                            WriteTurn(lease, "message.delta", new { turnId = lease.TurnId, messageId = message, text = delta.Text }, request.AgentId);
                             break;
                         case FilePatch change:
                             WriteTurn(lease, "rolecrew.workspace.diff_updated", new {
@@ -208,24 +226,10 @@ public sealed partial class RunService : IDisposable
                                 state = change.State,
                                 files = new[] { new { path = change.Path, added = change.Added, removed = change.Removed, patch = change.Patch } },
                                 added = change.Added, removed = change.Removed
-                            });
+                            }, request.AgentId);
                             break;
                         case RoleCrew.Runtimes.Usage usage:
-                            if (usage.TokensIn.HasValue && usage.TokensOut.HasValue)
-                            {
-                                // Replay-safe: derived from recorded usage, so a run crosses 50% of its token budget once.
-                                var before = store.Read(run).Where(e => e.Data.Type == "rolecrew.usage.recorded")
-                                    .Sum(e => e.Data.Payload.GetProperty("tokensIn").GetInt64() + e.Data.Payload.GetProperty("tokensOut").GetInt64());
-                                var spent = usage.TokensIn.Value + usage.TokensOut.Value;
-                                if (AutonomyGate.CrossesHalf(before, before + spent, request.RunBudget.MaxTokens))
-                                    budgetAsk = $"The run has used over half of its {request.RunBudget.MaxTokens} token budget.";
-                            }
-                            policy.Settle(preview.PreviewId, usage.TokensIn, usage.TokensOut, usage.ReportedUsd ?? 0);
-                            if (usage.TokensIn.HasValue && usage.TokensOut.HasValue)
-                            {
-                                WriteTurn(lease, "rolecrew.usage.recorded", new { turnId = lease.TurnId, tokensIn = usage.TokensIn, tokensOut = usage.TokensOut,
-                                    usd = "0", priceStatus = "known" });
-                            }
+                            budgetAsk = RecordRunUsage(lease, preview, usage);
                             break;
                         case TurnEnded { Reason: StopReason.Completed }:
                             ended = true;
@@ -248,7 +252,7 @@ public sealed partial class RunService : IDisposable
             {
                 ct.ThrowIfCancellationRequested();
                 if (!ended) throw new InvalidOperationException("Runtime ended without a terminal event.");
-                if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message });
+                if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message }, request.AgentId);
                 store.Complete(lease);
                 store.Transition(run, "running", "completed", "Assistant completed its reply.");
             }
@@ -265,6 +269,25 @@ public sealed partial class RunService : IDisposable
             }
         }
         finally { lock (gate) leases.Remove(run); (runtime as IDisposable)?.Dispose(); }
+    }
+
+    // Caller holds the run gate. A complete receipt updates both the reservation and the replayable usage total.
+    internal string? RecordRunUsage(AttemptLease lease, DispatchPreview preview, RoleCrew.Runtimes.Usage usage)
+    {
+        var request = preview.Request;
+        decimal? usd = usage.ReportedUsd ?? (request.InputUsdPerMillion == 0 && request.OutputUsdPerMillion == 0 ? 0m : null);
+        policy.Settle(preview.PreviewId, usage.TokensIn, usage.TokensOut, usd);
+        if (usage.TokensIn is not int input || usage.TokensOut is not int output) return null;
+        var earlier = store.Read(lease.RunId).Where(e => e.Data.Type == "rolecrew.usage.recorded").Select(e => e.Data.Payload).ToArray();
+        var tokensBefore = earlier.Sum(p => p.GetProperty("tokensIn").GetInt64() + p.GetProperty("tokensOut").GetInt64());
+        var dollarsBefore = earlier.Sum(p => p.GetProperty("usd").GetString() is string amount ? decimal.Parse(amount, CultureInfo.InvariantCulture) : 0m);
+        WriteTurn(lease, "rolecrew.usage.recorded", new { turnId = lease.TurnId, tokensIn = input, tokensOut = output,
+            usd = usd?.ToString(CultureInfo.InvariantCulture), priceStatus = usd.HasValue ? "known" : "unknown" }, request.AgentId);
+        if (usd.HasValue && AutonomyGate.CrossesHalf(dollarsBefore, dollarsBefore + usd.Value, request.RunBudget.MaxUsd))
+            return $"The run has used over half of its {request.RunBudget.MaxUsd.ToString(CultureInfo.InvariantCulture)} USD budget.";
+        if (AutonomyGate.CrossesHalf(tokensBefore, (decimal)tokensBefore + input + output, request.RunBudget.MaxTokens))
+            return $"The run has used over half of its {request.RunBudget.MaxTokens} token budget.";
+        return null;
     }
 
     private static JsonElement PreviewPayload(DispatchPreview preview)
