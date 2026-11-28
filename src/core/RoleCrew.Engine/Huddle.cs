@@ -13,9 +13,12 @@ public sealed partial class RunService
     private static JsonElement SpeakerChoice(string agentId, string strategy, string reason) =>
         JsonSerializer.SerializeToElement(new { agentId, strategy, reason });
 
-    private static string HuddlePacket(string speaker, string thread, string strategy, IEnumerable<string> remaining)
+    private static string HuddlePacket(string speaker, string thread, string strategy, IEnumerable<string> remaining, string? completionAgent)
     {
-        var packet = $"You are {speaker}. Contribute one reply to this shared huddle. If the goal is met, end your reply with a line containing exactly 'Huddle complete'.\n\n{thread}";
+        var closing = completionAgent == null || completionAgent == speaker
+            ? "If the goal is met, end your reply with a line containing exactly 'Huddle complete'."
+            : $"Give your contribution and leave the final reply to {completionAgent}.";
+        var packet = $"You are {speaker}. Contribute one reply to this shared huddle. {closing}\n\n{thread}";
         var candidates = string.Join(", ", remaining);
         if (strategy == "model-selected" && candidates.Length > 0)
             packet += $"\n\nChoose the next speaker from {candidates}. If continuing, end your reply with a line containing exactly 'Next speaker: <agent id>'.";
@@ -61,7 +64,8 @@ public sealed partial class RunService
         var replies = messages.Where(m => m.TurnId != null).ToLookup(m => m.TurnId);
         var reply = string.Join("\n", replies[lease.TurnId].Select(m => m.Text));
         var lastLine = reply.TrimEnd().Split('\n')[^1].Trim();
-        if (lastLine == "Huddle complete")
+        var completionAgent = created.TryGetProperty("completionAgent", out var saved) ? saved.GetString() : null;
+        if (lastLine == "Huddle complete" && (completionAgent == null || completionAgent == current.Request.AgentId))
         {
             store.CompleteHuddleTurn(lease, null, $"{current.Request.AgentId} marked the huddle complete.");
             return;
@@ -81,7 +85,7 @@ public sealed partial class RunService
         var candidates = remaining.Length == 1 && rounds + 1 < limit
             ? roster.Select(w => w.GetProperty("agentId").GetString()!)
             : remaining.Where(id => id != choice.AgentId);
-        var packet = HuddlePacket(choice.AgentId, thread, strategy, candidates);
+        var packet = HuddlePacket(choice.AgentId, thread, strategy, candidates, completionAgent);
         if (member.TryGetProperty("instructions", out var instructions))
             packet = CrewLaunchMember.Packet(packet, instructions.GetString());
         // The desktop transport allows 1 MiB per frame. Leave room for the preview and RPC/event envelope,
@@ -123,7 +127,8 @@ public sealed partial class RunService
     {
         var text = reply.TrimEnd();
         var line = text.LastIndexOf('\n') + 1;
-        if (text[line..].TrimStart().StartsWith("Next speaker: ", StringComparison.Ordinal)) text = text[..line];
+        var trailer = text[line..].TrimStart();
+        if (trailer == "Huddle complete" || trailer.StartsWith("Next speaker: ", StringComparison.Ordinal)) text = text[..line];
         return PointSeparator().Replace(text, " ").Trim();
     }
 

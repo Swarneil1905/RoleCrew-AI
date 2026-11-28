@@ -17,6 +17,7 @@ function loadCrew(file) {
   const value = doc.toJS({ maxAliasCount: 0 });
   if (typeof value.name !== 'string' || typeof value.mode !== 'string' ||
       (value.autonomy != null && typeof value.autonomy !== 'string') ||
+      (value.completionAgent != null && typeof value.completionAgent !== 'string') ||
       (value.maxTokens != null && !Number.isSafeInteger(value.maxTokens)) ||
       [value.main, ...value.subagents].some(member =>
         ['access', 'worktree', 'runtime', 'instructions'].some(key => member[key] != null && typeof member[key] !== 'string')))
@@ -143,11 +144,16 @@ export function CrewSetup({ client, connected }) {
           <label>Crew name<input aria-label="Crew name" readOnly={!!file} placeholder="e.g. research-crew" value={data.name ?? ''} onChange={e => setValue(['name'], e.target.value)} /></label>
           <label>Mode<select aria-label="Mode" value={data.mode} onChange={e => change(next => {
             next.set('mode', e.target.value);
-            if (e.target.value === 'delegation') { next.delete('speakerSelection'); next.delete('maxRounds'); }
+            if (e.target.value === 'delegation') { next.delete('speakerSelection'); next.delete('maxRounds'); next.delete('completionAgent'); }
           })}><option value="delegation">Delegation</option><option value="huddle">Huddle</option></select></label>
           {data.mode === 'huddle' && <label>Speaker selection<select aria-label="Speaker selection" value={data.speakerSelection ?? ''} onChange={e => setValue(['speakerSelection'], e.target.value)}>
             <option value="">Default (round robin)</option><option value="round-robin">Round robin</option>
             <option value="rule-based">Rule based (first mention)</option><option value="model-selected">Model selected</option>
+          </select></label>}
+          {data.mode === 'huddle' && <label>Who can complete the huddle<select aria-label="Who can complete the huddle" value={data.completionAgent ?? ''} onChange={e => setValue(['completionAgent'], e.target.value)}>
+            <option value="">Any member</option>
+            {data.completionAgent && !members.some(m => m.agent === data.completionAgent) && <option value={data.completionAgent}>{data.completionAgent} (removed from roster)</option>}
+            {members.filter(m => m.agent).map(m => <option key={m.agent} value={m.agent}>{m.agent}</option>)}
           </select></label>}
           {data.mode === 'huddle' && <label>Maximum rounds<input aria-label="Maximum rounds" type="number" min="1" max="100" step="1" placeholder="1" value={data.maxRounds ?? ''} onChange={e => setValue(['maxRounds'], e.target.value === '' ? '' : Number(e.target.value))} /></label>}
           <h3>Main agent</h3>{row(data.main, true)}

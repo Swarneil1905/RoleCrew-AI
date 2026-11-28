@@ -38,7 +38,7 @@ Huddle crews accept an optional `speakerSelection` setting. The main agent opens
 - `rule-based` selects the first eligible `@agent-id` mentioned in the previous speaker's reply.
 - `model-selected` asks the speaking model to nominate an eligible member on the final line of its approved reply, using `Next speaker: <agent-id>`.
 
-An unknown, missing or already-used nominee falls back to roster order. The optional huddle-only `maxRounds` setting accepts integers from 1 to 100 and defaults to one full roster pass, including for older runs. A speaker can finish early by ending its own reply with the exact standalone line `Huddle complete`. The core also stops when the next packet would exceed the run or crew budget, including outstanding reservations.
+An unknown, missing or already-used nominee falls back to roster order. The optional huddle-only `maxRounds` setting accepts integers from 1 to 100 and defaults to one full roster pass, including for older runs. A speaker can finish early by ending its own reply with the exact standalone line `Huddle complete`. An optional huddle-only `completionAgent` restricts this signal to one roster member. Other speakers hand off normally. A running huddle keeps the completion agent from its launch. The core also stops when the next packet would exceed the run or crew budget, including outstanding reservations.
 
 If another turn remains, a reply that repeats a previous contribution pauses the discussion for the owner. The comparison ignores case, punctuation, whitespace and the trailing speaker nomination. The owner can decline to stop or send direction to the next speaker, whose updated packet needs its own approval. The pending question survives restarts and manual pause/resume.
 
