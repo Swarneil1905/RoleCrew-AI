@@ -83,3 +83,13 @@ test('overlapping handoffs retain their committed ranges across batches and igno
   assert.equal(history.handoffEvents, null);
   assert.equal(history.visible('Handoffs').at(-1).trace, undefined);
 });
+
+test('huddle replay shows who speaks next and the recorded reason', () => {
+  const { history, record } = fixture();
+  const event = record('rolecrew.huddle.speaker_selected', { agentId:'analyst', strategy:'rule-based', reason:'The lead mentioned @analyst.' });
+  history.append([event, event]);
+  const [choice] = history.visible('Decisions');
+  assert.match(choice.text, /analyst/);
+  assert.equal(choice.note, event.payload.reason);
+  assert.equal(history.visible('Needs you').length, 0);
+});

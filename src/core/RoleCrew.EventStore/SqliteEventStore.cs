@@ -90,6 +90,10 @@ public sealed partial class SqliteEventStore
     public IReadOnlyList<StoredEvent> Read(string run, long afterSeq = 0) =>
         Transaction(false, db => db.Query(SelectEvents + " WHERE run_id=$p0 AND seq>$p1 ORDER BY seq", Decode, run, afterSeq));
 
+    public JsonElement RunCreated(string run) => Transaction(false, db =>
+        JsonSerializer.Deserialize<JsonElement>((string?)db.Scalar("SELECT payload FROM events WHERE run_id=$p0 AND seq=1", run)
+            ?? throw new InvalidOperationException("Unknown run.")));
+
     internal string Redact(string text) => contract.Scrub(text);
     public long LastSequence(string run) => Transaction(false, db => Head(db, run));
 

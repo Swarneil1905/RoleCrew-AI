@@ -86,11 +86,22 @@
         "crewFile": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "lead": {"anyOf": [{"$ref": "#/$defs/CrewRunMember"},{"type": "null"}]},
         "workers": {"anyOf": [{"type": "array", "items": {"$ref": "#/$defs/CrewRunMember"}},{"type": "null"}]},
+        "speakerSelection": {"anyOf": [{"type": "string", "enum": ["round-robin", "rule-based", "model-selected"]},{"type": "null"}]},
         "goal": {"type": "string"},
         "workspace": {"type": "string", "minLength": 1},
         "autonomy": {"anyOf": [{"type": "string", "enum": ["watch-only", "approve-key-steps", "approve-everything"]},{"type": "null"}]}
       },
       "required": ["crewId", "crewSnapshotHash", "goal", "workspace"],
+      "additionalProperties": false
+    },
+    "HuddleSpeakerSelected": {
+      "type": "object",
+      "properties": {
+        "agentId": {"type": "string", "minLength": 1},
+        "strategy": {"type": "string", "enum": ["round-robin", "rule-based", "model-selected"]},
+        "reason": {"type": "string", "minLength": 1}
+      },
+      "required": ["agentId", "strategy", "reason"],
       "additionalProperties": false
     },
     "RunStateChanged": {
@@ -403,6 +414,7 @@
       "additionalProperties": false,
       "oneOf": [
         {"properties": {"type": {"const": "run.created"}, "payload": {"$ref": "#/$defs/RunCreated"}}},
+        {"properties": {"type": {"const": "rolecrew.huddle.speaker_selected"}, "payload": {"$ref": "#/$defs/HuddleSpeakerSelected"}}},
         {
           "properties": {"type": {"const": "run.state_changed"}, "payload": {"$ref": "#/$defs/RunStateChanged"}}
         },

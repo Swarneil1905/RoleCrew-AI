@@ -5,7 +5,10 @@ namespace RoleCrew.Engine;
 
 public sealed record LibraryCrew(string CrewId, string Yaml);
 public sealed record CrewLaunchMember(string AgentId, string Model);
-public sealed record CrewLaunch(string Name, AutonomyLevel Autonomy, CrewLaunchMember Lead, IReadOnlyList<CrewLaunchMember> Workers);
+public sealed record CrewLaunch(string Name, AutonomyLevel Autonomy, CrewLaunchMember Lead, IReadOnlyList<CrewLaunchMember> Workers)
+{
+    public string? SpeakerSelection { get; init; }
+}
 public sealed class CrewLibrary(string userHome, string repositoryRoot)
 {
     private readonly CrewRegistry registry = new(userHome, repositoryRoot);
@@ -30,7 +33,8 @@ public sealed class CrewLibrary(string userHome, string repositoryRoot)
                 throw new InvalidDataException($"Choose a valid local model for '{member.AgentId}'.");
             return new(member.AgentId, model);
         }
-        return new(crew.Name, crew.Autonomy, Member(crew.Main), crew.Subagents.Select(Member).ToArray());
+        return new(crew.Name, crew.Autonomy, Member(crew.Main), crew.Subagents.Select(Member).ToArray())
+            { SpeakerSelection = crew.SpeakerSelection };
     }
     public void Save(string id, string yaml, CancellationToken ct) => registry.Save(id, yaml, Known(ct), ct);
     public IReadOnlyList<LibraryDiagnostic> Validate(string id, string yaml, CancellationToken ct) =>

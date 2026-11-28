@@ -29,6 +29,7 @@ public sealed partial class RunService
     {
         var turn = leadLease.RunId == run ? store.Snapshot(run).Turns.SingleOrDefault(t => t.LeaseId == leadLease.LeaseId && t.Status == "active") : null;
         if (turn == null) throw new InvalidOperationException("Delegate from the lead's active attempt.");
+        if (HuddleStrategy(store.RunCreated(run)) != null) throw new InvalidOperationException("Huddle members speak one at a time.");
         var lead = policy.GetPreview(turn.Preview).Request;
         if (Preview(run).Request.AgentId != lead.AgentId)
             throw new InvalidOperationException("Only the project's lead can delegate work.");

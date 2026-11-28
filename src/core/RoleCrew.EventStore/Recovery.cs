@@ -59,9 +59,12 @@ public sealed partial class SqliteEventStore
         if ((string?)db.Scalar("SELECT status FROM turns WHERE run_id=$p0 AND turn_id=$p1 AND lease_id=$p2",
             lease.RunId,lease.TurnId,lease.LeaseId) == "completed") return 0;
         RequireActive(db, lease);
-        Record(db, lease.RunId, "turn.completed", new { turnId = lease.TurnId, stopReason = "completed" }, SystemActor, lease.LeaseId);
+        CompleteTurn(db, lease);
         return 0;
     });
+
+    private void CompleteTurn(DbSession db, AttemptLease lease) =>
+        Record(db, lease.RunId, "turn.completed", new { turnId = lease.TurnId, stopReason = "completed" }, SystemActor, lease.LeaseId);
 
     // A known read-only failure can be closed immediately. A possible write still requires reconciliation.
     public bool TryFailReadOnly(AttemptLease lease, string code, bool cancelled = false, EventData? finalEvent = null) => Transaction(true, db =>

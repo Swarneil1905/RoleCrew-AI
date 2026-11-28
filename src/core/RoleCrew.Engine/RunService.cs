@@ -66,18 +66,21 @@ public sealed partial class RunService : IDisposable
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
         var crewScope = crew == null ? crewId : "crew:" + crew.Name;
         Write(run, "run.created", new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
-            crewFile = crew?.Name, lead = new { agentId = lead.AgentId, model = lead.Model }, workers });
+            crewFile = crew?.Name, speakerSelection = crew?.SpeakerSelection, lead = new { agentId = lead.AgentId, model = lead.Model }, workers });
         goal = Get(run).Goal; // Use the committed, redacted text for both preview and dispatch.
         Write(run, "message.user_posted", new { to = new[] { lead.AgentId }, text = goal }, new("user", "owner"));
         try
         {
-            var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", goal,
+            var huddle = crew?.SpeakerSelection;
+            var packet = huddle == null ? goal : HuddlePacket(lead.AgentId, goal, huddle, crew!.Workers.Select(w => w.AgentId));
+            var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", packet,
                 4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens))
-                { ToolSchemaBytes = crew == null ? 0 : CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) });
+                { ToolSchemaBytes = crew == null || huddle != null ? 0 : CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) });
             lock (gate)
             {
                 var approval = DispatchApproval(preview, workspace);
-                store.PublishDispatch(run, PreviewPayload(preview), approval, "planned");
+                store.PublishDispatch(run, PreviewPayload(preview), approval, "planned", huddle == null ? null :
+                    SpeakerChoice(lead.AgentId, huddle, "The crew's main agent opens the huddle."));
                 var rule = approval.GetProperty("savableRuleId").GetString()!;
                 if (store.HasCrewRule(rule)) Launch(preview, preview.ConsentScope, approval, rule, automatic: true);
             }
@@ -101,12 +104,12 @@ public sealed partial class RunService : IDisposable
     private static RunView View(RunSummaryRecord run) => new(run.RunId, run.CrewId, run.Goal, run.State, run.LastSeq);
     public IReadOnlyDictionary<string, string> CrewWorkers(string run)
     {
-        var created = store.Read(run)[0].Data.Payload;
+        var created = store.RunCreated(run);
         return created.TryGetProperty("workers", out var workers) && workers.ValueKind == JsonValueKind.Array
             ? workers.EnumerateArray().ToDictionary(w => w.GetProperty("agentId").GetString()!, w => w.GetProperty("model").GetString()!, StringComparer.Ordinal)
             : new Dictionary<string, string>();
     }
-    public bool UsesCrewTools(string run) => CrewWorkers(run).Count > 0;
+    public bool UsesCrewTools(string run) => HuddleStrategy(store.RunCreated(run)) == null && CrewWorkers(run).Count > 0;
     public RunView Get(string run) => View(store.RunSummary(run));
     public IReadOnlyList<RunView> List() => store.RunSummaries().Select(View).ToArray();
     public DispatchPreview Preview(string id)
@@ -338,6 +341,12 @@ public sealed partial class RunService : IDisposable
                 ct.ThrowIfCancellationRequested();
                 if (!ended) throw new InvalidOperationException("Runtime ended without a terminal event.");
                 if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message }, request.AgentId);
+                var created = store.RunCreated(run);
+                if (HuddleStrategy(created) is { } strategy)
+                {
+                    AdvanceHuddle(lease, preview, created, strategy);
+                    return null;
+                }
                 store.Complete(lease);
                 leases.Remove(run);
                 followUp = Get(run).State == "running"
@@ -355,7 +364,12 @@ public sealed partial class RunService : IDisposable
                 if (Get(run).State == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
             }
         }
-        finally { lock (gate) leases.Remove(run); RevokeCrewToken(lease); (runtime as IDisposable)?.Dispose(); }
+        finally
+        {
+            lock (gate) { if (leases.GetValueOrDefault(run) == lease) leases.Remove(run); }
+            RevokeCrewToken(lease);
+            (runtime as IDisposable)?.Dispose();
+        }
         return followUp;
     }
 
