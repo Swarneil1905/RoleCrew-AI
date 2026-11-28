@@ -43,10 +43,13 @@ try {
     & "$PSScriptRoot/package-windows.ps1" -Version $Version -OutputDirectory $out -BuilderArgs $options
     $exe = Join-Path $out "RoleCrew-AI-$Version-x64.exe"
     foreach ($file in @((Get-Item -LiteralPath $exe)) + @(Get-ChildItem -LiteralPath "$out/win-unpacked" -File -Recurse | Where-Object Extension -in '.exe','.dll','.node','.ps1')) {
-        $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
-        if ($sig.Status -ne 'Valid' -or $sig.SignatureType -ne 'Authenticode') { throw "Unsigned payload: $($file.Name)" }
+        & $tool verify /pa /q $file.FullName
+        if ($LASTEXITCODE -ne 0) { throw "Unsigned payload: $($file.Name)" }
         if ($file.Name -like 'RoleCrew*' -or $file.Name -eq 'windows-update.ps1') {
-            if ($sig.SignerCertificate.Thumbprint -ne $pin -or !$sig.TimeStamperCertificate) { throw "Publisher or timestamp mismatch: $($file.Name)" }
+            $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
+            if ($sig.Status -ne 'Valid' -or $sig.SignatureType -ne 'Authenticode' -or $sig.SignerCertificate.Thumbprint -ne $pin -or !$sig.TimeStamperCertificate) {
+                throw "Publisher or timestamp mismatch: $($file.Name)"
+            }
         }
     }
     $receipt = Join-Path $out "RoleCrew-$Version.ps1"
