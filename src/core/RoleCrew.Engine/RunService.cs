@@ -177,6 +177,9 @@ public sealed partial class RunService : IDisposable
     // completed or is waiting for the owner.
     private string? EndOfRound(string run)
     {
+        // The lead asked the owner mid-turn: an answer that already came becomes the next turn, otherwise wait.
+        if (answeredDuringTurn.TryRemove(run, out var answer)) return Ledger.Brief(run, string.IsNullOrWhiteSpace(answer) ? "The owner says: continue." : "The owner says: " + answer);
+        if (Get(run).State == "awaiting_approval") return null;
         if (!Ledger.IsActive(run))
         {
             store.Transition(run, "running", "completed", "Assistant completed its reply.");
@@ -218,7 +221,7 @@ public sealed partial class RunService : IDisposable
                 if (Ledger.Read(run).Plan.Count > 0) Ledger.BeginRound(run);
             }
             runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
-            await using var session = await runtime.StartSessionAsync(new(request.AgentId), ct);
+            await using var session = await runtime.StartSessionAsync(CrewSession(runtime.Kind, request.AgentId, lease), ct);
             var tools = new TurnTools(lease.TurnId);
             await foreach (var item in session.SendAsync(new(lease.TurnId, request.Packet), ct).WithCancellation(ct))
             {

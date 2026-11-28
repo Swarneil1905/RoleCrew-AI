@@ -8,16 +8,14 @@ namespace RoleCrew.CrewMcp;
 // The one live turn a token speaks for. Tools can only ever act inside this run, as this agent.
 public sealed record CrewScope(string RunId, string AgentId, string TurnId, string LeaseId);
 
-// Forwards to the run's existing delegation path; the crew MCP server never runs a worker itself.
-public delegate Task<string> CrewDelegation(CrewScope scope, string agentId, string task, CancellationToken ct);
-
 public interface ICrewToolHost
 {
     void PostMessage(CrewScope scope, string[]? to, string text);
     void UpdateLedger(CrewScope scope, string section, string op, string value);
-    // kind is "review" or "question"; resolves when the owner answers.
-    Task<string> AskOwnerAsync(CrewScope scope, string kind, string text, string[] files, CancellationToken ct);
-    Task<string> DelegateAsync(CrewScope scope, string agentId, string task, CancellationToken ct);
+    // kind is "review" or "question". Journals the question and returns at once; the answer reaches the agent as its next turn.
+    string AskOwner(CrewScope scope, string kind, string text, string[] files);
+    // Forwards to the run's delegation path (owner consent for the exact packet happens there).
+    Task<string> DelegateAsync(CrewScope scope, string agentId, string task, string[] inputs, string artifactKind, CancellationToken ct);
 }
 
 public sealed class CrewToolDenied(string message) : Exception(message);
@@ -58,7 +56,7 @@ public sealed class CrewMcpServer(ICrewToolHost host)
                     ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
                     ["serverInfo"] = new JsonObject { ["name"] = "rolecrew-crew", ["version"] = "1" } },
                 "ping" => new JsonObject(),
-                "tools/list" => new JsonObject { ["tools"] = Tools() },
+                "tools/list" => new JsonObject { ["tools"] = ToolList() },
                 "tools/call" => await CallAsync(token, request["params"] as JsonObject, ct),
                 _ => throw new FormatException("Unknown method " + method + ".")
             };
@@ -80,28 +78,33 @@ public sealed class CrewMcpServer(ICrewToolHost host)
     private async Task<JsonObject> CallAsync(string token, JsonObject? call, CancellationToken ct)
     {
         var name = call?["name"]?.GetValue<string>() ?? throw new FormatException("Missing tool name.");
-        var args = call["arguments"] as JsonObject ?? new JsonObject();
-        if (!tokens.TryGetValue(token, out var scope)) throw new CrewToolDenied("This crew tool session is not active.");
-        // A caller that names another run is refusing the binding, not choosing it.
-        if (args["runId"] is { } named && named.GetValue<string>() != scope.RunId)
-            throw new CrewToolDenied("This tool session belongs to a different run.");
-        try
-        {
-            var text = name switch
-            {
-                "post_message" => PostMessage(scope, args),
-                "update_ledger" => UpdateLedger(scope, args),
-                "request_review" => await host.AskOwnerAsync(scope, "review", Text(args, "summary"), Files(args), ct),
-                "ask_human" => await host.AskOwnerAsync(scope, "question", Text(args, "question"), [], ct),
-                "delegate" => await host.DelegateAsync(scope, Text(args, "agentId", 200), Text(args, "task"), ct),
-                _ => throw new FormatException("Unknown tool " + name + ".")
-            };
-            return Reply(text, false);
-        }
+        try { return Reply(await InvokeAsync(token, name, call["arguments"] as JsonObject ?? new JsonObject(), ct), false); }
         catch (Exception error) when (error is FormatException or InvalidOperationException or InvalidCastException)
         {
             return Reply(error.Message, true);
         }
+    }
+
+    // In-process entry for API models: the same tools, scope checks and handlers as the MCP transport.
+    public Task<string> InvokeAsync(string token, string name, JsonElement arguments, CancellationToken ct) =>
+        InvokeAsync(token, name, arguments.ValueKind == JsonValueKind.Object ? (JsonObject)JsonNode.Parse(arguments.GetRawText())! : new JsonObject(), ct);
+
+    public async Task<string> InvokeAsync(string token, string name, JsonObject args, CancellationToken ct)
+    {
+        if (!tokens.TryGetValue(token, out var scope)) throw new CrewToolDenied("This crew tool session is not active.");
+        // A caller that names another run is refusing the binding, not choosing it.
+        if (args["runId"] is { } named && named.GetValue<string>() != scope.RunId)
+            throw new CrewToolDenied("This tool session belongs to a different run.");
+        return name switch
+        {
+            "post_message" => PostMessage(scope, args),
+            "update_ledger" => UpdateLedger(scope, args),
+            "request_review" => host.AskOwner(scope, "review", Text(args, "summary"), Files(args, "files")),
+            "ask_human" => host.AskOwner(scope, "question", Text(args, "question"), []),
+            "delegate" => await host.DelegateAsync(scope, Text(args, args.ContainsKey("agentId") ? "agentId" : "agent", 200),
+                Text(args, "task"), Files(args, "inputs"), args["artifact"] == null ? "report" : Text(args, "artifact", 20), ct),
+            _ => throw new FormatException("Unknown tool " + name + ".")
+        };
     }
 
     private static JsonObject Reply(string text, bool failed) => new() {
@@ -114,8 +117,8 @@ public sealed class CrewMcpServer(ICrewToolHost host)
         return value;
     }
 
-    private static string[] Files(JsonObject args) => args["files"] is JsonArray list
-        ? list.Select(x => x?.GetValue<string>() ?? throw new FormatException("'files' must be strings.")).Take(100).ToArray() : [];
+    private static string[] Files(JsonObject args, string field) => args[field] is JsonArray list
+        ? list.Select(x => x is JsonValue v && v.TryGetValue<string>(out var text) ? text : throw new FormatException($"'{field}' must be strings.")).Take(100).ToArray() : [];
 
     private string PostMessage(CrewScope scope, JsonObject args)
     {
@@ -140,7 +143,7 @@ public sealed class CrewMcpServer(ICrewToolHost host)
         return "Ledger updated.";
     }
 
-    private static JsonArray Tools()
+    public static JsonArray ToolList()
     {
         static JsonObject Tool(string name, string description, JsonObject properties, params string[] required) => new() {
             ["name"] = name, ["description"] = description,
@@ -150,13 +153,16 @@ public sealed class CrewMcpServer(ICrewToolHost host)
         return new JsonArray(
             Tool("post_message", "Post a message into the crew thread.", new() {
                 ["to"] = new JsonObject { ["description"] = "\"all\" or a list of agent ids." }, ["text"] = Str("Message text.") }, "text"),
-            Tool("delegate", "Hand a task to a crew member through the run's delegation path.", new() {
-                ["agentId"] = Str("Agent to delegate to."), ["task"] = Str("What they should do.") }, "agentId", "task"),
-            Tool("request_review", "Ask the owner to review your work and wait for the answer.", new() {
+            Tool("delegate", "Hand a task to a crew member. The owner approves the exact packet first. Give agentId (alias agent).", new() {
+                ["agentId"] = Str("Agent to delegate to, for example ollama:qwen3:8b."), ["agent"] = Str("Alias of agentId."),
+                ["task"] = Str("What they should do."),
+                ["inputs"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Artifact ids from this run to attach." },
+                ["artifact"] = Str("Artifact kind to return: plan, report, diff or review. Default report.") }, "task"),
+            Tool("request_review", "Ask the owner to review your work. Returns at once; the answer arrives as your next instruction, so finish your turn.", new() {
                 ["summary"] = Str("What to review."), ["files"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } } }, "summary"),
             Tool("update_ledger", "Update the run ledger.", new() {
                 ["section"] = Str("goal, facts, plan, decisions or progress."), ["op"] = Str("set, append or remove."), ["value"] = Str("Entry text.") },
                 "section", "op", "value"),
-            Tool("ask_human", "Ask the owner a question and wait for the answer.", new() { ["question"] = Str("The question.") }, "question"));
+            Tool("ask_human", "Ask the owner a question. Returns at once; the answer arrives as your next instruction, so finish your turn.", new() { ["question"] = Str("The question.") }, "question"));
     }
 }

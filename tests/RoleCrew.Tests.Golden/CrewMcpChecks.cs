@@ -1,163 +1,368 @@
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using RoleCrew.CrewMcp;
+using RoleCrew.Domain;
 using RoleCrew.Engine;
 using RoleCrew.EventStore;
+using RoleCrew.Runtimes;
 using RoleCrew.Runtimes.Fake;
+using RoleCrew.Runtimes.Model;
 
 namespace RoleCrew.Tests.Golden;
 
+// Crew MCP tools: scope, wire events, ledger, owner questions, delegation, in-process model tools and the pipe.
 internal static partial class Program
 {
+    private static string McpCall(string tool, object args, int id = 1) => JsonSerializer.Serialize(new { jsonrpc = "2.0", id, method = "tools/call",
+        @params = new { name = tool, arguments = args } });
+    private static bool McpFailed(JsonElement r) => r.TryGetProperty("error", out _) || r.GetProperty("result").GetProperty("isError").GetBoolean();
+    private static string McpText(JsonElement r) => r.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!;
+    private static async Task<JsonElement> McpSend(CrewMcpServer server, string token, string line) =>
+        JsonDocument.Parse((await server.HandleAsync(token, line, default))!).RootElement.Clone();
+
     private static async Task CrewMcpChecks()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "rolecrew-mcp-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
+        var folder = Directory.CreateTempSubdirectory("rolecrew-mcp-");
         try
         {
-            const string script = "turns: [[{text: working}, {delayMs: 20000}, {text: done}]]";
-            using var engine = new RunService(folder, _ => new FakeRuntime(new Dictionary<string, string> { ["assistant"] = script },
-                TimeProvider.System, () => Guid.NewGuid().ToString("N")));
-            var store = new SqliteEventStore(Path.Combine(folder, "events.db"));
-            async Task<(string Run, string Token)> Live(string goal)
-            {
-                var run = engine.Start("ollama:crew", "repo", goal, 200000).RunId;
-                var preview = engine.Preview(run);
-                engine.Approve(preview.PreviewId, preview.ConsentScope);
-                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-                while (engine.CrewToken(run) == null) await Task.Delay(10, limit.Token);
-                return (run, engine.CrewToken(run)!);
-            }
-            var a = await Live("first");
-            var b = await Live("second");
-            if (a.Token == b.Token) throw new Exception("Two runs share a crew token.");
-
-            static string Call(string tool, object args, int id = 1) => JsonSerializer.Serialize(new { jsonrpc = "2.0", id, method = "tools/call",
-                @params = new { name = tool, arguments = args } });
-            async Task<JsonElement> Send(string token, string line) =>
-                JsonDocument.Parse((await engine.Crew.HandleAsync(token, line, default))!).RootElement.Clone();
-            static bool Failed(JsonElement r) => r.TryGetProperty("error", out _) || r.GetProperty("result").GetProperty("isError").GetBoolean();
-
-            var names = (await Send(a.Token, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))
-                .GetProperty("result").GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("name").GetString()).Order().ToArray();
-            if (!names.SequenceEqual(["ask_human", "delegate", "post_message", "request_review", "update_ledger"]))
-                throw new Exception("Wrong crew tool set.");
-
-            // Authority: unknown token, and a valid token naming a different run, both write nothing.
-            // The fake turn streams text concurrently, so count only what the tools write.
-            int Tooled(string run) => store.Read(run).Count(e => e.Data.Type is "message.user_posted" or "rolecrew.ledger.updated" && e.Data.Actor.Kind == "agent");
-            var before = (Tooled(a.Run), Tooled(b.Run));
-            if (!Failed(await Send("forged", Call("post_message", new { text = "x" }))) ||
-                !Failed(await Send(a.Token, Call("post_message", new { runId = b.Run, text = "x" }))) ||
-                !Failed(await Send(b.Token, Call("update_ledger", new { runId = a.Run, section = "facts", op = "append", value = "x" }))) ||
-                (Tooled(a.Run), Tooled(b.Run)) != before)
-                throw new Exception("A call crossed runs.");
-
-            if (Failed(await Send(a.Token, Call("post_message", new { to = new[] { "analyst" }, text = "hello" }))) ||
-                Failed(await Send(a.Token, Call("update_ledger", new { section = "facts", op = "append", value = "fact one" }))))
-                throw new Exception("Valid tool call failed.");
-            if (!Failed(await Send(a.Token, Call("update_ledger", new { section = "nope", op = "append", value = "x" }))))
-                throw new Exception("Bad ledger section accepted.");
-            var one = store.Snapshot(a.Run);
-            if (!one.Thread.Any(m => m.Text == "hello") || one.Ledger.Single().Value != "fact one" ||
-                store.Snapshot(b.Run).Ledger.Count != 0 || store.Snapshot(b.Run).Thread.Any(m => m.Text == "hello"))
-                throw new Exception("Tool events landed in the wrong run.");
-
-            // ask_human waits for the owner's decision on a real approval.
-            var ask = Send(a.Token, Call("ask_human", new { question = "Ship it?" }, 2));
-            using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            while (engine.PendingApprovals(a.Run).Count == 0) await Task.Delay(10, wait.Token);
-            var row = engine.PendingApprovals(a.Run)[0];
-            if (!row.GetProperty("detail").GetString()!.Contains("Ship it?") || ask.IsCompleted)
-                throw new Exception("Question did not wait for the owner.");
-            engine.Decide(row.GetProperty("approvalId").GetString()!, "approve", "Yes, ship", null, null);
-            var answer = (await ask.WaitAsync(TimeSpan.FromSeconds(10))).GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!;
-            if (!answer.Contains("Yes, ship") || !answer.Contains("approve")) throw new Exception("Owner answer not returned.");
-
-            // delegate forwards to the configured path with the bound run and agent; unset is refused.
-            if (!Failed(await Send(a.Token, Call("delegate", new { agentId = "analyst", task = "t" })))) throw new Exception("Delegate ran unconfigured.");
-            CrewScope? seen = null;
-            engine.Delegation = (scope, agent, task, _) => { seen = scope; return Task.FromResult(agent + ":" + task); };
-            var forwarded = await Send(b.Token, Call("delegate", new { agentId = "analyst", task = "t" }));
-            if (Failed(forwarded) || seen?.RunId != b.Run || seen.AgentId != "assistant") throw new Exception("Delegate was not forwarded in scope.");
-
-            // The shim transport requires a live token on its first line.
-            var pipeName = "rolecrew-test-" + Guid.NewGuid().ToString("N");
-            using var serve = new CancellationTokenSource();
-            _ = CrewMcpPipe.ServeAsync(engine.Crew, pipeName, serve.Token, TimeSpan.FromMilliseconds(500)).ContinueWith(_ => { });
-            async Task<string?> OverPipe(string token, string line)
-            {
-                using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await client.ConnectAsync(5000);
-                using var reader = new StreamReader(client, new UTF8Encoding(false));
-                var writer = new StreamWriter(client, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
-                try
-                {
-                    await writer.WriteLineAsync(token);
-                    await writer.WriteLineAsync(line);
-                    return await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5));
-                }
-                catch (IOException) { return null; } // the core hung up on a forged token
-            }
-            if (await OverPipe(a.Token, Call("post_message", new { text = "via pipe" })) is not { } ok || !ok.Contains("Posted"))
-                throw new Exception("Pipe call failed.");
-            if (await OverPipe("forged", Call("post_message", new { text = "x" })) != null) throw new Exception("Pipe accepted a forged token.");
-            // Unexpected failures (here a delegation path that throws) answer -32603 without internals, and the connection lives on.
-            engine.Delegation = (_, _, _, _) => throw new IOException("C:/secret/path " + a.Token);
-            using (var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
-            {
-                await client.ConnectAsync(5000);
-                using var reader = new StreamReader(client, new UTF8Encoding(false));
-                var writer = new StreamWriter(client, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
-                await writer.WriteLineAsync(a.Token);
-                await writer.WriteLineAsync(Call("delegate", new { agentId = "analyst", task = "t" }));
-                var failure = JsonDocument.Parse((await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)))!).RootElement;
-                var text = failure.GetProperty("error").GetProperty("message").GetString()!;
-                if (failure.GetProperty("error").GetProperty("code").GetInt32() != -32603 || text.Contains("secret") || text.Contains(a.Token))
-                    throw new Exception("Unexpected failure leaked or used the wrong code.");
-                await writer.WriteLineAsync(Call("post_message", new { text = "still here" }));
-                if (!(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)))!.Contains("Posted")) throw new Exception("Connection died after a failure.");
-            }
-
-            // Pipe hardening: oversized token, silent client, and a vanished client cancelling its pending call.
-            if (await OverPipe(new string('x', 500), Call("post_message", new { text = "x" })) != null) throw new Exception("Oversized token line accepted.");
-            using (var silent = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
-            {
-                await silent.ConnectAsync(5000);
-                using var reader = new StreamReader(silent, new UTF8Encoding(false));
-                if (await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)) != null) throw new Exception("Silent client was answered.");
-            }
-            var cancelled = new TaskCompletionSource();
-            engine.Delegation = async (_, _, _, ct) =>
-            {
-                try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { cancelled.SetResult(); throw; }
-                return "";
-            };
-            using (var gone = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
-            {
-                await gone.ConnectAsync(5000);
-                var writer = new StreamWriter(gone, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
-                await writer.WriteLineAsync(a.Token);
-                await writer.WriteLineAsync(Call("delegate", new { agentId = "analyst", task = "t" }));
-                await Task.Delay(200);
-            }
-            await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-            // A relaunched turn replaces the run's token; the old turn's revoke cannot kill the new one.
-            var first = engine.Crew.Issue(new(a.Run, "assistant", "t1", "l1"));
-            var second = engine.Crew.Issue(new(a.Run, "assistant", "t2", "l2"));
-            engine.Crew.Revoke(first);
-            if (engine.Crew.IsValid(first) || !engine.Crew.IsValid(second)) throw new Exception("Overlapping turns share authority.");
-            engine.Crew.Revoke(second);
-            serve.Cancel();
-
-            await engine.StopAsync(a.Run);
-            await engine.StopAsync(b.Run);
-            if (engine.CrewToken(a.Run) != null || !Failed(await Send(a.Token, Call("post_message", new { text = "late" }))))
-                throw new Exception("Token survived its turn.");
-            Console.WriteLine("PASS crew MCP tools are bound to their run, write wire events, and reject other runs");
+            string Sub(string name) => Directory.CreateDirectory(Path.Combine(folder.FullName, name)).FullName;
+            await CrewScopeAndLedgerChecks(Sub("scope"));
+            await CrewOwnerQuestionChecks(Sub("ask"));
+            await CrewHttpToolChecks(Sub("http"));
+            await CrewModelRuntimeChecks();
+            await CrewTransportChecks();
+            Console.WriteLine("PASS crew MCP tools are bound to their run, write wire events, route the ledger, ask the owner durably, delegate once and reject other runs");
         }
-        finally { try { Directory.Delete(folder, true); } catch (IOException) { } }
+        finally { try { folder.Delete(true); } catch (IOException) { } }
+    }
+
+    private static RunService OpenCrew(string folder, string lead, Func<ModelSelection, IAgentRuntime>? factory = null) =>
+        new(folder, factory ?? (_ => new FakeRuntime(new Dictionary<string, string> { ["assistant"] = lead,
+            ["ollama:analyst"] = "turns: [[{text: \"D8 is a refund.\"}]]" }, TimeProvider.System, () => Guid.NewGuid().ToString("N")))) ;
+
+    private static async Task<(string Run, string Token)> LiveCrewRun(RunService engine, string goal, AutonomyLevel level = AutonomyLevel.ApproveKeySteps)
+    {
+        var run = engine.Start("ollama:crew", "repo", goal, 200000, 0, level).RunId;
+        var preview = engine.Preview(run);
+        engine.Approve(preview.PreviewId, preview.ConsentScope);
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (engine.CrewToken(run) == null) await Task.Delay(10, limit.Token);
+        return (run, engine.CrewToken(run)!);
+    }
+
+    private static async Task CrewScopeAndLedgerChecks(string folder)
+    {
+        using var engine = OpenCrew(folder, "turns: [[{text: working}, {delayMs: 30000}, {text: done}]]");
+        var store = new SqliteEventStore(Path.Combine(folder, "events.db"));
+        var a = await LiveCrewRun(engine, "first");
+        var b = await LiveCrewRun(engine, "second", AutonomyLevel.ApproveEverything);
+        Expect(a.Token != b.Token, "Two runs share a crew token.");
+        Task<JsonElement> Send(string token, string tool, object args) => McpSend(engine.Crew, token, McpCall(tool, args));
+
+        var names = (await McpSend(engine.Crew, a.Token, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))
+            .GetProperty("result").GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("name").GetString()).Order().ToArray();
+        Expect(names.SequenceEqual(["ask_human", "delegate", "post_message", "request_review", "update_ledger"]), "Wrong crew tool set.");
+
+        // Authority: unknown token, and a valid token naming a different run, both write nothing.
+        int Tooled(string run) => store.Read(run).Count(e => e.Data.Type is "message.user_posted" or "rolecrew.ledger.updated" && e.Data.Actor.Kind == "agent");
+        var before = (Tooled(a.Run), Tooled(b.Run));
+        Expect(McpFailed(await Send("forged", "post_message", new { text = "x" })) &&
+            McpFailed(await Send(a.Token, "post_message", new { runId = b.Run, text = "x" })) &&
+            McpFailed(await Send(b.Token, "update_ledger", new { runId = a.Run, section = "facts", op = "append", value = "x" })) &&
+            (Tooled(a.Run), Tooled(b.Run)) == before, "A call crossed runs.");
+
+        // post_message keeps the speaker: the journal's actor is the agent, never the owner.
+        Expect(!McpFailed(await Send(a.Token, "post_message", new { to = new[] { "analyst" }, text = "hello" })), "post_message failed.");
+        var posted = store.Read(a.Run).Single(e => e.Data.Type == "message.user_posted" && e.Data.Actor.Kind == "agent");
+        Expect(posted.Data.Actor.Id == "assistant" && posted.Data.Payload.GetProperty("text").GetString() == "hello", "The post lost its speaker.");
+        Expect(store.Snapshot(b.Run).Thread.All(m => m.Text != "hello"), "A post landed in another run.");
+
+        // update_ledger goes through the ledger service: typed input works, bad input is a tool error and changes nothing.
+        Expect(!McpFailed(await Send(a.Token, "update_ledger", new { section = "facts", op = "append", value = "fact one" })) &&
+            !McpFailed(await Send(a.Token, "update_ledger", new { section = "plan", op = "set", value = "[{\"id\":\"s1\",\"text\":\"Find D8\"}]" })), "Valid ledger update failed.");
+        var ledger = engine.Ledger.Read(a.Run);
+        Expect(ledger.Facts.Single() == "fact one" && ledger.Plan.Single().Id == "s1", "The ledger service did not see the tool's updates.");
+        var events = store.LastSequence(a.Run);
+        foreach (var bad in new object[] {
+            new { section = "nope", op = "append", value = "x" }, new { section = "plan", op = "set", value = "not json" },
+            new { section = "progress", op = "set", value = "{\"stepId\":\"missing\",\"status\":\"done\"}" }, new { section = "goal", op = "append", value = "x" } })
+            Expect(McpFailed(await Send(a.Token, "update_ledger", bad)), "Bad ledger input was accepted: " + JsonSerializer.Serialize(bad));
+        Expect(engine.Ledger.Read(a.Run) == ledger || JsonSerializer.Serialize(engine.Ledger.Read(a.Run)) == JsonSerializer.Serialize(ledger), "A refused update changed the ledger.");
+        Expect(!McpFailed(await Send(a.Token, "update_ledger", new { section = "progress", op = "set", value = "{\"stepId\":\"s1\",\"status\":\"working\"}" })) &&
+            engine.Ledger.Read(a.Run).Progress.Steps.Any(x => x.Id == "s1" && x.Status == StepStatus.Working), "A typed progress update was not applied.");
+        var read = JsonSerializer.Serialize(engine.Ledger.Read(a.Run));
+        store.Rebuild(); // replay from the journal must give the same ledger, and stall processing must still read it
+        Expect(JsonSerializer.Serialize(engine.Ledger.Read(a.Run)) == read && engine.Ledger.IsActive(a.Run), "The ledger did not survive replay.");
+        Expect(engine.Ledger.RecordRound(a.Run, true) == StallAction.None, "Stall processing rejected the tool-written ledger.");
+
+        // delegate: one owner prompt for the exact packet at ApproveEverything, with an attached artifact, `agent` as an alias.
+        var hash = engine.Artifacts.Put(JsonDocument.Parse("{\"kind\":\"report\",\"summary\":\"Seeded earlier finding.\",\"findings\":[],\"trace\":{\"runId\":\"" + b.Run +
+            "\",\"handoffId\":\"h0\",\"fromAgent\":\"assistant\",\"toAgent\":\"analyst\",\"workerTurnId\":\"t0\",\"fromSeq\":1,\"toSeq\":2}}").RootElement);
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                store.Append(b.Run, store.LastSequence(b.Run), new EventData("seed-" + Guid.NewGuid().ToString("N"), "rolecrew.artifact.recorded", new("system", null),
+                    DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(new { artifactId = "seed-artifact", kind = "report", blobHash = hash })));
+                break;
+            }
+            catch (InvalidOperationException) when (attempt < 5) { await Task.Delay(20); }
+        }
+        Expect(McpFailed(await Send(b.Token, "delegate", new { agent = "ollama:analyst", task = "t", inputs = new[] { "no-such-artifact" } })), "An unknown artifact was attached.");
+        Expect(McpFailed(await Send(b.Token, "delegate", new { agent = "analyst", task = "t" })), "A non-local worker was accepted.");
+        int Requested() => store.Read(b.Run).Count(e => e.Data.Type == "rolecrew.approval.requested");
+        var asked = Requested();
+        var delegating = Send(b.Token, "delegate", new { agent = "ollama:analyst", task = "Explain D8.", inputs = new[] { "seed-artifact" } });
+        using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (engine.PendingApprovals(b.Run).Count == 0) await Task.Delay(10, wait.Token);
+        var packet = engine.PendingApprovals(b.Run).Single();
+        var shown = engine.PreviewJson(b.Run);
+        Expect(shown.GetProperty("packet").GetString()!.Contains("Seeded earlier finding.") && shown.GetProperty("packet").GetString()!.StartsWith("Explain D8.") &&
+            shown.GetProperty("previewId").GetString() == packet.GetProperty("approvalId").GetString() && !delegating.IsCompleted,
+            "The owner was not shown the exact packet with its attachment.");
+        engine.Decide(packet.GetProperty("approvalId").GetString()!, "approve", null, shown.GetProperty("consentScope").GetString(), null);
+        var delegated = await delegating.WaitAsync(TimeSpan.FromSeconds(10));
+        Expect(!McpFailed(delegated) && McpText(delegated).Contains("D8 is a refund."), "Delegation did not return the worker's reply.");
+        Expect(Requested() - asked == 1 && engine.PendingApprovals(b.Run).Count == 0 &&
+            !store.Read(b.Run).Any(e => e.Data.Type == "rolecrew.approval.requested" && e.Data.Payload.GetProperty("kind").GetString() == "spawn"),
+            "Delegation asked the owner more than once (the packet consent is the spawn approval).");
+
+        // The relaunched turn replaces the token; the old one is dead and the stopped run has none.
+        var old = a.Token;
+        await engine.PauseAsync(a.Run);
+        Expect(engine.CrewToken(a.Run) == null && McpFailed(await Send(old, "post_message", new { text = "late" })), "The token survived its turn.");
+        engine.Resume(a.Run);
+        var relaunch = engine.Preview(a.Run);
+        engine.Approve(relaunch.PreviewId, relaunch.ConsentScope);
+        using var again = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (engine.CrewToken(a.Run) == null) await Task.Delay(10, again.Token);
+        Expect(engine.CrewToken(a.Run) != old && McpFailed(await Send(old, "post_message", new { text = "late" })) &&
+            !McpFailed(await Send(engine.CrewToken(a.Run)!, "post_message", new { text = "relaunched" })), "A relaunch did not get its own token.");
+        await engine.StopAsync(a.Run);
+        await engine.StopAsync(b.Run);
+        Expect(engine.CrewToken(b.Run) == null, "Token survived a stopped run.");
+    }
+
+    // ask_human is journaled, so it survives a restart and a dropped shim; the answer starts the lead's next turn.
+    private static async Task CrewOwnerQuestionChecks(string folder)
+    {
+        const string script = "turns: [[{text: working}, {delayMs: 1500}, {text: done}]]";
+        string run, question;
+        using (var first = OpenCrew(folder, script))
+        {
+            var live = await LiveCrewRun(first, "ask");
+            run = live.Run;
+            var sent = await McpSend(first.Crew, live.Token, McpCall("ask_human", new { question = "Ship it?" }));
+            Expect(!McpFailed(sent) && first.Get(run).State == "awaiting_approval", "The question did not pause the run for the owner.");
+            Expect(McpFailed(await McpSend(first.Crew, live.Token, McpCall("ask_human", new { question = "Again?" }))), "A second open question was accepted.");
+            await first.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
+            var row = first.PendingApprovals(run).Single();
+            question = row.GetProperty("approvalId").GetString()!;
+            Expect(row.GetProperty("kind").GetString() == "ask_human" && row.GetProperty("detail").GetString()!.Contains("Ship it?") &&
+                first.Get(run).State == "awaiting_approval", "The turn end lost or answered the question.");
+        } // dispose = host restart
+        using var restarted = OpenCrew(folder, script);
+        var recovered = restarted.PendingApprovals(run).Single();
+        Expect(recovered.GetProperty("approvalId").GetString() == question && restarted.Get(run).State == "awaiting_approval", "The question did not survive the restart.");
+        restarted.Decide(question, "approve", "Yes, ship", null, null);
+        await restarted.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
+        Expect(restarted.Get(run).State == "completed" && restarted.Preview(run).Request.Packet.Contains("Yes, ship"), "The answer did not reach the lead's next turn.");
+
+        // Answered while the asking turn is still running: the answer starts the next turn when this one ends.
+        using var quick = OpenCrew(Path.Combine(folder, "quick"), script);
+        var live2 = await LiveCrewRun(quick, "ask again");
+        await McpSend(quick.Crew, live2.Token, McpCall("request_review", new { summary = "Check this", files = new[] { "a.md" } }));
+        var open = quick.PendingApprovals(live2.Run).Single();
+        quick.Decide(open.GetProperty("approvalId").GetString()!, "approve", "Looks fine", null, null);
+        await quick.WaitAsync(live2.Run).WaitAsync(TimeSpan.FromSeconds(15));
+        Expect(quick.Get(live2.Run).State == "completed" && quick.Preview(live2.Run).Request.Packet.Contains("Looks fine"), "A mid-turn answer was lost.");
+    }
+
+    // A model runtime without MCP gets the same tools in-process, scoped to the same turn.
+    private sealed class ToolUsingRuntime(List<string> toolNames) : IAgentRuntime
+    {
+        public RuntimeKind Kind => RuntimeKind.Http;
+        public Task<RuntimeProbe> ProbeAsync(CancellationToken ct) => Task.FromResult(new RuntimeProbe(true));
+        public Task<IAgentSession> StartSessionAsync(SessionStart start, CancellationToken ct)
+        {
+            toolNames.AddRange(start.Tools?.Select(t => t.Name) ?? []);
+            return Task.FromResult<IAgentSession>(new Session(start));
+        }
+        private sealed class Session(SessionStart start) : IAgentSession
+        {
+            public async IAsyncEnumerable<RuntimeEvent> SendAsync(TurnInput input, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+            {
+                var args = JsonSerializer.SerializeToElement(new { section = "facts", op = "append", value = "from the model" });
+                yield return new ToolCallStarted("c1", "update_ledger", args);
+                var text = await start.Invoke!("update_ledger", args, ct);
+                yield return new ToolCallCompleted("c1", true, JsonSerializer.SerializeToElement(text));
+                var post = JsonSerializer.SerializeToElement(new { text = "Model speaking" });
+                yield return new ToolCallStarted("c2", "post_message", post);
+                yield return new ToolCallCompleted("c2", true, JsonSerializer.SerializeToElement(await start.Invoke("post_message", post, ct)));
+                yield return new TextDelta("m1", "done");
+                yield return new TurnEnded(StopReason.Completed);
+            }
+            public Task RespondAsync(string requestId, ApprovalDecision decision, CancellationToken ct) => Task.CompletedTask;
+            public Task CancelAsync(CancellationToken ct) => Task.CompletedTask;
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+
+    private static async Task CrewHttpToolChecks(string folder)
+    {
+        var names = new List<string>();
+        using var engine = OpenCrew(folder, "", _ => new ToolUsingRuntime(names));
+        var run = engine.Start("ollama:crew", "repo", "use tools", 200000).RunId;
+        var preview = engine.Preview(run);
+        engine.Approve(preview.PreviewId, preview.ConsentScope);
+        await engine.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
+        var store = new SqliteEventStore(Path.Combine(folder, "events.db"));
+        Expect(engine.Get(run).State == "completed" && names.Order().SequenceEqual(["ask_human", "delegate", "post_message", "request_review", "update_ledger"]),
+            "The model was not offered the five crew tools in-process.");
+        Expect(engine.Ledger.Read(run).Facts.Contains("from the model") &&
+            store.Read(run).Any(e => e.Data.Type == "message.user_posted" && e.Data.Actor is { Kind: "agent", Id: "assistant" }), "In-process tool calls did not reach this run.");
+    }
+
+    private sealed class ScriptedHttp(params string[] bodies) : HttpMessageHandler
+    {
+        public List<string> Requests { get; } = [];
+        private int next;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Requests.Add(request.Content == null ? "" : await request.Content.ReadAsStringAsync(ct));
+            return new(System.Net.HttpStatusCode.OK) { Content = new StringContent(bodies[next++]) };
+        }
+    }
+
+    // Ollama native tool calling, deterministic: no live model is called.
+    private static async Task CrewModelRuntimeChecks()
+    {
+        var http = new ScriptedHttp(
+            "{\"model\":\"m\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"ask_human\",\"arguments\":{\"question\":\"Ship it?\"}}}]},\"done\":false}\n" +
+            "{\"model\":\"m\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"prompt_eval_count\":3,\"eval_count\":2}\n",
+            "{\"model\":\"m\",\"message\":{\"role\":\"assistant\",\"content\":\"Asked.\"},\"done\":true,\"prompt_eval_count\":4,\"eval_count\":1}\n");
+        using var runtime = new ModelRuntime(new("ollama", "m"), _ => ValueTask.FromResult<string?>(null), http);
+        var schema = JsonSerializer.SerializeToElement(new { type = "object" });
+        string? invoked = null;
+        await using var session = await runtime.StartSessionAsync(new("assistant") { Tools = [new("ask_human", "Ask", schema)],
+            Invoke = (name, args, _) => { invoked = name + args.GetProperty("question").GetString(); return Task.FromResult("Sent."); } }, default);
+        var events = new List<RuntimeEvent>();
+        await foreach (var item in session.SendAsync(new("t1", "go"), default)) events.Add(item);
+        Expect(invoked == "ask_humanShip it?" && events.OfType<ToolCallStarted>().Single().Name == "ask_human" &&
+            events.OfType<ToolCallCompleted>().Single().Ok && events.OfType<TextDelta>().Single().Text == "Asked." &&
+            events[^1] is TurnEnded { Reason: StopReason.Completed }, "Ollama tool calls were not run and answered.");
+        var first = JsonNode.Parse(http.Requests[0])!;
+        var second = JsonNode.Parse(http.Requests[1])!;
+        Expect(first["tools"]![0]!["function"]!["name"]!.GetValue<string>() == "ask_human" &&
+            second["messages"]!.AsArray().Any(m => m!["role"]!.GetValue<string>() == "tool" && m["content"]!.GetValue<string>() == "Sent."),
+            "The tool definitions or result were not sent to the model.");
+        // Without tools a tool call still fails closed.
+        var bare = new ScriptedHttp("{\"model\":\"m\",\"message\":{\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"x\",\"arguments\":{}}}]},\"done\":true}\n");
+        using var plain = new ModelRuntime(new("ollama", "m"), _ => ValueTask.FromResult<string?>(null), bare);
+        await using var plainSession = await plain.StartSessionAsync(new("assistant"), default);
+        var ended = new List<RuntimeEvent>();
+        await foreach (var item in plainSession.SendAsync(new("t1", "go"), default)) ended.Add(item);
+        Expect(ended[^1] is TurnEnded { Reason: StopReason.Failed }, "A tool call without tools was accepted.");
+    }
+
+    private sealed class StubHost : ICrewToolHost
+    {
+        public TaskCompletionSource Cancelled { get; } = new();
+        public void PostMessage(CrewScope scope, string[]? to, string text) => throw new IOException("C:/secret/path " + text);
+        public void UpdateLedger(CrewScope scope, string section, string op, string value) { }
+        public string AskOwner(CrewScope scope, string kind, string text, string[] files) => "ok";
+        public async Task<string> DelegateAsync(CrewScope scope, string agentId, string task, string[] inputs, string artifactKind, CancellationToken ct)
+        {
+            try { await Task.Delay(Timeout.Infinite, ct); }
+            catch (OperationCanceledException) { Cancelled.SetResult(); throw; }
+            return "";
+        }
+    }
+
+    private static async Task CrewTransportChecks()
+    {
+        var host = new StubHost();
+        var server = new CrewMcpServer(host);
+        var token = server.Issue(new("run-a", "assistant", "t1", "l1"));
+        var pipeName = "rolecrew-test-" + Guid.NewGuid().ToString("N");
+        using var serve = new CancellationTokenSource();
+        _ = CrewMcpPipe.ServeAsync(server, pipeName, serve.Token, TimeSpan.FromMilliseconds(500)).ContinueWith(_ => { });
+        async Task<NamedPipeClientStream> Connect()
+        {
+            var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            await client.ConnectAsync(5000);
+            return client;
+        }
+        static StreamWriter Writer(Stream s) => new(s, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
+        async Task<string?> Once(string first, string line)
+        {
+            using var client = await Connect();
+            using var reader = new StreamReader(client, new UTF8Encoding(false));
+            var writer = Writer(client);
+            try
+            {
+                await writer.WriteLineAsync(first);
+                await writer.WriteLineAsync(line);
+                return await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            }
+            catch (IOException) { return null; } // the core hung up
+        }
+        Expect(await Once(token, McpCall("update_ledger", new { section = "facts", op = "append", value = "x" })) is { } ok && ok.Contains("Ledger updated"), "Pipe call failed.");
+        Expect(await Once("forged", McpCall("update_ledger", new { section = "facts", op = "append", value = "x" })) == null, "Pipe accepted a forged token.");
+
+        // Unexpected failures answer -32603 without internals, and the connection lives on.
+        using (var client = await Connect())
+        {
+            using var reader = new StreamReader(client, new UTF8Encoding(false));
+            var writer = Writer(client);
+            await writer.WriteLineAsync(token);
+            await writer.WriteLineAsync(McpCall("post_message", new { text = "boom" }));
+            var failure = JsonDocument.Parse((await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)))!).RootElement.GetProperty("error");
+            Expect(failure.GetProperty("code").GetInt32() == -32603 && !failure.GetProperty("message").GetString()!.Contains("secret") &&
+                !failure.GetProperty("message").GetString()!.Contains(token), "An unexpected failure leaked internals.");
+            await writer.WriteLineAsync("not json");
+            Expect((await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)))!.Contains("-32600"), "Malformed input was not answered.");
+            await writer.WriteLineAsync(McpCall("update_ledger", new { section = "facts", op = "append", value = "x" }));
+            Expect((await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)))!.Contains("Ledger updated"), "The connection died after a failure.");
+        }
+
+        // The token line is capped at 64 characters. With a long auth timeout, only the cap can end this connection quickly.
+        var capName = "rolecrew-cap-" + Guid.NewGuid().ToString("N");
+        _ = CrewMcpPipe.ServeAsync(server, capName, serve.Token, TimeSpan.FromSeconds(30)).ContinueWith(_ => { });
+        using (var cap = new NamedPipeClientStream(".", capName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+        {
+            await cap.ConnectAsync(5000);
+            using var reader = new StreamReader(cap, new UTF8Encoding(false));
+            var writer = Writer(cap);
+            await writer.WriteAsync(token + new string('x', 64)); // a valid token plus more, no newline
+            Expect(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)) == null, "An oversized token line was not refused at the cap.");
+        }
+        Expect(await Once(token + new string('x', 200), McpCall("update_ledger", new { section = "facts", op = "append", value = "x" })) == null, "A long token line was accepted.");
+
+        // A client that never authenticates is dropped.
+        using (var silent = await Connect())
+        {
+            using var reader = new StreamReader(silent, new UTF8Encoding(false));
+            Expect(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)) == null, "A silent client was answered.");
+        }
+
+        // A vanished shim cancels the call it was waiting on.
+        using (var gone = await Connect())
+        {
+            var writer = Writer(gone);
+            await writer.WriteLineAsync(token);
+            await writer.WriteLineAsync(McpCall("delegate", new { agent = "ollama:x", task = "t" }));
+            await Task.Delay(200);
+        }
+        await host.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        serve.Cancel();
+
+        // Overlapping grants for one run: the newer turn replaces the older and survives its revoke.
+        var one = server.Issue(new("run-c", "assistant", "t1", "l1"));
+        var two = server.Issue(new("run-c", "assistant", "t2", "l2"));
+        server.Revoke(one);
+        Expect(!server.IsValid(one) && server.IsValid(two), "Overlapping turns share authority.");
     }
 }

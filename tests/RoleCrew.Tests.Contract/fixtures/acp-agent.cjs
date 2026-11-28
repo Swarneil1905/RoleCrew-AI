@@ -10,7 +10,7 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
     const captured = require('./acp-' + (process.argv[2] || 'gemini') + '-initialize.json');
     send({ id: m.id, result: captured.result });
   } else if (m.method === 'session/new') {
-    if (require('node:path').resolve(m.params.cwd) !== process.cwd() || m.params.mcpServers.length) process.exit(3);
+    if (require('node:path').resolve(m.params.cwd) !== process.cwd() || !crewServersOk(m.params.mcpServers)) process.exit(3);
     send({ id: m.id, result: { sessionId: 's1' } });
   } else if (m.method === 'session/prompt') {
     prompt = m.id; mode = m.params.prompt[0].text;
@@ -52,3 +52,11 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
     send({id:prompt,result:{stopReason:'end_turn'}});
   } else if (m.method === 'session/cancel') send({id:prompt,result:{stopReason:'cancelled'}});
 });
+
+// A crew session passes exactly one stdio MCP server; plain sessions pass none.
+function crewServersOk(list) {
+  if (list.length === 0) return true;
+  const [s] = list;
+  return list.length === 1 && s.name === 'rolecrew-crew' && typeof s.command === 'string' && Array.isArray(s.args) &&
+    Array.isArray(s.env) && s.env.some(e => e.name === 'ROLECREW_MCP_TOKEN' && e.value) && s.env.some(e => e.name === 'ROLECREW_MCP_PIPE' && e.value);
+}

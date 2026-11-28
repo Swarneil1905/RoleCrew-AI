@@ -33,7 +33,9 @@ public sealed class CodexRuntime(CodexRuntimeOptions options) : IAgentRuntime
             await rpc.Request("initialize", Initialize, ct);
             await rpc.Write(new { method = "initialized", @params = new { } }, ct);
             var result = await rpc.Request("thread/start", new { cwd = Path.GetFullPath(options.WorkingDirectory),
-                sandbox = "read-only", approvalPolicy = "untrusted", approvalsReviewer = "user", ephemeral = true }, ct);
+                sandbox = "read-only", approvalPolicy = "untrusted", approvalsReviewer = "user", ephemeral = true,
+                config = start.Mcp == null ? null : new Dictionary<string, object> { ["mcp_servers"] = new Dictionary<string, object> {
+                    [start.Mcp.Name] = new { command = start.Mcp.Command, args = start.Mcp.Args, env = start.Mcp.Env } } } }, ct);
             return new CodexSession(rpc, result.GetProperty("thread").GetProperty("id").GetString()!);
         }
         catch { await rpc.DisposeAsync(); throw; }

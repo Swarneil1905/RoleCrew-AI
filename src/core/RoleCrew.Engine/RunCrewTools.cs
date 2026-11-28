@@ -1,10 +1,14 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using RoleCrew.CrewMcp;
+using RoleCrew.Domain;
 using RoleCrew.EventStore;
 using RoleCrew.Runtimes;
 
 namespace RoleCrew.Engine;
+
+// Where a CLI agent reaches the crew tools: the shim to start and the pipe the core listens on.
+public sealed record CrewMcpEndpoint(string PipeName, string ShimCommand);
 
 // Crew MCP tools write the same wire events the engine does, as the agent that holds the live turn.
 public sealed partial class RunService
@@ -12,12 +16,13 @@ public sealed partial class RunService
     private sealed record CrewGrant(string Token, string LeaseId);
     private readonly ConcurrentDictionary<string, CrewGrant> crewTokens = new();
     private CrewMcpServer? crewServer;
+    private readonly ConcurrentDictionary<string, string> answeredDuringTurn = new();
 
     // Fields cannot capture this, so initialise once under the runtime's own guard.
     public CrewMcpServer Crew => LazyInitializer.EnsureInitialized(ref crewServer, () => new(new CrewHost(this)));
 
-    // Set by the delegation path (#37) when a run has workers; absent means delegate is refused.
-    public CrewDelegation? Delegation { get; set; }
+    // Set by the host once the crew pipe is listening. Without it CLI agents get no crew tools.
+    public CrewMcpEndpoint? CrewEndpoint { get; set; }
 
     // The token for the run's live turn, to hand to the agent's MCP shim. Null when no turn is active.
     public string? CrewToken(string run) => crewTokens.GetValueOrDefault(run)?.Token;
@@ -32,6 +37,24 @@ public sealed partial class RunService
             && crewTokens.TryRemove(new(lease.RunId, grant))) Crew.Revoke(grant.Token);
     }
 
+    // The session start for the live turn: in-process tools for HTTP models, an MCP server for CLI agents.
+    private SessionStart CrewSession(RuntimeKind kind, string agentId, AttemptLease lease)
+    {
+        var token = CrewToken(lease.RunId);
+        if (token == null) return new(agentId);
+        switch (kind)
+        {
+            case RuntimeKind.Http:
+                var tools = CrewMcpServer.ToolList().Select(t => new ToolDefinition(t!["name"]!.GetValue<string>(),
+                    t["description"]!.GetValue<string>(), JsonSerializer.SerializeToElement(t["inputSchema"]))).ToArray();
+                return new(agentId) { Tools = tools, Invoke = (name, args, ct) => Crew.InvokeAsync(token, name, args, ct) };
+            case RuntimeKind.Acp or RuntimeKind.CodexAppServer when CrewEndpoint is { } endpoint:
+                return new(agentId) { Mcp = new("rolecrew-crew", endpoint.ShimCommand, [], new Dictionary<string, string> {
+                    ["ROLECREW_MCP_PIPE"] = endpoint.PipeName, ["ROLECREW_MCP_TOKEN"] = token }) };
+            default: return new(agentId);
+        }
+    }
+
     private sealed class CrewHost(RunService svc) : ICrewToolHost
     {
         private static AttemptLease Lease(CrewScope s) => new(s.RunId, s.TurnId, s.LeaseId);
@@ -43,40 +66,43 @@ public sealed partial class RunService
                     new("agent", s.AgentId), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(payload), CausationId: s.LeaseId));
         }
 
+        // The event's actor is the agent; the thread shows that name, not "You".
         public void PostMessage(CrewScope s, string[]? to, string text) =>
             Append(s, "message.user_posted", new { to = to == null ? (object)"all" : to, text });
 
-        public void UpdateLedger(CrewScope s, string section, string op, string value) =>
-            Append(s, "rolecrew.ledger.updated", new { section, op, value });
-
-        public async Task<string> AskOwnerAsync(CrewScope s, string kind, string text, string[] files, CancellationToken ct)
+        public void UpdateLedger(CrewScope s, string section, string op, string value)
         {
-            var id = Guid.NewGuid().ToString("N");
-            var reply = new TaskCompletionSource<ApprovalDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
-            CancellationToken runStop;
             lock (svc.gate)
             {
-                runStop = svc.cancellations.TryGetValue(s.RunId, out var source) ? source.Token : svc.lifetime.Token;
-                svc.store.RequestRuntimeApproval(Lease(s), JsonSerializer.SerializeToElement(new { approvalId = id, turnId = s.TurnId,
-                    agentId = s.AgentId, previewId = svc.Preview(s.RunId).PreviewId, kind = "every_step", files,
-                    detail = (kind == "review" ? "Review requested: " : "Question for you: ") + text,
-                    rule = "The agent is waiting for your answer." }));
-                svc.pending.Add(id, new(Lease(s), reply));
+                if (svc.store.Snapshot(s.RunId).Turns.All(t => t.LeaseId != s.LeaseId || t.Status != "active"))
+                    throw new InvalidOperationException("This crew tool session is no longer active.");
+                try { svc.Ledger.ApplyUpdate(s.RunId, section, op, value); }
+                catch (LedgerValidationException error) { throw new FormatException(error.Message); }
             }
-            try
-            {
-                using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, runStop);
-                var decision = await reply.Task.WaitAsync(linked.Token);
-                string? note;
-                lock (svc.gate)
-                    note = svc.store.Read(s.RunId).LastOrDefault(e => e.Data.Type == "rolecrew.approval.decided"
-                        && e.Data.Payload.GetProperty("approvalId").GetString() == id)?.Data.Payload.GetProperty("note").GetString();
-                return JsonSerializer.Serialize(new { decision = decision.ToString().ToLowerInvariant(), note });
-            }
-            finally { lock (svc.gate) svc.pending.Remove(id); }
         }
 
-        public Task<string> DelegateAsync(CrewScope s, string agentId, string task, CancellationToken ct) =>
-            (svc.Delegation ?? throw new InvalidOperationException("Delegation is not set up for this run."))(s, agentId, task, ct);
+        // Journaled like a stalled-crew question, so a restart or a dropped shim cannot lose it. The owner answers
+        // through approvals.decide; the answer starts the lead's next turn (or joins the turn still running).
+        public string AskOwner(CrewScope s, string kind, string text, string[] files)
+        {
+            lock (svc.gate)
+            {
+                svc.store.RequestRuntimeApproval(Lease(s), JsonSerializer.SerializeToElement(new { approvalId = Guid.NewGuid().ToString("N"),
+                    turnId = (string?)null, agentId = s.AgentId, previewId = (string?)null, kind = "ask_human", files, estUsd = (string?)null,
+                    detail = (kind == "review" ? "Review requested: " : "Question for you: ") + text,
+                    rule = "The agent is waiting for your answer." }));
+            }
+            return "Sent to the owner. Finish your turn now; the answer arrives as your next instruction.";
+        }
+
+        public async Task<string> DelegateAsync(CrewScope s, string agentId, string task, string[] inputs, string artifactKind, CancellationToken ct)
+        {
+            try
+            {
+                var result = await svc.DelegateAsync(s.RunId, Lease(s), agentId, task, inputs, artifactKind, ct);
+                return JsonSerializer.Serialize(new { handoffId = result.HandoffId, artifactId = result.ArtifactId, reply = result.Reply });
+            }
+            catch (ArgumentException error) { throw new FormatException(error.Message); }
+        }
     }
 }

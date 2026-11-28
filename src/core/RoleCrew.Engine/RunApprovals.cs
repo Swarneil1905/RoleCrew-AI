@@ -96,7 +96,11 @@ public sealed partial class RunService
             {
                 if (decision == "edit") throw new ArgumentException("Answer approve to continue or reject to stop.");
                 store.AnswerOwnerQuestion(question.Run, id, decision == "approve", note);
-                if (decision == "approve") Resume(question.Run, note);
+                if (decision == "approve")
+                {
+                    if (leases.ContainsKey(question.Run)) answeredDuringTurn[question.Run] = note ?? ""; // asked mid-turn: the turn is still ending
+                    else Resume(question.Run, note);
+                }
                 return;
             }
             var preview = policy.GetPreview(id);
