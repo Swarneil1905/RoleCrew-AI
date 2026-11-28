@@ -75,6 +75,8 @@ app.once('browser-window-created', (_event, window) => {
           window.rolecrew.request('system.ping', {}).then(() => 'allowed', error => error.message)
         `);
         assert.match(rejected, /Untrusted renderer frame/);
+        assert.match(await foreignWindow.webContents.executeJavaScript(
+          "window.rolecrewDiagnostics.setEnabled(true).then(()=>'allowed',error=>error.message)"), /Untrusted renderer frame/);
       } finally {
         foreignWindow.destroy();
       }
@@ -86,6 +88,21 @@ app.once('browser-window-created', (_event, window) => {
       await contents.executeJavaScript(`window.testBatch = new Promise(resolve => window.rolecrew.subscribe(resolve)); true`);
       client.emit('batch', { sequence: 1 });
       assert.deepEqual(await contents.executeJavaScript('window.testBatch'), { sequence: 1 });
+      await contents.executeJavaScript(`document.querySelector('button[aria-label=Settings]').click()`);
+      const until = predicate => contents.executeJavaScript(`new Promise(resolve=>{
+        function check(){ if (${predicate}) resolve(true); else requestAnimationFrame(check); } check();
+      })`);
+      const toggle = 'document.querySelector("section[aria-labelledby=diagnostics-heading] input")';
+      await until(toggle+' && !'+toggle+'.disabled');
+      assert.equal(await contents.executeJavaScript(toggle+'.checked'),false);
+      assert.match(await contents.executeJavaScript("window.rolecrewDiagnostics.copy().catch(e=>e.message)"),/Enable diagnostics first/);
+      await contents.executeJavaScript(toggle+'.click()');
+      await until('document.querySelector("pre[aria-label]") && '+toggle+'.checked && !'+toggle+'.disabled');
+      const report = await contents.executeJavaScript('JSON.parse(document.querySelector("pre[aria-label=\'Diagnostic report\']").textContent)');
+      assert.deepEqual(Object.keys(report).sort(),['coreReconnects','rendererFailures','sessions','uncleanExits','version']);
+      await contents.executeJavaScript(toggle+'.click()');
+      await until('!'+toggle+'.checked && !'+toggle+'.disabled');
+      assert.deepEqual(await contents.executeJavaScript('window.rolecrewDiagnostics.read()'),{enabled:false});
       console.log('RoleCrew renderer verified');
       clearTimeout(timeout);
       app.exit(0);

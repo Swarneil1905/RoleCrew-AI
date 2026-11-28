@@ -19,11 +19,28 @@ function setProtocolClient(client) {
   client?.on('batch', forwardBatch);
 }
 
-ipcMain.handle('rolecrew:request', (event, method, params) => {
+function requireWorkbenchFrame(event) {
   if (!window || event.sender !== window.webContents ||
       event.senderFrame !== window.webContents.mainFrame ||
       event.senderFrame.url !== pathToFileURL(page).href)
     throw new Error('Untrusted renderer frame.');
+}
+
+let diagnostics;
+ipcMain.handle('rolecrew:diagnostics', async (event, action, value) => {
+  requireWorkbenchFrame(event);
+  if (action === 'read') return diagnostics.snapshot();
+  if (action === 'consent') return diagnostics.setEnabled(value);
+  const current = diagnostics.snapshot();
+  if (!current.enabled) throw new Error('Enable diagnostics first.');
+  if (action === 'copy') require('electron').clipboard.writeText(JSON.stringify(current.report,null,2));
+  else if (action === 'feedback') await require('electron').shell.openExternal('https://github.com/Swarneil1905/RoleCrew-AI/issues/new');
+  else throw new Error('Unknown diagnostics action.');
+  return current;
+});
+
+ipcMain.handle('rolecrew:request', (event, method, params) => {
+  requireWorkbenchFrame(event);
   if (typeof method !== 'string' || !rendererMethods.has(method))
     throw new Error('Unknown protocol method.');
   if (params === null || typeof params !== 'object' || Array.isArray(params))
@@ -73,8 +90,14 @@ function startShell(supervisor) {
     shutdown ??= supervisor.stop().finally(() => { stopped = true; app.quit(); });
   });
   app.whenReady().then(async () => {
+    diagnostics = require('./diagnostics.cjs').openDiagnostics(app.getPath('userData'), require('../package.json').version);
+    app.on('render-process-gone', (_event, contents, detail) => {
+      if (window && !window.isDestroyed() && contents === window.webContents) diagnostics.rendererGone(detail.reason);
+    });
+    app.once('will-quit', () => diagnostics.close());
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
     supervisor?.on('reconnecting', () => {
+      diagnostics.coreReconnect();
       if (window && !window.isDestroyed()) window.setTitle('RoleCrew AI · Reconnecting to core');
     });
     supervisor?.on('online', () => {
