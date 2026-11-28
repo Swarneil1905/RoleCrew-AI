@@ -25,6 +25,7 @@ internal static partial class Program
             throw new InvalidOperationException("Run the golden test from the repository root.");
         await AgentLibraryChecks();
         await RunEngineChecks();
+        await ArtifactChecks();
         await InterruptEngineChecks();
         await HostModelChecks();
         await PatchHistory.Verify();
@@ -108,7 +109,7 @@ internal static partial class Program
                 clock.GetUtcNow(), JsonSerializer.SerializeToElement(payload));
             store.Append(Run, 0, OwnerEvent("run.created", new { crewId="team", crewSnapshotHash="fixture", goal=Goal, workspace="sales" }),
                 OwnerEvent("run.state_changed", new { from="planned", to="running", reason="owner started" }));
-            var round = new DelegationRound(store, clock, NextId);
+            var round = new DelegationRound(store, clock, NextId, new ArtifactStore(Path.Combine(folder.FullName, "artifacts"), store));
             try
             {
                 await round.RunAsync(Run, Goal, new("lead", lead, "lead-preview"), new("analyst", worker, "analyst-preview"), default);

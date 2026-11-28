@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using RoleCrew.EventStore;
 using RoleCrew.Runtimes;
 using Usage = RoleCrew.Runtimes.Usage;
@@ -11,8 +12,9 @@ namespace RoleCrew.Engine;
 // The caller owns both sessions and their approved read-only dispatch previews.
 public sealed record ReadOnlyParticipant(string AgentId, IAgentSession Session, string PreviewId);
 
-public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, Func<string> nextId)
+public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, Func<string> nextId, ArtifactStore artifacts)
 {
+    private const string WorkerTurn = "worker-reply";
     public async Task RunAsync(string run, string goal, ReadOnlyParticipant lead, ReadOnlyParticipant worker, CancellationToken ct)
     {
         if (lead.AgentId == worker.AgentId || ReferenceEquals(lead.Session, worker.Session))
@@ -24,12 +26,46 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
             if (args.ValueKind != JsonValueKind.Object ||
                 !args.TryGetProperty("agentId", out var target) || target.ValueKind != JsonValueKind.String || target.GetString() != worker.AgentId ||
                 !args.TryGetProperty("task", out var task) || task.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(task.GetString()) ||
-                !args.TryGetProperty("inputs", out var inputs) || inputs.ValueKind != JsonValueKind.Array || inputs.GetArrayLength() != 0)
+                !args.TryGetProperty("inputs", out var inputs) || inputs.ValueKind != JsonValueKind.Array)
                 throw new InvalidOperationException("Expected a text task for the configured worker.");
+            var kind = "report";
+            if (args.TryGetProperty("artifact", out var requested) &&
+                (requested.ValueKind != JsonValueKind.String || !ArtifactStore.IsKind(kind = requested.GetString()!)))
+                throw new InvalidOperationException("Expected the artifact kind plan, report, diff or review.");
+            // Inputs name artifacts already recorded in this run; their content travels with the task.
+            var known = store.Read(run).Where(e => e.Data.Type == "rolecrew.artifact.recorded")
+                .ToDictionary(e => e.Data.Payload.GetProperty("artifactId").GetString()!, e => e.Data.Payload.GetProperty("blobHash").GetString()!);
+            var attached = new List<string>();
+            foreach (var input in inputs.EnumerateArray())
+            {
+                if (input.ValueKind != JsonValueKind.String || !known.TryGetValue(input.GetString()!, out var inputHash))
+                    throw new InvalidOperationException("Every input must be an artifact recorded in this run.");
+                attached.Add(artifacts.Read(inputHash));
+            }
+            var workerInput = attached.Count == 0 ? task.GetString()! : task.GetString() + "\n\nInputs:\n" + string.Join('\n', attached);
             Write(sender, lead, "rolecrew.handoff.started", new { handoffId = call.ToolCallId, fromAgent = lead.AgentId,
                 toAgent = worker.AgentId, task = task.GetString(), inputs });
+            var startedSeq = store.LastSequence(run);
             // The lead stream stays suspended until the worker has actually finished.
-            try { reply = await RunTurn(run, "worker-reply", task.GetString()!, worker, null, ct); }
+            string? artifactId = null;
+            try
+            {
+                reply = await RunTurn(run, WorkerTurn, workerInput, worker, null, ct);
+                var trace = new { runId = run, handoffId = call.ToolCallId, fromAgent = lead.AgentId, toAgent = worker.AgentId,
+                    workerTurnId = WorkerTurn, fromSeq = startedSeq, toSeq = store.LastSequence(run) };
+                var body = new JsonObject();
+                if (kind == "report") { body["summary"] = reply; body["findings"] = new JsonArray(); }
+                else
+                {
+                    try { body = JsonNode.Parse(reply) as JsonObject ?? throw new JsonException(); }
+                    catch (JsonException) { throw new InvalidOperationException("The worker did not return a " + kind + " artifact."); }
+                }
+                body["kind"] = kind;
+                body["trace"] = JsonSerializer.SerializeToNode(trace);
+                var hash = artifacts.Put(JsonSerializer.SerializeToElement(body));
+                artifactId = nextId();
+                Write(sender, lead, "rolecrew.artifact.recorded", new { artifactId, kind, blobHash = hash });
+            }
             catch (Exception error)
             {
                 bool cancelled = error is OperationCanceledException;
@@ -38,7 +74,7 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
                 store.TryFailReadOnly(sender, cancelled ? "run.cancelled" : "handoff.failed", cancelled, handoff);
                 throw;
             }
-            Write(sender, lead, "rolecrew.handoff.completed", new { handoffId = call.ToolCallId, artifactId = (string?)null, status = "completed" });
+            Write(sender, lead, "rolecrew.handoff.completed", new { handoffId = call.ToolCallId, artifactId, status = "completed" });
             return reply;
         }
 

@@ -84,6 +84,11 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         runs.Decide(p.ApprovalId, p.Decision.ToString().ToLowerInvariant(), p.Note, p.ConsentScope, p.AlwaysAllowRuleId);
         return Task.FromResult(new Empty());
     }
+    public override Task<RedactedBlob> InspectorBlobAsync(BlobKey p, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(new RedactedBlob { Content = runs.ReadArtifact(p.Hash) });
+    }
     public override Task<Empty> ConnectionsSetKeyAsync(SetConnectionKey p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

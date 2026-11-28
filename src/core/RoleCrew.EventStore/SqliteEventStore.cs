@@ -90,6 +90,7 @@ public sealed partial class SqliteEventStore
     public IReadOnlyList<StoredEvent> Read(string run, long afterSeq = 0) =>
         Transaction(false, db => db.Query(SelectEvents + " WHERE run_id=$p0 AND seq>$p1 ORDER BY seq", Decode, run, afterSeq));
 
+    internal string Redact(string text) => contract.Scrub(text);
     public long LastSequence(string run) => Transaction(false, db => Head(db, run));
 
     public void Append(string run, long expectedLastSeq, params EventData[] events) =>
