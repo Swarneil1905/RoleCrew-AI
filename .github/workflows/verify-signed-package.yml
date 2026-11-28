@@ -26,11 +26,21 @@ jobs:
           $ErrorActionPreference='Stop'
           if ($env:HOST_CLASS -ne 'github-hosted') { throw 'Disposable Windows runner required' }
           $ca=New-SelfSignedCertificate -Subject 'CN=Ephemeral RoleCrew package fixture CA' -KeyUsage CertSign -CertStoreLocation Cert:/CurrentUser/My -TextExtension @('2.5.29.19={critical}{text}ca=true')
-          $cert=New-SelfSignedCertificate -Subject 'CN=RoleCrew disposable beta test' -Type CodeSigningCert -Signer $ca -CertStoreLocation Cert:/CurrentUser/My
+          $fixtureDir=New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'crl-fixture')
+          $port=18478
+          $uri="http://127.0.0.1:$port/fixture.crl"
+          $crl=[Security.Cryptography.X509Certificates.CertificateRevocationListBuilder]::new()
+          $data=$crl.Build($ca,[Numerics.BigInteger]::One,[DateTimeOffset]::UtcNow.AddDays(1),[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pkcs1)
+          [IO.File]::WriteAllBytes((Join-Path $fixtureDir.FullName 'fixture.crl'),$data)
+          $server=Start-Process python -ArgumentList "-m http.server $port --bind 127.0.0.1" -WorkingDirectory $fixtureDir.FullName -PassThru -WindowStyle Hidden
+          $cdp=[Security.Cryptography.X509Certificates.CertificateRevocationListBuilder]::BuildCrlDistributionPointExtension([string[]]@($uri),$false)
+          $cert=New-SelfSignedCertificate -Subject 'CN=RoleCrew disposable beta test' -Type CodeSigningCert -Signer $ca -CertStoreLocation Cert:/CurrentUser/My -Extension $cdp
           $root=[Security.Cryptography.X509Certificates.X509Store]::new('Root','LocalMachine')
           $root.Open('ReadWrite')
           try {
             $root.Add($ca)
+            $chain=[Security.Cryptography.X509Certificates.X509Chain]::new()
+            if (!$chain.Build($cert)) { throw ("Test CA verification: " + ($chain.ChainStatus.Status -join ',')) }
             ./scripts/sign-windows-release.ps1 -CertificateThumbprint $cert.Thumbprint -Feed https://invalid.example/ -Version 0.1.0-beta.1 -OutputDirectory ./artifacts/signed-test
             $out=Resolve-Path ./artifacts/signed-test
             $exe=Get-Item "$out/RoleCrew-AI-0.1.0-beta.1-x64.exe"
@@ -44,6 +54,7 @@ jobs:
           } finally {
             $root.Remove($ca)
             $root.Close()
+            $server.Kill()
             Remove-Item -LiteralPath ("Cert:/CurrentUser/My/" + $cert.Thumbprint) -DeleteKey
             Remove-Item -LiteralPath ("Cert:/CurrentUser/My/" + $ca.Thumbprint) -DeleteKey
           }
