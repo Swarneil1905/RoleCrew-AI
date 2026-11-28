@@ -5,6 +5,7 @@ export const filters = ['All', 'Needs you', 'Handoffs', 'Decisions', 'Tools'];
 const filterKinds = { Handoffs: 'handoff', Decisions: 'decision', Tools: 'tools' };
 
 export class ThreadHistory {
+  successfulTurns = new Set();
   output = new AgentOutput();
   ledger = new LedgerModel();
   rows = [];
@@ -29,7 +30,7 @@ export class ThreadHistory {
     const key = kind + ':' + id;
     let row = this.indexed.get(key);
     if (!row) {
-      row = { key, kind, at: event.at, actor: event.actor.id || event.actor.kind, text: '', state: '' };
+      row = { key, kind, seq:event.seq, actorKind:event.actor.kind, at: event.at, actor: event.actor.id || event.actor.kind, text: '', state: '' };
       this.indexed.set(key, row);
       this.rows.push(row);
     }
@@ -62,12 +63,17 @@ export class ThreadHistory {
         if (!this.openHandoffs.size) this.handoffEvents = null;
       }
       switch (event.type) {
+        case 'turn.completed':
+          if (p.stopReason === 'completed') this.successfulTurns.add(p.turnId);
+          break;
         case 'message.started':
         case 'message.delta':
         case 'message.completed': {
           const row = this.row(event, 'message', p.messageId);
+          row.turnId = p.turnId;
           row.text += p.text || '';
           if (event.type === 'message.completed') {
+            row.complete = true;
             row.state = '';
             this.streaming.delete(row.key);
           } else {

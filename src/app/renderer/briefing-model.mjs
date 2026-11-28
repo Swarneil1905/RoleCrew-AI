@@ -1,0 +1,65 @@
+// Source excerpts come from owner-authored journal events. Agent text can cite an
+// excerpt, but it cannot create one by repeating its own claim.
+const locators = /\[(row|file|query):([^\]\r\n]{1,240})\]|((?:'[^'\r\n]{1,80}'|[A-Za-z_][\w.]{0,80})!\$?[A-Za-z]{1,3}\$?[1-9]\d{0,6})\b/gi;
+const role = (actor, names) => actor.toLowerCase().split(/[-_ ]/).some(part => names.includes(part));
+
+function references(text) {
+  return Array.from(text.matchAll(locators), match => {
+    const type = match[1]?.toLowerCase() || 'row';
+    const label = (match[2] || match[3]).trim();
+    return {key:type + ':' + (type === 'row' ? label.replaceAll('$','').toLowerCase() : label), type, label,
+      end:match.index + match[0].length, tagged:!!match[1]};
+  });
+}
+
+const sentences = new Intl.Segmenter('en', {granularity:'sentence'});
+
+function splitClaims(line) {
+  // Preserve quoted sheet names and punctuation inside a source label during sentence segmentation.
+  const masked = line.replace(locators, match => 'x'.repeat(match.length));
+  return Array.from(sentences.segment(masked), s => line.slice(s.index, s.index+s.segment.length).trim());
+}
+
+export function briefingFor(history, selectedKey) {
+  const replies = history.rows.filter(row => row.kind === 'message' && row.actorKind === 'agent' && row.complete && history.successfulTurns.has(row.turnId) && row.text.trim());
+  const reply = replies.find(row => row.key === selectedKey) || replies.findLast(row => role(row.actor,['editor'])) || replies.at(-1);
+  if (!reply) return null;
+  const sources = new Map();
+  for (const row of history.rows) {
+    if (row.kind !== 'user' || row.actorKind !== 'user') continue;
+    for (const line of row.text.split(/\r?\n/)) {
+      for (const ref of references(line)) {
+        const tail = line.slice(ref.end).trim();
+        if (!tail || (!ref.tagged && !/^(?:=|:|\bis\b)\s*\S/i.test(tail))) continue;
+        const quote = line.trim();
+        const prior = sources.get(ref.key);
+        if (prior === undefined) sources.set(ref.key,{type:ref.type,label:ref.label,quote,seq:row.seq});
+        else if (prior && prior.quote !== quote) sources.set(ref.key,null);
+      }
+    }
+  }
+  const objections = replies.filter(row => row !== reply && role(row.actor,['skeptic','reviewer']))
+    .map(row => ({author:row.actor,text:row.text,seq:row.seq,refs:new Set(references(row.text).map(ref=>ref.key))}));
+  const matchedObjections = new Set();
+  const claims = reply.text.split(/\r?\n/).flatMap(splitClaims).filter(Boolean).map(text => {
+    const refs = new Map(references(text).map(ref=>[ref.key,ref]));
+    const matches = [], missing = [];
+    for (const ref of refs.values()) {
+      const source = sources.get(ref.key);
+      if (source) matches.push(source);
+      else missing.push(ref.label);
+    }
+    const margin = objections.filter(obj => [...refs.keys()].some(key=>obj.refs.has(key)));
+    margin.forEach(obj=>matchedObjections.add(obj));
+    return {text,sources:matches,missing,objections:margin.map(({author,text,seq})=>({author,text,seq}))};
+  });
+  return {key:reply.key,author:reply.actor,choices:replies.map(row=>({key:row.key,author:row.actor,seq:row.seq})),claims,
+    objections:objections.filter(o=>!matchedObjections.has(o)).map(({author,text,seq})=>({author,text,seq})),
+    unsupported:claims.filter(c=>!c.sources.length || c.missing.length).length};
+}
+
+export async function reviewDigest({key,author,claims,objections}) {
+  const bytes = new TextEncoder().encode(JSON.stringify([key,author,claims,objections]));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  return Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
+}
