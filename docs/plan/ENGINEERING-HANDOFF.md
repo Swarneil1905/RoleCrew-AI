@@ -16,6 +16,8 @@ PRs #102–#106 landed on main through `b5ede32`. The beta branches target main 
 
 The Windows package PR produces an unsigned CI installer. The customer release needs a timestamped, CA-issued publisher signature, a source-bound signed receipt and the owner-approved HTTPS update feed. Keep #52 pending publisher verification and #57 pending actual publication. After merging, use the [beta checklist](../release/beta-checklist.md). The publication workflow checks the four main-branch runs, installs the exact signed candidate on a separate clean Windows runner, and rechecks the draft and source SHA before publishing.
 
+In the integrated Windows Workbench, local Gemma calculated North’s 6% and South’s 10% correctly on both attempts. It paraphrased the cell names on the first attempt, so the briefing could not resolve the citations. With the README’s explicit instruction to retain each sheet and cell name, selecting the Editor’s conclusion opened both owner-supplied excerpts. Headings and prose without citations may still be flagged for evidence.
+
 After publication, use `/brag` with the released Workbench and fictional warehouse returns from the README. North has 12 returns from 200 orders and South has 9 from 90. Show the analyst, skeptic and editor working, then select the Editor’s return-rate claim to reveal the evidence. Capture real UI, include the RoleCrew logo, and record which model produced the briefing. Delivery is an upload-ready video, poster and share copy.
 
 ## Earlier handoff for issues 46–50

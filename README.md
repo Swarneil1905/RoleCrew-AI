@@ -14,7 +14,7 @@ Download the signed x64 installer attached to a beta on the [Releases page](http
 2. Paste the following into **Goal**.
 
    ```text
-   Which warehouse has the higher return rate? Show your calculation and cite each cell.
+   Which warehouse has the higher return rate? Show your calculation and cite North!B2 and South!B2 exactly as written in parentheses next to the corresponding result.
    North!B2 = 12 returns from 200 orders
    South!B2 = 9 returns from 90 orders
    ```
