@@ -11,13 +11,26 @@ if (string.IsNullOrEmpty(pipeName) || string.IsNullOrEmpty(token))
 }
 var utf8 = new UTF8Encoding(false);
 using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-await pipe.ConnectAsync(10000);
+try { await pipe.ConnectAsync(10000); }
+catch (Exception error) when (error is TimeoutException or IOException)
+{
+    Console.Error.WriteLine("rolecrew-mcp could not reach the RoleCrew run.");
+    return 1;
+}
 using var fromCore = new StreamReader(pipe, utf8);
 await using var toCore = new StreamWriter(pipe, utf8) { AutoFlush = true, NewLine = "\n" };
-await toCore.WriteLineAsync(token);
-using var input = new StreamReader(Console.OpenStandardInput(), utf8);
-await using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true, NewLine = "\n" };
-var replies = Task.Run(async () => { while (await fromCore.ReadLineAsync() is { } reply) await output.WriteLineAsync(reply); });
-while (await input.ReadLineAsync() is { } line) if (line.Length > 0) await toCore.WriteLineAsync(line);
-await Task.WhenAny(replies, Task.Delay(1000));
-return 0;
+try
+{
+    await toCore.WriteLineAsync(token);
+    using var input = new StreamReader(Console.OpenStandardInput(), utf8);
+    await using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true, NewLine = "\n" };
+    var replies = Task.Run(async () => { while (await fromCore.ReadLineAsync() is { } reply) await output.WriteLineAsync(reply); });
+    while (await input.ReadLineAsync() is { } line) if (line.Length > 0) await toCore.WriteLineAsync(line);
+    await Task.WhenAny(replies, Task.Delay(1000));
+    return 0;
+}
+catch (Exception error) when (error is TimeoutException or IOException)
+{
+    Console.Error.WriteLine("rolecrew-mcp lost its connection to the RoleCrew run.");
+    return 1;
+}

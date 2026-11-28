@@ -241,7 +241,7 @@ public sealed partial class RunService : IDisposable
                 if (Get(run).State == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
             }
         }
-        finally { RevokeCrewToken(run); (runtime as IDisposable)?.Dispose(); }
+        finally { RevokeCrewToken(lease); (runtime as IDisposable)?.Dispose(); }
     }
 
     private static JsonElement PreviewPayload(DispatchPreview preview)

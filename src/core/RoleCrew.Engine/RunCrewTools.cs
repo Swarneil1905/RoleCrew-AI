@@ -9,23 +9,27 @@ namespace RoleCrew.Engine;
 // Crew MCP tools write the same wire events the engine does, as the agent that holds the live turn.
 public sealed partial class RunService
 {
-    private readonly ConcurrentDictionary<string, string> crewTokens = new();
+    private sealed record CrewGrant(string Token, string LeaseId);
+    private readonly ConcurrentDictionary<string, CrewGrant> crewTokens = new();
     private CrewMcpServer? crewServer;
 
-    public CrewMcpServer Crew => crewServer ??= new(new CrewHost(this));
+    // Fields cannot capture this, so initialise once under the runtime's own guard.
+    public CrewMcpServer Crew => LazyInitializer.EnsureInitialized(ref crewServer, () => new(new CrewHost(this)));
 
     // Set by the delegation path (#37) when a run has workers; absent means delegate is refused.
     public CrewDelegation? Delegation { get; set; }
 
     // The token for the run's live turn, to hand to the agent's MCP shim. Null when no turn is active.
-    public string? CrewToken(string run) => crewTokens.GetValueOrDefault(run);
+    public string? CrewToken(string run) => crewTokens.GetValueOrDefault(run)?.Token;
 
     private void IssueCrewToken(AttemptLease lease, string agentId) =>
-        crewTokens[lease.RunId] = Crew.Issue(new(lease.RunId, agentId, lease.TurnId, lease.LeaseId));
+        crewTokens[lease.RunId] = new(Crew.Issue(new(lease.RunId, agentId, lease.TurnId, lease.LeaseId)), lease.LeaseId);
 
-    private void RevokeCrewToken(string run)
+    // Only the turn that issued the grant may remove it; a relaunch's newer grant survives.
+    private void RevokeCrewToken(AttemptLease? lease)
     {
-        if (crewTokens.TryRemove(run, out var token)) Crew.Revoke(token);
+        if (lease != null && crewTokens.GetValueOrDefault(lease.RunId) is { } grant && grant.LeaseId == lease.LeaseId
+            && crewTokens.TryRemove(new(lease.RunId, grant))) Crew.Revoke(grant.Token);
     }
 
     private sealed class CrewHost(RunService svc) : ICrewToolHost

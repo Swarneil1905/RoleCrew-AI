@@ -85,7 +85,7 @@ internal static partial class Program
             // The shim transport requires a live token on its first line.
             var pipeName = "rolecrew-test-" + Guid.NewGuid().ToString("N");
             using var serve = new CancellationTokenSource();
-            _ = CrewMcpPipe.ServeAsync(engine.Crew, pipeName, serve.Token).ContinueWith(_ => { });
+            _ = CrewMcpPipe.ServeAsync(engine.Crew, pipeName, serve.Token, TimeSpan.FromMilliseconds(500)).ContinueWith(_ => { });
             async Task<string?> OverPipe(string token, string line)
             {
                 using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -103,6 +103,53 @@ internal static partial class Program
             if (await OverPipe(a.Token, Call("post_message", new { text = "via pipe" })) is not { } ok || !ok.Contains("Posted"))
                 throw new Exception("Pipe call failed.");
             if (await OverPipe("forged", Call("post_message", new { text = "x" })) != null) throw new Exception("Pipe accepted a forged token.");
+            // Unexpected failures (here a delegation path that throws) answer -32603 without internals, and the connection lives on.
+            engine.Delegation = (_, _, _, _) => throw new IOException("C:/secret/path " + a.Token);
+            using (var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+            {
+                await client.ConnectAsync(5000);
+                using var reader = new StreamReader(client, new UTF8Encoding(false));
+                var writer = new StreamWriter(client, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
+                await writer.WriteLineAsync(a.Token);
+                await writer.WriteLineAsync(Call("delegate", new { agentId = "analyst", task = "t" }));
+                var failure = JsonDocument.Parse((await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)))!).RootElement;
+                var text = failure.GetProperty("error").GetProperty("message").GetString()!;
+                if (failure.GetProperty("error").GetProperty("code").GetInt32() != -32603 || text.Contains("secret") || text.Contains(a.Token))
+                    throw new Exception("Unexpected failure leaked or used the wrong code.");
+                await writer.WriteLineAsync(Call("post_message", new { text = "still here" }));
+                if (!(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)))!.Contains("Posted")) throw new Exception("Connection died after a failure.");
+            }
+
+            // Pipe hardening: oversized token, silent client, and a vanished client cancelling its pending call.
+            if (await OverPipe(new string('x', 500), Call("post_message", new { text = "x" })) != null) throw new Exception("Oversized token line accepted.");
+            using (var silent = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+            {
+                await silent.ConnectAsync(5000);
+                using var reader = new StreamReader(silent, new UTF8Encoding(false));
+                if (await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)) != null) throw new Exception("Silent client was answered.");
+            }
+            var cancelled = new TaskCompletionSource();
+            engine.Delegation = async (_, _, _, ct) =>
+            {
+                try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { cancelled.SetResult(); throw; }
+                return "";
+            };
+            using (var gone = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+            {
+                await gone.ConnectAsync(5000);
+                var writer = new StreamWriter(gone, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
+                await writer.WriteLineAsync(a.Token);
+                await writer.WriteLineAsync(Call("delegate", new { agentId = "analyst", task = "t" }));
+                await Task.Delay(200);
+            }
+            await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            // A relaunched turn replaces the run's token; the old turn's revoke cannot kill the new one.
+            var first = engine.Crew.Issue(new(a.Run, "assistant", "t1", "l1"));
+            var second = engine.Crew.Issue(new(a.Run, "assistant", "t2", "l2"));
+            engine.Crew.Revoke(first);
+            if (engine.Crew.IsValid(first) || !engine.Crew.IsValid(second)) throw new Exception("Overlapping turns share authority.");
+            engine.Crew.Revoke(second);
             serve.Cancel();
 
             await engine.StopAsync(a.Run);

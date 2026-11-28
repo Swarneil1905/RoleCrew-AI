@@ -31,6 +31,8 @@ public sealed class CrewMcpServer(ICrewToolHost host)
     public string Issue(CrewScope scope)
     {
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        // One live turn per run: a relaunch replaces the previous turn's authority.
+        foreach (var old in tokens.Where(x => x.Value.RunId == scope.RunId).Select(x => x.Key)) tokens.TryRemove(old, out _);
         tokens[token] = scope;
         return token;
     }
@@ -65,10 +67,15 @@ public sealed class CrewMcpServer(ICrewToolHost host)
         catch (Exception error) when (error is CrewToolDenied or FormatException or JsonException or InvalidOperationException)
         {
             var code = error is CrewToolDenied ? -32001 : error is InvalidOperationException ? -32000 : -32600;
-            return new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id,
-                ["error"] = new JsonObject { ["code"] = code, ["message"] = error.Message } }.ToJsonString();
+            return Failure(id, code, error.Message);
         }
+        catch (OperationCanceledException) { throw; }
+        // Anything else may carry paths or secrets, so the caller only learns that it failed.
+        catch (Exception) { return Failure(id, -32603, "The crew tool failed."); }
     }
+
+    private static string Failure(JsonNode? id, int code, string message) => new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id,
+        ["error"] = new JsonObject { ["code"] = code, ["message"] = message } }.ToJsonString();
 
     private async Task<JsonObject> CallAsync(string token, JsonObject? call, CancellationToken ct)
     {
