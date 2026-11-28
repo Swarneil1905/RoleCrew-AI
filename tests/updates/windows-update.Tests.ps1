@@ -6,6 +6,14 @@ Assert ((ConvertTo-ReleaseVersion '1.2.3-beta.11') -gt (ConvertTo-ReleaseVersion
 Assert ((ConvertTo-ReleaseVersion '1.2.3') -gt (ConvertTo-ReleaseVersion '1.2.3-beta.999')) 'Stable release order'
 MustFail { ConvertTo-ReleaseVersion '../bad' }
 MustFail { ConvertTo-ReleaseVersion '0.1.0-beta.2147483647' }
+$bytes = [IO.MemoryStream]::new([byte[]](1..8))
+$out = [IO.MemoryStream]::new()
+MustFail { Copy-BoundedResponse $bytes $out 7 ([DateTime]::UtcNow.AddSeconds(5)) }
+Assert ($out.Length -eq 0) 'An oversized chunk must not reach disk'
+$bytes.Position = 0
+MustFail { Copy-BoundedResponse $bytes $out 8 ([DateTime]::UtcNow.AddSeconds(-1)) }
+Copy-BoundedResponse $bytes $out 8 ([DateTime]::UtcNow.AddSeconds(5))
+Assert ($out.Length -eq 8) 'A bounded response transfers intact'
 $script:applied = @()
 function Install-Release($path,$appPath) { $script:applied += $path }
 function Test-Launch($appPath,$version) { $version -eq '1.0.0' }

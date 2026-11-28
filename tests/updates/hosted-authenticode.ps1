@@ -8,10 +8,13 @@ $dir = Join-Path $env:RUNNER_TEMP ('rolecrew-update-check-' + [guid]::NewGuid())
 [void][IO.Directory]::CreateDirectory($dir)
 $cert = New-SelfSignedCertificate -Subject 'CN=RoleCrew CI fixture' -Type CodeSigningCert -CertStoreLocation Cert:/CurrentUser/My
 $pin = $cert.Thumbprint
-$trust = [Security.Cryptography.X509Certificates.X509Store]::new('Root','CurrentUser')
+# A user-root import can raise a modal Windows confirmation. This fixture owns
+# the complete hosted VM and uses its machine root store instead.
+$trust = [Security.Cryptography.X509Certificates.X509Store]::new('Root','LocalMachine')
 $trust.Open('ReadWrite')
 try {
     $trust.Add($cert)
+    Write-Host 'Disposable runner trusts the temporary fixture certificate.'
     function Write-Signed([string]$file) {
         $s = Set-AuthenticodeSignature -LiteralPath $file -HashAlgorithm SHA256 -Certificate $cert
         if ($s.Status -ne 'Valid') { throw "Fixture signing failed: $($s.Status)" }

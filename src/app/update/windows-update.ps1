@@ -32,23 +32,72 @@ function Read-Receipt([string]$path,[string]$pin) {
     $record
 }
 
+function Copy-BoundedResponse($stream,$destination,[long]$limit,[DateTime]$deadline) {
+    $buffer = New-Object byte[] 65536
+    [long]$total = 0
+    while ($true) {
+        $ms = [int]($deadline - [DateTime]::UtcNow).TotalMilliseconds
+        if ($ms -le 0) { throw 'Update download timed out.' }
+        $read = $stream.ReadAsync($buffer,0,$buffer.Length)
+        if (!$read.Wait($ms)) { throw 'Update download timed out.' }
+        if (!$read.Result) { return }
+        $total += $read.Result
+        if ($total -gt $limit) { throw 'Update download exceeded its size limit.' }
+        $destination.Write($buffer,0,$read.Result)
+    }
+}
+
 function Download-ReleaseFile([uri]$feed,[string]$file,[string]$to) {
     if (!$feed.IsAbsoluteUri -or $feed.Scheme -ne 'https' -or $feed.UserInfo -or $feed.Query -or $feed.Fragment -or !$feed.AbsoluteUri.EndsWith('/')) {
         throw 'The update feed must be an absolute HTTPS directory.'
     }
+    Add-Type -AssemblyName System.Net.Http
     $url = [uri]::new($feed,$file)
-    $client = New-Object System.Net.WebClient
-    try { $client.DownloadFile($url,$to) } finally { $client.Dispose() }
+    $limit = if ($file.EndsWith('.exe')) { 768MB } else { 128KB }
+    $handler = [Net.Http.HttpClientHandler]::new()
+    $handler.AllowAutoRedirect = $false
+    $client = [Net.Http.HttpClient]::new($handler)
+    $deadline = [DateTime]::UtcNow.AddMinutes(10)
+    $cancel = [Threading.CancellationTokenSource]::new([TimeSpan]::FromMinutes(10))
+    $part = $to + '.download'
+    try {
+        for ($i=0; $i -le 5; $i++) {
+            if ($url.Scheme -ne 'https' -or $url.UserInfo) { throw 'Invalid update redirect.' }
+            $response = $client.GetAsync($url,[Net.Http.HttpCompletionOption]::ResponseHeadersRead,$cancel.Token).GetAwaiter().GetResult()
+            try {
+                if ([int]$response.StatusCode -in 301,302,303,307,308) {
+                    if (!$response.Headers.Location) { throw 'Missing update redirect.' }
+                    $url = [uri]::new($url,$response.Headers.Location)
+                    continue
+                }
+                [void]$response.EnsureSuccessStatusCode()
+                if ($response.Content.Headers.ContentLength -gt $limit) { throw 'Update download exceeded its size limit.' }
+                $inputStream = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+                $outputStream = [IO.File]::Create($part)
+                try { Copy-BoundedResponse $inputStream $outputStream $limit $deadline }
+                finally { $outputStream.Dispose(); $inputStream.Dispose() }
+                Move-Item -LiteralPath $part -Destination $to -Force
+                return
+            } finally { $response.Dispose() }
+        }
+        throw 'Too many update redirects.'
+    } finally {
+        $cancel.Dispose()
+        $client.Dispose()
+        [IO.File]::Delete($part)
+    }
 }
 
 function Get-ReleaseInstaller($feed,$record,$root,$pin) {
     $file = Join-Path $root ($record.version + '.exe')
     if (!(Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file).Hash -ne $record.sha256) {
         $part = Join-Path $root 'download.part.exe'
-        Download-ReleaseFile $feed ('RoleCrew-AI-' + $record.version + '-x64.exe') $part
-        Assert-Publisher $part $pin
-        if ((Get-FileHash -LiteralPath $part).Hash -ne $record.sha256) { throw 'Installer digest mismatch.' }
-        Move-Item -LiteralPath $part -Destination $file -Force
+        try {
+            Download-ReleaseFile $feed ('RoleCrew-AI-' + $record.version + '-x64.exe') $part
+            Assert-Publisher $part $pin
+            if ((Get-FileHash -LiteralPath $part).Hash -ne $record.sha256) { throw 'Installer digest mismatch.' }
+            Move-Item -LiteralPath $part -Destination $file -Force
+        } finally { [IO.File]::Delete($part) }
     }
     Assert-Publisher $file $pin
     $script:installerHashes[$file] = $record.sha256
