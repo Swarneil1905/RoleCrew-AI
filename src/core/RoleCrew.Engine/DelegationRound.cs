@@ -20,7 +20,8 @@ public sealed record HandoffResult(string HandoffId, string ArtifactId, string R
 public delegate Task<string?> HandoffConsent(DispatchPreview preview, CancellationToken ct);
 
 public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, Func<string> nextId, ArtifactStore artifacts,
-    DispatchPolicy policy, HandoffConsent consent, Action<DispatchPreview>? prepared = null)
+    DispatchPolicy policy, HandoffConsent consent, Action<DispatchPreview>? prepared = null,
+    Func<AttemptLease, DispatchPreview, Usage, CancellationToken, Task>? onWorkerUsage = null)
 {
     public async Task RunAsync(string run, string goal, ReadOnlyParticipant lead, ReadOnlyWorker worker, CancellationToken ct)
     {
@@ -113,7 +114,7 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
         string artifactId;
         try
         {
-            reply = await RunTurn(run, workerTurn, sent, new(worker.AgentId, worker.Session, preview.PreviewId), null, ct);
+            reply = await RunTurn(run, workerTurn, sent, new(worker.AgentId, worker.Session, preview.PreviewId), null, ct, authorized);
             var trace = new { runId = run, handoffId, fromAgent = leadAgent, toAgent = worker.AgentId,
                 workerTurnId = workerTurn, fromSeq = startedSeq, toSeq = store.LastSequence(run) };
             var body = new JsonObject();
@@ -160,7 +161,7 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
             rule = "Review this packet and destination before it is sent.", savableRuleId = (string?)null });
 
     private async Task<string> RunTurn(string run, string turnId, string input, ReadOnlyParticipant who,
-        Func<AttemptLease, ToolCallStarted, Task<string>>? delegateCall, CancellationToken ct)
+        Func<AttemptLease, ToolCallStarted, Task<string>>? delegateCall, CancellationToken ct, DispatchPreview? workerDispatch = null)
     {
         ct.ThrowIfCancellationRequested();
         var lease = store.Acquire(run, turnId, who.AgentId, who.PreviewId, TimeSpan.FromMinutes(5), AttemptEffect.ReadOnly);
@@ -209,7 +210,21 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
                         acknowledged = true;
                         break;
                     case Usage usage:
-                        RecordUsage(lease, who, usage);
+                        if (workerDispatch == null)
+                        {
+                            RecordUsage(lease, who, usage);
+                            break;
+                        }
+                        // A local worker reports token counts without a dollar amount. Its approved zero rates determine the cost.
+                        if (usage is { ReportedUsd: null, TokensIn: not null, TokensOut: not null } &&
+                            workerDispatch.Request is { InputUsdPerMillion: 0, OutputUsdPerMillion: 0 })
+                            usage = usage with { ReportedUsd = 0m };
+                        if (onWorkerUsage != null) await onWorkerUsage(lease, workerDispatch, usage, ct);
+                        else
+                        {
+                            RecordUsage(lease, who, usage);
+                            policy.Settle(workerDispatch.PreviewId, usage.TokensIn, usage.TokensOut, usage.ReportedUsd);
+                        }
                         break;
                     case TurnEnded { Reason: StopReason.Completed }:
                         ended = true;

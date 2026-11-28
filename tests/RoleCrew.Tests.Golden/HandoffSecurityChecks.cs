@@ -153,7 +153,7 @@ internal static partial class Program
             using var engine = new RunService(profile, selection =>
             {
                 seen.Add(selection.Provider + "/" + selection.Model + "@" + selection.Endpoint);
-                return new FakeRuntime(new Dictionary<string, string> { ["ollama:analyst"] = "turns: [[{text: \"D8 is a refund.\"}]]" },
+                return new FakeRuntime(new Dictionary<string, string> { ["ollama:analyst"] = "turns: [[{text: \"D8 is a refund.\"}, {usage: {tokensIn: 8, tokensOut: 6}}]]" },
                     TimeProvider.System, () => Guid.NewGuid().ToString("N"));
             });
             var host = new HostMethods(stop, new ProfileCredentials(profile), engine);
@@ -203,6 +203,15 @@ internal static partial class Program
             var result = await running;
             Expect(result.Reply == "D8 is a refund." && result.ArtifactId.Length > 0 && seen is ["ollama/analyst@http://localhost:11434"],
                 "RunService delegation did not use the approved destination or return the reply.");
+            // The local worker reports tokens but no dollar amount. Its approved rates were zero.
+            // Across a reopen, the run should have room for all but its lead reservation and those 14 tokens.
+            var reopened = new RoleCrew.Policy.DispatchPolicy(new SqliteEventStore(Path.Combine(profile, "events.db")));
+            var available = main.Lead.Request.RunBudget.MaxTokens - main.Lead.EstTokensIn - main.Lead.EstTokensOut - 14;
+            var probe = main.Lead.Request with { CrewId = "receipt-check", Packet = "", MaxOutputTokens = checked((int)(available - 64)) };
+            var over = reopened.Prepare(probe with { MaxOutputTokens = probe.MaxOutputTokens + 1 });
+            ExpectRefusal<InvalidOperationException>(() => reopened.Authorize(over.PreviewId, over.ConsentScope), "Worker usage was undercharged.");
+            var exact = reopened.Prepare(probe);
+            reopened.Authorize(exact.PreviewId, exact.ConsentScope);
             var recorded = raw.Read(main.Run).Single(e => e.Data.Type == "rolecrew.artifact.recorded").Data.Payload;
             Expect(recorded.GetProperty("artifactId").GetString() == result.ArtifactId &&
                 (await host.InspectorBlobAsync(new() { Hash = recorded.GetProperty("blobHash").GetString()! }, default)).Content.Contains("D8 is a refund."),
