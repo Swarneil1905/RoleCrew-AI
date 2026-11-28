@@ -43,6 +43,8 @@ internal static partial class Program
                 CrewYaml.Replace("agent: analyst", "agent: ghost"),          // unknown agent
                 CrewYaml.Replace("  access: write\nsubagents", "  access: read\nsubagents"),   // worktree main has only readers
                 CrewYaml.Replace("  access: write\nsubagents", "  access: read\nsubagents").Replace("access: write", "access: read"), // no writer at all
+                CrewYaml.Replace("    worktree: second\n", "    worktree: |\n      main\n"),   // block scalar "main\n" must not dodge the writer rule
+                CrewYaml.Replace("name: sales", "name: |\n  sales"),          // trailing newline in name
                 CrewYaml.Replace("name: sales", "name: other"),              // name must equal crewId
                 CrewYaml.Replace("name: sales", "name: &a sales\nalias: *a") })
             {
@@ -50,6 +52,10 @@ internal static partial class Program
                 if (issues.Count == 0 || issues.Any(x => string.IsNullOrWhiteSpace(x.Path) || string.IsNullOrWhiteSpace(x.Fix))) throw new Exception("Expected crew diagnostics for:\n" + bad);
                 try { await host.CrewsSaveAsync(file with { Yaml = bad }, default); throw new Exception("Saved invalid crew"); } catch (ArgumentException) { }
             }
+            if ((await host.CrewsValidateAsync(file with { CrewId = "sales\n" }, default)).Errors.Count == 0) throw new Exception("Crew id with trailing newline accepted");
+            // Writer-rule diagnostics must name the worktree.
+            foreach (var yaml in new[] { CrewYaml.Replace("  access: write\nsubagents", "  access: read\nsubagents"), CrewYaml.Replace("    worktree: second\n", "") })
+                if (!(await host.CrewsValidateAsync(file with { Yaml = yaml }, default)).Errors.Any(x => x.Message.Contains("'main'"))) throw new Exception("Diagnostic does not name the worktree");
             if ((await host.CrewsValidateAsync(file with { CrewId = "../sales" }, default)).Errors.Count == 0) throw new Exception("Invalid crew id accepted");
             if ((await host.CrewsValidateAsync(file with { Yaml = new string('x', 256 * 1024 + 1) }, default)).Errors.Count == 0) throw new Exception("Oversized crew accepted");
             await host.CrewsSaveAsync(file, default);

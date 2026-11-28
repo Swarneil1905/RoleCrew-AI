@@ -16,17 +16,17 @@ public sealed record CrewDefinition(string Name, string Mode, AutonomyLevel Auto
 public sealed class CrewRegistry(string userHome, string repositoryRoot)
 {
     private const int MaxBytes = 256 * 1024;
-    private static readonly Regex Identifier = new("^[a-z0-9][a-z0-9-]{0,63}$", RegexOptions.CultureInvariant);
+    private static readonly Regex Identifier = new("^[a-z0-9][a-z0-9-]{0,63}\\z", RegexOptions.CultureInvariant);
     private const string Member = """
         {"type":"object","required":["agent"],"additionalProperties":false,"properties":{
-          "agent":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}$"},
+          "agent":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
           "access":{"enum":["read","write"]},
-          "worktree":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}$"}}}
+          "worktree":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"}}}
         """;
     private static readonly JsonSchema Schema = JsonSchema.FromText("""
         {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,
          "required":["name","mode","main","subagents"],"properties":{
-          "name":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}$"},
+          "name":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
           "mode":{"enum":["delegation","huddle"]},
           "autonomy":{"enum":["watch-only","approve-key-steps","approve-everything"]},
           "main":$m,
