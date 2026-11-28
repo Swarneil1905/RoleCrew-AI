@@ -74,7 +74,10 @@ public sealed partial class RunService : IDisposable
     public DispatchPreview Preview(string id)
     {
         var events = store.Read(id);
-        var preview = events.LastOrDefault(e => e.Data.Type == "rolecrew.dispatch.previewed");
+        // A handoff packet is not the run's own preview: resume and recovery must use the main one.
+        var handoffs = HandoffPreviewIds(events);
+        var preview = events.LastOrDefault(e => e.Data.Type == "rolecrew.dispatch.previewed" &&
+            !handoffs.Contains(e.Data.Payload.GetProperty("previewId").GetString()!));
         return policy.GetPreview(preview?.Data.Payload.GetProperty("previewId").GetString() ?? id);
     }
 
@@ -85,6 +88,8 @@ public sealed partial class RunService : IDisposable
     private void Launch(DispatchPreview preview, string consentScope, JsonElement approval, string? rule, bool automatic, string? note = null)
     {
         var run = preview.Request.RunId;
+        if (HandoffPreviewIds(store.Read(run)).Contains(preview.PreviewId))
+            throw new InvalidOperationException("A handoff packet runs only inside its lead's attempt.");
         preview = store.ApproveDispatch(preview.PreviewId, consentScope, approval, rule, automatic, note);
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         cancellations[run] = cancellation;
