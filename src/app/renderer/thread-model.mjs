@@ -7,6 +7,7 @@ export class ThreadHistory {
   output = new AgentOutput();
   rows = [];
   diffs = new Map();
+  artifacts = new Map();
   branches = new Map();
   indexed = new Map();
   streaming = new Map();
@@ -93,7 +94,10 @@ export class ThreadHistory {
           break;
         }
         case 'message.user_posted':
-          Object.assign(this.row(event, 'user'), { text: p.text, actor: 'You' });
+          Object.assign(this.row(event, 'user'), { text: p.text, actor: event.actor.kind === 'user' ? 'You' : event.actor.id || event.actor.kind });
+          break;
+        case 'rolecrew.artifact.recorded':
+          this.artifacts.set(p.artifactId, p);
           break;
         case 'tool.started':
         case 'tool.completed': {

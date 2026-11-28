@@ -1,5 +1,8 @@
 const assert = require('node:assert/strict');
 const { app, nativeTheme } = require('electron');
+// Capture the real window on Windows sessions without a hardware compositor.
+app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('disable-gpu-compositing');
 const { EventEmitter } = require('node:events');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
@@ -17,6 +20,7 @@ function emitEvents(events) {
 transport.request = async (method, params) => {
   requests.push({ method, params });
   if (method === 'runs.list') return { runs };
+  if (method === 'crews.list') return { crews: [{ crewId: 'sales', yaml: '' }] };
   if (method === 'runs.start') {
     const run = { runId: 'test-run', crewId: params.crewId, goal: params.goal, state: 'awaiting_approval', lastSeq: 2 };
     runs.push(run); return run;
@@ -83,8 +87,11 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('textarea').focus()`);
       await key('b', true);
       assert.equal(await js(`!!document.querySelector('.sidebar')`), true, 'Typing must not trigger Workbench shortcuts');
+      await until(`document.querySelector('.new-run select option[value="sales"]')`);
+      await js(`const crew = document.querySelector('.new-run select'); crew.value = 'sales'; crew.dispatchEvent(new Event('change', { bubbles:true }))`);
       await click('Preview run →');
       await until(`!!document.querySelector('.thread-row .approval-card')`);
+      assert.equal(requests.find(request => request.method === 'runs.start').params.crewFile, 'sales');
       assert.match(await js(`document.querySelector('.approval-card').textContent`), /Price unknown/);
       await js(`document.querySelector('[data-packet]').focus()`);
       await click('Show what will be sent');

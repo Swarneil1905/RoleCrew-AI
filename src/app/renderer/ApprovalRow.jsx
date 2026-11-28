@@ -39,6 +39,20 @@ export function ApprovalRow({ row, showPacket, decide, submission }) {
   const busy = submission?.busy;
   const needsNote = mode === 'edit' || (mode === 'reject' && !!request);
   const estimate = request && 'estUsd' in request ? request.estUsd : preview?.estUsd;
+  if (request?.kind === 'ask_human') {
+    return <section className="approval-card" aria-label={row.text}>
+      <header><strong>{row.text}</strong><span>{row.pending ? 'Needs you' : stateLabels[row.state] || row.state}</span></header>
+      {row.pending ? <form className="approval-form" onSubmit={event => {
+        event.preventDefault();
+        if (!busy && note.trim()) decide(row, { approvalId: row.approvalId, decision: 'approve', note: note.trim() });
+      }}>
+        <label>Your answer<textarea required value={note} onChange={event => setNote(event.target.value)} disabled={busy} /></label>
+        <button type="submit" disabled={busy || !note.trim()}>Send answer</button>
+        <button type="button" disabled={busy} onClick={() => decide(row, { approvalId: row.approvalId, decision: 'reject', note: note.trim() || null })}>Decline</button>
+      </form> : row.note && <p>{row.note}</p>}
+      {submission?.error && <p role="alert">{submission.error}</p>}
+    </section>;
+  }
   function selectMode(next) { setMode(next); setNote(''); }
   function submit(decision, alwaysAllowRuleId) {
     if (!row.pending || busy || (decision === 'approve' && !canApprove)) return;
@@ -68,7 +82,7 @@ export function ApprovalRow({ row, showPacket, decide, submission }) {
         aria-keyshortcuts="Control+Enter" onClick={() => submit('approve')}>Approve <kbd>Ctrl+Enter</kbd></button>}
       <button type="button" data-packet onClick={event => showPacket(row, event.currentTarget)}>{row.pending ? 'Show what will be sent' : 'View packet'}</button>
       {row.pending && <>
-        {request && <button type="button" disabled={busy} onClick={() => selectMode('edit')}>Edit instruction</button>}
+        {request && (!dispatch || request.savableRuleId) && <button type="button" disabled={busy} onClick={() => selectMode('edit')}>Edit instruction</button>}
         <button type="button" data-reject disabled={busy} aria-keyshortcuts="Control+Shift+Backspace" onClick={() => selectMode('reject')}>{request ? 'Reject with note' : 'Reject'}</button>
         {request?.savableRuleId && <button type="button" disabled={busy || !canApprove} onClick={() => selectMode('allow')}>Always allow for this crew</button>}
       </>}

@@ -29,6 +29,10 @@ test('Electron thread scrolls 10,000 rows, filters and expands recorded calls', 
       function App() {
         const [revision,update]=useState(0);
         window.appendActivity = () => {add('message.user_posted',{text:'Later entry',to:'all'});update(v=>v+1);};
+        window.ownerQuestion = () => {
+          add('rolecrew.approval.requested', {approvalId:'owner-question', kind:'ask_human', detail:'Which period?', files:[]});
+          update(v=>v+1);
+        };
         window.ask = (id, legacy = false) => {
           const previewId = 'packet-' + id;
           add('rolecrew.dispatch.previewed', { previewId, packet:'Analyze returns', consentScope:'scope-'+id, provider:'ollama', model:'local' });

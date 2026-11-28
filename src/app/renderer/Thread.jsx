@@ -25,6 +25,7 @@ function RunThread({ runId, client, refresh }) {
   const [revision, redraw] = useReducer(value => value + 1, 0);
   const [error, setError] = useState('');
   const [attempt, retry] = useReducer(value => value + 1, 0);
+  const readArtifact = useCallback(hash => client.request('inspector.blob', { hash }), [client]);
   useEffect(() => {
     let active = true, frame = 0, subscription;
     setError('');
@@ -43,14 +44,30 @@ function RunThread({ runId, client, refresh }) {
       enqueue(runId, async () => { if (subscription) await client.request('events.unsubscribe', subscription); }).catch(() => {});
     };
   }, [runId, client, history, attempt]);
-  return <ThreadLog history={history} revision={revision} error={error} retry={retry} onDecision={async params => {
+  return <ThreadLog history={history} revision={revision} error={error} retry={retry} readArtifact={readArtifact} onDecision={async params => {
     await client.request('approvals.decide', params);
     await refresh?.();
   }} />;
 }
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-function Row({ row, expanded, toggle, approval }) {
+function ArtifactDetails({ record, readArtifact }) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    let active = true;
+    readArtifact(record.blobHash).then(blob => {
+      if (active) setResult({ value: JSON.parse(blob.content) });
+    }).catch(error => { if (active) setResult({ error: error?.message || 'Couldn’t open this artifact.' }); });
+    return () => { active = false; };
+  }, [record.blobHash, readArtifact]);
+  if (!result) return <p role="status">Loading {record.kind}…</p>;
+  if (result.error) return <p role="alert">{result.error}</p>;
+  const { kind, trace, ...body } = result.value;
+  return <section aria-label="Handoff artifact"><strong>{kind}</strong>
+    <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{kind === 'report' ? [body.summary, ...body.findings].join('\n') : JSON.stringify(body, null, 2)}</pre>
+    <small>Trace · {trace.fromAgent} → {trace.toAgent} · events {trace.fromSeq}–{trace.toSeq}</small></section>;
+}
+function Row({ row, expanded, toggle, approval, artifact, readArtifact }) {
   let content = row.text;
   if (row.approvalId) content = <ApprovalRow row={row} {...approval} />;
   else if (row.kind === 'tools') {
@@ -61,7 +78,8 @@ function Row({ row, expanded, toggle, approval }) {
         {call.argsDigest && <div>Input <code>{call.argsDigest}</code></div>}{call.resultDigest && <div>Result <code>{call.resultDigest}</code></div>}</li>)}</ul>}</>;
   } else if (row.kind === 'handoff') {
     content = <><button type="button" aria-expanded={expanded} onClick={toggle}>{expanded ? '▾' : '▸'} Handoff</button> {row.text}
-      {expanded && <div>{row.inputs?.length ? 'Inputs · ' + row.inputs.join(', ') : 'No inputs recorded'}{row.artifact && <div>Artifact · {row.artifact}</div>}</div>}</>;
+      {expanded && <div>{row.inputs?.length ? 'Inputs · ' + row.inputs.join(', ') : 'No inputs recorded'}
+        {artifact && readArtifact ? <ArtifactDetails record={artifact} readArtifact={readArtifact} /> : row.artifact && <div>Artifact · {row.artifact}</div>}</div>}</>;
   }
   return <><time dateTime={row.at} title={row.at}>{clock.format(new Date(row.at))}</time>
     <strong className="thread-actor">{row.actor}</strong><div className="thread-content">{content}
@@ -69,7 +87,7 @@ function Row({ row, expanded, toggle, approval }) {
       {row.state && <span className={'thread-state' + (row.pending ? ' pending' : '')}>{row.state}</span>}</>}</div></>;
 }
 
-export function ThreadLog({ history, revision, error, retry, onDecision }) {
+export function ThreadLog({ history, revision, error, retry, onDecision, readArtifact }) {
   const [filter, setFilter] = useState('All');
   const [reviewOpen, setReviewOpen] = useState(false);
   const reviewButton = useRef(null);
@@ -188,7 +206,7 @@ export function ThreadLog({ history, revision, error, retry, onDecision }) {
         const row = rows[item.index];
         return <article className="thread-row" key={item.key} data-index={item.index} ref={virtual.measureElement} tabIndex={-1}
           style={{ transform: 'translateY(' + item.start + 'px)' }}>
-          <Row row={row} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)}
+          <Row row={row} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)} artifact={history.artifacts.get(row.artifact)} readArtifact={readArtifact}
             approval={{ decide, submission: submissions.current.get(row.key), showPacket: (row, trigger) => setSheet({ row, trigger }) }} />
         </article>;
       })}</div>

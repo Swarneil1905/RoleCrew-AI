@@ -78,13 +78,13 @@ internal static partial class Program
             var before = Progress(ledger, "r");
             LedgerThrows(() => ledger.RecordRound("r", false), "AskHuman without a route is refused");
             LedgerExpect(Progress(ledger, "r") == before, "refused escalation leaves the ledger untouched");
-            LedgerExpect(ledger.RecordRound("r", false, () => store.RequestOwnerQuestion("r", OwnerQuestion())) == StallAction.AskHuman &&
+            LedgerExpect(ledger.RecordRound("r", false, OwnerQuestion) == StallAction.AskHuman &&
                 store.PendingApprovals("r").Count == 1 && store.Snapshot("r").State == "awaiting_approval", "ask_human uses the approval journal");
             LedgerExpect(ledger.Read("r").Progress.StallCount == 0 && ledger.Read("r").Progress.Replans == 0, "answered cycle starts over");
             ledger.RecordRound("r", false); ledger.RecordRound("r", false); ledger.RecordRound("r", false);
             ledger.RecordRound("r", false); ledger.RecordRound("r", false);
             var stalled = Progress(ledger, "r");
-            LedgerThrows(() => ledger.RecordRound("r", false, () => store.RequestOwnerQuestion("r", OwnerQuestion())), "escalation while an approval is pending is refused");
+            LedgerThrows(() => ledger.RecordRound("r", false, OwnerQuestion), "escalation while an approval is pending is refused");
             LedgerExpect(Progress(ledger, "r") == stalled && store.PendingApprovals("r").Count == 1, "failed escalation keeps the stall count and adds no second approval");
             LedgerExpect(store.Read("r").Count(e => e.Data.Type == "rolecrew.ledger.updated") >= 8, "writes LedgerUpdated events");
 

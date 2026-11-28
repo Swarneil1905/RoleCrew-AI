@@ -32,7 +32,7 @@ public sealed partial class LedgerService(SqliteEventStore store)
     private static readonly string[] Sections = ["goal", "facts", "plan", "decisions", "progress"];
     private readonly object gate = new();
 
-    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")] private static partial Regex IdPattern();
+    [GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z")] private static partial Regex IdPattern();
 
     public void SetGoal(string run, string goal) => ApplyUpdate(run, "goal", "set", goal);
     public void AddFact(string run, string fact) => ApplyUpdate(run, "facts", "append", fact);
@@ -155,7 +155,11 @@ public sealed partial class LedgerService(SqliteEventStore store)
         if (op != allowed) throw new LedgerValidationException($"This section only takes {allowed}.");
     }
 
-    public RunLedger Read(string run) => Build(store.Snapshot(run).Ledger);
+    public RunLedger Read(string run)
+    {
+        var ledger = Build(store.Snapshot(run).Ledger);
+        return ledger.Goal.Length == 0 ? ledger with { Goal = store.RunSummary(run).Goal } : ledger;
+    }
 
     /// <summary>True while the plan has an item whose step is not done. A run without a plan has no rounds.</summary>
     public bool IsActive(string run)
@@ -185,8 +189,9 @@ public sealed partial class LedgerService(SqliteEventStore store)
     {
         var l = Read(run);
         var events = store.Read(run);
-        var text = string.Join(';', l.Plan.Select(p => p.Id)) + "|" + string.Join(';', l.Progress.Steps.Select(s => s.Id + "=" + s.Status)) + "|" +
-            events.Count(e => e.Data.Type == "rolecrew.handoff.completed") + "|" + events.Count(e => e.Data.Type == "rolecrew.artifact.recorded");
+        var text = JsonSerializer.Serialize(new { l.Plan, l.Progress.Steps,
+            handoffs = events.Count(e => e.Data.Type == "rolecrew.handoff.completed" && e.Data.Payload.GetProperty("status").GetString() == "completed"),
+            artifacts = events.Count(e => e.Data.Type == "rolecrew.artifact.recorded") });
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
     }
 
@@ -195,28 +200,20 @@ public sealed partial class LedgerService(SqliteEventStore store)
     {
         var l = Read(run);
         var lines = l.Plan.Select(p => $"- {p.Id}: {p.Text} [{l.Progress.Steps.FirstOrDefault(s => s.Id == p.Id)?.Status.ToString().ToLowerInvariant() ?? "pending"}]");
-        return $"Goal: {l.Goal}\nPlan:\n{string.Join('\n', lines)}\n\n{note}";
+        return $"Goal: {l.Goal}\nPlan:\n{string.Join('\n', lines)}\nFacts:\n{string.Join('\n', l.Facts)}\nDecisions:\n{string.Join('\n', l.Decisions)}\n\n{note}";
     }
 
     // Call once per round. A round that did not advance is a stall; progress resets the count.
     // Every third stall alternates: the first re-plans (Replan), the next asks the owner
     // (AskHuman) and clears the alternation, so the cycle is Replan, AskHuman, Replan, ...
-    // AskHuman needs an ask route. It runs BEFORE the ledger update, and a refused ask (no route,
-    // run not between turns, approval already pending) throws with the ledger untouched, so a stall
-    // is never lost. A crash between the two writes leaves a pending approval and an unreset count,
-    // which re-escalates later.
-    public StallAction RecordRound(string run, bool advanced, Action? ask = null)
+    // On escalation the store publishes the question and resets the counter in the same transaction.
+    public StallAction RecordRound(string run, bool advanced, Func<JsonElement>? ask = null)
     {
         lock (gate)
         {
             var p = Read(run).Progress;
             var hit = !advanced && p.StallCount + 1 >= StallLimit;
             var action = !hit ? StallAction.None : p.Replans == 0 ? StallAction.Replan : StallAction.AskHuman;
-            if (action == StallAction.AskHuman)
-            {
-                if (ask == null) throw new InvalidOperationException("Asking the owner needs an ask route.");
-                ask();
-            }
             var next = p with
             {
                 Mark = Fingerprint(run),
@@ -226,7 +223,12 @@ public sealed partial class LedgerService(SqliteEventStore store)
             var events = new List<EventData> { Event("progress", "set", JsonSerializer.Serialize(next, Wire)) };
             if (action == StallAction.Replan) events.Add(Event("decisions", "append", "Stalled 3 rounds in a row; re-plan before the next step."));
             if (action == StallAction.AskHuman) events.Add(Event("decisions", "append", "Still stalled after re-planning; asked the owner."));
-            Write(run, events.ToArray());
+            if (action == StallAction.AskHuman)
+            {
+                if (ask == null) throw new InvalidOperationException("Asking the owner needs an ask route.");
+                store.RequestOwnerQuestion(run, ask(), events.ToArray());
+            }
+            else Write(run, events.ToArray());
             return action;
         }
     }

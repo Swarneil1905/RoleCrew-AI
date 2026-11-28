@@ -185,15 +185,23 @@ public sealed partial class RunService : IDisposable
     // The lead runs one turn per round while its plan has unfinished steps; without a plan it is one turn.
     private async Task ExecuteAsync(DispatchPreview preview, CancellationToken ct)
     {
-        while (await ExecuteTurnAsync(preview, ct) is { } input && !ct.IsCancellationRequested)
-            lock (gate) preview = NextTurn(preview, input);
-    }
-
-    // A follow-up turn of an owner-approved run: same agent, packet and budget, a new reserved preview.
-    private DispatchPreview NextTurn(DispatchPreview previous, string input)
-    {
-        var next = policy.Prepare(previous.Request with { Packet = input });
-        return policy.Authorize(next.PreviewId, next.ConsentScope);
+        if (await ExecuteTurnAsync(preview, ct) is not { } input) return;
+        lock (gate)
+        {
+            var run = preview.Request.RunId;
+            if (ct.IsCancellationRequested || Get(run).State != "running") return;
+            try
+            {
+                // The ledger changes the packet. Only an owner decision on the new preview may start its turn.
+                var next = policy.Prepare(preview.Request with { Packet = input });
+                store.PublishDispatch(run, PreviewPayload(next), DispatchApproval(next, Workspace(run)), "running");
+            }
+            catch (Exception)
+            {
+                store.Transition(run, "running", "failed", "Could not prepare the follow-up dispatch.");
+                throw;
+            }
+        }
     }
 
     // Under the gate, after the lead's turn ended. Returns the next turn's input, or null when the run
@@ -208,13 +216,13 @@ public sealed partial class RunService : IDisposable
             store.Transition(run, "running", "completed", "Assistant completed its reply.");
             return null;
         }
-        var action = Ledger.RecordRound(run, Ledger.Advanced(run), () => store.RequestOwnerQuestion(run, JsonSerializer.SerializeToElement(new
+        var action = Ledger.RecordRound(run, Ledger.Advanced(run), () => JsonSerializer.SerializeToElement(new
         {
             approvalId = Guid.NewGuid().ToString("N"), turnId = (string?)null, agentId = (string?)null, previewId = (string?)null,
             kind = "ask_human", files = Array.Empty<string>(), estUsd = (string?)null,
             detail = "The crew has made no progress after re-planning. Tell it how to continue, or stop the run.",
             rule = "The crew cannot continue without your answer."
-        })));
+        }));
         return action switch
         {
             StallAction.AskHuman => null,
@@ -312,6 +320,7 @@ public sealed partial class RunService : IDisposable
                 if (!ended) throw new InvalidOperationException("Runtime ended without a terminal event.");
                 if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message }, request.AgentId);
                 store.Complete(lease);
+                leases.Remove(run);
                 followUp = toolResults != null && !answeredDuringTurn.ContainsKey(run) && Get(run).State == "running"
                     ? toolResults : EndOfRound(run);
             }

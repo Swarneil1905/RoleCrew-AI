@@ -23,7 +23,8 @@ A run whose ledger has a plan runs the lead one turn per round until every plan 
 - A round has advanced when, since that turn began, a plan item or step status changed, a handoff completed (`rolecrew.handoff.completed`), or an artifact was recorded (`rolecrew.artifact.recorded`). The ledger stores the fingerprint of these in the progress record's `mark`.
 - A round that did not advance adds one stall. Advancing resets the count to 0.
 - Every third stall alternates. The first re-plans: the ledger records a decision and the next turn's input asks the lead to revise the plan. The next one asks the owner: the run moves to `awaiting_approval` with an approval of kind `ask_human` and stops between turns. The cycle then starts over.
-- The `ask_human` approval is an ordinary journal row. After a restart it still lists under `approvals.list` and `approvals.decide` still answers it. Approve resumes the lead with the owner's words as input; reject cancels the run. Edit is not accepted.
+- Each follow-up round presents the updated goal, plan, facts and decisions in a fresh dispatch preview. The owner approves that packet before it reaches the lead.
+- Stall escalation records the updated ledger and the pending question atomically. After restart, `approvals.list` still shows the question. An owner answer publishes the new dispatch preview in the same transaction. Rejecting the question cancels the run.
 - The progress section is one typed record (steps with a status of pending, working, done or blocked, stall count, replans, next speaker, mark). Writers go through `LedgerService.ApplyUpdate`; plain text is rejected and a stored plain-text row is ignored on read.
 
 ## Delegated handoffs

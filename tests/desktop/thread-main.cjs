@@ -73,6 +73,12 @@ app.whenReady().then(async () => {
     await click('Confirm rejection');
     await until("window.decisions.length === 4");
     assert.deepEqual(await evaluate('window.decisions[3]'), {approvalId:'packet-legacy',decision:'reject'});
+    await evaluate('window.ownerQuestion()');
+    await until("!!document.querySelector('.approval-form textarea')");
+    await fill('Use March.');
+    await click('Send answer');
+    await until("window.decisions.length === 5");
+    assert.deepEqual(await evaluate('window.decisions[4]'), {approvalId:'owner-question',decision:'approve',note:'Use March.'});
     console.log('Bounded thread verified');
     await evaluate("document.querySelector('.diff-trigger').click()");
     await until("document.querySelector('.diff-viewport table')?.getAttribute('aria-label')==='Inline patch' && document.body.innerText.includes('reports/a.txt')");
