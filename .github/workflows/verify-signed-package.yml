@@ -1,0 +1,49 @@
+name: Disposable signed NSIS acceptance
+on:
+  push:
+    branches: [codex/verify-beta-signing]
+permissions:
+  contents: read
+jobs:
+  signed-install:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.x
+      - name: Sign actual beta package with an isolated test CA
+        shell: pwsh
+        env:
+          HOST_CLASS: ${{ runner.environment }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:HOST_CLASS -ne 'github-hosted') { throw 'Disposable Windows runner required' }
+          $ca=New-SelfSignedCertificate -Subject 'CN=Ephemeral RoleCrew package fixture CA' -KeyUsage CertSign -CertStoreLocation Cert:/CurrentUser/My -TextExtension @('2.5.29.19={critical}{text}ca=true')
+          $cert=New-SelfSignedCertificate -Subject 'CN=RoleCrew disposable beta test' -Type CodeSigningCert -Signer $ca -CertStoreLocation Cert:/CurrentUser/My
+          $root=[Security.Cryptography.X509Certificates.X509Store]::new('Root','LocalMachine')
+          $root.Open('ReadWrite')
+          try {
+            $root.Add($ca)
+            ./scripts/sign-windows-release.ps1 -CertificateThumbprint $cert.Thumbprint -Feed https://invalid.example/ -Version 0.1.0-beta.1 -OutputDirectory ./artifacts/signed-test
+            $out=Resolve-Path ./artifacts/signed-test
+            $exe=Get-Item "$out/RoleCrew-AI-0.1.0-beta.1-x64.exe"
+            $receipt=Get-AuthenticodeSignature "$out/RoleCrew-0.1.0-beta.1.ps1"
+            $record=(Get-Content "$out/RoleCrew-0.1.0-beta.1.ps1" -TotalCount 1).Substring(2) | ConvertFrom-Json
+            if ($receipt.Status -ne 'Valid' -or $record.commit -ne $env:GITHUB_SHA -or $record.sha256 -ne (Get-FileHash $exe).Hash) { throw 'Receipt does not bind the signed installer to the tested commit.' }
+            . ./src/app/update/windows-update.ps1
+            if (!(Test-Launch "$out/win-unpacked/RoleCrew AI.exe" '0.1.0-beta.1')) { throw 'The signed Workbench failed to start.' }
+            ./scripts/test-windows-install.ps1 -Installer $exe.FullName
+            Write-Host 'Full signed NSIS package, receipts, Workbench, stock crew, isolated core and uninstall passed.'
+          } finally {
+            $root.Remove($ca)
+            $root.Close()
+            Remove-Item -LiteralPath ("Cert:/CurrentUser/My/" + $cert.Thumbprint) -DeleteKey
+            Remove-Item -LiteralPath ("Cert:/CurrentUser/My/" + $ca.Thumbprint) -DeleteKey
+          }
