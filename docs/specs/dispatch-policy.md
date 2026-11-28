@@ -46,3 +46,17 @@ shell commands and the spend that crosses 50% of a budget. Approve everything
 asks for every request. A request the level answers is still journaled as a
 decided approval with a note naming the level, and an approved write still
 records its write-intent fence.
+
+Limits of the key-step triggers:
+
+- First write means no approved Write-kind request earlier in the run. An approved
+  command or spawn does not count, even though it also records write intent.
+- Runs do not track spend while they execute, and runtime permission requests carry
+  no budget figures. Only the `AutonomyGate.CrossesHalf` predicate and a runtime
+  Budget request are covered. Under approve key steps every Budget request asks
+  the owner. The engine does not detect the 50% crossing by itself yet.
+- ACP permission kinds other than `edit` and `execute` map to `EveryStep`. They are
+  answered automatically at approve key steps and watch only, and they ask at
+  approve everything.
+- Automatic answers are journaled with a system actor and the note
+  "Approved by the crew's autonomy level (...)".

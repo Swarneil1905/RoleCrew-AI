@@ -36,13 +36,26 @@ public sealed partial class RunService
     };
 
     // Runs recorded before autonomy existed keep the middle level.
-    private AutonomyLevel Autonomy(string run) =>
-        store.Read(run).First().Data.Payload.TryGetProperty("autonomy", out var v) ? v.GetString() switch
+    public static AutonomyLevel AutonomyFrom(JsonElement created) =>
+        created.TryGetProperty("autonomy", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() switch
         {
             "watch-only" => AutonomyLevel.WatchOnly,
             "approve-everything" => AutonomyLevel.ApproveEverything,
             _ => AutonomyLevel.ApproveKeySteps,
         } : AutonomyLevel.ApproveKeySteps;
+
+    public AutonomyLevel AutonomyOf(string run) => AutonomyFrom(store.Read(run).First().Data.Payload);
+
+    // Only an approved Write-kind request counts: an approved command also records write intent.
+    private static bool WriteApproved(IReadOnlyList<RoleCrew.EventStore.StoredEvent> events)
+    {
+        var approved = events.Where(e => e.Data.Type == "rolecrew.approval.decided" &&
+            e.Data.Payload.GetProperty("decision").GetString() == "approve")
+            .Select(e => e.Data.Payload.GetProperty("approvalId").GetString()).ToHashSet();
+        return events.Any(e => e.Data.Type == "rolecrew.approval.requested" &&
+            e.Data.Payload.TryGetProperty("kind", out var k) && k.GetString() == "write" &&
+            approved.Contains(e.Data.Payload.GetProperty("approvalId").GetString()));
+    }
 
     public IReadOnlyList<JsonElement> PendingApprovals(string run)
     {
@@ -116,14 +129,15 @@ public sealed partial class RunService
             ct.ThrowIfCancellationRequested();
             var step = eventData.Kind switch { PermissionKind.Write => GateStep.Write, PermissionKind.Command => GateStep.Command,
                 PermissionKind.Spawn => GateStep.Spawn, PermissionKind.Budget => GateStep.Budget, _ => GateStep.Other };
-            var level = Autonomy(lease.RunId);
-            var firstWrite = step == GateStep.Write && !store.Read(lease.RunId).Any(e => e.Data.Type == "rolecrew.turn.write_intent");
+            var events = store.Read(lease.RunId);
+            var level = AutonomyFrom(events[0].Data.Payload);
+            var firstWrite = step == GateStep.Write && !WriteApproved(events);
             auto = !AutonomyGate.NeedsOwner(level, step, firstWrite);
             store.RequestRuntimeApproval(lease, JsonSerializer.SerializeToElement(new { approvalId = id, turnId = lease.TurnId,
                 agentId = preview.Request.AgentId, previewId = preview.PreviewId, kind, detail = eventData.Detail,
                 files = eventData.Paths, estUsd = (string?)null, rule = "The runtime requires permission for this operation." }));
             // Still journaled and fenced like an owner approval; the note says the crew's level answered.
-            if (auto) store.DecideRuntimeApproval(lease, id, true, $"Approved by the crew's autonomy level ({AutonomyName(level)}).");
+            if (auto) store.DecideRuntimeApproval(lease, id, true, $"Approved by the crew's autonomy level ({AutonomyName(level)}).", automatic: true);
             else pending.Add(id, new(lease, reply));
         }
         if (auto) reply.SetResult(ApprovalDecision.Approve);
