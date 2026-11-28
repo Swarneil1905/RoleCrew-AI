@@ -41,6 +41,15 @@ jobs:
             $root.Add($ca)
             $chain=[Security.Cryptography.X509Certificates.X509Chain]::new()
             if (!$chain.Build($cert)) { throw ("Test CA verification: " + ($chain.ChainStatus.Status -join ',')) }
+            $sdk=Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin/*/x64/signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+            $sample="$env:RUNNER_TEMP/rolecrew-signature.ps1"
+            Copy-Item src/app/update/windows-update.ps1 $sample
+            & $sdk.FullName sign /v /fd SHA256 /sha1 $cert.Thumbprint /tr http://timestamp.digicert.com /td SHA256 $sample
+            if ($LASTEXITCODE) { throw 'Test timestamp signing failed' }
+            & $sdk.FullName verify /pa /v /tw $sample
+            $sampleSig=Get-AuthenticodeSignature -LiteralPath $sample
+            $sampleSig | Format-List Status,StatusMessage,SignatureType,TimeStamperCertificate,SignerCertificate
+            if ($sampleSig.Status -ne 'Valid' -or !$sampleSig.TimeStamperCertificate) {throw 'Publisher/timestamp verification failed in preflight'}
             ./scripts/sign-windows-release.ps1 -CertificateThumbprint $cert.Thumbprint -Feed https://invalid.example/ -Version 0.1.0-beta.1 -OutputDirectory ./artifacts/signed-test
             $out=Resolve-Path ./artifacts/signed-test
             $exe=Get-Item "$out/RoleCrew-AI-0.1.0-beta.1-x64.exe"
