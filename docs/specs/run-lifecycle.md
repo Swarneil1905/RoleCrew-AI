@@ -15,3 +15,9 @@ The Host composes the existing ModelRuntime through the runtime interface and th
 All state transitions are validated in the event projection, including recovery events, so raw append callers cannot bypass the state machine. Transition commands compare the expected state inside a write transaction; concurrent contenders commit one transition event. Completed, failed and cancelled runs are terminal. Recovery pauses an orphaned running run even if the previous process stopped before acquiring its attempt lease. Possible external writes continue to require explicit reconciliation.
 
 Run the EventStore and Golden executable suites in Release. Golden includes an injected HTTP handler driving the real Ollama ModelRuntime through Host handlers without contacting a provider. It verifies preview-before-dispatch, exact packet and output cap, persisted chunks, and query results. EventStore checks every state pair, competing transitions, replay and crash recovery. Existing CI executes both suites.
+
+## Delegated handoffs
+
+A lead's `delegate` call builds one final worker packet: the task plus the full content of each input artifact. Every input is re-read with an integrity check, schema validation and credential screening of its decoded values before the packet exists. The packet and its destination appear as a pending one-time approval (`approvals.list`, `preview.get` with the approval ID). Approve to send exactly those bytes. A saved rule never approves a handoff packet, and a handoff packet is never started as an ordinary run.
+
+Rejecting a packet, cancelling the wait, or answering with the wrong consent scope settles the approval and cancels the run, the same as rejecting a dispatch. The lead's tool call fails with that reason. If the lead's attempt expired while the owner decided, nothing is reserved or sent and the run is cancelled. Pausing and resuming a run republishes the run's own preview, not a handoff packet.
