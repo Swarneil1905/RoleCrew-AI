@@ -70,3 +70,11 @@ test('huddle control trailers are omitted from the document and preserved in the
   push('message.completed',{kind:'agent',id:'editor'},{messageId:'control',text:'Huddle complete'});
   assert.ok(!briefingFor(history).choices.some(c=>c.key==='message:control'));
 });
+
+test('unqualified spreadsheet cells resolve only when the recorded sheet is unique',()=>{
+  const {history,push}=runHistory();
+  push('message.completed',{kind:'agent',id:'editor'},{messageId:'short',text:'Cells D7 and D8 total 100.'});
+  assert.deepEqual(briefingFor(history).claims[0].sources.map(s=>s.label),['Sales!D7','Sales!D8']);
+  push('message.user_posted',{kind:'user',id:'owner'},{text:'Returns!D7 = 14'});
+  assert.deepEqual(briefingFor(history).claims[0].missing,['D7']);
+});

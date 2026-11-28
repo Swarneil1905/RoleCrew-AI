@@ -47,11 +47,27 @@ export function briefingFor(history, selectedKey) {
       }
     }
   }
+  // Resolve a shorthand cell only if the owner's excerpts establish one sheet for it.
+  const cells = new Map();
+  for (const key of sources.keys()) {
+    if (!key.startsWith('row:') || !key.includes('!')) continue;
+    const cell = key.slice(key.lastIndexOf('!') + 1);
+    cells.set(cell,cells.has(cell) ? null : key);
+  }
+  function citations(text) {
+    const refs = references(text);
+    const masked = text.replace(locators, match => ' '.repeat(match.length));
+    for (const match of masked.matchAll(/(?<![\w$])\$?([a-z]{1,3})\$?([1-9]\d{0,6})\b/gi)) {
+      const id = (match[1]+match[2]).toLowerCase();
+      if (cells.has(id)) refs.push({key:cells.get(id) || 'ambiguous:'+id,label:match[0]});
+    }
+    return refs;
+  }
   const objections = replies.filter(row => row !== reply && role(row.actor,['skeptic','reviewer']))
-    .map(row => ({author:row.actor,text:row.text,seq:row.seq,refs:new Set(references(row.text).map(ref=>ref.key))}));
+    .map(row => ({author:row.actor,text:row.text,seq:row.seq,refs:new Set(citations(row.text).map(ref=>ref.key))}));
   const matchedObjections = new Set();
   const claims = reply.text.split(/\r?\n/).flatMap(splitClaims).filter(Boolean).map(text => {
-    const refs = new Map(references(text).map(ref=>[ref.key,ref]));
+    const refs = new Map(citations(text).map(ref=>[ref.key,ref]));
     const matches = [], missing = [];
     for (const ref of refs.values()) {
       const source = sources.get(ref.key);
