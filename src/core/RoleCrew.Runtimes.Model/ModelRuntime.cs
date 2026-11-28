@@ -80,7 +80,7 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
     public Task<IAgentSession> StartSessionAsync(SessionStart start, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult<IAgentSession>(new Session(this));
+        return Task.FromResult<IAgentSession>(new Session(this, start));
     }
 
     private static bool CredentialFailure(Exception e) => e is System.ComponentModel.Win32Exception or
@@ -104,7 +104,7 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
         return request;
     }
 
-    private sealed class Session(ModelRuntime owner) : IAgentSession
+    private sealed class Session(ModelRuntime owner, SessionStart start) : IAgentSession
     {
         private readonly List<(string Role, string Text)> history = [];
         private readonly object gate = new();
@@ -183,9 +183,14 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             var messages = new JsonArray();
             foreach (var (role, text) in history.Append(("user", input.Text)))
                 messages.Add(new JsonObject { ["role"] = role, ["content"] = Scrub(text) });
-            var body = new JsonObject { ["model"] = owner.config.Model, ["stream"] = true, ["messages"] = messages };
+            // Native tool calling is Ollama-only here; other providers keep failing closed on tool calls.
+            var tools = owner.provider.Family == "ollama" && start.Tools is { Count: > 0 } && start.Invoke != null ? start.Tools : null;
+            var answer = new StringBuilder();
+            var body = new JsonObject { ["model"] = owner.config.Model, ["stream"] = true, ["messages"] = messages.DeepClone() };
             if (owner.provider.Family == "ollama") body["options"] = new JsonObject { ["num_predict"] = owner.config.MaxTokens };
             else body["max_tokens"] = owner.config.MaxTokens;
+            if (tools != null) body["tools"] = new JsonArray(tools.Select(t => (JsonNode)new JsonObject { ["type"] = "function",
+                ["function"] = new JsonObject { ["name"] = t.Name, ["description"] = t.Description, ["parameters"] = JsonNode.Parse(t.InputSchema.GetRawText()) } }).ToArray());
             if (owner.provider.Family == "openai") body["stream_options"] = new JsonObject { ["include_usage"] = true };
             if (owner.provider.Id == "openrouter") body["provider"] = new JsonObject { ["allow_fallbacks"] = false };
             var path = owner.provider.Family switch { "ollama" => "api/chat", "anthropic" => "messages", _ => "chat/completions" };
@@ -198,7 +203,8 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             });
             using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct));
             var redactor = new SecretStream(secrets);
-            var answer = new StringBuilder();
+            state.Done = false;
+            state.AllowTools = tools != null;
             await foreach (var frame in Frames(reader, owner.provider.Family == "ollama", ct))
             {
                 if (frame == "[DONE]") { state.Done = true; break; }
@@ -214,6 +220,28 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             if (!state.Done) throw new ProviderFailure("provider.unreachable");
             var tail = owner.scrub(redactor.Finish());
             if (tail.Length > 0) { answer.Append(tail); yield return new TextDelta(state.Id, tail); }
+            if (state.Calls.Count > 0)
+            {
+                var followUp = new StringBuilder("Use the completed crew tool results to answer the owner's task. Call a tool only if more work remains.\n\nTask\n")
+                    .Append(Scrub(input.Text));
+                foreach (var call in state.Calls)
+                {
+                    var id = "call-" + Guid.NewGuid().ToString("N");
+                    yield return new ToolCallStarted(id, call.Name, call.Arguments);
+                    string text;
+                    bool ok = true;
+                    try { text = await start.Invoke!(call.Name, call.Arguments, ct); }
+                    catch (OperationCanceledException) { throw; }
+                    catch (FormatException error) { ok = false; text = error.Message; }
+                    catch (Exception) { ok = false; text = "The crew tool could not complete this request."; }
+                    text = Scrub(text);
+                    yield return new ToolCallCompleted(id, ok, JsonSerializer.SerializeToElement(text));
+                    if (ok && call.Name is "ask_human" or "request_review") yield break;
+                    followUp.Append("\n\n").Append(call.Name).Append(ok ? " returned\n" : " failed\n").Append(text);
+                }
+                // The owner sees the exact next packet before another request is made.
+                yield return new ToolResultsReady(followUp.ToString());
+            }
             history.Add(("user", Scrub(input.Text)));
             history.Add(("assistant", answer.ToString()));
             state.Model = state.Model == null ? null : Scrub(state.Model);
@@ -225,7 +253,18 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
         if (e["error"] != null || e["type"]?.GetValue<string>() == "error") throw new ProviderFailure("provider.error");
         if (family == "ollama")
         {
-            if (e["message"]?["tool_calls"] is JsonArray { Count: > 0 }) throw new ProviderFailure("runtime.protocol");
+            if (e["message"]?["tool_calls"] is JsonArray { Count: > 0 } calls)
+            {
+                if (!s.AllowTools) throw new ProviderFailure("runtime.protocol");
+                foreach (var call in calls)
+                {
+                    var fn = call?["function"] as JsonObject ?? throw new JsonException();
+                    var args = fn["arguments"];
+                    if (args is JsonValue text && text.TryGetValue<string>(out var raw)) args = JsonNode.Parse(raw);
+                    if (args is not JsonObject) args = new JsonObject();
+                    s.Calls.Add(new(fn["name"]?.GetValue<string>() ?? throw new JsonException(), JsonSerializer.SerializeToElement(args)));
+                }
+            }
             s.Model ??= e["model"]?.GetValue<string>();
             s.Done = e["done"]?.GetValue<bool>() == true;
             if (s.Done) { s.Input = Count(e["prompt_eval_count"]); s.Output = Count(e["eval_count"]); }
@@ -287,8 +326,11 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
         public int? Input, Output;
         public decimal? Cost;
         public bool Done;
+        public bool AllowTools;
+        public List<PendingCall> Calls = [];
         public Func<string, string> Scrub = text => text;
     }
+    private sealed record PendingCall(string Name, JsonElement Arguments);
     private sealed class ProviderFailure(string code) : Exception(code) { public string Code { get; } = code; }
 
     // Retain only a possible secret prefix (at most longest-key-length minus one).

@@ -39,7 +39,7 @@ public sealed class AcpRuntime(AcpLaunch launch) : IAgentRuntime
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception e) when (e is IOException or InvalidOperationException or JsonException or System.ComponentModel.Win32Exception or OperationCanceledException) { return new(false); }
     }
-    public async Task<IAgentSession> StartSessionAsync(SessionStart start, CancellationToken ct) => await Session.Open(launch, true, ct);
+    public async Task<IAgentSession> StartSessionAsync(SessionStart start, CancellationToken ct) => await Session.Open(launch, true, ct, start.Mcp);
 
     private sealed class Session : IAgentSession
     {
@@ -76,7 +76,10 @@ public sealed class AcpRuntime(AcpLaunch launch) : IAgentRuntime
             try { while (await process.StandardError.ReadAsync(buffer) != 0) { } }
             catch (Exception e) when (e is IOException or ObjectDisposedException) { }
         }
-        internal static async Task<Session> Open(AcpLaunch launch, bool createSession, CancellationToken ct)
+        // ACP stdio MCP servers: environment is a list of name/value pairs.
+        private static object[] McpServers(McpServerSpec? mcp) => mcp == null ? [] :
+            [new { name = mcp.Name, command = mcp.Command, args = mcp.Args, env = mcp.Env.Select(x => new { name = x.Key, value = x.Value }).ToArray() }];
+        internal static async Task<Session> Open(AcpLaunch launch, bool createSession, CancellationToken ct, McpServerSpec? mcp = null)
         {
             var self = new Session(launch);
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -87,7 +90,7 @@ public sealed class AcpRuntime(AcpLaunch launch) : IAgentRuntime
                 if (initialized.GetProperty("protocolVersion").GetInt32() != 1) throw new InvalidOperationException("Unsupported ACP version.");
                 if (createSession)
                 {
-                    var created = await self.Request("session/new", new { cwd = launch.WorkingDirectory, mcpServers = Array.Empty<object>() }, deadline.Token);
+                    var created = await self.Request("session/new", new { cwd = launch.WorkingDirectory, mcpServers = McpServers(mcp) }, deadline.Token);
                     self.sessionId = created.GetProperty("sessionId").GetString() ?? throw new JsonException();
                     if (string.IsNullOrEmpty(self.sessionId)) throw new JsonException();
                     // Explicit default mode prevents inherited permissive adapter settings.

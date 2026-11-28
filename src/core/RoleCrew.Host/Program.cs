@@ -3,7 +3,11 @@ using System.Text.Json;
 using RoleCrew.Engine;
 using RoleCrew.Host;
 using RoleCrew.Protocol;
+using RoleCrew.Runtimes;
 using RoleCrew.Runtimes.Model;
+
+if (args is ["--crew-mcp"]) return await RoleCrew.McpShim.StdioRelay.RunAsync();
+if (args is ["--check-crew-mcp"]) return await CrewMcpCheck.RunAsync();
 
 // Launch secrets travel only on inherited stdin, never command line or stdout.
 using var stop = new CancellationTokenSource();
@@ -27,13 +31,21 @@ try
         await foreach (var json in journal.ReadAsync(run, after, ct))
             yield return json.Deserialize<WireEvent>(ProtocolWire.Options)!;
     }
-    using var runs = new RunService(bootstrap.profilePath, selection => ModelRuntime.ForProfile(
-        new(selection.Provider, selection.Model, selection.Endpoint, selection.MaxOutputTokens), bootstrap.profilePath, selection.Provider), credentials.Scrub);
+    IAgentRuntime Runtime(ModelSelection selection) => ModelRuntime.ForProfile(
+        new(selection.Provider, selection.Model, selection.Endpoint, selection.MaxOutputTokens), bootstrap.profilePath, selection.Provider);
+    using var runs = new RunService(bootstrap.profilePath, Runtime, credentials.Scrub);
+    var crewServing = runs.ServeCrewTools(CrewMcpCheck.LocalEndpoint(), stop.Token);
     var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken, new HostMethods(stop, credentials, runs), Read, journal.LastSequence);
     var serving = server.RunAsync(stop.Token, () => Console.WriteLine("READY"));
     var eof = Task.Run(async () => { while (await Console.In.ReadLineAsync() != null) { } await stop.CancelAsync(); });
-    try { await serving; }
-    finally { if (stop.IsCancellationRequested) journal.PauseForShutdown(); }
+    try { await await Task.WhenAny(serving, crewServing); }
+    finally
+    {
+        await stop.CancelAsync();
+        try { await Task.WhenAll(serving, crewServing); }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        journal.PauseForShutdown();
+    }
     return 0;
 }
 catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }

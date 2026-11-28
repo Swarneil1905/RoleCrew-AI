@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { OutputPortal } from './AgentOutput.jsx';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { filters, ThreadHistory } from './thread-model.mjs';
+import { filters, ThreadHistory, handoffTraceEvents } from './thread-model.mjs';
 import { ApprovalRow, PacketSheet } from './ApprovalRow.jsx';
 import './thread.css';
 import { DiffReview } from './DiffReview.jsx';
@@ -25,6 +26,7 @@ function RunThread({ runId, client, refresh }) {
   const [revision, redraw] = useReducer(value => value + 1, 0);
   const [error, setError] = useState('');
   const [attempt, retry] = useReducer(value => value + 1, 0);
+  const readArtifact = useCallback(hash => client.request('inspector.blob', { hash }), [client]);
   useEffect(() => {
     let active = true, frame = 0, subscription;
     setError('');
@@ -43,14 +45,57 @@ function RunThread({ runId, client, refresh }) {
       enqueue(runId, async () => { if (subscription) await client.request('events.unsubscribe', subscription); }).catch(() => {});
     };
   }, [runId, client, history, attempt]);
-  return <ThreadLog history={history} revision={revision} error={error} retry={retry} onDecision={async params => {
+  return <ThreadLog history={history} revision={revision} error={error} retry={retry} readArtifact={readArtifact} onDecision={async params => {
     await client.request('approvals.decide', params);
     await refresh?.();
   }} />;
 }
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-function Row({ row, expanded, toggle, approval }) {
+function ArtifactDetails({ record, readArtifact, openTrace }) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    let active = true;
+    readArtifact(record.blobHash).then(blob => {
+      if (active) setResult({ value: JSON.parse(blob.content) });
+    }).catch(error => { if (active) setResult({ error: error?.message || 'Couldn’t open this artifact.' }); });
+    return () => { active = false; };
+  }, [record.blobHash, readArtifact]);
+  if (!result) return <p role="status">Loading {record.kind}…</p>;
+  if (result.error) return <p role="alert">{result.error}</p>;
+  const { kind, trace, ...body } = result.value;
+  return <section aria-label="Handoff artifact"><strong>{kind}</strong>
+    <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{kind === 'report' ? [body.summary, ...body.findings].join('\n') : JSON.stringify(body, null, 2)}</pre>
+    <button className="handoff-trace-link" type="button" aria-haspopup="dialog"
+      onClick={event => openTrace(trace, event.currentTarget)}>View trace · events {trace.fromSeq}–{trace.toSeq}</button></section>;
+}
+function TraceDialog({ trace, events, close }) {
+  const dialog = useRef(null);
+  const [page, setPage] = useState(0);
+  const pageSize = 20;
+  const offset = page * pageSize;
+  useEffect(() => {
+    const node = dialog.current;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return createPortal(<dialog className="packet-sheet handoff-trace" ref={dialog} aria-labelledby="handoff-trace-title"
+    onCancel={event => { event.preventDefault(); close(); }}>
+    <header><h2 id="handoff-trace-title">Handoff trace</h2><button type="button" autoFocus onClick={close}>Close</button></header>
+    <p>{trace.fromAgent} → {trace.toAgent} · Events {trace.fromSeq}–{trace.toSeq}</p>
+    {events.length !== trace.toSeq - trace.fromSeq + 1 && <p role="status">Some events in this range are unavailable.</p>}
+    <ol aria-label="Recorded events">{events.slice(offset, offset + pageSize).map(event =>
+      <li key={event.seq}><details><summary><code>#{event.seq}</code> <strong>{event.type}</strong> <span>{event.actor.id || event.actor.kind}</span></summary>
+        <pre aria-label={'Recorded payload for event ' + event.seq}>{JSON.stringify(event.payload, null, 2)}</pre></details></li>
+    )}</ol>
+    {events.length > pageSize && <nav aria-label="Trace pages">
+      <button type="button" disabled={!page} onClick={() => setPage(page - 1)}>Previous</button>
+      <span aria-live="polite">Page {page + 1} of {Math.ceil(events.length / pageSize)}</span>
+      <button type="button" disabled={offset + pageSize >= events.length} onClick={() => setPage(page + 1)}>Next</button>
+    </nav>}
+  </dialog>, document.body);
+}
+function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrace }) {
   let content = row.text;
   if (row.approvalId) content = <ApprovalRow row={row} {...approval} />;
   else if (row.kind === 'tools') {
@@ -61,7 +106,8 @@ function Row({ row, expanded, toggle, approval }) {
         {call.argsDigest && <div>Input <code>{call.argsDigest}</code></div>}{call.resultDigest && <div>Result <code>{call.resultDigest}</code></div>}</li>)}</ul>}</>;
   } else if (row.kind === 'handoff') {
     content = <><button type="button" aria-expanded={expanded} onClick={toggle}>{expanded ? '▾' : '▸'} Handoff</button> {row.text}
-      {expanded && <div>{row.inputs?.length ? 'Inputs · ' + row.inputs.join(', ') : 'No inputs recorded'}{row.artifact && <div>Artifact · {row.artifact}</div>}</div>}</>;
+      {expanded && <div>{row.inputs?.length ? 'Inputs · ' + row.inputs.join(', ') : 'No inputs recorded'}
+        {artifact && readArtifact ? <ArtifactDetails record={artifact} readArtifact={readArtifact} openTrace={openTrace} /> : row.artifact && <div>Artifact · {row.artifact}</div>}</div>}</>;
   }
   return <><time dateTime={row.at} title={row.at}>{clock.format(new Date(row.at))}</time>
     <strong className="thread-actor">{row.actor}</strong><div className="thread-content">{content}
@@ -69,7 +115,7 @@ function Row({ row, expanded, toggle, approval }) {
       {row.state && <span className={'thread-state' + (row.pending ? ' pending' : '')}>{row.state}</span>}</>}</div></>;
 }
 
-export function ThreadLog({ history, revision, error, retry, onDecision }) {
+export function ThreadLog({ history, revision, error, retry, onDecision, readArtifact }) {
   const [filter, setFilter] = useState('All');
   const [reviewOpen, setReviewOpen] = useState(false);
   const reviewButton = useRef(null);
@@ -77,6 +123,7 @@ export function ThreadLog({ history, revision, error, retry, onDecision }) {
   const [newActivity, setNewActivity] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [sheet, setSheet] = useState(null);
+  const [traceView, setTraceView] = useState(null);
   const [approvalNotice, setApprovalNotice] = useState('');
   const announced = useRef(new Set());
   const submissions = useRef(new Map());
@@ -188,12 +235,17 @@ export function ThreadLog({ history, revision, error, retry, onDecision }) {
         const row = rows[item.index];
         return <article className="thread-row" key={item.key} data-index={item.index} ref={virtual.measureElement} tabIndex={-1}
           style={{ transform: 'translateY(' + item.start + 'px)' }}>
-          <Row row={row} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)}
+          <Row row={row} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)} artifact={history.artifacts.get(row.artifact)} readArtifact={readArtifact}
+            openTrace={(trace, trigger) => setTraceView({ trace, trigger, events: handoffTraceEvents(row.trace, trace) })}
             approval={{ decide, submission: submissions.current.get(row.key), showPacket: (row, trigger) => setSheet({ row, trigger }) }} />
         </article>;
       })}</div>
     </div>
     {sheet && <PacketSheet row={sheet.row} onClose={closeSheet} />}
+    {traceView && <TraceDialog {...traceView} close={() => {
+      setTraceView(null);
+      requestAnimationFrame(() => (traceView.trigger.isConnected ? traceView.trigger : viewport.current)?.focus({ preventScroll: true }));
+    }} />}
     {newActivity && <button className="thread-follow" onClick={() => { following.current = true; viewport.current.scrollTop = viewport.current.scrollHeight; setNewActivity(false); }}>New activity ↓</button>}
     {reviewOpen && <DiffReview proposals={history.diffs} close={() => { setReviewOpen(false); reviewButton.current?.focus(); }} />}
   </section>;

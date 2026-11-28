@@ -2,7 +2,7 @@ using System.Text.Json;
 using RoleCrew.Runtimes;
 using RoleCrew.Runtimes.Codex;
 
-if (args.Contains("--peer")) { await Peer(); return; }
+if (args.Contains("--peer")) { await Peer(args.Contains("--check-local-config")); return; }
 if (args.Length == 2 && args[0] == "--live")
 {
     var live = new CodexRuntime(new(args[1], Environment.CurrentDirectory));
@@ -15,6 +15,14 @@ if (args.Length == 2 && args[0] == "--live")
 var options = new CodexRuntimeOptions("dotnet", Environment.CurrentDirectory,
     [typeof(Program).Assembly.Location, "--peer"]);
 var runtime = new CodexRuntime(options);
+var localOptions = options with {
+    LocalModel = "crew-fixture", IsolatedHome = Path.GetTempPath(),
+    ArgumentPrefix = [typeof(Program).Assembly.Location, "--peer", "--check-local-config"]
+};
+var fixtureMcp = new McpServerSpec("rolecrew-crew", "RoleCrew.Core.exe", ["--crew-mcp"],
+    new Dictionary<string, string> { ["ROLECREW_MCP_PIPE"] = "fixture-pipe", ["ROLECREW_MCP_TOKEN"] = "fixture-token" });
+await using (var configured = await new CodexRuntime(localOptions).StartSessionAsync(new("lead") { Mcp = fixtureMcp }, default))
+    Console.WriteLine("PASS local Codex adapter sends the selected model, read-only settings, and scoped MCP launch");
 Check((await runtime.ProbeAsync(default)).Version!.Contains("0.171.0-alpha.13.2"), "captured initialize reply");
 foreach (var deny in new[] { false, true })
 {
@@ -112,7 +120,7 @@ await using (var session = await runtime.StartSessionAsync(new("agent"), default
 Console.WriteLine("PASS Codex protocol subprocess tests");
 static void Check(bool value, string label) { if (!value) throw new Exception(label); }
 static async Task Reject(Func<Task> action) { try { await action(); } catch (InvalidOperationException) { return; } throw new Exception("Expected rejection"); }
-static async Task Peer()
+static async Task Peer(bool checkLocalConfig)
 {
     object? approval = null;
     string scenario = "";
@@ -142,6 +150,20 @@ static async Task Peer()
                 var p = m.GetProperty("params");
                 Check(p.GetProperty("sandbox").GetString() == "read-only", "read-only default");
                 Check(p.GetProperty("approvalsReviewer").GetString() == "user", "human approval");
+                if (checkLocalConfig)
+                {
+                    Check(p.GetProperty("model").GetString() == "crew-fixture" && p.GetProperty("modelProvider").GetString() == "rolecrew-local", "local model selection");
+                    var config = p.GetProperty("config");
+                    var provider = config.GetProperty("model_providers").GetProperty("rolecrew-local");
+                    Check(provider.GetProperty("base_url").GetString() == "http://localhost:11434/v1" &&
+                        !provider.GetProperty("requires_openai_auth").GetBoolean(), "local provider endpoint");
+                    var mcp = config.GetProperty("mcp_servers").GetProperty("rolecrew-crew");
+                    Check(mcp.GetProperty("command").GetString() == "RoleCrew.Core.exe" &&
+                        mcp.GetProperty("args").EnumerateArray().Select(a => a.GetString()).SequenceEqual(["--crew-mcp"]), "MCP relay command");
+                    var env = mcp.GetProperty("env");
+                    Check(env.GetProperty("ROLECREW_MCP_PIPE").GetString() == "fixture-pipe" &&
+                        env.GetProperty("ROLECREW_MCP_TOKEN").GetString() == "fixture-token", "turn credentials routed to the relay");
+                }
                 await Emit(new { id, result = new { thread = new { id = "thread" } } }); break;
             case "turn/start":
                 scenario = m.GetProperty("params").GetProperty("input")[0].GetProperty("text").GetString()!;

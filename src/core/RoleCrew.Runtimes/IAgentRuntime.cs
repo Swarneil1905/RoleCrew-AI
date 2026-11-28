@@ -21,12 +21,23 @@ public enum PermissionKind { Write, Command, Spawn, Budget, EveryStep }
 public enum ApprovalDecision { Approve, Reject }
 public enum StopReason { Completed, Cancelled, Denied, Failed }
 public sealed record RuntimeProbe(bool Available, string? Version = null);
-public sealed record SessionStart(string AgentId);
+// Crew tools reach an agent one of two ways. HTTP models get Tools plus Invoke and call them in-process.
+// CLI runtimes (ACP, Codex app-server) get Mcp: a stdio server the CLI starts itself.
+public sealed record ToolDefinition(string Name, string Description, JsonElement InputSchema);
+public delegate Task<string> ToolInvoker(string name, JsonElement arguments, CancellationToken ct);
+public sealed record McpServerSpec(string Name, string Command, IReadOnlyList<string> Args, IReadOnlyDictionary<string, string> Env);
+public sealed record SessionStart(string AgentId)
+{
+    public IReadOnlyList<ToolDefinition>? Tools { get; init; }
+    public ToolInvoker? Invoke { get; init; }
+    public McpServerSpec? Mcp { get; init; }
+}
 public sealed record TurnInput(string TurnId, string Text);
 
 public abstract record RuntimeEvent;
 public sealed record TextDelta(string MessageId, string Text) : RuntimeEvent;
 public sealed record ToolCallStarted(string ToolCallId, string Name, JsonElement Args) : RuntimeEvent;
+public sealed record ToolResultsReady(string NextPacket) : RuntimeEvent;
 public sealed record ToolCallCompleted(string ToolCallId, bool Ok, JsonElement? Result) : RuntimeEvent
 {
     public string? TerminalText { get; init; }

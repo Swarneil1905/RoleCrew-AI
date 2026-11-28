@@ -4,6 +4,7 @@
     <AssemblyName>RoleCrew.Core</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../RoleCrew.McpShim/StdioRelay.cs" Link="StdioRelay.cs" />
     <ProjectReference Include="../RoleCrew.Runtimes/RoleCrew.Runtimes.csproj" />
     <ProjectReference Include="../RoleCrew.Engine/RoleCrew.Engine.csproj" />
     <ProjectReference Include="../RoleCrew.Protocol/RoleCrew.Protocol.csproj" />

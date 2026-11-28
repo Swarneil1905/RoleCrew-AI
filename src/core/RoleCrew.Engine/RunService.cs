@@ -34,8 +34,8 @@ public sealed partial class RunService : IDisposable
     {
         store = new(Path.Combine(profilePath, "events.db"), redact: redact);
         policy = new(store);
-        Ledger = new(store);
         Artifacts = new(Path.Combine(profilePath, "artifacts"), store);
+        Ledger = new(store);
         this.runtimeFactory = runtimeFactory;
         this.attemptTtl = attemptTtl ?? TimeSpan.FromMinutes(10);
         if (this.attemptTtl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(attemptTtl));
@@ -47,9 +47,8 @@ public sealed partial class RunService : IDisposable
     // Production launch: a crew file name supplies the level. No crew file keeps approve-key-steps.
     public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, CancellationToken ct = default)
     {
-        if (!crewId.StartsWith("ollama:", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(crewId[7..]))
-            throw new ArgumentException("Choose a local Ollama crew using ollama:<model>.");
-        var crew = crewFile == null ? null : crews?.Load(crewFile, crewId[7..], ct) ?? throw new InvalidOperationException("Crew files are not available.");
+        var model = LocalModel(crewId);
+        var crew = crewFile == null ? null : crews?.Load(crewFile, model, ct) ?? throw new InvalidOperationException("Crew files are not available.");
         return Start(crewId, workspace, goal, maxTokens, maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew);
     }
 
@@ -58,12 +57,11 @@ public sealed partial class RunService : IDisposable
 
     private RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy, CrewLaunch? crew)
     {
-        if (!crewId.StartsWith("ollama:", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(crewId[7..]))
-            throw new ArgumentException("Choose a local Ollama crew using ollama:<model>.");
+        var fallbackModel = LocalModel(crewId);
         if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
         var run = Guid.NewGuid().ToString("N");
-        var lead = crew?.Lead ?? new CrewLaunchMember("assistant", crewId[7..]);
+        var lead = crew?.Lead ?? new CrewLaunchMember("assistant", fallbackModel);
         var workers = crew?.Workers.Select(w => new { agentId = w.AgentId, model = w.Model }).ToArray();
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
         var crewScope = crew == null ? crewId : "crew:" + crew.Name;
@@ -73,8 +71,9 @@ public sealed partial class RunService : IDisposable
         Write(run, "message.user_posted", new { to = new[] { lead.AgentId }, text = goal }, new("user", "owner"));
         try
         {
-            var preview = policy.Prepare(new(run, crewScope, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", goal,
-                4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens)));
+            var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", goal,
+                4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, maxTokens))
+                { ToolSchemaBytes = crew == null ? 0 : CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) });
             lock (gate)
             {
                 var approval = DispatchApproval(preview, workspace);
@@ -89,6 +88,14 @@ public sealed partial class RunService : IDisposable
             throw;
         }
         return Get(run);
+    }
+
+    private static string LocalModel(string selection)
+    {
+        var parts = selection.Split(':', 2);
+        if (parts.Length != 2 || parts[0] != "ollama" || !ModelName.IsMatch(parts[1]))
+            throw new ArgumentException("Choose ollama:<model> for a budgeted dispatch.");
+        return parts[1];
     }
 
     private static RunView View(RunSummaryRecord run) => new(run.RunId, run.CrewId, run.Goal, run.State, run.LastSeq);
@@ -158,7 +165,9 @@ public sealed partial class RunService : IDisposable
         lock (gate)
         {
             if (Get(run).State != "paused") throw new InvalidOperationException("Only a paused run can resume.");
-            var preview = policy.Prepare(Preview(run).Request);
+            var previous = Preview(run);
+            var reply = OwnerContinuation(previous);
+            var preview = policy.Prepare(reply == null ? previous.Request : previous.Request with { Packet = reply });
             store.PublishDispatch(run, PreviewPayload(preview), DispatchApproval(preview, Workspace(run)), "paused");
             return Get(run);
         }
@@ -207,8 +216,20 @@ public sealed partial class RunService : IDisposable
 
     // Under the gate, after the lead's turn ended. Returns the next turn's input, or null when the run
     // completed or is waiting for the owner.
+    private string? OwnerContinuation(DispatchPreview preview)
+    {
+        var run = preview.Request.RunId;
+        var answers = store.AnswersAfterPreview(run, preview.PreviewId);
+        if (answers.Count == 0) return null;
+        var instruction = string.Join("\n", answers.Select(answer =>
+            string.IsNullOrWhiteSpace(answer) ? "The owner says: continue." : "The owner says: " + answer));
+        return Ledger.Brief(run, instruction);
+    }
+
     private string? EndOfRound(string run)
     {
+        // The lead asked the owner mid-turn: an answer that already came becomes the next turn, otherwise wait.
+        if (Get(run).State == "awaiting_approval") return null;
         if (!Ledger.IsActive(run))
         {
             store.Transition(run, "running", "completed", "Assistant completed its reply.");
@@ -232,6 +253,7 @@ public sealed partial class RunService : IDisposable
     private async Task<string?> ExecuteTurnAsync(DispatchPreview preview, CancellationToken ct)
     {
         string? followUp = null;
+        string? toolResults = null;
         var request = preview.Request;
         var run = request.RunId;
         AttemptLease? lease = null;
@@ -245,11 +267,12 @@ public sealed partial class RunService : IDisposable
             {
                 ct.ThrowIfCancellationRequested();
                 lease = store.Acquire(run, Guid.NewGuid().ToString("N"), request.AgentId, preview.PreviewId, attemptTtl, AttemptEffect.ReadOnly);
+                if (UsesCrewTools(run)) IssueCrewToken(lease, request.AgentId);
                 leases[run] = lease;
                 if (Ledger.Read(run).Plan.Count > 0) Ledger.BeginRound(run);
             }
             runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
-            await using var session = await runtime.StartSessionAsync(new(request.AgentId), ct);
+            await using var session = await runtime.StartSessionAsync(CrewSession(runtime.Kind, request.AgentId, lease), ct);
             var tools = new TurnTools(lease.TurnId);
             await foreach (var item in session.SendAsync(new(lease.TurnId, request.Packet), ct).WithCancellation(ct))
             {
@@ -270,6 +293,9 @@ public sealed partial class RunService : IDisposable
                     }
                     switch (item)
                     {
+                        case ToolResultsReady continuation:
+                            toolResults = continuation.NextPacket;
+                            break;
                         case TextDelta delta:
                             if (message != delta.MessageId)
                             {
@@ -313,7 +339,9 @@ public sealed partial class RunService : IDisposable
                 if (!ended) throw new InvalidOperationException("Runtime ended without a terminal event.");
                 if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message }, request.AgentId);
                 store.Complete(lease);
-                followUp = EndOfRound(run);
+                leases.Remove(run);
+                followUp = Get(run).State == "running"
+                    ? OwnerContinuation(preview) ?? toolResults ?? EndOfRound(run) : null;
             }
         }
         catch (Exception error)
@@ -327,7 +355,7 @@ public sealed partial class RunService : IDisposable
                 if (Get(run).State == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
             }
         }
-        finally { lock (gate) leases.Remove(run); (runtime as IDisposable)?.Dispose(); }
+        finally { lock (gate) leases.Remove(run); RevokeCrewToken(lease); (runtime as IDisposable)?.Dispose(); }
         return followUp;
     }
 

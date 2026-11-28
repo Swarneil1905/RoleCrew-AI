@@ -9,7 +9,11 @@ using RoleCrew.Domain;
 namespace RoleCrew.Runtimes.Codex;
 
 public sealed record CodexRuntimeOptions(string Executable, string WorkingDirectory,
-    IReadOnlyList<string>? ArgumentPrefix = null, TimeSpan? RequestTimeout = null);
+    IReadOnlyList<string>? ArgumentPrefix = null, TimeSpan? RequestTimeout = null)
+{
+    public string? LocalModel { get; init; }
+    public string? IsolatedHome { get; init; }
+}
 
 public sealed class CodexRuntime(CodexRuntimeOptions options) : IAgentRuntime
 {
@@ -32,8 +36,22 @@ public sealed class CodexRuntime(CodexRuntimeOptions options) : IAgentRuntime
         {
             await rpc.Request("initialize", Initialize, ct);
             await rpc.Write(new { method = "initialized", @params = new { } }, ct);
+            var config = new Dictionary<string, object>();
+            if (start.Mcp is { } mcp)
+                config["mcp_servers"] = new Dictionary<string, object> { [mcp.Name] = new { command = mcp.Command, args = mcp.Args, env = mcp.Env } };
+            if (options.LocalModel != null)
+            {
+                config["model_providers"] = new Dictionary<string, object> { ["rolecrew-local"] = new {
+                    name = "Local Ollama", base_url = "http://localhost:11434/v1", wire_api = "responses",
+                    requires_openai_auth = false, supports_websockets = false
+                } };
+                config["web_search"] = "disabled";
+                config["features"] = new { apps = false, plugins = false, shell_tool = false, unified_exec = false, multi_agent = false };
+            }
             var result = await rpc.Request("thread/start", new { cwd = Path.GetFullPath(options.WorkingDirectory),
-                sandbox = "read-only", approvalPolicy = "untrusted", approvalsReviewer = "user", ephemeral = true }, ct);
+                sandbox = "read-only", approvalPolicy = "untrusted", approvalsReviewer = "user", ephemeral = true,
+                model = options.LocalModel, modelProvider = options.LocalModel == null ? null : "rolecrew-local",
+                config = config.Count == 0 ? null : config }, ct);
             return new CodexSession(rpc, result.GetProperty("thread").GetProperty("id").GetString()!);
         }
         catch { await rpc.DisposeAsync(); throw; }
@@ -61,6 +79,14 @@ internal sealed class CodexConnection : IAsyncDisposable
             RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
             StandardInputEncoding = new UTF8Encoding(false) };
         foreach (var arg in options.ArgumentPrefix ?? ["app-server", "--listen", "stdio://"]) info.ArgumentList.Add(arg);
+        if (options.IsolatedHome != null)
+        {
+            // A local crew uses its own MCP configuration and no inherited provider credentials.
+            info.Environment.Clear();
+            foreach (var key in new[] { "SystemRoot", "SystemDrive", "TEMP", "TMP", "PATH", "PATHEXT", "USERPROFILE", "LOCALAPPDATA", "APPDATA" })
+                if (Environment.GetEnvironmentVariable(key) is { } value) info.Environment[key] = value;
+            info.Environment["CODEX_HOME"] = options.IsolatedHome;
+        }
         process = Process.Start(info) ?? throw new IOException("Could not start Codex.");
         stderr = DrainErrors();
         reader = Read();

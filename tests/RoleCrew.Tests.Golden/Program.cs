@@ -28,12 +28,13 @@ internal static partial class Program
         await AgentLibraryChecks();
         await CrewLibraryChecks();
         await RunEngineChecks();
-        await AutonomyChecks();
-        await AutonomyLaunchChecks();
         await ArtifactChecks();
         await HandoffSecurityChecks();
+        await AutonomyChecks();
+        await AutonomyLaunchChecks();
         await InterruptEngineChecks();
         await HostModelChecks();
+        await CrewMcpChecks();
         await PatchHistory.Verify();
         var files = Path.Combine(AppContext.BaseDirectory, "fixtures");
         var scripts = new Dictionary<string, string> {

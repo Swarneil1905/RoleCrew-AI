@@ -3,7 +3,10 @@ namespace RoleCrew.Domain;
 public sealed record DispatchBudget(decimal MaxUsd, long MaxTokens);
 public sealed record DispatchRequest(string RunId, string CrewId, string AgentId, string Provider, string Model,
     string Endpoint, string Packet, int MaxOutputTokens, decimal? InputUsdPerMillion, decimal? OutputUsdPerMillion,
-    DispatchBudget RunBudget, DispatchBudget CrewBudget);
+    DispatchBudget RunBudget, DispatchBudget CrewBudget)
+{
+    public int ToolSchemaBytes { get; init; }
+}
 public sealed record DispatchPreview(string PreviewId, DispatchRequest Request, string PacketHash,
     long EstTokensIn, long EstTokensOut, decimal? EstUsd, string ConsentScope, string PriceStatus);
 

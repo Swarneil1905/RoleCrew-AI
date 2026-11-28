@@ -1,7 +1,7 @@
 // Synthetic ACP v1 peer; shapes verified against SDK 1.9.0 (see research provenance).
 const readline = require('node:readline');
 const send = x => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...x }) + '\n');
-let prompt, mode;
+let prompt, mode, hasCrewServer;
 const update = update => send({ method: 'session/update', params: { sessionId: 's1', update } });
 readline.createInterface({ input: process.stdin }).on('line', line => {
   const m = JSON.parse(line);
@@ -10,10 +10,13 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
     const captured = require('./acp-' + (process.argv[2] || 'gemini') + '-initialize.json');
     send({ id: m.id, result: captured.result });
   } else if (m.method === 'session/new') {
-    if (require('node:path').resolve(m.params.cwd) !== process.cwd() || m.params.mcpServers.length) process.exit(3);
+    if (require('node:path').resolve(m.params.cwd) !== process.cwd() || !crewServersOk(m.params.mcpServers)) process.exit(3);
+    hasCrewServer = m.params.mcpServers.length === 1;
     send({ id: m.id, result: { sessionId: 's1' } });
   } else if (m.method === 'session/prompt') {
     prompt = m.id; mode = m.params.prompt[0].text;
+    if ((mode === 'crew') !== hasCrewServer)
+      return send({ id: prompt, error: { code: -32602, message: 'Unexpected crew MCP configuration' } });
     if (mode === 'error') return send({ id: prompt, error: { code: -32603, message: 'private secret' } });
     if (mode === 'malformed') return process.stdout.write('not-json\n');
     if (mode === 'exit') { update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'partial'}}); return process.exit(0); }
@@ -52,3 +55,13 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
     send({id:prompt,result:{stopReason:'end_turn'}});
   } else if (m.method === 'session/cancel') send({id:prompt,result:{stopReason:'cancelled'}});
 });
+
+// A crew session passes exactly one stdio MCP server; plain sessions pass none.
+function crewServersOk(list) {
+  if (list.length === 0) return true;
+  const [s] = list;
+  return list.length === 1 && s.name === 'rolecrew-crew' && s.command === 'rolecrew-core' &&
+    s.args.length === 1 && s.args[0] === '--crew-mcp' && s.env.length === 2 &&
+    s.env.some(e => e.name === 'ROLECREW_MCP_TOKEN' && e.value === 'token') &&
+    s.env.some(e => e.name === 'ROLECREW_MCP_PIPE' && e.value === 'pipe');
+}

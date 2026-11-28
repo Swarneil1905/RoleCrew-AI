@@ -154,7 +154,7 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
     // One-time decision: no savable rule, so a saved crew rule can never approve a handoff packet.
     private static JsonElement ApprovalEvent(DispatchPreview preview, int attachments) =>
         JsonSerializer.SerializeToElement(new { approvalId = preview.PreviewId, previewId = preview.PreviewId, agentId = preview.Request.AgentId,
-            kind = "every_step",
+            kind = "spawn",
             // Fixed text: the destination and packet are shown by the preview, never spliced into this line.
             detail = attachments == 0 ? "Send the task to the worker agent" : $"Send the task and {attachments} attached artifact{(attachments == 1 ? "" : "s")} to the worker agent",
             files = Array.Empty<string>(), estUsd = preview.EstUsd?.ToString(CultureInfo.InvariantCulture),
