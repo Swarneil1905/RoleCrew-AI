@@ -1,0 +1,23 @@
+name: Signed update checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  update:
+    name: Windows signed updates
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Update ordering and recovery
+        shell: powershell
+        run: ./tests/updates/windows-update.Tests.ps1
+      - name: Authenticode and signed executable rollback on disposable Windows
+        shell: powershell
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./tests/updates/hosted-authenticode.ps1
+
