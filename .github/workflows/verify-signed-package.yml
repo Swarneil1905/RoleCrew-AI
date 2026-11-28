@@ -25,7 +25,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           if ($env:HOST_CLASS -ne 'github-hosted') { throw 'Disposable Windows runner required' }
-          $ca=New-SelfSignedCertificate -Subject 'CN=Ephemeral RoleCrew package fixture CA' -KeyUsage CertSign -CertStoreLocation Cert:/CurrentUser/My -TextExtension @('2.5.29.19={critical}{text}ca=true')
+          $ca=New-SelfSignedCertificate -Subject 'CN=Ephemeral RoleCrew package fixture CA' -KeyUsage CertSign,CRLSign -CertStoreLocation Cert:/CurrentUser/My -TextExtension @('2.5.29.19={critical}{text}ca=true')
           $fixtureDir=New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'crl-fixture')
           $port=18478
           $uri="http://127.0.0.1:$port/fixture.crl"
