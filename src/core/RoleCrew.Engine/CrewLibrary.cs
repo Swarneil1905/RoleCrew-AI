@@ -21,6 +21,15 @@ public sealed class CrewLibrary(string userHome, string repositoryRoot)
     private IReadOnlySet<string> Known(CancellationToken ct) => agents.List(ct).Select(x => x.AgentId).ToHashSet(StringComparer.Ordinal);
     public IReadOnlyList<LibraryCrew> List(CancellationToken ct) => registry.List(ct).Select(x => new LibraryCrew(x.CrewId, x.Yaml)).ToArray();
     public LibraryCrew Get(string id, CancellationToken ct) => new(id, registry.Get(id, ct));
+    public long? TokenLimit(string id)
+    {
+        string yaml;
+        try { yaml = registry.Get(id, default); }
+        catch (KeyNotFoundException) { return null; }
+        var definition = CrewRegistry.Parse(yaml, out _)
+            ?? throw new InvalidDataException("The crew file must contain a valid token budget.");
+        return definition.MaxTokens;
+    }
     public CrewLaunch Load(string id, string fallbackModel, CancellationToken ct)
     {
         var yaml = registry.Get(id, ct);
