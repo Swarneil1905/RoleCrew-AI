@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{40}$')][string]$CertificateThumbprint,
     [Parameter(Mandatory)][uri]$Feed,
     [Parameter(Mandatory)][string]$OutputDirectory,
-    [uri]$TimestampServer = 'https://timestamp.digicert.com'
+    [uri]$TimestampServer = 'http://timestamp.digicert.com'
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/../src/app/update/windows-update.ps1"
@@ -39,9 +39,7 @@ try {
         $previous[$name] = [Environment]::GetEnvironmentVariable($name)
         [Environment]::SetEnvironmentVariable($name,$variables[$name])
     }
-    $options = @('-c.forceCodeSigning=true',"-c.win.signtoolOptions.certificateSha1=$pin",
-        "-c.win.signtoolOptions.rfc3161TimeStampServer=$($TimestampServer.AbsoluteUri)",
-        "-c.afterPack=$PSScriptRoot/signing/after-pack.cjs")
+    $options = @('--config',"$PSScriptRoot/signing/builder-config.cjs")
     & "$PSScriptRoot/package-windows.ps1" -Version $Version -OutputDirectory $out -BuilderArgs $options
     $exe = Join-Path $out "RoleCrew-AI-$Version-x64.exe"
     foreach ($file in @((Get-Item -LiteralPath $exe)) + @(Get-ChildItem -LiteralPath "$out/win-unpacked" -File -Recurse | Where-Object Extension -in '.exe','.dll','.node','.ps1')) {
