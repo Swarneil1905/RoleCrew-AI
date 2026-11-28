@@ -23,17 +23,33 @@ public static class CrewMcpPipe
         }
     }
 
-    private static async Task<string?> ReadTokenAsync(StreamReader reader, CancellationToken ct)
+    private sealed class Lines(StreamReader reader)
     {
-        var token = new StringBuilder();
-        var one = new char[1];
-        while (await reader.ReadAsync(one.AsMemory(), ct) == 1)
+        private readonly char[] buffer = new char[4096];
+        private int offset;
+        private int count;
+
+        public async Task<string?> ReadAsync(int limit, CancellationToken ct)
         {
-            if (one[0] == '\n') return token.ToString().TrimEnd('\r');
-            if (token.Length >= MaxTokenChars) return null;
-            token.Append(one[0]);
+            var line = new StringBuilder();
+            while (true)
+            {
+                if (offset == count)
+                {
+                    count = await reader.ReadAsync(buffer.AsMemory(), ct);
+                    offset = 0;
+                    if (count == 0) return null;
+                }
+                var newline = Array.IndexOf(buffer, '\n', offset, count - offset);
+                var length = (newline < 0 ? count : newline) - offset;
+                if (length > limit - line.Length) return null;
+                line.Append(buffer, offset, length);
+                offset += length;
+                if (newline < 0) continue;
+                offset++;
+                return line.ToString().TrimEnd('\r');
+            }
         }
-        return null;
     }
 
     private static async Task ConnectionAsync(CrewMcpServer server, NamedPipeServerStream pipe, TimeSpan authTimeout, CancellationToken ct)
@@ -43,20 +59,22 @@ public static class CrewMcpPipe
             try
             {
                 using var reader = new StreamReader(pipe, new UTF8Encoding(false));
+                var lines = new Lines(reader);
+                const int maxRequestChars = 1024 * 1024;
                 await using var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
                 string? token;
                 using (var auth = CancellationTokenSource.CreateLinkedTokenSource(ct))
                 {
                     auth.CancelAfter(authTimeout);
-                    token = await ReadTokenAsync(reader, auth.Token);
+                    token = await lines.ReadAsync(MaxTokenChars, auth.Token);
                 }
                 if (token == null || !server.IsValid(token)) return;
-                var line = await reader.ReadLineAsync(ct);
+                var line = await lines.ReadAsync(maxRequestChars, ct);
                 while (line != null)
                 {
                     // Keep reading while a tool call runs: end of input means the shim is gone, so cancel the call.
                     using var call = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    var next = reader.ReadLineAsync(ct).AsTask();
+                    var next = lines.ReadAsync(maxRequestChars, ct);
                     var work = server.HandleAsync(token, line, call.Token);
                     if (await Task.WhenAny(work, next) == next && (next.IsFaulted || next.IsCanceled || next.Result == null))
                     {

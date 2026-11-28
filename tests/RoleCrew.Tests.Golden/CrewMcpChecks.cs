@@ -388,6 +388,9 @@ internal static partial class Program
             catch (IOException) { return null; } // the core hung up
         }
         Expect(await Once(token, McpCall("update_ledger", new { section = "facts", op = "append", value = "x" })) is { } ok && ok.Contains("Ledger updated"), "Pipe call failed.");
+        var initialize = """{"jsonrpc":"2.0","id":1,"method":"initialize"}""";
+        Expect(await Once(token, initialize.PadRight(1024 * 1024)) is { } ready && ready.Contains("serverInfo"), "An in-limit request should be accepted.");
+        Expect(await Once(token, initialize.PadRight(1024 * 1024 + 1)) == null, "Oversized MCP frame should close the connection.");
         // Start the same core entry point a CLI client launches. Keep stdin open until the reply is read.
         var relayStart = new System.Diagnostics.ProcessStartInfo("dotnet") {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true,
@@ -470,5 +473,8 @@ internal static partial class Program
         var two = server.Issue(new("run-c", "assistant", "t2", "l2"));
         server.Revoke(one);
         Expect(!server.IsValid(one) && server.IsValid(two), "Overlapping turns share authority.");
+        var grants = await Task.WhenAll(Enumerable.Range(0, 16).Select(i =>
+            Task.Run(() => server.Issue(new("run-parallel", "assistant", $"t{i}", $"l{i}")))));
+        Expect(grants.Count(server.IsValid) == 1 && server.IsValid(two), "Concurrent issuance must preserve one active grant per run.");
     }
 }
