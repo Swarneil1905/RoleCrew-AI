@@ -108,6 +108,14 @@ app.once('browser-window-created', (_event, window) => {
       await key('F6');
       assert.equal(await js(`document.activeElement.closest('[data-focus-region]').getAttribute('aria-label')`), 'Runs sidebar');
       await js(`for (const [selector,value] of [['.field-grid input','test-model'],['.field-grid label:nth-child(2) input','test workspace'],['textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(element.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
+      await click('Native');
+      await until("document.querySelector('.analyst .new-run textarea')?.value === 'owner-entered test prompt'");
+      await js('document.querySelector("nav button[aria-label=Settings]").click()');
+      await js(`const layoutSelect = [...document.querySelectorAll('label')].find(label => label.firstChild.textContent === 'Layout').querySelector('select');
+        layoutSelect.value = 'workbench'; layoutSelect.dispatchEvent(new Event('change', { bubbles: true }));`);
+      await js('document.querySelector("nav button[aria-label=Runs]").click()');
+      assert.deepEqual(await js("Array.from(document.querySelectorAll('.new-run input, .new-run textarea'), field => field.value)"),
+        ['test-model', 'test workspace', 'owner-entered test prompt']);
       await js(`document.querySelector('textarea').focus()`);
       await key('b', true);
       assert.equal(await js(`!!document.querySelector('.sidebar')`), true, 'Typing must not trigger Workbench shortcuts');

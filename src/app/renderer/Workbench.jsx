@@ -147,7 +147,10 @@ export function Workbench({ renderThread, renderRunControls }) {
     }
     window.addEventListener('keydown', keyboard); return () => window.removeEventListener('keydown', keyboard);
   }, [tabs.active, section]);
-  const changeLayout = value => setLayout(previous => selectLayout(previous, value));
+  function changeLayout(value) {
+    if (layout.layout === 'workbench' && tabs.active === 'welcome') setCreating(true);
+    setLayout(previous => selectLayout(previous, value));
+  }
   const analyst = layout.layout === 'native';
   const run = runs.find(item => item.runId === tabs.active);
   const visibleRuns = runs.filter(item => `${item.goal} ${item.runId}`.toLowerCase().includes(query.toLowerCase()));
@@ -182,12 +185,18 @@ export function Workbench({ renderThread, renderRunControls }) {
             aria-labelledby={analyst ? undefined : `Editor-${section === 'runs' ? tabs.active : section}`} data-focus-region={analyst || undefined} tabIndex={analyst ? -1 : undefined}>
             {section === 'crews' ? null : section === 'settings' ? <AppearanceSettings layout={layout} updateLayout={updateLayout} changeLayout={changeLayout} resetLayout={() => setLayout(clampLayout({}, height))} />
               : section === 'connections' ? <Connections client={client} /> : analyst && tabs.active === 'welcome' && !creating ? <div className="detail-content"><h2>Run detail</h2><p>Select a run to see its thread and ledger.</p></div>
-              : tabs.active === 'welcome' ? <NewRun client={client} connected={connected} onCreated={created => { setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]); open(created); refresh(); }} />
+              : tabs.active === 'welcome' ? null
               : run ? <div className="run-detail"><div className="run-heading"><div><div className="eyebrow">RUN · {run.runId}</div><h1>{run.goal}</h1><Status state={run.state} /></div></div>
                 {analyst && <RunNotice state={run.state} />}
                 {!renderThread && <RunPreview key={run.runId} run={run} client={client} refresh={refresh} />}
                 {renderThread ? renderThread({ run, client, refresh }) : <div className="detail-content"><h2>Run details</h2><dl><dt>Crew</dt><dd>{run.crewId}</dd><dt>Recorded events</dt><dd>{run.lastSeq}</dd></dl></div>}</div>
               : <div className="detail-content"><h1>Run unavailable</h1><p>Refresh the run list to try again.</p><button onClick={refresh}>Refresh runs</button></div>}
+            {tabs.active === 'welcome' && (!analyst || creating) && <div hidden={section !== 'runs'}>
+              <NewRun client={client} connected={connected} onCreated={created => {
+                setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]);
+                open(created); refresh();
+              }} />
+            </div>}
             {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={connected} /></div>}
           </section>
         </main></OutputHost.Provider>
