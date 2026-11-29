@@ -108,8 +108,8 @@ for (const fixture of fixtures) {
           await page.getByRole('button',{name:'Core connected',exact:true}).waitFor();
           if (fixture === 'empty-profile') {
             await page.getByText(/No runs yet/).first().waitFor();
-            if (layout === 'native') await capture('runs');
-            await page.getByRole('button',{name:/^[＋+\s]*New run$/}).click();
+            await capture('runs');
+            await page.getByRole('button',{name:/^[＋+\s]*New run$/}).first().click();
             await page.getByRole('button',{name:'Analyst debate',exact:true}).waitFor();
             await capture('new-run');
             await nav('Crews');
@@ -146,6 +146,13 @@ for (const fixture of fixtures) {
           await page.getByRole('menu', {name:'Run'}).waitFor();
           await capture('run-menu');
           await page.keyboard.press('Escape');
+          if (layout === 'workbench') {
+            await page.locator('.run-row').first().focus();
+            await page.keyboard.press('Shift+F10');
+            await page.getByRole('menu', {name:/^Actions for /}).waitFor();
+            await capture('sidebar-run-menu');
+            await page.keyboard.press('Escape');
+          }
           await page.locator('.approval-card.awaiting [data-packet]').click();
           await page.getByRole('dialog').waitFor();
           await capture('dispatch-packet');
