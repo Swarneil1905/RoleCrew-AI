@@ -2,8 +2,8 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { startShell, setProtocolClient } = require('../main/index.cjs');
-const { desktopSupervisor, spawnCore } = require('../main/spawn-core.cjs');
+const { startShell, setProtocolClient } = require('../../src/app/main/index.cjs');
+const { desktopSupervisor, spawnCore } = require('../../src/app/main/spawn-core.cjs');
 
 // This directory is outside the electron-builder files allowlist.
 function startFixture(app, args) {

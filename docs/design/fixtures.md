@@ -25,7 +25,7 @@ Playwright drives the installed Electron development binary at 1280×800 and 192
 
 ## Extend a fixture
 
-1. Add the fixture name to the development launcher in `src/app/dev/fixture.cjs` and the development-only argument list in the Host. Define its preset, script and target state in `tests/desktop/UiFixture.cs`.
+1. Add the fixture name to the development launcher in `tests/desktop/start-fixture.cjs` and the development-only argument list in the Host. Define its preset, script and target state in `tests/desktop/UiFixture.cs`.
 2. Use the core’s run and approval APIs to reach that state. Give new agents distinct script entries. Add a fixture step to FakeRuntime only when the existing steps cannot express the desired runtime event.
 3. In `tests/desktop/screens.cjs`, open the relevant screen, wait for the visible result and capture it in both layouts and sizes. Add its starting state to the table above.
 
