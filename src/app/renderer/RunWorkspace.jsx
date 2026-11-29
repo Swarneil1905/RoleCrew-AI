@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useReducer, useState } from 'react';
 import { Briefing } from './Briefing.jsx';
 import { LedgerPanel } from './LedgerPanel.jsx';
+import { LedgerTab } from './LedgerTab.jsx';
 import { DiffReview } from './DiffReview.jsx';
 import { RunInspector } from './RunInspector.jsx';
 import { ThreadLog } from './Thread.jsx';
@@ -52,7 +53,7 @@ export function RunWorkspace(props) {
   return props.run ? <Workspace key={props.run.runId} {...props} /> : <p>Select a run to read its thread.</p>;
 }
 
-function Workspace({ run, client, refresh, view = { tab: 'thread', split: false, pair: 'diff' }, navigate }) {
+function Workspace({ run, client, refresh, view = { tab: 'thread', split: false, pair: 'diff' }, navigate, ledgerBeside = true, setLedgerBeside }) {
   const { history, revision, error, retry } = useRunHistory(run.runId, client);
   const [briefing, setBriefing] = useState(null);
   const readArtifact = useCallback(hash => client.request('inspector.blob', { hash }), [client]);
@@ -65,20 +66,23 @@ function Workspace({ run, client, refresh, view = { tab: 'thread', split: false,
   function pane(tab) {
     if (tab === 'diff') return <DiffReview proposals={history.diffs} revision={revision} focusPath={view.diffPath}
       onPath={diffPath => select(view.tab, { diffPath })} runState={run.state} runBranch={run.worktreeBranch} />;
-    if (tab === 'ledger') return <LedgerPanel model={history.ledger} revision={history.ledger.revision} />;
+    if (tab === 'ledger') return <LedgerTab model={history.ledger} revision={history.ledger.revision} goal={run.goal} />;
     if (tab === 'inspector') return <RunInspector run={run} client={client} focusSeq={view.spanSeq} />;
     if (briefing ?? (run.state === 'completed' && run.crewId === 'crew:analyst-debate')) return <Briefing history={history} revision={revision}
       runId={run.runId} ready={!error && run.state === 'completed' && history.lastSeq >= run.lastSeq} close={() => setBriefing(false)} />;
     const log = <ThreadLog openBriefing={() => setBriefing(true)} history={history} revision={revision} error={error} retry={retry}
       readArtifact={readArtifact} showChanges={diffPath => select('diff', { diffPath })} openSpan={spanSeq => select('inspector', { spanSeq })}
       onDecision={async params => { await client.request('approvals.decide', params); await refresh?.(); }} />;
-    return split ? log : <div className="thread-with-ledger">{log}<LedgerPanel model={history.ledger} revision={history.ledger.revision} /></div>;
+    return split || !ledgerBeside ? log
+      : <div className="thread-with-ledger">{log}<LedgerPanel model={history.ledger} revision={history.ledger.revision} /></div>;
   }
   // Command output belongs to the run, so the bottom panel keeps it whichever sub-tab is showing.
   return <div className="run-workspace">
     <OutputPortal output={history.output} />
     <div className="run-subtabs">
       <Tabs label="Run" items={items} active={view.tab} onSelect={tab => select(tab)} />
+      {view.tab === 'thread' && !split && setLedgerBeside && <button className="ledger-toggle" aria-pressed={ledgerBeside}
+        onClick={() => setLedgerBeside(!ledgerBeside)}>Show ledger beside thread</button>}
       <button className="split-toggle" aria-pressed={split} disabled={view.tab === 'inspector'} aria-keyshortcuts="Control+\"
         title="Show Thread beside Diff or Ledger (Ctrl+\)" onClick={() => navigate?.({ type: 'toggleSplit' })}>Split view</button>
     </div>

@@ -1,6 +1,6 @@
 import React, {memo} from 'react';
 import {Icon} from '../design/Icon.js';
-import {spendLabel} from './ledger-model.mjs';
+import {spendLabel, stallLabel} from './ledger-model.mjs';
 import './ledger-panel.css';
 
 const states = {pending:'Pending', working:'Working', done:'Done', blocked:'Blocked'};
@@ -20,7 +20,7 @@ export const LedgerPanel = memo(function LedgerPanel({model}) {
             <div>{step.text}<small>{step.owner || 'Unassigned'} · {state}</small></div></li>;
         })}
       </ol> : <p className="muted">No steps recorded.</p>}
-      <p className="ledger-stalls">Consecutive stalls <strong>{model.stalls}</strong></p></section>
+      <p className="ledger-stalls">Stalls <strong>{stallLabel(model.stalls)}</strong></p></section>
       <Notes title="Facts" items={model.facts} empty="No facts recorded." />
       <Notes title="Decisions" items={model.decisions} empty="No decisions recorded." />
       <section><h3>Spend by agent</h3>{model.spend.size ? <dl>{Array.from(model.spend, ([agent, total]) =>

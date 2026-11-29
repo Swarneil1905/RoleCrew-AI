@@ -135,6 +135,10 @@ for (const fixture of fixtures) {
           }
           await page.locator('.approval-card.awaiting').waitFor();
           await capture('thread');
+          const ledgerToggle = page.getByRole('button',{name:'Show ledger beside thread',exact:true});
+          if (await ledgerToggle.getAttribute('aria-pressed') === 'false') await ledgerToggle.click();
+          await page.locator('.thread-with-ledger .run-ledger').waitFor();
+          await capture('thread-with-ledger');
           await page.keyboard.press('Control+K');
           await page.getByRole('combobox', {name:'Search runs, crews and commands'}).fill('re');
           await page.locator('.command-palette [role=status]').filter({hasText:/results?\./}).waitFor();
@@ -173,7 +177,7 @@ for (const fixture of fixtures) {
           await page.keyboard.press('Control+Backslash');
           await page.locator('.run-panes:not(.split)').waitFor();
           await page.locator('#Run-ledger').click();
-          await page.locator('.run-pane .run-ledger').waitFor();
+          await page.locator('.run-pane .ledger-tab').waitFor();
           await capture('ledger');
           await page.locator('#Run-inspector').click();
           await page.locator('.run-inspector .span-list li').first().waitFor();

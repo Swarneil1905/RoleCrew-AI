@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ThreadHistory } from '../../src/app/renderer/thread-model.mjs';
-import { spendLabel, summarySpendLabel } from '../../src/app/renderer/ledger-model.mjs';
+import { spendLabel, stallLabel, summarySpendLabel } from '../../src/app/renderer/ledger-model.mjs';
+import { clampLayout, ledgerBeside } from '../../src/app/renderer/workbench-state.js';
 
 test('ledger replays plan ownership, progress, decisions and precise spend from the run stream', () => {
   const history = new ThreadHistory();
@@ -40,4 +41,26 @@ test('run summary keeps an unknown price distinct from a priced zero', () => {
   assert.equal(summarySpendLabel(null), 'Price unknown');
   assert.equal(summarySpendLabel('0'), '$0.00');
   assert.equal(summarySpendLabel('0.000000003'), '$0.000000003');
+});
+
+test('the Ledger tab keeps who recorded each decision and when, and reports stalls against the limit', () => {
+  const history = new ThreadHistory();
+  const at = minute => '2026-12-03T09:0' + minute + ':00Z';
+  const decide = (seq, op, value, id, minute) => ({ seq, type: 'rolecrew.ledger.updated', payload: { section: 'decisions', op, value },
+    actor: { kind: 'agent', id }, at: at(minute) });
+  history.append([decide(1, 'append', 'Strip BOM once', 'lead', 1), decide(2, 'append', 'Keep the test small', 'reviewer', 2),
+    decide(3, 'remove', 'Strip BOM once', 'lead', 3), decide(4, 'append', 'Strip BOM at file open', 'lead', 4)]);
+  assert.deepEqual(history.ledger.decisionRecords.map(d => [d.text, d.actor, d.at]),
+    [['Keep the test small', 'reviewer', at(2)], ['Strip BOM at file open', 'lead', at(4)]]);
+  assert.deepEqual(history.ledger.decisions, ['Keep the test small', 'Strip BOM at file open'], 'the compact column reads the same entries');
+  assert.equal(stallLabel(0), '0 of 3');
+  assert.equal(stallLabel(2), '2 of 3');
+});
+
+test('the compact ledger beside the thread follows the window width until the owner chooses', () => {
+  assert.equal(ledgerBeside(clampLayout({}), 1439), false);
+  assert.equal(ledgerBeside(clampLayout({}), 1440), true);
+  assert.equal(ledgerBeside(clampLayout({ ledgerBeside: true }), 1024), true);
+  assert.equal(ledgerBeside(clampLayout({ ledgerBeside: false }), 1920), false);
+  assert.equal(clampLayout({ ledgerBeside: 'yes' }).ledgerBeside, null);
 });

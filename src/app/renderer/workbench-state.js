@@ -1,6 +1,6 @@
 export const defaultLayout = {
   version: 2, layout: 'workbench', theme: 'system', nativeVisited: false,
-  sidebarOpen: true, panelOpen: true, sidebarWidth: 260, panelHeight: 200
+  sidebarOpen: true, panelOpen: true, sidebarWidth: 260, panelHeight: 200, ledgerBeside: null
 };
 const clamp = (value, min, max, fallback) => Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 export function clampLayout(layout, height = 1080) {
@@ -11,8 +11,11 @@ export function clampLayout(layout, height = 1080) {
     panelOpen: typeof layout.panelOpen === 'boolean' ? layout.panelOpen : true,
     sidebarWidth: clamp(layout.sidebarWidth, 200, 420, 260),
     panelHeight: clamp(layout.panelHeight, 120, Math.max(120, height / 2), 200),
-    theme: ['dark', 'light'].includes(layout.theme) ? layout.theme : 'system' };
+    theme: ['dark', 'light'].includes(layout.theme) ? layout.theme : 'system',
+    ledgerBeside: typeof layout.ledgerBeside === 'boolean' ? layout.ledgerBeside : null };
 }
+// The compact ledger column defaults to off below 1440px; an explicit choice wins at any width.
+export const ledgerBeside = (layout, width) => layout.ledgerBeside ?? width >= 1440;
 export function readLayout(text) {
   try {
     const value = JSON.parse(text);

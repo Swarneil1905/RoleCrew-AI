@@ -174,7 +174,7 @@ export class ThreadHistory {
           this.ledger.receipt(event.actor.id || event.actor.kind, p);
           break;
         case 'rolecrew.ledger.updated':
-          this.ledger.update(p);
+          this.ledger.update(p, { actor: event.actor.id || event.actor.kind, at: event.at });
           if (p.section === 'decisions') Object.assign(this.row(event, 'decision'), { text: p.value, state: p.op });
           break;
         case 'rolecrew.dispatch.previewed':

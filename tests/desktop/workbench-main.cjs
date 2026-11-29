@@ -164,9 +164,22 @@ app.once('browser-window-created', (_event, window) => {
         event(6, 'rolecrew.ledger.updated', {section:'decisions', op:'append', value:'Include refunds'}),
         {...event(7, 'rolecrew.usage.recorded', {turnId:'trace-turn',tokensIn:12,tokensOut:8,usd:'0.0125',priceStatus:'known'}), actor:{kind:'agent',id:'analyst'}}
       ]);
+      // Below 1440px the compact column starts hidden; the full Ledger tab updates live from events.
+      assert.equal(await js('innerWidth < 1440 && !document.querySelector(".run-ledger")'), true);
+      assert.equal(await js(`document.querySelector('.ledger-toggle').getAttribute('aria-pressed')`), 'false');
+      await js("document.querySelector('#Run-ledger').click()");
+      await until("document.querySelector('.ledger-tab')?.innerText.includes('Done')");
+      const ledger = await js("document.querySelector('.ledger-tab').innerText");
+      for (const expected of ['owner-entered test prompt','Trace sales receipts','analyst','Source is March sales','Include refunds','$0.0125','20',
+        '1 of 3']) assert.ok(ledger.includes(expected), expected);
+      emitEvents([event(8, 'rolecrew.ledger.updated', {section:'progress', op:'set', value:JSON.stringify({steps:[{id:'trace',status:'done'}],stallCount:2,replans:0})})]);
+      await until("document.querySelector('.ledger-stall')?.textContent.includes('2 of 3')");
+      writeFileSync(path.join(screenshotDir, 'live-ledger-tab.png'), (await contents.capturePage()).toPNG());
+      await js("document.querySelector('#Run-thread').click()");
+      await click('Show ledger beside thread');
       await until("document.querySelector('.run-ledger')?.innerText.includes('analyst · Done')");
-      const ledger = await js("document.querySelector('.run-ledger').innerText");
-      for (const expected of ['Trace sales receipts','Source is March sales','Include refunds','$0.0125','20 tokens']) assert.ok(ledger.includes(expected));
+      assert.match(await js("document.querySelector('.run-ledger').innerText"), /2 of 3/);
+      assert.equal(await js(`JSON.parse(localStorage.getItem('rolecrew.workbench.layout.v1')).ledgerBeside`), true);
       writeFileSync(path.join(screenshotDir, 'live-ledger.png'), (await contents.capturePage()).toPNG());
       await click('Pause'); await until(`document.querySelector('.run-heading').textContent.includes('Paused')`);
       await click('Resume'); await until(`document.querySelector('.run-heading').textContent.includes('Running')`);
