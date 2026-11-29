@@ -15,9 +15,17 @@ function Line({ row, side }) {
   </td>;
 }
 
-export function DiffReview({ proposals, close }) {
-  const [selected, select] = useState(() => [...proposals.keys()].at(-1));
-  const [path, setPath] = useState(null);
+// Latest change set that touches a file, so a deep link opens the version an approval refers to.
+const holding = (proposals, path) => [...proposals.values()].findLast(proposal => proposal.files.has(path))?.id;
+
+export function DiffReview({ proposals, close, focusPath, onPath }) {
+  const [selected, select] = useState(() => holding(proposals, focusPath) ?? [...proposals.keys()].at(-1));
+  const [path, choosePath] = useState(focusPath ?? null);
+  const setPath = next => { choosePath(next); if (next) onPath?.(next); };
+  useEffect(() => {
+    const id = holding(proposals, focusPath);
+    if (id) { select(id); choosePath(focusPath); }
+  }, [focusPath, proposals.size]);
   const [mode, setMode] = useState('Inline');
   const viewport = useRef(null), closeButton = useRef(null);
   const proposal = proposals.get(selected) ?? [...proposals.values()].at(-1);
@@ -25,7 +33,7 @@ export function DiffReview({ proposals, close }) {
   const file = proposal?.files.get(path) ?? files[0];
   const lines = useMemo(() => parsePatch(file?.patch ?? ''), [file?.patch]);
   const pairs = useMemo(() => mode === 'Side by side' ? splitLines(lines) : [], [lines, mode]);
-  useEffect(() => { closeButton.current?.focus(); }, []);
+  useEffect(() => { if (close) closeButton.current?.focus(); }, []);
   useEffect(() => { if (viewport.current) viewport.current.scrollTop = 0; }, [file?.path, proposal?.id]);
   function step(offset) {
     if (!files.length) return;
@@ -42,7 +50,7 @@ export function DiffReview({ proposals, close }) {
     return () => window.removeEventListener('rolecrew:command', listener);
   }, []);
   function navigate(event) {
-    if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+    if (event.key === 'Escape' && close) { event.preventDefault(); close(); return; }
     if (!event.altKey || !['ArrowDown','ArrowUp'].includes(event.key) || !files.length) return;
     event.preventDefault();
     step(event.key === 'ArrowDown' ? 1 : -1);
@@ -55,7 +63,7 @@ export function DiffReview({ proposals, close }) {
     requestAnimationFrame(() => { if (el) el.scrollTop = ratio * (el.scrollHeight - el.clientHeight); });
   }
   return <aside className="diff-review" aria-label="File changes" onKeyDown={navigate}>
-    <header><h2>File changes</h2><button ref={closeButton} aria-label="Close file changes" onClick={close}>×</button></header>
+    <header><h2>File changes</h2>{close && <button ref={closeButton} aria-label="Close file changes" onClick={close}>×</button>}</header>
     {!proposal ? <p>No file changes recorded for this run.</p> : <>
       <div className="diff-controls"><label>Change set <select value={proposal.id} onChange={e => { select(e.target.value); setPath(null); }}>
         {[...proposals.values()].map((p,i) => <option key={p.id} value={p.id}>{i+1} · {p.actor} · {labels[p.state]}</option>)}

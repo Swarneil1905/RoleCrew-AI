@@ -70,3 +70,17 @@ test('the menu bar is built from the same registry entries', () => {
   for (const menu of menus) for (const command of menu.items) assert.ok(commands.includes(command));
   assert.ok(menus.find(menu => menu.name === 'Help').items.some(command => command.id === 'help.shortcuts'));
 });
+
+test('run sub-tab commands go through the navigation reducer and need an open run', () => {
+  const sent = [];
+  const ctx = view => ({ runView: view, navigateRun: action => sent.push(action) });
+  const byId = id => commands.find(command => command.id === id);
+  assert.equal(commandForKey(key('Tab', { ctrlKey: true }))?.id, 'subtab.next');
+  assert.equal(commandForKey(key('Tab', { ctrlKey: true, shiftKey: true }))?.id, 'subtab.previous');
+  assert.equal(commandForKey(key('\\', { ctrlKey: true, code: 'Backslash' }))?.id, 'view.split');
+  assert.equal(shortcutLabel(byId('view.split')), 'Ctrl+\\');
+  assert.equal(byId('view.split').when(ctx(null)), false);
+  assert.equal(byId('view.split').when(ctx({ tab: 'inspector' })), false, 'the Inspector is never split');
+  for (const id of ['subtab.next', 'subtab.previous', 'view.split', 'subtab.diff']) byId(id).run(ctx({ tab: 'thread' }));
+  assert.deepEqual(sent, [{ type: 'cycleTab', delta: 1 }, { type: 'cycleTab', delta: -1 }, { type: 'toggleSplit' }, { type: 'selectTab', tab: 'diff' }]);
+});

@@ -93,10 +93,13 @@ export function Workbench({ renderThread, renderRunControls }) {
     setCreating(false);
     dispatch({ type: 'openRun', runId: run.runId });
   }
+  function openInspector(target) {
+    open(target);
+    dispatch({ type: 'selectTab', tab: 'inspector' });
+  }
   async function runAction(run, action) {
     if (action === 'inspector') {
-      open(run); setPanel('Trace'); updateLayout({ panelOpen: true });
-      requestAnimationFrame(() => document.querySelector('.bottom-panel [role=tab][aria-selected=true]')?.focus());
+      openInspector(run);
     } else if (action === 'stop') {
       open(run);
       // The run toolbar owns the stop confirmation; open it once the selected run renders.
@@ -123,7 +126,9 @@ export function Workbench({ renderThread, renderRunControls }) {
   const api = { activeRunId, newRun, closeTab: () => { if (section === 'runs' && activeRunId) close(activeRunId); },
     openPalette, toggleSidebar: () => setLayout(previous => ({ ...previous, sidebarOpen: !previous.sidebarOpen })),
     togglePanel: () => setLayout(previous => ({ ...previous, panelOpen: !previous.panelOpen })),
-    setLayout: changeLayout, setTheme: theme => updateLayout({ theme }) };
+    setLayout: changeLayout, setTheme: theme => updateLayout({ theme }),
+    runView: section === 'runs' && activeRunId ? navigation.openRuns.find(item => item.runId === activeRunId) : null,
+    navigateRun: dispatch };
   const latest = useRef(api);
   latest.current = api;
   const runCommand = (command, target = document.activeElement) => {
@@ -204,9 +209,11 @@ export function Workbench({ renderThread, renderRunControls }) {
       <div className="editor-column">
         <EditorArea regions={regions} section={section} active={active} run={run} client={client}
           refresh={refresh} renderThread={renderThread} renderRunControls={renderRunControls} outputHost={outputHost}
-          crewOpened={crewOpened} appearance={appearance} connected={connected} loading={loading} error={error} creating={creating} onCreated={onCreated} />
+          crewOpened={crewOpened} appearance={appearance} connected={connected} loading={loading} error={error} creating={creating} onCreated={onCreated}
+          runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch} />
         <BottomPanel panel={panelTab} setPanel={setPanel} layout={layout} updateLayout={updateLayout} height={height}
-          section={section} run={run} client={client} refresh={refresh} setOutputHost={setOutputHost} connected={connected} loading={loading} error={error} />
+          section={section} run={run} refresh={refresh} setOutputHost={setOutputHost} connected={connected} loading={loading} error={error}
+          openInspector={() => openInspector(run)} />
       </div>
     </div>
     <StatusBar run={run} newRun={newRun} setSection={setSection} connected={connected} loading={loading}

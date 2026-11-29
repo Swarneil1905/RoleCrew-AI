@@ -23,22 +23,47 @@ test('run tabs, split, panel and section update independently and survive profil
   state = open(state, 'two');
   state = navigate(state, { type: 'selectPanel', panelTab: 'Output' });
   state = navigate(state, { type: 'setSection', section: 'crews' });
-  assert.deepEqual(state.openRuns, [{ runId: 'one', tab: 'diff' }, { runId: 'two', tab: 'thread' }]);
-  assert.equal(state.split, true);
+  assert.deepEqual(state.openRuns, [{ runId: 'one', tab: 'diff', split: true, pair: 'diff' }, { runId: 'two', tab: 'thread', split: false, pair: 'diff' }]);
   assert.equal(state.panelTab, 'Output');
   assert.equal(state.section, 'crews');
   assert.deepEqual(restoreNavigation(JSON.stringify(state)), state);
   assert.equal(open(state, 'one').section, 'runs');
-  assert.equal(navigate(state, {type: 'toggleSplit'}).split, false);
   const welcome = navigate(state, { type: 'welcome' });
   assert.equal(welcome.activeRunId, null);
   assert.deepEqual(welcome.openRuns, state.openRuns);
   assert.equal(welcome.section, 'runs');
+  assert.strictEqual(navigate(welcome, { type: 'toggleSplit' }), welcome, 'split needs an open run');
+});
+
+test('sub-tabs cycle, split keeps its pair per run, and deep links carry their target', () => {
+  let state = open(open(empty(), 'one'), 'two');
+  const tabOf = (s, runId) => s.openRuns.find(run => run.runId === runId);
+  for (const expected of ['diff', 'ledger', 'inspector', 'thread']) {
+    state = navigate(state, { type: 'cycleTab', delta: 1 });
+    assert.equal(tabOf(state, 'two').tab, expected);
+  }
+  state = navigate(state, { type: 'cycleTab', delta: -1 });
+  assert.equal(tabOf(state, 'two').tab, 'inspector');
+  state = navigate(state, { type: 'selectTab', tab: 'ledger' });
+  state = navigate(state, { type: 'toggleSplit' });
+  state = navigate(state, { type: 'selectTab', tab: 'thread' });
+  assert.deepEqual(tabOf(state, 'two'), { runId: 'two', tab: 'thread', split: true, pair: 'ledger' }, 'Thread keeps the ledger beside it');
+  assert.equal(tabOf(state, 'one').split, false, 'split is per run');
+  state = navigate(state, { type: 'selectTab', tab: 'diff', diffPath: 'src/Returns.cs' });
+  assert.deepEqual(tabOf(state, 'two'), { runId: 'two', tab: 'diff', split: true, pair: 'diff', diffPath: 'src/Returns.cs' });
+  state = navigate(state, { type: 'selectTab', tab: 'inspector', spanSeq: 12 });
+  assert.equal(tabOf(state, 'two').spanSeq, 12);
+  state = navigate(navigate(state, { type: 'openRun', runId: 'one' }), { type: 'openRun', runId: 'two' });
+  assert.equal(tabOf(state, 'two').tab, 'inspector', 'returning to a run restores its sub-tab');
+  assert.strictEqual(navigate(state, { type: 'selectTab', tab: 'bogus' }), state);
+  assert.equal(restoreNavigation(JSON.stringify(state)).openRuns[1].diffPath, 'src/Returns.cs');
 });
 
 test('corrupt, incompatible or partially invalid saved navigation recovers without inventing run ids', () => {
   for (const input of ['invalid', 'null', '[]', '{"version":99}']) assert.deepEqual(restoreNavigation(input), empty());
   const saved = { ...empty(), section: 'bad', panelTab: 'unknown', activeRunId: 'missing', split: 'yes',
-    openRuns: [null, { runId: 'one', tab: 'bad' }, { runId: 'one', tab: 'diff' }, { runId: 'welcome' }] };
-  assert.deepEqual(restoreNavigation(JSON.stringify(saved)), { ...empty(), openRuns: [{ runId: 'one', tab: 'thread' }] });
+    openRuns: [null, { runId: 'one', tab: 'bad', split: 'yes', pair: 'inspector', diffPath: 4, spanSeq: -1 }, { runId: 'one', tab: 'diff' },
+      { runId: 'welcome' }] };
+  assert.deepEqual(restoreNavigation(JSON.stringify(saved)), { ...empty(), openRuns: [{ runId: 'one', tab: 'thread', split: false, pair: 'diff' }] });
+  assert.equal('split' in empty(), false, 'split is stored per run');
 });

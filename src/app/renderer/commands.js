@@ -6,6 +6,8 @@ const runControl = id => ({ run: ctx => ctx.click(control(id)), when: ctx => ctx
 const viewCommand = (id, region) => ({ run: ctx => ctx.view(id), when: ctx => ctx.exists(region) });
 const inFocusedRow = selector => ({ run: ctx => ctx.clickIn(selector), when: ctx => ctx.existsIn(selector) });
 const thread = '.thread-viewport', diff = '.diff-review';
+// Per-run sub-tab and split actions go through the navigation reducer for the open run.
+const runView = (action, extra = () => true) => ({ run: ctx => ctx.navigateRun(action(ctx)), when: ctx => !!ctx.runView && extra(ctx) });
 
 export const commands = [
   { id: 'palette.open', title: 'Command palette', keys: { ctrl: true, key: 'k' }, menu: 'View', run: ctx => ctx.openPalette() },
@@ -32,12 +34,18 @@ export const commands = [
   { id: 'thread.filter', title: 'Filter thread', keys: { key: 'f' }, scope: 'view', ...viewCommand('thread.filter', thread) },
   { id: 'diff.next', title: 'Next diff file', keys: { alt: true, key: 'arrowdown' }, scope: 'view', ...viewCommand('diff.next', diff) },
   { id: 'diff.previous', title: 'Previous diff file', keys: { alt: true, key: 'arrowup' }, scope: 'view', ...viewCommand('diff.previous', diff) },
+  { id: 'subtab.next', title: 'Next run view', keys: { ctrl: true, key: 'tab' }, menu: 'View', ...runView(ctx => ({ type: 'cycleTab', delta: 1 })) },
+  { id: 'subtab.previous', title: 'Previous run view', keys: { ctrl: true, shift: true, key: 'tab' }, ...runView(() => ({ type: 'cycleTab', delta: -1 })) },
+  { id: 'view.split', title: 'Toggle split view', keys: { ctrl: true, key: '\\', code: 'Backslash' }, menu: 'View',
+    ...runView(() => ({ type: 'toggleSplit' }), ctx => ctx.runView.tab !== 'inspector') },
+  ...['Thread', 'Diff', 'Ledger', 'Inspector'].map(name => ({ id: 'subtab.' + name.toLowerCase(), title: 'Show ' + name,
+    ...runView(() => ({ type: 'selectTab', tab: name.toLowerCase() })) })),
   { id: 'help.shortcuts', title: 'Keyboard shortcuts', menu: 'Help', run: ctx => ctx.openPalette('>') }
 ];
 
 export const menus = ['File', 'Run', 'View', 'Help'].map(name => ({ name, items: commands.filter(command => command.menu === name) }));
 
-const keyNames = { enter: 'Enter', backspace: 'Backspace', arrowdown: 'Down', arrowup: 'Up' };
+const keyNames = { enter: 'Enter', backspace: 'Backspace', arrowdown: 'Down', arrowup: 'Up', tab: 'Tab' };
 export function shortcutLabel({ keys }) {
   if (!keys) return '';
   return [keys.ctrl && 'Ctrl', keys.shift && 'Shift', keys.alt && 'Alt', keyNames[keys.key] || keys.key.toUpperCase()].filter(Boolean).join('+');

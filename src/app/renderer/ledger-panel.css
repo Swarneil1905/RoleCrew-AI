@@ -1,4 +1,4 @@
-.run-detail > .thread-with-ledger {
+.thread-with-ledger {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(13rem, 22%, 20rem);
   flex: 1 1 18rem;
@@ -20,7 +20,7 @@
 .ledger-body dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: var(--space-8); }
 .ledger-body dd { margin: 0; }
 @media (max-width: 900px) {
-  .run-detail > .thread-with-ledger { display: flex; flex-direction: column; min-height: 16rem; }
+  .thread-with-ledger { display: flex; flex-direction: column; min-height: 16rem; }
   .thread-with-ledger > .run-thread { flex: 1; height: auto; }
   .run-ledger { border-inline-start: 0; border-top: 1px solid var(--border-subtle); max-height: 35%; }
 }

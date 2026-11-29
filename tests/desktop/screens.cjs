@@ -134,8 +134,7 @@ for (const fixture of fixtures) {
             continue;
           }
           await page.locator('.approval-card.awaiting').waitFor();
-          await page.locator('.run-inspector').waitFor();
-          await capture('thread-and-inspector');
+          await capture('thread');
           await page.keyboard.press('Control+K');
           await page.getByRole('combobox', {name:'Search runs, crews and commands'}).fill('re');
           await page.locator('.command-palette [role=status]').filter({hasText:/results?\./}).waitFor();
@@ -157,11 +156,25 @@ for (const fixture of fixtures) {
           await page.getByRole('dialog').waitFor();
           await capture('dispatch-packet');
           await page.getByRole('dialog').getByRole('button', {name:'Close',exact:true}).click();
-          await page.getByRole('button',{name:/^Changes · 1$/}).click();
+          // The approval's Show changes opens the Diff sub-tab at its file.
+          await page.locator('.approval-card.awaiting [data-changes]').click();
           await page.locator('.diff-review [role=status]').filter({hasText:'src/Returns.cs'}).waitFor();
           await page.getByText('return shipped - returned;', {exact:false}).first().waitFor();
-          await capture('pending-diff');
-          await page.getByRole('button',{name:'Close file changes'}).click();
+          await capture('diff');
+          await page.keyboard.press('Control+Backslash');
+          await page.locator('.run-panes.split').waitFor();
+          await page.locator('.approval-card.awaiting').waitFor();
+          await capture('thread-diff-split');
+          await page.keyboard.press('Control+Backslash');
+          await page.locator('.run-panes:not(.split)').waitFor();
+          await page.locator('#Run-ledger').click();
+          await page.locator('.run-pane .run-ledger').waitFor();
+          await capture('ledger');
+          await page.locator('#Run-inspector').click();
+          await page.locator('.run-inspector .span-list li').first().waitFor();
+          await capture('inspector');
+          await page.locator('#Run-thread').click();
+          await page.locator('.approval-card.awaiting').waitFor();
           for (const name of ['Checks','Events','Output','Trace']) {
             await page.getByRole('tab',{name,exact:true}).click();
             await capture('panel-'+name.toLowerCase());
