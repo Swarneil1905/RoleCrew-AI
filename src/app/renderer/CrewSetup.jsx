@@ -79,7 +79,8 @@ export function CrewSetup({ client, connected }) {
       if (main) {
         const old = next.get('main');
         const worker = workers.findIndex(member => member.agent === id);
-        const lead = worker >= 0 ? next.getIn(['subagents', worker]) : next.createNode({ agent: id, access: old.get('agent') ? 'read' : 'write', worktree: old.get('worktree') || 'main' });
+        const lead = worker >= 0 ? next.getIn(['subagents', worker])
+          : next.createNode({ agent: id, access: old.get('agent') ? 'read' : 'write', worktree: old.get('worktree') || 'main' });
         if (worker >= 0) next.deleteIn(['subagents', worker]);
         if (old.get('agent')) next.addIn(['subagents'], old);
         next.set('main', lead);
@@ -118,16 +119,22 @@ export function CrewSetup({ client, connected }) {
       <Icon name="crews" /><strong>{who.agent}</strong><small>{who.access === 'write' ? 'Writer' : 'Read only'} · {who.worktree || 'main'}</small>
     </button>
     {!main && <><button aria-label={'Make ' + who.agent + ' main agent'} onClick={() => assign(who.agent, true)}>Make main</button>
-      <button aria-label={'Remove ' + who.agent} onClick={() => { change(next => next.deleteIn(['subagents', workers.findIndex(x => x.agent === who.agent)])); select(data.main.agent); }}>Remove</button></>}
+      <button aria-label={'Remove ' + who.agent}
+        onClick={() => { change(next => next.deleteIn(['subagents',
+          workers.findIndex(x => x.agent === who.agent)])); select(data.main.agent); }}>Remove</button></>}
   </div> : <p className="muted">Choose a main agent from the library.</p>;
   return <div className="crew-setup">
-    <header><h1>Crew setup</h1><label>Saved crew<select aria-label="Saved crew" disabled={busy || !loaded} value={file?.crewId || ''} onChange={e => dirty ? setPending(e.target.value) : open(e.target.value)}>
+    <header><h1>Crew setup</h1>
+      <label>Saved crew<select aria-label="Saved crew" disabled={busy || !loaded}
+        value={file?.crewId || ''} onChange={e => dirty ? setPending(e.target.value) : open(e.target.value)}>
       <option value="">New crew</option>{files.map(id => <option key={id} value={id}>{id}</option>)}</select></label></header>
     {dirty && pending === null && <button disabled={busy} onClick={() => setPending(file?.crewId || '')}>Reset draft</button>}
     {pending !== null && <div className="crew-actions" role="group" aria-label="Unsaved changes">Discard edits to this crew?
-      <button disabled={busy} onClick={() => open(pending)}>Discard edits</button><button disabled={busy} onClick={() => setPending(null)}>Keep editing</button></div>}
+      <button disabled={busy} onClick={() => open(pending)}>Discard edits</button>
+        <button disabled={busy} onClick={() => setPending(null)}>Keep editing</button></div>}
     {error && <p role="alert" className="error">{error}</p>}
-    {!loaded && <div role="status">{connected ? error ? <button onClick={() => setAttempt(attempt + 1)}>Retry loading library</button> : 'Loading the agent library…' : 'Waiting for the local core…'}</div>}
+    {!loaded && <div role="status">{connected ? error ? <button
+      onClick={() => setAttempt(attempt + 1)}>Retry loading library</button> : 'Loading the agent library…' : 'Waiting for the local core…'}</div>}
     <fieldset disabled={busy || !loaded || pending !== null} className="crew-fields">
       <div className="crew-layout">
         <section className="crew-library"><h2>Agent library</h2>
@@ -136,40 +143,56 @@ export function CrewSetup({ client, connected }) {
             {members.some(x => x.agent === id) ? <small>In this crew</small> : <div className="crew-actions">
               <button aria-label={'Set ' + id + ' as main agent'} onClick={() => assign(id, true)}>Set main</button>
               <button aria-label={'Add ' + id + ' as subagent'} onClick={() => assign(id, false)}>Add subagent</button></div>}</div>)}
-          {creating ? <form onSubmit={createAgent}><label>New agent name<input required value={agentName} onChange={e => setAgentName(e.target.value)} /></label>
-            <div className="crew-actions"><button type="submit">Save agent</button><button type="button" onClick={() => setCreating(false)}>Cancel</button></div></form>
+          {creating ? <form onSubmit={createAgent}>
+            <label>New agent name<input required value={agentName} onChange={e => setAgentName(e.target.value)} /></label>
+            <div className="crew-actions"><button type="submit">Save agent</button>
+              <button type="button" onClick={() => setCreating(false)}>Cancel</button></div></form>
             : <button onClick={() => setCreating(true)}>New agent</button>}
         </section>
         <section className="crew-roster"><h2>Roster</h2>
-          <label>Crew name<input aria-label="Crew name" readOnly={!!file} placeholder="e.g. research-crew" value={data.name ?? ''} onChange={e => setValue(['name'], e.target.value)} /></label>
+          <label>Crew name<input aria-label="Crew name" readOnly={!!file} placeholder="e.g. research-crew"
+            value={data.name ?? ''} onChange={e => setValue(['name'], e.target.value)} /></label>
           <label>Mode<select aria-label="Mode" value={data.mode} onChange={e => change(next => {
             next.set('mode', e.target.value);
             if (e.target.value === 'delegation') { next.delete('speakerSelection'); next.delete('maxRounds'); next.delete('completionAgent'); }
           })}><option value="delegation">Delegation</option><option value="huddle">Huddle</option></select></label>
-          {data.mode === 'huddle' && <label>Speaker selection<select aria-label="Speaker selection" value={data.speakerSelection ?? ''} onChange={e => setValue(['speakerSelection'], e.target.value)}>
+          {data.mode === 'huddle' && <label>Speaker selection<select aria-label="Speaker selection"
+            value={data.speakerSelection ?? ''} onChange={e => setValue(['speakerSelection'], e.target.value)}>
             <option value="">Default (round robin)</option><option value="round-robin">Round robin</option>
             <option value="rule-based">Rule based (first mention)</option><option value="model-selected">Model selected</option>
           </select></label>}
-          {data.mode === 'huddle' && <label>Who can complete the huddle<select aria-label="Who can complete the huddle" value={data.completionAgent ?? ''} onChange={e => setValue(['completionAgent'], e.target.value)}>
+          {data.mode === 'huddle' && <label>Who can complete the huddle<select aria-label="Who can complete the huddle"
+            value={data.completionAgent ?? ''} onChange={e => setValue(['completionAgent'], e.target.value)}>
             <option value="">Any member</option>
-            {data.completionAgent && !members.some(m => m.agent === data.completionAgent) && <option value={data.completionAgent}>{data.completionAgent} (removed from roster)</option>}
+            {data.completionAgent && !members.some(m => m.agent === data.completionAgent) && <option
+              value={data.completionAgent}>{data.completionAgent} (removed from roster)</option>}
             {members.filter(m => m.agent).map(m => <option key={m.agent} value={m.agent}>{m.agent}</option>)}
           </select></label>}
-          {data.mode === 'huddle' && <label>Maximum rounds<input aria-label="Maximum rounds" type="number" min="1" max="100" step="1" placeholder="1" value={data.maxRounds ?? ''} onChange={e => setValue(['maxRounds'], e.target.value === '' ? '' : Number(e.target.value))} /></label>}
+          {data.mode === 'huddle' && <label>Maximum rounds<input aria-label="Maximum rounds" type="number" min="1" max="100" step="1"
+            placeholder="1" value={data.maxRounds ?? ''}
+              onChange={e => setValue(['maxRounds'], e.target.value === '' ? '' : Number(e.target.value))} /></label>}
           <h3>Main agent</h3>{row(data.main, true)}
           <h3>Subagents</h3>{workers.length ? workers.map(who => row(who, false)) : <p className="muted">Add a subagent from the library.</p>}
         </section>
         <section className="crew-inspector"><h2>Inspector</h2>
           <label>Autonomy<select aria-label="Autonomy" value={data.autonomy || 'approve-key-steps'} onChange={e => setValue(['autonomy'], e.target.value)}>
-            <option value="watch-only">Watch only</option><option value="approve-key-steps">Approve key steps</option><option value="approve-everything">Approve everything</option></select></label>
-          <label>Crew token budget<input aria-label="Crew token budget" type="number" min="1" step="1" placeholder="16000" value={data.maxTokens ?? ''} onChange={e => setValue(['maxTokens'], e.target.value === '' ? '' : Number(e.target.value))} /></label>
+            <option value="watch-only">Watch only</option><option value="approve-key-steps">Approve key steps</option>
+              <option value="approve-everything">Approve everything</option></select></label>
+          <label>Crew token budget<input aria-label="Crew token budget" type="number" min="1" step="1" placeholder="16000"
+            value={data.maxTokens ?? ''} onChange={e => setValue(['maxTokens'], e.target.value === '' ? '' : Number(e.target.value))} /></label>
           {member && <><h3>{member.agent}</h3>
             <label>Runtime<select aria-label="Runtime" value={member.runtime || ''} onChange={e => setValue([...path, 'runtime'], e.target.value)}>
-              <option value="">Default (Ollama)</option><option value="ollama">Ollama</option><option value="codex">Codex app-server</option><option value="acp">ACP</option></select></label>
-            {['acp', 'codex'].includes(member.runtime) && <small>The local run launcher currently supports Ollama. You can rehearse this configuration with fake agents.</small>}
-            <label>Write access<select aria-label="Write access" value={member.access || 'read'} onChange={e => setValue([...path, 'access'], e.target.value)}><option value="read">Read only</option><option value="write">Writer</option></select></label>
-            <label>Worktree<input aria-label="Worktree" placeholder="main" value={member.worktree ?? ''} onChange={e => setValue([...path, 'worktree'], e.target.value)} /></label>
-            <label>Instructions<textarea aria-label="Instructions" rows={4} value={member.instructions || ''} onChange={e => setValue([...path, 'instructions'], e.target.value)} /></label>
+              <option value="">Default (Ollama)</option><option value="ollama">Ollama</option>
+                <option value="codex">Codex app-server</option><option value="acp">ACP</option></select></label>
+            {['acp', 'codex'].includes(member.runtime)
+              && <small>The local run launcher currently supports Ollama. You can rehearse this configuration with fake agents.</small>}
+            <label>Write access<select aria-label="Write access" value={member.access || 'read'}
+              onChange={e => setValue([...path, 'access'], e.target.value)}>
+                <option value="read">Read only</option><option value="write">Writer</option></select></label>
+            <label>Worktree<input aria-label="Worktree" placeholder="main" value={member.worktree ?? ''}
+              onChange={e => setValue([...path, 'worktree'], e.target.value)} /></label>
+            <label>Instructions<textarea aria-label="Instructions" rows={4} value={member.instructions || ''}
+              onChange={e => setValue([...path, 'instructions'], e.target.value)} /></label>
           </>}
         </section>
       </div>

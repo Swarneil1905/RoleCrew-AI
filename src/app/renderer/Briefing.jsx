@@ -46,7 +46,8 @@ function BriefingReview({doc,runId,hash,ready}) {
   return <><div className="briefing-grid">
     <article aria-label="Claims">{doc.claims.map((c,i)=><div className="briefing-claim" key={i}>
       <button type="button" aria-pressed={current===i} onClick={()=>select(i)}>
-        <span>{c.text}</span><small>{!c.sources.length || c.missing.length ? 'Evidence needed' : c.sources.length + (c.sources.length === 1 ? ' source' : ' sources')}</small>
+        <span>{c.text}</span>
+          <small>{!c.sources.length || c.missing.length ? 'Evidence needed' : c.sources.length + (c.sources.length === 1 ? ' source' : ' sources')}</small>
       </button>
       <Objections items={c.objections}/>
     </div>)}</article>
@@ -56,7 +57,8 @@ function BriefingReview({doc,runId,hash,ready}) {
       {!!claim.missing.length && <p role="status">Missing or conflicting source: {claim.missing.join(', ')}</p>}
       {!claim.sources.length && <p>No matching owner-supplied evidence for this claim.</p>}
       {!claim.sources.length && <details><summary>How to cite a source</summary>
-        <p>In the run instructions, include an excerpt such as <code>Sales!D7 = 120</code>, <code>[file: returns.csv] two refunds</code>, or <code>[query: March totals] net 100</code>. Ask the crew to cite that same source in its findings.</p>
+        <p>In the run instructions, include an excerpt such as <code>Sales!D7 = 120</code>, <code>[file: returns.csv] two refunds</code>,
+          or <code>[query: March totals] net 100</code>. Ask the crew to cite that same source in its findings.</p>
       </details>}
       {!accepted && !!claim.sources.length && !claim.missing.length && <label><input type="checkbox" checked={checked.has(current)} onChange={e=>{
         const next=new Set(checked); if(e.target.checked) next.add(current); else next.delete(current); setChecked(next);

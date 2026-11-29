@@ -35,14 +35,16 @@ function SpanDetails({span, client}) {
   const start = Math.min(eventPage, Math.max(0,Math.ceil(events.length / pageSize)-1))*pageSize;
   return <section className="span-details" aria-label="Span details">
     <h3>{spanNames[span.name] || span.name}</h3>
-    <p className="muted">{clock.format(Date.parse(span.startedAt))} · {span.endedAt ? durationText(Date.parse(span.endedAt)-Date.parse(span.startedAt)) : 'Open'}</p>
+    <p className="muted">{clock.format(Date.parse(span.startedAt))} · {span.endedAt
+      ? durationText(Date.parse(span.endedAt)-Date.parse(span.startedAt)) : 'Open'}</p>
     {Object.keys(attrs).length > 0 && <dl>{Object.entries(attrs).map(([key,value]) =>
       <React.Fragment key={key}><dt>{key}</dt><dd>{String(value)}</dd></React.Fragment>)}</dl>}
     {attrs['rolecrew.preview.id'] && <Payload client={client} field="previewId" id={attrs['rolecrew.preview.id']} label="packet" />}
     {attrs['rolecrew.artifact.hash'] && <Payload client={client} field="hash" id={attrs['rolecrew.artifact.hash']} label="returned artifact" />}
     <h4>Recorded events</h4>
     {events.length ? <ol>{events.slice(start,start+pageSize).map(event =>
-      <li key={event.seq}><code>#{event.seq}</code> {event.type} <time dateTime={event.at}>{clock.format(Date.parse(event.at))}</time></li>)}</ol> : <p>No events recorded.</p>}
+      <li key={event.seq}>
+        <code>#{event.seq}</code> {event.type} <time dateTime={event.at}>{clock.format(Date.parse(event.at))}</time></li>)}</ol> : <p>No events recorded.</p>}
     {events.length > pageSize && <nav aria-label="Event pages"><button disabled={!start} onClick={() => setEventPage(start/pageSize-1)}>Previous</button>
       <span>{start+1}–{Math.min(start+pageSize,events.length)} of {events.length}</span>
       <button disabled={start+pageSize >= events.length} onClick={() => setEventPage(start/pageSize+1)}>Next</button></nav>}
@@ -107,10 +109,13 @@ export function RunInspector({run, client}) {
           style={{'--span-depth':Math.min(depth,6)}}>
           <span className="span-caption">{spanNames[span.name] || span.name}{actor && <small>{actor}</small>}</span>
           <span className="span-track" aria-hidden="true"><i style={{left:timing.offset+'%',width:timing.width+'%'}}/></span>
-          <span className="span-measures">{durationText(timing.duration)}{usage.length>0 && <small>{usage.map(key=>number.format(Number(attrs[key]))).join(' / ')} tokens</small>}
+          <span className="span-measures">{durationText(timing.duration)}{usage.length>0
+            && <small>{usage.map(key=>number.format(Number(attrs[key]))).join(' / ')} tokens</small>}
           {attrs['rolecrew.cost.usd'] != null && <small>${attrs['rolecrew.cost.usd']}</small>}</span></button></li>;
       })}</ol>
-      {rows.length > pageSize && <nav aria-label="Span pages"><button disabled={!page} onClick={()=>setSpanPage(page-1)}>Previous</button><span>{start+1}–{Math.min(start+pageSize,rows.length)} of {rows.length}</span><button disabled={start+pageSize>=rows.length} onClick={()=>setSpanPage(page+1)}>Next</button></nav>}
+      {rows.length > pageSize && <nav aria-label="Span pages"><button disabled={!page} onClick={()=>setSpanPage(page-1)}>Previous</button>
+        <span>{start+1}–{Math.min(start+pageSize,rows.length)} of {rows.length}</span>
+          <button disabled={start+pageSize>=rows.length} onClick={()=>setSpanPage(page+1)}>Next</button></nav>}
       </section><SpanDetails key={selectedSpan.spanId} span={selectedSpan} client={client}/></div>}
   </section>;
 }

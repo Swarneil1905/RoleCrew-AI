@@ -48,7 +48,8 @@ export function ApprovalRow({ row, showPacket, decide, submission }) {
       }}>
         <label>Your answer<textarea required value={note} onChange={event => setNote(event.target.value)} disabled={busy} /></label>
         <button type="submit" disabled={busy || !note.trim()}>Send answer</button>
-        <button type="button" disabled={busy} onClick={() => decide(row, { approvalId: row.approvalId, decision: 'reject', note: note.trim() || null })}>Decline</button>
+        <button type="button" disabled={busy}
+          onClick={() => decide(row, { approvalId: row.approvalId, decision: 'reject', note: note.trim() || null })}>Decline</button>
       </form> : row.note && <p>{row.note}</p>}
       {submission?.error && <p role="alert">{submission.error}</p>}
     </section>;
@@ -80,10 +81,12 @@ export function ApprovalRow({ row, showPacket, decide, submission }) {
     <div className="approval-actions">
       {row.pending && <button type="button" className="approval-primary" data-approve disabled={busy || !canApprove || mode !== null}
         aria-keyshortcuts="Control+Enter" onClick={() => submit('approve')}>Approve <kbd>Ctrl+Enter</kbd></button>}
-      <button type="button" data-packet onClick={event => showPacket(row, event.currentTarget)}>{row.pending ? 'Show what will be sent' : 'View packet'}</button>
+      <button type="button" data-packet
+        onClick={event => showPacket(row, event.currentTarget)}>{row.pending ? 'Show what will be sent' : 'View packet'}</button>
       {row.pending && <>
         {request && (!dispatch || request.savableRuleId) && <button type="button" disabled={busy} onClick={() => selectMode('edit')}>Edit instruction</button>}
-        <button type="button" data-reject disabled={busy} aria-keyshortcuts="Control+Shift+Backspace" onClick={() => selectMode('reject')}>{request ? 'Reject with note' : 'Reject'}</button>
+        <button type="button" data-reject disabled={busy} aria-keyshortcuts="Control+Shift+Backspace"
+          onClick={() => selectMode('reject')}>{request ? 'Reject with note' : 'Reject'}</button>
         {request?.savableRuleId && <button type="button" disabled={busy || !canApprove} onClick={() => selectMode('allow')}>Always allow for this crew</button>}
       </>}
     </div>
