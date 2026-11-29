@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../design/Icon.js';
 import { ResizeHandle } from './controls.jsx';
 import { runState } from '../workbench-state.js';
-import { agentState, groupRuns, runMenuItems, runMeta } from '../sidebar-model.mjs';
+import { agentState, groupId, groupRuns, runMenuItems, runMeta } from '../sidebar-model.mjs';
 import '../sidebar.css';
 
 // Right-click, Shift+F10 or the Menu key on a run row. Escape or an action returns focus to the row.
@@ -53,7 +53,8 @@ function Crew({ run }) {
       const state = agentState(agent.state);
       return <li key={agent.agentId} className="crew-row">
         <span className="provider-mark" aria-hidden="true">{(agent.runtime || '?').slice(0, 2).toUpperCase()}</span>
-        <span className="crew-name"><strong>{agent.name}</strong><small>{agent.runtime === 'unknown' ? 'Runtime not recorded' : agent.runtime}</small></span>
+        <span className="crew-name"><strong>{agent.name}</strong><small>{agent.model || 'Model not recorded'}</small>
+          <span className="sr-only">, {agent.runtime === 'unknown' ? 'runtime not recorded' : agent.runtime}</span></span>
         <span className="crew-badges"><span className="kind-badge">{agent.kind}</span>{agent.writes && <span className="kind-badge writer">Writer</span>}</span>
         <span className={'crew-state state-' + state.icon}><Icon name={state.icon} />{state.label}</span>
       </li>;
@@ -82,8 +83,8 @@ export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, 
   else if (!runs.length) content = <div className="sidebar-note"><p>No runs yet. Start one from a crew template.</p>
     <button onClick={newRun}>New run</button></div>;
   else if (!groups.length) content = <p className="sidebar-note">No matching runs.</p>;
-  else content = groups.map(group => <section key={group.name} className="run-group" aria-labelledby={'run-group-' + group.name}>
-    <h3 className="sidebar-section" id={'run-group-' + group.name}>
+  else content = groups.map(group => <section key={group.name} className="run-group" aria-labelledby={groupId(group.name)}>
+    <h3 className="sidebar-section" id={groupId(group.name)}>
       <span>{group.name}</span><span aria-label={group.runs.length + ' runs'}>{group.runs.length}</span></h3>
     {group.runs.map(run => <RunRow key={run.runId} run={run} selected={section === 'runs' && run.runId === active} open={open} openMenu={openMenu} />)}
   </section>);

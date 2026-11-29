@@ -26,12 +26,20 @@ export function runMeta(run, now = new Date()) {
   return minutes < 1 ? 'now' : minutes < 60 ? minutes + 'm' : minutes < 1440 ? Math.floor(minutes / 60) + 'h' : Math.floor(minutes / 1440) + 'd';
 }
 
-const agentStates = { awaiting_approval: ['Waiting for you', 'waiting'], running: ['Working', 'working'], active: ['Working', 'working'],
-  thinking: ['Thinking', 'thinking'], blocked: ['Blocked', 'blocked'], completed: ['Done', 'done'], done: ['Done', 'done'], failed: ['Failed', 'failed'] };
+// Agent states come from the core's turn records. An interrupted turn that may have written files waits for the owner
+// to reconcile it ("uncertain"); one that cannot have written can be retried ("retryable"). Neither is idle.
+const agentStates = { idle: ['Idle', 'idle'], awaiting_approval: ['Waiting for you', 'waiting'], running: ['Working', 'working'],
+  active: ['Working', 'working'], thinking: ['Thinking', 'thinking'], working: ['Working', 'working'], waiting: ['Waiting for you', 'waiting'],
+  blocked: ['Blocked', 'blocked'], completed: ['Done', 'done'], done: ['Done', 'done'], failed: ['Failed', 'failed'],
+  uncertain: ['Needs reconciliation', 'waiting'], retryable: ['Interrupted', 'blocked'], stopped: ['Stopped', 'blocked'],
+  cancelled: ['Stopped', 'blocked'] };
 export function agentState(state) {
-  const [label, icon] = agentStates[state] || ['Idle', 'idle'];
+  const [label, icon] = agentStates[state] || ['State not recorded', 'idle'];
   return { label, icon };
 }
+
+// Element ids must not contain whitespace, or aria-labelledby resolves nothing ("Needs you" became two id references).
+export const groupId = name => 'run-group-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 export function runMenuItems(run) {
   const paused = run.state === 'paused';
