@@ -3,8 +3,8 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const { containCore } = require('./windows-job.cjs');
 
-function spawnCore(executable) {
-  const child = spawn(executable, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+function spawnCore(executable, args = []) {
+  const child = spawn(executable, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
   try {
     // The host waits for bootstrap on stdin before opening the database or spawning agents.
     containCore(child);

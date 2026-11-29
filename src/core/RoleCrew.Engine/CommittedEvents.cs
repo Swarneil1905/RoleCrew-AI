@@ -5,9 +5,9 @@ using RoleCrew.EventStore;
 namespace RoleCrew.Engine;
 
 // Exposes committed records without allowing Host to depend on EventStore.
-public sealed class CommittedEvents(string profilePath, Func<string, string>? redact = null)
+public sealed class CommittedEvents(string profilePath, Func<string, string>? redact = null, TimeProvider? clock = null, Func<string>? nextId = null)
 {
-    private readonly SqliteEventStore store = new(Path.Combine(profilePath, "events.db"), redact: redact);
+    private readonly SqliteEventStore store = new(Path.Combine(profilePath, "events.db"), clock, nextEventId: nextId, redact: redact);
     public void RecoverAfterTakingOwnership() => store.RecoverAfterTakingOwnership();
     public void PauseForShutdown() => store.PauseForShutdown();
     public long LastSequence(string run) => store.LastSequence(run);

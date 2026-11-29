@@ -5,7 +5,7 @@ using RoleCrew.Domain;
 
 namespace RoleCrew.Policy;
 
-public sealed class DispatchPolicy(IDispatchLedger ledger)
+public sealed class DispatchPolicy(IDispatchLedger ledger, Func<string>? nextId = null)
 {
     public DispatchPreview Prepare(DispatchRequest request)
     {
@@ -20,7 +20,7 @@ public sealed class DispatchPolicy(IDispatchLedger ledger)
         decimal? cost = request.InputUsdPerMillion.HasValue && request.OutputUsdPerMillion.HasValue
             ? checked((input * request.InputUsdPerMillion.Value + request.MaxOutputTokens * request.OutputUsdPerMillion.Value) / 1_000_000m)
             : null;
-        var id = Guid.NewGuid().ToString("N");
+        var id = nextId?.Invoke() ?? Guid.NewGuid().ToString("N");
         var preview = new DispatchPreview(id, request, Hash(request.Packet), input, request.MaxOutputTokens, cost,
             Hash(JsonSerializer.Serialize(new { id, request, input, cost })), cost.HasValue ? "known" : "unknown");
         ledger.SavePreview(preview);

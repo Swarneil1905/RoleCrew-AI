@@ -60,7 +60,7 @@ public sealed partial class RunService
         {
             await using var session = new LazySession(async token =>
                 await runtimeFactory(selection).StartSessionAsync(new(agentId), token));
-            var round = new DelegationRound(store, TimeProvider.System, () => Guid.NewGuid().ToString("N"), Artifacts, policy,
+            var round = new DelegationRound(store, clock, nextId, Artifacts, policy,
                 (_, token) => slot.Answer.Task.WaitAsync(token), preview => { lock (gate) slot.PreviewId = preview.PreviewId; },
                 async (workerLease, preview, usage, token) =>
                 {
@@ -76,7 +76,7 @@ public sealed partial class RunService
                         throw new OperationCanceledException("The owner stopped the worker at its budget checkpoint.", token);
                     }
                 });
-            return await round.HandoffAsync(leadLease, turn.Agent, new(agentId, session, destination), Guid.NewGuid().ToString("N"),
+            return await round.HandoffAsync(leadLease, turn.Agent, new(agentId, session, destination), nextId(),
                 task, inputs, artifactKind, ct);
         }
         finally { lock (gate) handoffs.Remove(run); }

@@ -27,6 +27,33 @@ $start.ArgumentList.Add('--disable-gpu')
 $start.Environment['PATH'] = "$env:WINDIR/System32;$env:WINDIR"
 $start.Environment['DOTNET_ROOT'] = Join-Path $sandbox.FullName 'empty-dotnet'
 $start.Environment['DOTNET_ROOT_X64'] = $start.Environment['DOTNET_ROOT']
+$coreStart = [Diagnostics.ProcessStartInfo]::new((Join-Path $coreDir 'RoleCrew.Core.exe'))
+$coreStart.UseShellExecute = $false
+$coreStart.CreateNoWindow = $true
+$coreStart.RedirectStandardInput = $true
+$coreStart.ArgumentList.Add('--fixture')
+$coreStart.ArgumentList.Add('bug-fix-waiting')
+$coreProbe = [Diagnostics.Process]::Start($coreStart)
+try {
+    $coreProbe.StandardInput.Close()
+    if (!$coreProbe.WaitForExit(10000) -or $coreProbe.ExitCode -ne 64) {
+        throw 'Packaged core contains the developer fixture entry point.'
+    }
+} finally {
+    if (!$coreProbe.HasExited) { $coreProbe.Kill($true); $coreProbe.WaitForExit() }
+    $coreProbe.Dispose()
+}
+$start.ArgumentList.Add('--fixture=bug-fix-waiting')
+$fixtureProbe = [Diagnostics.Process]::Start($start)
+try {
+    if (!$fixtureProbe.WaitForExit(15000) -or $fixtureProbe.ExitCode -ne 64) {
+        throw 'Packaged desktop accepted the developer fixture switch.'
+    }
+} finally {
+    if (!$fixtureProbe.HasExited) { $fixtureProbe.Kill($true); $fixtureProbe.WaitForExit() }
+    $fixtureProbe.Dispose()
+}
+$null = $start.ArgumentList.Remove('--fixture=bug-fix-waiting')
 $appProcess = [Diagnostics.Process]::Start($start)
 try {
     $deadline = [DateTime]::UtcNow.AddSeconds(90)

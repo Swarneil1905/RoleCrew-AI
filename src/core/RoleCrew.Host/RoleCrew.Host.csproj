@@ -8,6 +8,12 @@
     <TrimMode>partial</TrimMode>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(RoleCrewUiFixtures)' == 'true' and '$(RoleCrewWindowsPackage)' != 'true'">
+    <DefineConstants>$(DefineConstants);ROLECREW_DEV_FIXTURES</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(RoleCrewUiFixtures)' == 'true' and '$(RoleCrewWindowsPackage)' != 'true'">
+    <Compile Include="../../../tests/desktop/UiFixture.cs" Link="UiFixture.cs" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="../RoleCrew.McpShim/StdioRelay.cs" Link="StdioRelay.cs" />
     <Compile Include="../RoleCrew.McpShim/BoundedMcpReader.cs" Link="BoundedMcpReader.cs" />

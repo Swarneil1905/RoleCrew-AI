@@ -37,12 +37,13 @@ internal sealed class Step
     public int? DelayMs { get; set; }
     public ToolStep? Tool { get; set; }
     public PermissionStep? Permission { get; set; }
+    public PatchStep? Patch { get; set; }
     public UsageStep? Usage { get; set; }
     public string? Error { get; set; }
 
     internal void Validate()
     {
-        object?[] actions = [Text, DelayMs, Tool, Permission, Usage, Error];
+        object?[] actions = [Text, DelayMs, Tool, Permission, Patch, Usage, Error];
         if (actions.Count(a => a != null) != 1) throw new FormatException("A step needs exactly one action.");
         if (DelayMs < 0) throw new FormatException("A delay cannot be negative.");
         if (Error is not (null or "timeout" or "429" or "malformed_tool_call"))
@@ -53,7 +54,17 @@ internal sealed class Step
         if (Usage is { TokensIn: < 0 } or { TokensOut: < 0 } or { Usd: < 0 })
             throw new FormatException("Usage amounts must be nonnegative.");
         Tool?.ParsePayload();
+        if (Patch != null && (string.IsNullOrWhiteSpace(Patch.Path) || Patch.Added < 0 || Patch.Removed < 0))
+            throw new FormatException("Invalid proposed patch.");
     }
+}
+
+internal sealed class PatchStep
+{
+    public string? Path { get; set; }
+    public string? Unified { get; set; }
+    public int Added { get; set; }
+    public int Removed { get; set; }
 }
 
 internal sealed class ToolStep

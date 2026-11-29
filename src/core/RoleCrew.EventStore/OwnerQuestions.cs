@@ -25,7 +25,7 @@ public sealed partial class SqliteEventStore
                 SELECT a.kind,a.turn,a.status,e.payload FROM approvals a JOIN events e ON e.run_id=a.run_id AND e.seq=a.seq
                 WHERE a.run_id=$p0 ORDER BY a.seq DESC LIMIT 1
             ) WHERE kind='ask_human' AND turn='' AND status='expired'
-            """, run, Guid.NewGuid().ToString("N"));
+            """, run, nextEventId());
         if (request == null) return false;
         Record(db, run, "rolecrew.approval.requested", JsonSerializer.Deserialize<JsonElement>(request), SystemActor);
         ChangeState(db, run, "awaiting_approval", "Answer the repeated-point question to continue the huddle.", Owner("owner"));
