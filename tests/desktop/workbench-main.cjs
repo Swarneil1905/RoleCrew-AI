@@ -209,7 +209,8 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js("document.querySelector('.bottom-panel [role=tab][aria-selected=true]').textContent.trim()"), 'Output');
       await require('./palette-walkthrough.cjs')({ contents, js, until, key, requests });
       await require('./palette-identity-walkthrough.cjs')({ js, until, key, requests, setCatalog: next => { catalog = next; },
-        emit: events => transport.emit('batch', { params: events }) });
+        emit: events => transport.emit('batch', { params: events }),
+        shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./sidebar-walkthrough.cjs')({ js, until, key, requests, runs, emit: events => transport.emit('batch', { params: events }) });
       await require('./run-tabs-walkthrough.cjs')({ js, until, key, emit: events => transport.emit('batch', { params: events }) });
       await require('./diff-walkthrough.cjs')({ js, until, emit: events => transport.emit('batch', { params: events }) });

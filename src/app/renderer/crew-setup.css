@@ -11,7 +11,7 @@
 .crew-layout h3 { font-size: var(--type-label-size); margin: var(--space-16) 0 var(--space-8); }
 .crew-layout label { margin-bottom: var(--space-12); }
 .crew-library-row { padding: var(--space-8) 0; border-top: 1px solid var(--border-subtle); }
-.crew-library-row[aria-current=true] { background: var(--bg-selected); }
+.crew-library-row[aria-current=true] { background: var(--bg-selected); padding-inline: var(--space-8); }
 .crew-library-row:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: calc(-1 * var(--focus-width)); }
 .crew-library-row strong, .crew-library-row small { display: block; overflow-wrap: anywhere; }
 .crew-library-row .crew-actions, .crew-library > button { margin-top: var(--space-8); }

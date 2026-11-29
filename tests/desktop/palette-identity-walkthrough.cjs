@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 
 // Palette results keep their identity: each saved crew opens itself, each agent is shown in the library,
 // and the focused thread row expands through the registry.
-module.exports = async function paletteIdentityWalkthrough({ js, until, key, requests, setCatalog, emit }) {
+module.exports = async function paletteIdentityWalkthrough({ js, until, key, requests, setCatalog, emit, shot }) {
   setCatalog({ crewIds: ['sales', 'support'], agentIds: ['analyst', 'writer'] });
   const type = text => js(`(() => { const input = document.activeElement;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(text)});
@@ -34,6 +34,7 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
   await choose('analyst', 'palette-agent_analyst');
   await until(`${current} === 'analyst' && document.activeElement.dataset.agentId === 'analyst'`);
   assert.equal(await js(`document.querySelector('[aria-label="Edit analyst"]').getAttribute('aria-pressed')`), 'true');
+  await shot('palette-agent-selected.png');
 
   // Expand the focused thread row from the palette, then collapse it again.
   await js(`document.querySelector('[aria-label="Runs"]').click()`);
