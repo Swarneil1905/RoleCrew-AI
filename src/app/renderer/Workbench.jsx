@@ -38,6 +38,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [query, setQuery] = useState('');
   const [height, setHeight] = useState(innerHeight);
   const [palette, setPalette] = useState(null);
+  const [notice, setNotice] = useState('');
   const [catalog, setCatalog] = useState({ crewIds: [], agentIds: [] });
   useEffect(() => {
     try { localStorage.setItem(navigationKey, JSON.stringify(navigation)); } catch { /* Storage may be unavailable in this profile. */ }
@@ -57,6 +58,11 @@ export function Workbench({ renderThread, renderRunControls }) {
     async function poll() { await refresh(); if (!stopped) timer = setTimeout(poll, 2500); }
     poll(); return () => { stopped = true; ++refreshId.current; clearTimeout(timer); };
   }, [refresh]);
+  // Polling keeps every run current; recorded state changes of a subscribed run refresh the groups at once.
+  useEffect(() => window.rolecrew.subscribe(batch => {
+    // Ignore batches that are not run events; the listener must never throw inside the renderer.
+    if (batch?.params?.events?.some?.(event => /^(run\.state_changed|rolecrew\.approval\.|rolecrew\.dispatch\.previewed)/.test(event.type))) refresh();
+  }), [refresh]);
   useEffect(() => {
     document.documentElement.dataset.theme = layout.theme;
     try { localStorage.setItem(layoutKey, JSON.stringify(layout)); } catch { /* Layout remains usable when profile storage is unavailable. */ }
@@ -86,6 +92,29 @@ export function Workbench({ renderThread, renderRunControls }) {
   function open(run) {
     setCreating(false);
     dispatch({ type: 'openRun', runId: run.runId });
+  }
+  async function runAction(run, action) {
+    if (action === 'inspector') {
+      open(run); setPanel('Trace'); updateLayout({ panelOpen: true });
+      requestAnimationFrame(() => document.querySelector('.bottom-panel [role=tab][aria-selected=true]')?.focus());
+    } else if (action === 'stop') {
+      open(run);
+      // The run toolbar owns the stop confirmation; open it once the selected run renders.
+      const confirm = () => { const button = document.querySelector('.run-toolbar [data-command="run.stop"]:not(:disabled)'); button?.click(); };
+      requestAnimationFrame(() => requestAnimationFrame(confirm));
+    } else {
+      const label = run.goal.split('\n')[0];
+      try {
+        if (action === 'export') {
+          const { artifactId } = await client.request('runs.export', { runId: run.runId });
+          setNotice('Transcript for “' + label + '” saved to ' + artifactId);
+        } else {
+          await client.request(run.state === 'paused' ? 'runs.resume' : 'runs.pause', { runId: run.runId });
+          setNotice((run.state === 'paused' ? 'Resumed “' : 'Paused “') + label + '”.');
+          refresh();
+        }
+      } catch (reason) { setNotice('Couldn’t complete that for “' + label + '”. ' + (reason?.message || '')); }
+    }
   }
   function newRun() {
     setCreating(true);
@@ -155,7 +184,8 @@ export function Workbench({ renderThread, renderRunControls }) {
   const native = layout.layout === 'native';
   const compose = native ? nativeLayout : workbenchLayout;
   const regions = compose({ layout, updateLayout, active, navigation, section, visibleRuns, runs, open, newRun,
-    refresh, loading, error, query, setQuery, close, selectEditor: runId => dispatch(runId === 'welcome' ? { type: 'welcome' } : { type: 'openRun', runId }) });
+    refresh, loading, error, query, setQuery, close, runAction, notice,
+    selectEditor: runId => dispatch(runId === 'welcome' ? { type: 'welcome' } : { type: 'openRun', runId }) });
   function onCreated(created) {
     setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]);
     open(created);

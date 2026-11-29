@@ -1,0 +1,48 @@
+const assert = require('node:assert/strict');
+
+// Grouped runs sidebar: live regrouping from recorded events, the active crew, and the keyboard context menu.
+module.exports = async function sidebarWalkthrough({ js, until, key, requests, runs, emit }) {
+  const groups = `[...document.querySelectorAll('.run-group')].map(g => [...g.querySelector('h3').children].map(c => c.textContent).join(' ') + ': '
+    + [...g.querySelectorAll('.run-row-title')].map(t => t.textContent).join(' | ')).join(' / ')`;
+  await until(`${groups} === 'Running 2: owner-entered test prompt | Second independent run'`);
+  const [owner, second] = runs;
+  Object.assign(second, { state: 'awaiting_approval', pendingApprovals: 1, crewName: 'Sales crew', agents: [
+    { agentId: 'lead', name: 'Lead', runtime: 'ollama', kind: 'model', state: 'awaiting_approval', writes: true },
+    { agentId: 'reviewer', name: 'Reviewer', runtime: 'codex', kind: 'cli', state: 'idle', writes: false }] });
+  emit({ runId: 'second-run', events: [{ seq: 5, type: 'run.state_changed', payload: { from: 'running', to: 'awaiting_approval', reason: 'Approval needed' },
+    actor: { kind: 'system' }, at: new Date().toISOString() }] });
+  await until(`${groups} === 'Needs you 1: Second independent run / Running 1: owner-entered test prompt'`);
+  const crew = await js(`document.querySelector('.sidebar-crew').textContent`);
+  assert.match(crew, /Crew · Sales crew/);
+  assert.match(crew, /Lead[\s\S]*ollama[\s\S]*model[\s\S]*Writer[\s\S]*Waiting for you/);
+  assert.match(crew, /Reviewer[\s\S]*codex[\s\S]*cli[\s\S]*Idle/);
+  assert.match(await js(`document.querySelector('[data-run-id="second-run"]').textContent`), /Second independent run, Waiting for you/);
+
+  const row = id => `document.querySelector('[data-run-id="${id}"]')`;
+  await js(`${row('second-run')}.focus()`);
+  await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }))`);
+  await until(`document.activeElement.closest('.run-menu')?.getAttribute('aria-label') === 'Actions for Second independent run'`);
+  assert.deepEqual(await js(`[...document.querySelectorAll('.run-menu button')].map(b => b.textContent + (b.disabled ? ' (disabled)' : ''))`),
+    ['Pause (disabled)', 'Stop run…', 'Open Inspector', 'Export transcript']);
+  await key('Escape');
+  await until(`!document.querySelector('.run-menu') && document.activeElement === ${row('second-run')}`);
+  await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true }))`);
+  await until(`!!document.querySelector('.run-menu')`);
+  await key('End');
+  await key('Enter');
+  await js(`document.activeElement.click()`);
+  await until(`document.querySelector('.sidebar [role=status]').textContent.includes('saved to transcript.json')`);
+  assert.deepEqual(requests.filter(r => r.method === 'runs.export').at(-1).params, { runId: 'second-run' });
+
+  await js(`${row('test-run')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }))`);
+  await until(`document.activeElement.textContent === 'Pause'`);
+  await js(`document.activeElement.click()`);
+  await until(`${groups} === 'Needs you 1: Second independent run / Paused 1: owner-entered test prompt'`);
+  assert.deepEqual(requests.filter(r => r.method === 'runs.pause').at(-1).params, { runId: 'test-run' });
+  assert.equal(await js(`document.querySelector('.run-heading h1').textContent`), 'Second independent run', 'Menu actions do not change the open run');
+
+  Object.assign(owner, { state: 'running' });
+  Object.assign(second, { state: 'running', pendingApprovals: 0 });
+  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await until(`${groups} === 'Running 2: owner-entered test prompt | Second independent run'`);
+};
