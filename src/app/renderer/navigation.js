@@ -13,6 +13,7 @@ function restoreRun(item) {
     run.diffPath = item.diffPath;
     // A string names one revision; null keeps an approval link that cited none, so it still reads as unavailable.
     if (typeof item.diffProposal === 'string' || item.diffProposal === null) run.diffProposal = item.diffProposal;
+    if (typeof item.diffProposal === 'string' && Number.isSafeInteger(item.diffSeq) && item.diffSeq > 0) run.diffSeq = item.diffSeq;
   }
   if (Number.isSafeInteger(item.spanSeq) && item.spanSeq > 0) run.spanSeq = item.spanSeq;
   return run;
@@ -65,6 +66,9 @@ export function navigate(state, action) {
           next.diffPath = action.diffPath;
           if (typeof action.diffProposal === 'string' || action.diffProposal === null) next.diffProposal = action.diffProposal;
           else delete next.diffProposal;
+          // An approval link also pins the journal position of its request, so later updates to the proposal are not shown.
+          if (typeof action.diffProposal === 'string' && Number.isSafeInteger(action.diffSeq) && action.diffSeq > 0) next.diffSeq = action.diffSeq;
+          else delete next.diffSeq;
         }
         if (Number.isSafeInteger(action.spanSeq)) next.spanSeq = action.spanSeq;
         return next;

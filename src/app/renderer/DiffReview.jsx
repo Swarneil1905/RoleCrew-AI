@@ -53,19 +53,19 @@ const unavailable = {
 function Revisions({ file, shown, choose }) {
   if (file.revisions.length < 2) return null;
   return <div role="group" aria-label={'Revisions of ' + file.path} className="diff-revisions">{file.revisions.map((item, index) =>
-    <button key={item.proposalId} aria-pressed={item === shown} onClick={() => choose(item)}>
+    <button key={item.proposalId} aria-pressed={item.proposalId === shown.proposalId} onClick={() => choose(item)}>
       Revision {index + 1} · {(states[item.state] || states.recorded)[0]}</button>)}</div>;
 }
 
 // The Diff sub-tab: changed files on the left, the selected file's patch on the right. Alt+Down and Alt+Up change file.
 // A link may name a proposal (an approval's Show changes); that exact revision is shown or reported unavailable.
-export function DiffReview({ proposals, revision, focusPath, focusProposal, onPath, runState, runBranch }) {
+export function DiffReview({ proposals, revision, focusPath, focusProposal, focusSeq, onPath, runState, runBranch }) {
   const files = useMemo(() => diffFiles(proposals), [proposals, revision, proposals.size]);
-  const [target, setTarget] = useState({ path: focusPath ?? null, proposalId: focusProposal });
+  const [target, setTarget] = useState({ path: focusPath ?? null, proposalId: focusProposal, beforeSeq: focusSeq });
   const [mode, setMode] = useState('unified');
   const list = useRef(null);
-  useEffect(() => { if (focusPath) setTarget({ path: focusPath, proposalId: focusProposal }); }, [focusPath, focusProposal]);
-  const wanted = target.path == null ? { missing: 'file' } : resolveRevision(files, target.path, target.proposalId);
+  useEffect(() => { if (focusPath) setTarget({ path: focusPath, proposalId: focusProposal, beforeSeq: focusSeq }); }, [focusPath, focusProposal, focusSeq]);
+  const wanted = target.path == null ? { missing: 'file' } : resolveRevision(files, target.path, target.proposalId, proposals, target.beforeSeq);
   const missing = wanted.missing === 'file' ? null : wanted.missing;
   const listed = files.find(item => item.path === target.path) ?? (missing ? null : files[0]);
   const shown = missing ? null : wanted.revision ?? files[0]?.revisions.at(-1);
@@ -124,9 +124,11 @@ export function DiffReview({ proposals, revision, focusPath, focusProposal, onPa
         <div role="group" aria-label="Diff layout" className="diff-modes">{[['unified', 'Unified'], ['split', 'Side by side']].map(([id, label]) =>
           <button key={id} aria-pressed={mode === id} disabled={shown.patch == null} onClick={() => setMode(id)}>{label}</button>)}</div>
       </header>
+      {shown.asRecorded && <p className="diff-note">Shown as recorded when this approval was requested. This change was updated
+        afterwards; choose the file in the list to see its latest version.</p>}
       {finished.has(runState) && <p className="diff-note">
         {branch ? <>Changes stay on branch <code>{branch}</code>.</> : 'Changes stay on their worktree branch.'}</p>}
-      <Lines key={shown.proposalId + ':' + shown.path} file={shown} mode={mode} />
+      <Lines key={shown.proposalId + ':' + shown.path + ':' + shown.seq} file={shown} mode={mode} />
     </div>}
   </section>;
 }

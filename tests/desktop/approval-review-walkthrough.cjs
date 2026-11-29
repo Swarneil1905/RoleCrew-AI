@@ -20,7 +20,7 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
     ask(6, 'ask-other', 'Write src/Other.cs', { turnId: 't3', proposalId: 't3/p3', files: ['src/Other.cs'] }),
     ask(7, 'ask-older', 'An older write request', { turnId: 't4' })
   ];
-  runs.push({ runId: 'review-run', crewId: 'ollama:test-model', goal: 'Review two patches', state: 'awaiting_approval', lastSeq: 7 });
+  runs.push({ runId: 'review-run', crewId: 'ollama:test-model', goal: 'Review two patches', state: 'awaiting_approval', lastSeq: 10 });
   const decisions = () => requests.filter(request => request.method === 'approvals.decide').length;
   const before = decisions();
   const card = detail => `document.querySelector('.approval-card[aria-label=${JSON.stringify(detail)}]')`;
@@ -62,6 +62,30 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
   await until(`${shown}.includes('first_revision') && !${shown}.includes('second_revision')`);
   assert.equal(await js(`document.querySelector('.diff-revisions [aria-pressed=true]').textContent`), 'Revision 1 · Proposed');
   await shot('approval-earlier-revision.png');
+  // The runtime then updates that proposal in place (one Codex fileChange item, proposed then applied), and a request
+  // cites a patch recorded only after it. Both arrive live; the replay below sees them from the journal.
+  const later = [
+    event(8, 'rolecrew.workspace.diff_updated', { proposalId: 't1/p1', state: 'applied', added: 1, removed: 1,
+      files: [{ path: 'src/Report.cs', added: 1, removed: 1, patch: patch('total = units - first_applied;') }] }),
+    ask(9, 'ask-late', 'Write src/Late.cs', { turnId: 't5', proposalId: 't5/p5', files: ['src/Late.cs'] }),
+    event(10, 'rolecrew.workspace.diff_updated', { proposalId: 't5/p5', state: 'proposed', added: 1, removed: 0,
+      files: [{ path: 'src/Late.cs', added: 1, removed: 0, patch: '@@ -0,0 +1 @@\n+late' }] })];
+  journals['review-run'].push(...later);
+  emit({ runId: 'review-run', events: later });
+  await thread();
+  await until(`!!${card('Write src/Late.cs')}`);
+  const asRecorded = `${shown}.includes('first_revision') && !${shown}.includes('first_applied') && ${shown}.includes('Shown as recorded')`;
+  await changes('Write the first revision');
+  await until(asRecorded);
+  // Ordinary Diff still reaches the applied result of the same proposal.
+  await js(`document.querySelector('.diff-file[data-path="src/Report.cs"]').click()`);
+  await until(`${shown}.includes('second_revision')`);
+  await js(`document.querySelector('.diff-revisions button').click()`);
+  await until(`${shown}.includes('first_applied') && !${shown}.includes('Shown as recorded')`);
+  assert.equal(await js(`document.querySelector('.diff-revisions [aria-pressed=true]').textContent`), 'Revision 1 · Applied');
+  await thread();
+  await changes('Write src/Late.cs');
+  await until(`${shown}.includes("not in this run's recorded history") && !document.querySelector('.diff-viewport')`);
   await thread();
   await changes('Write src/Other.cs');
   await until(`${shown}.includes("not in this run's recorded history") && !document.querySelector('.diff-viewport')`);
@@ -85,7 +109,10 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
   await thread();
   assert.equal(await js(`${card('Write the second revision')}.querySelector('textarea').value`), note);
   await changes('Write the first revision');
-  await until(`${shown}.includes('first_revision') && !${shown}.includes('second_revision')`);
+  await until(`${asRecorded} && !${shown}.includes('second_revision')`);
+  await thread();
+  await changes('Write src/Late.cs');
+  await until(`${shown}.includes("not in this run's recorded history")`);
   await thread();
   assert.equal(decisions(), before, 'navigation never submits a decision');
 

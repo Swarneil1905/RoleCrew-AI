@@ -68,3 +68,28 @@ test('every revision of a file stays reachable and a link resolves only the prop
   assert.deepEqual(resolveRevision(files, 'src/A.cs', 't9/p9'), { missing: 'revision' }, 'a proposal missing from history');
   assert.deepEqual(resolveRevision(files, 'src/A.cs', null), { missing: 'citation' }, 'an older approval never guesses');
 });
+
+test('an approval link shows its proposal as recorded before the request, even after the runtime updates it', () => {
+  const at = '2026-11-27T00:00:00Z', actor = { kind: 'agent', id: 'lead' };
+  const diff = (seq, state, text) => ({ seq, at, actor, type: 'rolecrew.workspace.diff_updated',
+    payload: { proposalId: 't1/item', state, added: 1, removed: 0, files: [{ path: 'a.cs', added: 1, removed: 0, patch: '@@ -0,0 +1 @@\n+' + text }] } });
+  const ask = (seq, approvalId, proposalId) => ({ seq, at, actor, type: 'rolecrew.approval.requested',
+    payload: { approvalId, turnId: 't1', proposalId, kind: 'write', detail: approvalId, files: ['a.cs'], rule: 'r' } });
+  const events = [diff(1, 'proposed', 'before'), ask(2, 'write', 't1/item'), diff(3, 'applied', 'after'), ask(4, 'early', 't1/late'),
+    { ...diff(5, 'proposed', 'late'), payload: { ...diff(5, 'proposed', 'late').payload, proposalId: 't1/late' } }];
+  // Live (one event at a time) and replay (one batch from the journal) build the same projection.
+  for (const batches of [events.map(event => [event]), [events]]) {
+    const h = new ThreadHistory();
+    for (const batch of batches) h.append(batch);
+    const files = diffFiles(h.diffs);
+    const write = h.visible('Needs you').find(row => row.approvalId === 'write');
+    const pinned = resolveRevision(files, 'a.cs', write.request.proposalId, h.diffs, write.requestSeq);
+    assert.equal(pinned.revision.patch.endsWith('+before'), true, 'the approval sees what it was asked about');
+    assert.equal(pinned.revision.state, 'proposed');
+    assert.equal(pinned.revision.asRecorded, true);
+    assert.equal(resolveRevision(files, 'a.cs', 't1/item', h.diffs).revision.patch.endsWith('+after'), true, 'ordinary Diff shows the applied result');
+    const early = h.visible('Needs you').find(row => row.approvalId === 'early');
+    assert.deepEqual(resolveRevision(files, 'a.cs', 't1/late', h.diffs, early.requestSeq), { missing: 'revision' },
+      'a patch recorded only after the request is not evidence for it');
+  }
+});

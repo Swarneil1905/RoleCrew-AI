@@ -47,14 +47,19 @@ export function diffFiles(proposals) {
   return [...files.values()];
 }
 
-// The revision a link asks for. An approval link names its proposal: null means the record did not cite one, so the
-// patch cannot be identified, and a proposal that is missing or did not touch the path is reported, never substituted.
-export function resolveRevision(files, path, proposalId) {
+// The revision a link asks for. An approval link names its proposal and the journal position of its request: it shows
+// the file exactly as that proposal recorded it before the request, even if the runtime later updated the same proposal.
+// null means the record cited no proposal; a proposal with no matching patch before the request is reported, never substituted.
+export function resolveRevision(files, path, proposalId, proposals, beforeSeq) {
   const file = files.find(item => item.path === path);
   if (proposalId === undefined) return file ? { file, revision: file.revisions.at(-1) } : { missing: 'file' };
   if (proposalId === null) return { missing: 'citation' };
   const revision = file?.revisions.find(item => item.proposalId === proposalId);
-  return revision ? { file, revision } : { missing: 'revision' };
+  if (!revision) return { missing: 'revision' };
+  if (!Number.isSafeInteger(beforeSeq)) return { file, revision };
+  const recorded = proposals?.get(proposalId)?.history?.get(path)?.filter(entry => entry.seq < beforeSeq).at(-1);
+  if (!recorded) return { missing: 'revision' };
+  return { file, revision: { ...revision, ...recorded, asRecorded: recorded.seq !== revision.seq } };
 }
 
 // Width for the scrolling area, so virtual rows can scroll sideways without measuring each one.

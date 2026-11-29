@@ -98,7 +98,7 @@ export function ApprovalRow({ row, runId, showPacket, showChanges, decide, submi
       <button type="button" data-packet
         onClick={event => showPacket(row, event.currentTarget)}>{row.pending ? 'Show what will be sent' : 'View packet'}</button>
       {showChanges && !!request?.files?.length && <button type="button" data-changes
-        onClick={() => showChanges({ path: request.files[0], proposalId: request.proposalId ?? null })}>Show changes</button>}
+        onClick={() => showChanges({ path: request.files[0], proposalId: request.proposalId ?? null, beforeSeq: row.requestSeq })}>Show changes</button>}
       {row.pending && <>
         {request && (!dispatch || request.savableRuleId) && <button type="button" disabled={busy} onClick={() => selectMode('edit')}>Edit instruction</button>}
         <button type="button" data-reject disabled={busy} aria-keyshortcuts="Control+Shift+Backspace"

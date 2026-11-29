@@ -62,15 +62,18 @@ test('sub-tabs cycle, split keeps its pair per run, and deep links carry their t
 test('an approval link keeps its cited proposal, or the lack of one, until a file is chosen from the list', () => {
   const tabOf = (state, id) => state.openRuns.find(run => run.runId === id);
   let state = navigate(restoreNavigation('null'), { type: 'openRun', runId: 'one' });
-  state = navigate(state, { type: 'selectTab', tab: 'diff', diffPath: 'src/A.cs', diffProposal: 't1/p1' });
+  state = navigate(state, { type: 'selectTab', tab: 'diff', diffPath: 'src/A.cs', diffProposal: 't1/p1', diffSeq: 7 });
   assert.equal(tabOf(state, 'one').diffProposal, 't1/p1');
   assert.equal(restoreNavigation(JSON.stringify(state)).openRuns[0].diffProposal, 't1/p1');
-  state = navigate(state, { type: 'selectTab', tab: 'diff', diffPath: 'src/A.cs', diffProposal: null });
+  assert.equal(restoreNavigation(JSON.stringify(state)).openRuns[0].diffSeq, 7, 'the request position survives a restart');
+  state = navigate(state, { type: 'selectTab', tab: 'diff', diffPath: 'src/A.cs', diffProposal: null, diffSeq: 7 });
+  assert.equal('diffSeq' in tabOf(state, 'one'), false, 'a position without a proposal means nothing');
   assert.strictEqual(restoreNavigation(JSON.stringify(state)).openRuns[0].diffProposal, null, 'an uncited link stays uncited after restore');
   state = navigate(state, { type: 'selectTab', tab: 'thread' });
   assert.strictEqual(tabOf(state, 'one').diffProposal, null, 'switching tabs keeps the link');
   state = navigate(state, { type: 'selectTab', tab: 'diff', diffPath: 'src/B.cs' });
   assert.equal('diffProposal' in tabOf(state, 'one'), false, 'choosing a file shows its latest revision');
+  assert.equal('diffSeq' in tabOf(state, 'one'), false);
   const saved = JSON.stringify({ version: 1, openRuns: [{ runId: 'one', diffProposal: 'orphan' }, { runId: 'two', diffPath: 'x', diffProposal: 5 }] });
   assert.deepEqual(restoreNavigation(saved).openRuns.map(run => 'diffProposal' in run), [false, false]);
 });
