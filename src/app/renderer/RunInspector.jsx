@@ -92,7 +92,7 @@ export function RunInspector({run, client}) {
   const start = page*pageSize;
   return <section className="run-inspector" aria-label="Run Inspector">
     <header><h2>Run Inspector</h2><div className="inspector-actions">
-      <button disabled={!!busy} onClick={() => action('export')}>Export transcript</button>
+      <button data-command="run.export" disabled={!!busy} onClick={() => action('export')}>Export transcript</button>
       <button disabled={!!busy} onClick={() => action('replay')}>Replay with fake agents</button>
       <button disabled={!!busy} onClick={() => action('telemetry')}>Save trace</button></div></header>
     {(busy || result) && <output>{busy ? 'Working…' : result}</output>}

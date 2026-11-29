@@ -114,8 +114,9 @@ export function RunControls({ run, client, refresh }) {
   const canPause = run?.state === 'running' || paused;
   const canStop = run && !['completed', 'failed', 'cancelled'].includes(run.state);
   return <div className="run-controls"><div className="control-buttons">
-    <button disabled={busy || !canPause} aria-busy={busy} onClick={() => act(paused ? 'runs.resume' : 'runs.pause')}>{paused ? 'Resume' : 'Pause'}</button>
-      <button disabled={busy || !canStop} onClick={() => setConfirmStop(true)}>Stop run</button></div>
+    <button data-command="run.pause" disabled={busy || !canPause} aria-busy={busy}
+      onClick={() => act(paused ? 'runs.resume' : 'runs.pause')}>{paused ? 'Resume' : 'Pause'}</button>
+      <button data-command="run.stop" disabled={busy || !canStop} onClick={() => setConfirmStop(true)}>Stop run</button></div>
     {confirmStop && <div className="stop-confirm" role="group" aria-label="Confirm stop">
       <p>Stop this run? Work already completed will remain recorded.</p>
         <button className="danger" disabled={busy} onClick={() => act('runs.stop')}>Confirm stop</button>

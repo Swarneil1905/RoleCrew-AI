@@ -1,0 +1,30 @@
+.command-palette { width: min(640px, calc(100vw - 2 * var(--space-32))); margin: 72px auto auto; padding: 0; color: var(--text-primary);
+  background: var(--bg-raised); border: 1px solid var(--border-control); border-radius: var(--radius-popover); box-shadow: var(--elevation-popover); }
+.command-palette::backdrop { background: transparent; }
+.command-palette input { border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: transparent;
+  padding: var(--space-12) var(--space-16); font-size: var(--type-body-size); }
+#palette-results { max-height: min(420px, 60vh); overflow-y: auto; padding: var(--space-4) 0; }
+.palette-group { padding: var(--space-8) var(--space-16) var(--space-4); color: var(--text-muted); font-size: var(--type-caps-size);
+  font-weight: var(--type-caps-weight); letter-spacing: var(--type-caps-letter-spacing); text-transform: uppercase; }
+.palette-option { display: flex; align-items: center; gap: var(--space-12); min-height: var(--size-table-row); padding: var(--space-4) var(--space-16);
+  cursor: pointer; }
+.palette-option[aria-selected=true] { background: var(--bg-selected); box-shadow: inset 2px 0 var(--accent); }
+.palette-option[aria-disabled=true] { cursor: default; color: var(--text-muted); }
+.palette-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-detail { color: var(--text-muted); font-size: var(--type-label-size); white-space: nowrap; }
+.palette-option kbd, .title-search kbd, .menu-popup kbd { margin: 0; font-family: var(--type-mono-font-family); color: var(--text-muted); white-space: nowrap; }
+.palette-empty { padding: var(--space-12) var(--space-16); color: var(--text-muted); margin: 0; }
+.menu-bar ul { list-style: none; margin: 0; padding: 0; }
+.menu-bar > ul { display: flex; }
+.menu-bar li { position: relative; }
+.menu-bar > ul > li > button { border-color: transparent; background: transparent; color: var(--text-secondary); font-size: var(--type-label-size); }
+.menu-bar > ul > li > button[aria-expanded=true] { background: var(--bg-selected); color: var(--text-primary); }
+.menu-popup { position: absolute; top: calc(100% + var(--space-2)); left: 0; z-index: 20; min-width: 280px; padding: var(--space-4) 0;
+  background: var(--bg-raised); border: 1px solid var(--border-control); border-radius: var(--radius-popover); box-shadow: var(--elevation-popover); }
+.menu-popup button { display: flex; width: 100%; justify-content: space-between; gap: var(--space-24); border: 0; border-radius: 0;
+  background: transparent; text-align: left; font-size: var(--type-label-size); }
+.menu-popup button:focus-visible, .menu-popup button:hover { background: var(--bg-selected); outline-offset: -2px; }
+.menu-popup button[aria-disabled=true] { color: var(--text-muted); cursor: default; }
+.title-search { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); flex: 0 1 420px; min-width: 160px;
+  margin: 0 auto; background: var(--bg-app); color: var(--text-muted); font-size: var(--type-label-size); }
+.title-search span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

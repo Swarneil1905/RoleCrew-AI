@@ -8,6 +8,9 @@ import { EditorArea } from './frame/EditorArea.jsx';
 import { BottomPanel } from './frame/BottomPanel.jsx';
 import { StatusBar } from './frame/StatusBar.jsx';
 import { workbenchLayout } from './layouts/WorkbenchLayout.jsx';
+import { CommandPalette } from './frame/CommandPalette.jsx';
+import { commandForKey, commands } from './commands.js';
+import { available as canRun, commandContext } from './command-context.js';
 import { nativeLayout } from './layouts/NativeLayout.jsx';
 import './workbench.css';
 import './analyst.css';
@@ -34,6 +37,8 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [outputHost, setOutputHost] = useState(null);
   const [query, setQuery] = useState('');
   const [height, setHeight] = useState(innerHeight);
+  const [palette, setPalette] = useState(null);
+  const [catalog, setCatalog] = useState({ crewIds: [], agentIds: [] });
   useEffect(() => {
     try { localStorage.setItem(navigationKey, JSON.stringify(navigation)); } catch { /* Storage may be unavailable in this profile. */ }
   }, [navigation]);
@@ -86,6 +91,45 @@ export function Workbench({ renderThread, renderRunControls }) {
     setCreating(true);
     dispatch({ type: 'welcome' });
   }
+  const api = { activeRunId, newRun, closeTab: () => { if (section === 'runs' && activeRunId) close(activeRunId); },
+    openPalette, toggleSidebar: () => setLayout(previous => ({ ...previous, sidebarOpen: !previous.sidebarOpen })),
+    togglePanel: () => setLayout(previous => ({ ...previous, panelOpen: !previous.panelOpen })),
+    setLayout: changeLayout, setTheme: theme => updateLayout({ theme }) };
+  const latest = useRef(api);
+  latest.current = api;
+  const runCommand = (command, target = document.activeElement) => {
+    const context = commandContext(latest.current, target);
+    if (canRun(command, context)) command.run(context);
+  };
+  function openPalette(query = '') {
+    setPalette({ query, target: document.activeElement });
+    client.request('crews.catalog', {}).then(setCatalog, () => {});
+  }
+  // The page is inert while the modal is open; the palette calls back once its dialog has closed.
+  const afterClose = useRef(null);
+  function closePalette(then) {
+    const target = palette?.target;
+    afterClose.current = () => {
+      if (target?.isConnected && target !== document.body) target.focus();
+      else document.querySelector('.editor-main')?.focus();
+      then?.(target);
+    };
+    setPalette(null);
+  }
+  function paletteClosed() {
+    const next = afterClose.current;
+    afterClose.current = null;
+    next?.();
+  }
+  function choose(item) {
+    if (item.run) open(item.run);
+    else if (item.crewId) setSection('crews');
+    else if (item.agentId) {
+      const latestRun = runs.filter(run => run.agents?.some(agent => agent.agentId === item.agentId)).at(-1);
+      if (latestRun) open(latestRun); else setSection('crews');
+    }
+    closePalette(target => { if (item.command) runCommand(item.command, target); });
+  }
   useEffect(() => {
     function keyboard(event) {
       if (event.key === 'F6') {
@@ -98,15 +142,14 @@ export function Workbench({ renderThread, renderRunControls }) {
         (first || next)?.focus();
         return;
       }
-      if (event.target.closest('input, textarea, select, [contenteditable=true]')) return;
-      if (!event.ctrlKey || event.altKey) return;
-      const key = event.key.toLowerCase();
-      if (key === 'b') { event.preventDefault(); setLayout(previous => ({ ...previous, sidebarOpen: !previous.sidebarOpen })); }
-      if (key === 'j') { event.preventDefault(); setLayout(previous => ({ ...previous, panelOpen: !previous.panelOpen })); }
-      if (key === 'w' && section === 'runs') { event.preventDefault(); close(active); }
+      if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
+      const command = commandForKey(event, { typing: !!event.target.closest('input, textarea, select, [contenteditable=true]') });
+      if (!command) return;
+      event.preventDefault();
+      runCommand(command, document.activeElement);
     }
     window.addEventListener('keydown', keyboard); return () => window.removeEventListener('keydown', keyboard);
-  }, [active, section]);
+  }, []);
   const run = runs.find(item => item.runId === activeRunId);
   const visibleRuns = runs.filter(item => `${item.goal} ${item.runId}`.toLowerCase().includes(query.toLowerCase()));
   const native = layout.layout === 'native';
@@ -120,7 +163,11 @@ export function Workbench({ renderThread, renderRunControls }) {
   }
   const appearance = { layout, updateLayout, changeLayout, resetLayout: () => setLayout(clampLayout({}, height)) };
   return <div className={native ? 'workbench analyst' : 'workbench'}>
-    <TitleBar layout={layout} changeLayout={changeLayout} updateLayout={updateLayout} />
+    <TitleBar layout={layout} changeLayout={changeLayout} openPalette={openPalette} onCommand={command => runCommand(command)}
+      available={command => canRun(command, commandContext(api, document.activeElement))} />
+    {palette && <CommandPalette initialQuery={palette.query} onClose={() => closePalette()} onChoose={choose} onClosed={paletteClosed}
+      available={command => canRun(command, commandContext(api, palette.target))}
+      data={{ runs, crews: catalog.crewIds, agents: catalog.agentIds, commands }} />}
     <div className="workspace-grid">
       <ActivityBar native={native} expanded={layout.sidebarOpen} section={section} setSection={setSection} />
       {regions.sidebar}
