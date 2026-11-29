@@ -65,13 +65,15 @@ function Workspace({ run, client, refresh, view = { tab: 'thread', split: false,
   const panes = split ? ['thread', view.tab === 'thread' ? view.pair : view.tab] : [view.tab];
   function pane(tab) {
     if (tab === 'diff') return <DiffReview proposals={history.diffs} revision={revision} focusPath={view.diffPath}
-      onPath={diffPath => select(view.tab, { diffPath })} runState={run.state} runBranch={run.worktreeBranch} />;
+      focusProposal={view.diffProposal} onPath={(diffPath, diffProposal) => select(view.tab, { diffPath, diffProposal })}
+      runState={run.state} runBranch={run.worktreeBranch} />;
     if (tab === 'ledger') return <LedgerTab model={history.ledger} revision={history.ledger.revision} goal={run.goal} />;
     if (tab === 'inspector') return <RunInspector run={run} client={client} focusSeq={view.spanSeq} />;
     if (briefing ?? (run.state === 'completed' && run.crewId === 'crew:analyst-debate')) return <Briefing history={history} revision={revision}
       runId={run.runId} ready={!error && run.state === 'completed' && history.lastSeq >= run.lastSeq} close={() => setBriefing(false)} />;
-    const log = <ThreadLog openBriefing={() => setBriefing(true)} history={history} revision={revision} error={error} retry={retry}
-      readArtifact={readArtifact} showChanges={diffPath => select('diff', { diffPath })} openSpan={spanSeq => select('inspector', { spanSeq })}
+    const log = <ThreadLog runId={run.runId} openBriefing={() => setBriefing(true)} history={history} revision={revision} error={error} retry={retry}
+      readArtifact={readArtifact} openSpan={spanSeq => select('inspector', { spanSeq })}
+      showChanges={({ path, proposalId }) => select('diff', { diffPath: path, diffProposal: proposalId })}
       onDecision={async params => { await client.request('approvals.decide', params); await refresh?.(); }} />;
     return split || !ledgerBeside ? log
       : <div className="thread-with-ledger">{log}<LedgerPanel model={history.ledger} revision={history.ledger.revision} /></div>;

@@ -33,6 +33,7 @@ foreach (var deny in new[] { false, true })
         events.Add(e);
         if (e is PermissionRequested p)
         {
+            Check(p.ProposalId == null, "command approval cites no patch");
             await Reject(() => session.RespondAsync("unknown", ApprovalDecision.Approve, default));
             await session.RespondAsync(p.RequestId, deny ? ApprovalDecision.Reject : ApprovalDecision.Approve, default);
             await Reject(() => session.RespondAsync(p.RequestId, ApprovalDecision.Approve, default));
@@ -82,6 +83,7 @@ await using (var session = await runtime.StartSessionAsync(new("agent"), default
                 Check(p.Kind == PermissionKind.Write && p.Paths.SequenceEqual(new[] { "reports/result.txt" }), "file scope");
                 var proposal = events.OfType<FilePatch>().Single();
                 Check(proposal.State == "proposed" && proposal.Patch == "@@ -0,0 +1,1 @@\n+result" && proposal.Added == 1, "proposed patch before permission");
+                Check(p.ProposalId == proposal.ProposalId && p.ProposalId == "command", "file approval cites its fileChange item");
                 await session.RespondAsync(p.RequestId, ApprovalDecision.Approve, default);
             }
         }

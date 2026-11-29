@@ -319,6 +319,8 @@ public sealed record ApprovalRequested
     public string? AgentId { get; init; }
     [JsonPropertyName("previewId")]
     public string? PreviewId { get; init; }
+    [JsonPropertyName("proposalId")]
+    public string? ProposalId { get; init; }
     [JsonPropertyName("files")]
     public IReadOnlyList<string>? Files { get; init; }
     [JsonPropertyName("estUsd")]

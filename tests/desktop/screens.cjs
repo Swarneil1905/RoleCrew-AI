@@ -160,7 +160,10 @@ for (const fixture of fixtures) {
           await page.getByRole('dialog').waitFor();
           await capture('dispatch-packet');
           await page.getByRole('dialog').getByRole('button', {name:'Close',exact:true}).click();
-          // The approval's Show changes opens the Diff sub-tab at its file.
+          // A typed rejection note survives the visit to Diff; Show changes opens the revision the core says the approval cites.
+          const draft = 'Keep the shipped total until returns post.';
+          await page.locator('.approval-card.awaiting [data-reject]').click();
+          await page.locator('.approval-card.awaiting textarea').fill(draft);
           await page.locator('.approval-card.awaiting [data-changes]').click();
           await page.locator('.diff-review [role=status]').filter({hasText:'src/Returns.cs'}).waitFor();
           await page.getByText('return shipped - returned;', {exact:false}).first().waitFor();
@@ -170,6 +173,11 @@ for (const fixture of fixtures) {
           await page.locator('.diff-viewport[aria-label^="Side-by-side"]').waitFor();
           await capture('diff-side-by-side');
           await page.getByRole('button',{name:'Unified',exact:true}).click();
+          await page.locator('#Run-thread').click();
+          await page.locator('.approval-card.awaiting textarea').waitFor();
+          if (await page.locator('.approval-card.awaiting textarea').inputValue() !== draft) throw new Error('The rejection draft was lost.');
+          await capture('approval-draft');
+          await page.locator('.approval-card.awaiting').getByRole('button',{name:'Cancel',exact:true}).click();
           await page.keyboard.press('Control+Backslash');
           await page.locator('.run-panes.split').waitFor();
           await page.locator('.approval-card.awaiting').waitFor();

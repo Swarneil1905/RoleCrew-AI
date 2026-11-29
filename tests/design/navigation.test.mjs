@@ -59,6 +59,22 @@ test('sub-tabs cycle, split keeps its pair per run, and deep links carry their t
   assert.equal(restoreNavigation(JSON.stringify(state)).openRuns[1].diffPath, 'src/Returns.cs');
 });
 
+test('an approval link keeps its cited proposal, or the lack of one, until a file is chosen from the list', () => {
+  const tabOf = (state, id) => state.openRuns.find(run => run.runId === id);
+  let state = navigate(restoreNavigation('null'), { type: 'openRun', runId: 'one' });
+  state = navigate(state, { type: 'selectTab', tab: 'diff', diffPath: 'src/A.cs', diffProposal: 't1/p1' });
+  assert.equal(tabOf(state, 'one').diffProposal, 't1/p1');
+  assert.equal(restoreNavigation(JSON.stringify(state)).openRuns[0].diffProposal, 't1/p1');
+  state = navigate(state, { type: 'selectTab', tab: 'diff', diffPath: 'src/A.cs', diffProposal: null });
+  assert.strictEqual(restoreNavigation(JSON.stringify(state)).openRuns[0].diffProposal, null, 'an uncited link stays uncited after restore');
+  state = navigate(state, { type: 'selectTab', tab: 'thread' });
+  assert.strictEqual(tabOf(state, 'one').diffProposal, null, 'switching tabs keeps the link');
+  state = navigate(state, { type: 'selectTab', tab: 'diff', diffPath: 'src/B.cs' });
+  assert.equal('diffProposal' in tabOf(state, 'one'), false, 'choosing a file shows its latest revision');
+  const saved = JSON.stringify({ version: 1, openRuns: [{ runId: 'one', diffProposal: 'orphan' }, { runId: 'two', diffPath: 'x', diffProposal: 5 }] });
+  assert.deepEqual(restoreNavigation(saved).openRuns.map(run => 'diffProposal' in run), [false, false]);
+});
+
 test('corrupt, incompatible or partially invalid saved navigation recovers without inventing run ids', () => {
   for (const input of ['invalid', 'null', '[]', '{"version":99}']) assert.deepEqual(restoreNavigation(input), empty());
   const saved = { ...empty(), section: 'bad', panelTab: 'unknown', activeRunId: 'missing', split: 'yes',

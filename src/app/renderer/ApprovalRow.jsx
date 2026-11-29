@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { clearDraft, readDraft, saveDraft } from './approval-drafts.mjs';
 import './approval.css';
 
 const stateLabels = { approve: 'Approved', reject: 'Rejected', edit: 'Instruction revised' };
@@ -30,9 +31,22 @@ export function PacketSheet({ row, onClose }) {
   </dialog>, document.body);
 }
 
-export function ApprovalRow({ row, showPacket, showChanges, decide, submission }) {
-  const [mode, setMode] = useState(null);
-  const [note, setNote] = useState('');
+// A draft survives remounts for the same run and approval; it is dropped once the decision is recorded.
+function useDraft(runId, row) {
+  const [draft, setDraft] = useState(() => readDraft(runId, row.approvalId));
+  useEffect(() => { if (!row.pending) clearDraft(runId, row.approvalId); }, [runId, row.approvalId, row.pending]);
+  const update = change => setDraft(current => {
+    const next = { ...current, ...change };
+    saveDraft(runId, row.approvalId, next);
+    return next;
+  });
+  return [draft, update];
+}
+
+export function ApprovalRow({ row, runId, showPacket, showChanges, decide, submission }) {
+  const [{ mode, note }, updateDraft] = useDraft(runId, row);
+  const chosen = useRef(false); // Focus the note only when the owner picks an action, not when a saved draft remounts.
+  const setNote = value => updateDraft({ note: value });
   const { request, preview } = row;
   const dispatch = row.approvalId === preview?.previewId;
   const canApprove = typeof preview?.packet === 'string' && (!dispatch || !!preview.consentScope);
@@ -54,7 +68,7 @@ export function ApprovalRow({ row, showPacket, showChanges, decide, submission }
       {submission?.error && <p role="alert">{submission.error}</p>}
     </section>;
   }
-  function selectMode(next) { setMode(next); setNote(''); }
+  function selectMode(next) { chosen.current = true; updateDraft({ mode: next, note: '' }); }
   function submit(decision, alwaysAllowRuleId) {
     if (!row.pending || busy || (decision === 'approve' && !canApprove)) return;
     const params = { approvalId: row.approvalId, decision };
@@ -84,7 +98,7 @@ export function ApprovalRow({ row, showPacket, showChanges, decide, submission }
       <button type="button" data-packet
         onClick={event => showPacket(row, event.currentTarget)}>{row.pending ? 'Show what will be sent' : 'View packet'}</button>
       {showChanges && !!request?.files?.length && <button type="button" data-changes
-        onClick={() => showChanges(request.files[0])}>Show changes</button>}
+        onClick={() => showChanges({ path: request.files[0], proposalId: request.proposalId ?? null })}>Show changes</button>}
       {row.pending && <>
         {request && (!dispatch || request.savableRuleId) && <button type="button" disabled={busy} onClick={() => selectMode('edit')}>Edit instruction</button>}
         <button type="button" data-reject disabled={busy} aria-keyshortcuts="Control+Shift+Backspace"
@@ -97,7 +111,7 @@ export function ApprovalRow({ row, showPacket, showChanges, decide, submission }
       if (mode === 'allow') submit('approve', request.savableRuleId); else submit(mode);
     }}>
       {mode === 'allow' ? <p>Allow {row.actor} to repeat “{row.text}” for this crew under rule <code>{request.savableRuleId}</code>?</p>
-        : needsNote ? <label>{mode === 'edit' ? 'Replacement instruction' : 'Rejection note'}<textarea autoFocus required rows={2}
+        : needsNote ? <label>{mode === 'edit' ? 'Replacement instruction' : 'Rejection note'}<textarea autoFocus={chosen.current} required rows={2}
           value={note} disabled={busy} onChange={event => setNote(event.target.value)} /></label>
         : <p>Reject this dispatch?</p>}
       <button type="submit" disabled={busy || (needsNote && !note.trim())}>

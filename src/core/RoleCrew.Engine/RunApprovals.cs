@@ -152,14 +152,15 @@ public sealed partial class RunService
         var kind = eventData.Kind == PermissionKind.EveryStep ? "every_step" : eventData.Kind.ToString().ToLowerInvariant();
         var step = eventData.Kind switch { PermissionKind.Write => GateStep.Write, PermissionKind.Command => GateStep.Command,
             PermissionKind.Spawn => GateStep.Spawn, PermissionKind.Budget => GateStep.Budget, _ => GateStep.Other };
-        var answer = await AskAsync(lease, preview, step, kind, eventData.Detail, eventData.Paths, gated: true, ct);
+        var answer = await AskAsync(lease, preview, step, kind, eventData.Detail, eventData.Paths, gated: true, ct,
+            eventData.ProposalId == null ? null : lease.TurnId + "/" + eventData.ProposalId); // Same namespace as diff_updated.
         await session.RespondAsync(eventData.RequestId, answer, ct);
     }
 
     // One path for every owner question: journaled request, the crew's level (when gated), a pending
     // entry that Decide resolves, then the recorded decision. Run active, outside the gate lock.
     private async Task<ApprovalDecision> AskAsync(AttemptLease lease, DispatchPreview preview, GateStep step, string kind,
-        string detail, IReadOnlyList<string> files, bool gated, CancellationToken ct)
+        string detail, IReadOnlyList<string> files, bool gated, CancellationToken ct, string? proposalId = null)
     {
         var id = nextId(); // Runtime request identifiers may be reused across sessions.
         var reply = new TaskCompletionSource<ApprovalDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -173,7 +174,7 @@ public sealed partial class RunService
             auto = gated && !AutonomyGate.NeedsOwner(level, step, firstWrite);
             store.RequestRuntimeApproval(lease, JsonSerializer.SerializeToElement(new { approvalId = id, turnId = lease.TurnId,
                 agentId = preview.Request.AgentId, previewId = preview.PreviewId, kind, detail,
-                files, estUsd = (string?)null, rule = "The runtime requires permission for this operation." }));
+                files, proposalId, estUsd = (string?)null, rule = "The runtime requires permission for this operation." }));
             // Still journaled and fenced like an owner approval; the note says the crew's level answered.
             if (auto) store.DecideRuntimeApproval(lease, id, true, $"Approved by the crew's autonomy level ({AutonomyName(level)}).", automatic: true);
             else pending.Add(id, new(lease, reply));

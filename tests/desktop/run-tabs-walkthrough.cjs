@@ -14,7 +14,7 @@ module.exports = async function runTabsWalkthrough({ js, until, emit }) {
     event(21, 'rolecrew.workspace.diff_updated', { proposalId: 'p1', state: 'proposed', files: [
       { path: 'src/A.cs', added: 1, removed: 1, patch: '@@ -1 +1 @@\n-old\n+new' },
       { path: 'src/B.cs', added: 2, removed: 0, patch: '@@ -0,0 +1,2 @@\n+one\n+two' }] }),
-    event(22, 'rolecrew.approval.requested', { approvalId: 'write-1', kind: 'write', agentId: 'lead', turnId: 't2',
+    event(22, 'rolecrew.approval.requested', { approvalId: 'write-1', kind: 'write', agentId: 'lead', turnId: 't2', proposalId: 'p1',
       detail: 'Lead wants to write 2 files', files: ['src/B.cs'] })] });
   await until(`document.querySelector('#Run-diff')?.textContent === 'Diff · 2 files'`);
 
@@ -29,6 +29,9 @@ module.exports = async function runTabsWalkthrough({ js, until, emit }) {
   await js(`document.querySelector('.approval-card [data-changes]').click()`);
   await until(`${selected} === 'Diff · 2 files' && document.querySelector('.diff-toolbar [role=status]')?.textContent.startsWith('src/B.cs')`);
   assert.equal(await js(`!!document.querySelector('.diff-review [aria-label="Close file changes"]')`), false, 'Diff is a tab, not an overlay');
+  // Choosing a file from the list replaces the approval's link with that file's latest revision.
+  await js(`document.querySelector('.diff-file').click()`);
+  await until(`document.querySelector('.diff-toolbar [role=status]')?.textContent.startsWith('src/A.cs')`);
 
   await press('\\');
   await until(`${panes} === 'Thread + Diff'`);

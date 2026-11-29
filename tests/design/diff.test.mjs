@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diffFiles, longestLine, parsePatch, splitLines } from '../../src/app/renderer/diff-model.mjs';
+import { diffFiles, longestLine, parsePatch, resolveRevision, splitLines } from '../../src/app/renderer/diff-model.mjs';
 import { ThreadHistory } from '../../src/app/renderer/thread-model.mjs';
 
 test('diff hunks keep real line numbers, blank lines and literal patch markers', () => {
@@ -47,4 +47,24 @@ test('unified and side-by-side rows keep a stable shape for virtual scrolling', 
   assert.equal(pairs.length, 1001);
   assert.ok(pairs.slice(1).every(pair => pair.before?.kind === 'del' && pair.after?.kind === 'add'));
   assert.equal(longestLine(rows), '@@ -1,2001 +1,2001 @@'.length, 'hunk headers count too');
+});
+
+test('every revision of a file stays reachable and a link resolves only the proposal it names', () => {
+  const history = new ThreadHistory();
+  const record = (seq, payload) => history.append([{ seq, type: 'rolecrew.workspace.diff_updated', at: '2026-11-27T00:00:00Z',
+    actor: { kind: 'agent', id: 'lead' }, payload: { added: 1, removed: 1, ...payload } }]);
+  const file = (path, text) => ({ path, added: 1, removed: 1, patch: '@@ -1 +1 @@\n-a\n+' + text });
+  record(1, { proposalId: 't1/p1', state: 'proposed', files: [file('src/A.cs', 'first')] });
+  record(2, { proposalId: 't1/p1', state: 'applied', files: [file('src/A.cs', 'first')] });
+  record(3, { proposalId: 't2/p2', state: 'proposed', files: [file('src/A.cs', 'second')] });
+  record(4, { files: [{ path: 'src/Old.cs', added: 2, removed: 0 }] });
+  const files = diffFiles(history.diffs);
+  assert.deepEqual(files.map(f => [f.path, f.proposalId, f.state]), [['src/A.cs', 't2/p2', 'proposed'], ['src/Old.cs', 'event:4', 'recorded']]);
+  assert.deepEqual(files[0].revisions.map(r => [r.proposalId, r.state, r.patch.slice(-6)]), [['t1/p1', 'applied', '+first'], ['t2/p2', 'proposed', 'second']]);
+  assert.equal(resolveRevision(files, 'src/A.cs', 't1/p1').revision.patch.endsWith('+first'), true, 'the earlier approval opens its own patch');
+  assert.equal(resolveRevision(files, 'src/A.cs', 't2/p2').revision.patch.endsWith('+second'), true);
+  assert.equal(resolveRevision(files, 'src/A.cs').revision.proposalId, 't2/p2', 'without a citation the latest revision shows');
+  assert.deepEqual(resolveRevision(files, 'src/B.cs', 't1/p1'), { missing: 'revision' }, 'a request for B with only A recorded');
+  assert.deepEqual(resolveRevision(files, 'src/A.cs', 't9/p9'), { missing: 'revision' }, 'a proposal missing from history');
+  assert.deepEqual(resolveRevision(files, 'src/A.cs', null), { missing: 'citation' }, 'an older approval never guesses');
 });

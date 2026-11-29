@@ -252,6 +252,7 @@
         "turnId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "agentId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "previewId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "proposalId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "files": {"anyOf": [{"type": "array", "items": {"type": "string"}},{"type": "null"}]},
         "estUsd": {"anyOf": [{"type": "string"},{"type": "null"}]},
         "savableRuleId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},

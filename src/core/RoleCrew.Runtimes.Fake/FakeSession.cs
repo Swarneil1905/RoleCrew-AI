@@ -30,6 +30,7 @@ internal sealed class FakeSession(IReadOnlyList<List<Step>> turns, TimeProvider 
         var end = exhausted ? new TurnEnded(StopReason.Failed, "runtime.protocol") : new TurnEnded(StopReason.Completed);
         var reportedUsage = false;
         string? messageId = null;
+        var proposals = new Dictionary<string, string>();
         try
         {
             foreach (var step in steps)
@@ -50,13 +51,18 @@ internal sealed class FakeSession(IReadOnlyList<List<Step>> turns, TimeProvider 
 
                 messageId = null;
                 if (step.Patch is { } patch)
-                    yield return new FilePatch(patch.Path!, patch.Added, patch.Removed, patch.State) { ProposalId = nextId(), Patch = patch.Unified };
+                {
+                    var proposal = nextId();
+                    if (patch.Id != null) proposals[patch.Id] = proposal;
+                    yield return new FilePatch(patch.Path!, patch.Added, patch.Removed, patch.State) { ProposalId = proposal, Patch = patch.Unified };
+                }
                 else if (step.Permission is { } permission)
                 {
                     var request = new PendingApproval(nextId(), new(TaskCreationOptions.RunContinuationsAsynchronously));
                     lock (gate) pending = request;
                     yield return new PermissionRequested(request.Id, permission.Kind!.Value, permission.Detail!,
-                        Array.AsReadOnly(permission.Paths ?? []));
+                        Array.AsReadOnly(permission.Paths ?? []))
+                        { ProposalId = permission.Proposal is { } cited ? proposals.GetValueOrDefault(cited) : null };
                     try
                     {
                         if (await request.Answer.Task.WaitAsync(token).ConfigureAwait(false) == ApprovalDecision.Reject)

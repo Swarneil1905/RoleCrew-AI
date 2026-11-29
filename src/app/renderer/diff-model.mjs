@@ -35,12 +35,26 @@ export function splitLines(rows) {
   return result;
 }
 
-// Change sets arrive in order; a later one replaces an earlier version of the same file but keeps its list position.
+// Change sets arrive in order. Each file is listed once, in its first position, showing its latest change set;
+// every change set that touched it stays reachable as a revision, oldest first.
 export function diffFiles(proposals) {
   const files = new Map();
-  for (const proposal of proposals.values()) for (const file of proposal.files.values())
-    files.set(file.path, { ...file, state: proposal.state, actor: proposal.actor, branch: proposal.branch, proposalId: proposal.id });
+  for (const proposal of proposals.values()) for (const file of proposal.files.values()) {
+    const revision = { ...file, state: proposal.state, actor: proposal.actor, branch: proposal.branch, proposalId: proposal.id };
+    const revisions = [...(files.get(file.path)?.revisions ?? []), revision];
+    files.set(file.path, { ...revision, revisions });
+  }
   return [...files.values()];
+}
+
+// The revision a link asks for. An approval link names its proposal: null means the record did not cite one, so the
+// patch cannot be identified, and a proposal that is missing or did not touch the path is reported, never substituted.
+export function resolveRevision(files, path, proposalId) {
+  const file = files.find(item => item.path === path);
+  if (proposalId === undefined) return file ? { file, revision: file.revisions.at(-1) } : { missing: 'file' };
+  if (proposalId === null) return { missing: 'citation' };
+  const revision = file?.revisions.find(item => item.proposalId === proposalId);
+  return revision ? { file, revision } : { missing: 'revision' };
 }
 
 // Width for the scrolling area, so virtual rows can scroll sideways without measuring each one.

@@ -42,7 +42,11 @@ public sealed record ToolCallCompleted(string ToolCallId, bool Ok, JsonElement? 
 {
     public string? TerminalText { get; init; }
 }
-public sealed record PermissionRequested(string RequestId, PermissionKind Kind, string Detail, IReadOnlyList<string> Paths) : RuntimeEvent;
+public sealed record PermissionRequested(string RequestId, PermissionKind Kind, string Detail, IReadOnlyList<string> Paths) : RuntimeEvent
+{
+    // The FilePatch.ProposalId this request asks about, when the runtime correlates the two.
+    public string? ProposalId { get; init; }
+}
 public record FilePatch(string Path, int Added, int Removed, string State) : RuntimeEvent
 {
     public string? ProposalId { get; init; }

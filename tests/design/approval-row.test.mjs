@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ThreadHistory } from '../../src/app/renderer/thread-model.mjs';
+import { clearDraft, readDraft, saveDraft } from '../../src/app/renderer/approval-drafts.mjs';
 
 test('dispatch, action and recorded decision stay correlated through history replay', () => {
   const history = new ThreadHistory();
@@ -31,3 +32,25 @@ test('dispatch, action and recorded decision stay correlated through history rep
   assert.equal(history.visible('Needs you').length, 0, 'Paused operations cannot be approved from replay');
 });
 
+
+test('unsent approval drafts are kept per run and approval and dropped when cleared', () => {
+  const note = 'Keep the earlier rounding.\n  Then rerun.';
+  saveDraft('run-a', 'ask', { mode: 'reject', note });
+  assert.deepEqual(readDraft('run-a', 'ask'), { mode: 'reject', note }, 'exact text, whitespace included');
+  assert.deepEqual(readDraft('run-b', 'ask'), { mode: null, note: '' }, 'another run with the same approval id');
+  assert.deepEqual(readDraft('run-a', 'other'), { mode: null, note: '' }, 'another approval in the same run');
+  saveDraft('run-a\u0000x', 'y', { mode: 'edit', note: 'z' });
+  assert.deepEqual(readDraft('run-a', 'x\u0000y'), { mode: null, note: '' }, 'keys cannot collide through separators');
+  saveDraft('run-a', 'ask', { mode: null, note: '' });
+  assert.deepEqual(readDraft('run-a', 'ask'), { mode: null, note: '' });
+  saveDraft('run-a', 'ask', { mode: 'edit', note: 'x' });
+  clearDraft('run-a', 'ask');
+  assert.deepEqual(readDraft('run-a', 'ask'), { mode: null, note: '' });
+});
+
+test('a runtime approval keeps the proposal it cites through replay', () => {
+  const history = new ThreadHistory();
+  history.append([{ seq: 1, type: 'rolecrew.approval.requested', at: '2026-11-27T10:00:00Z', actor: { kind: 'agent', id: 'lead' },
+    payload: { approvalId: 'w', turnId: 't1', proposalId: 't1/p1', kind: 'write', detail: 'Write', files: ['a.cs'], rule: 'r' } }]);
+  assert.equal(history.visible('Needs you')[0].request.proposalId, 't1/p1');
+});

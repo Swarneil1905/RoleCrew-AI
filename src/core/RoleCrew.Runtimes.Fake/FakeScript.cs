@@ -19,10 +19,14 @@ internal sealed class FakeScript
         {
             if (turn is null) throw new FormatException("A turn needs a step list.");
             bool reported = false;
+            var patches = new HashSet<string>();
             foreach (var step in turn)
             {
                 if (step == null) throw new FormatException("Empty script step.");
                 step.Validate();
+                if (step.Patch?.Id is { } id && !patches.Add(id)) throw new FormatException("Patch ids must be unique in a turn.");
+                if (step.Permission?.Proposal is { } cited && !patches.Contains(cited))
+                    throw new FormatException("A permission can cite only an earlier patch in the same turn.");
                 if (step.Usage != null && reported) throw new FormatException("Only one usage report is allowed per turn.");
                 reported |= step.Usage != null;
             }
@@ -68,6 +72,8 @@ internal sealed class PatchStep
     public int Removed { get; set; }
     // Scripts may record an already applied or rejected change set; the default is a proposal.
     public string State { get; set; } = "proposed";
+    // Optional script name a later permission step can cite, like a Codex fileChange item id.
+    public string? Id { get; set; }
 }
 
 internal sealed class ToolStep
@@ -99,6 +105,8 @@ internal sealed class PermissionStep
     public PermissionKind? Kind { get; set; }
     public string? Detail { get; set; }
     public string[]? Paths { get; set; }
+    // The Id of an earlier patch step in the same turn that this permission asks about.
+    public string? Proposal { get; set; }
 }
 
 internal sealed class UsageStep
