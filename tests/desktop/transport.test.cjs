@@ -105,10 +105,9 @@ test('hello negotiates legacy summaries and creation events without changing jou
   assert.ok(Object.hasOwn(recorded, 'budgetUsd') && Object.hasOwn(recorded.lead, 'writes'));
   modern.close(); await once(modern, 'close');
 
-  const socket = net.createConnection(pipePath); await once(socket, 'connect');
-  const legacy = new PipeClient(socket); t.after(() => legacy.close());
-  const hello = await legacy.request('system.hello', {launchToken: token, clientVersion: '1.1.0'});
-  assert.equal(hello.protocolVersion, '1.1.0');
+  const legacy = await PipeClient.connect(pipePath, token, '1.1.0');
+  t.after(() => legacy.close());
+  assert.equal(legacy.protocolVersion, '1.1.0');
   const keys = ['crewId','goal','lastSeq','runId','state'];
   assert.deepEqual(Object.keys(await legacy.request('runs.get', {runId:run.runId})).sort(), keys);
   assert.deepEqual(Object.keys((await legacy.request('runs.list', {})).runs[0]).sort(), keys);

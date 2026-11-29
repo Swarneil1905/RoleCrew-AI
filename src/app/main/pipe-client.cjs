@@ -7,7 +7,7 @@ const allowlist = new Set(methods);
 const MAX_BYTES = 1024 * 1024;
 
 class PipeClient extends EventEmitter {
-  static async connect(pipePath, launchToken) {
+  static async connect(pipePath, launchToken, clientVersion = '1.2.0') {
     let socket;
     for (let attempt = 0; ; attempt++) {
       socket = net.createConnection(pipePath);
@@ -22,8 +22,9 @@ class PipeClient extends EventEmitter {
     }
     const client = new PipeClient(socket);
     try {
-      const hello = await client.request('system.hello', { launchToken, clientVersion: '1.2.0' });
+      const hello = await client.request('system.hello', { launchToken, clientVersion });
       if (!/^1\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(hello.protocolVersion)) throw new Error('Incompatible core protocol.');
+      client.protocolVersion = hello.protocolVersion;
       return client;
     } catch (error) { client.close(); throw error; }
   }
