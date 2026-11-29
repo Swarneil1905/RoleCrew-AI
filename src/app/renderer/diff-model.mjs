@@ -34,3 +34,16 @@ export function splitLines(rows) {
   flush();
   return result;
 }
+
+// Change sets arrive in order; a later one replaces an earlier version of the same file but keeps its list position.
+export function diffFiles(proposals) {
+  const files = new Map();
+  for (const proposal of proposals.values()) for (const file of proposal.files.values())
+    files.set(file.path, { ...file, state: proposal.state, actor: proposal.actor, branch: proposal.branch, proposalId: proposal.id });
+  return [...files.values()];
+}
+
+// Width for the scrolling area, so virtual rows can scroll sideways without measuring each one.
+export function longestLine(rows) {
+  return rows.reduce((longest, row) => Math.max(longest, row.text.length), 0);
+}
