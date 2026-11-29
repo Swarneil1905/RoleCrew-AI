@@ -13,7 +13,8 @@ function RunNotice({ state }) {
     <Icon name="failed" />{state === 'failed' ? 'This run failed.' : 'This run needs reconciliation.'} Review its recorded events.</div>;
   return null;
 }
-function RunContent({ native, active, client, run, renderThread, refresh, loading, runView, navigateRun }) {
+function RunContent({ native, active, client, run, renderThread, refresh, loading, runView, navigateRun,
+  ledgerBeside, setLedgerBeside }) {
   if (active === 'welcome') return <div className="detail-content"><h2>Run detail</h2><p>Select a run to see its thread and ledger.</p></div>;
   if (!run && loading) return <div className="detail-content" role="status">Loading run…</div>;
   if (!run) return <div className="detail-content"><h1>Run unavailable</h1><p>Refresh the run list to try again.</p>
@@ -22,7 +23,8 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
     <div className="run-heading"><div><div className="eyebrow">RUN · {run.runId}</div><h1>{run.goal}</h1><Status state={run.state} /></div></div>
     {native && <RunNotice state={run.state} />}
     {!renderThread && <RunPreview key={run.runId} run={run} client={client} refresh={refresh} />}
-    {renderThread ? renderThread({ run, client, refresh, view: runView, navigate: navigateRun }) : <div className="detail-content"><h2>Run details</h2>
+    {renderThread ? renderThread({ run, client, refresh, view: runView, navigate: navigateRun,
+      ledgerBeside, setLedgerBeside }) : <div className="detail-content"><h2>Run details</h2>
       <dl><dt>Crew</dt><dd>{run.crewId}</dd><dt>Recorded events</dt><dd>{run.lastSeq}</dd></dl></div>}
   </div>;
 }

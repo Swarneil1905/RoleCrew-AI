@@ -22,6 +22,10 @@ export function spendLabel(total) {
   return total.unpriced ? label + ' + unpriced usage' : label;
 }
 
+// Mirrors LedgerService.StallLimit in the core: the run stops for the owner at the third stall in a row.
+export const stallLimit = 3;
+export const stallLabel = stalls => stalls + ' of ' + stallLimit;
+
 export function summarySpendLabel(usd) {
   return usd == null ? 'Price unknown' : spendLabel({ priced: 1, usd: usdUnits(usd) });
 }
@@ -34,11 +38,19 @@ export class LedgerModel {
   spend = new Map();
   revision = 0;
 
+  decisionRecords = [];
+
   get facts() { return this.sections.get('facts') || []; }
   get decisions() { return this.sections.get('decisions') || []; }
 
-  update({section, op, value}) {
+  update({section, op, value}, {actor, at} = {}) {
     if (!['plan', 'progress', 'facts', 'decisions'].includes(section)) return;
+    if (section === 'decisions') {
+      // Who recorded a decision and when come from its event; the text alone is what the journal stores.
+      if (op === 'set') this.decisionRecords = [{text: value, actor, at}];
+      else if (op === 'remove') this.decisionRecords = this.decisionRecords.filter(record => record.text !== value);
+      else this.decisionRecords = [...this.decisionRecords, {text: value, actor, at}];
+    }
     const previous = this.sections.get(section) || [];
     const values = op === 'set' ? [value] : op === 'remove'
       ? previous.filter(entry => entry !== value) : [...previous, value];

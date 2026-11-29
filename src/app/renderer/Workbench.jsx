@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { RpcClient } from '../protocol/generated/client.ts';
-import { clampLayout, readLayout, selectLayout } from './workbench-state.js';
+import { clampLayout, ledgerBeside, readLayout, selectLayout } from './workbench-state.js';
 import { navigate, restoreNavigation } from './navigation.js';
 import { TitleBar } from './frame/TitleBar.jsx';
 import { ActivityBar } from './frame/ActivityBar.jsx';
@@ -37,6 +37,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [outputHost, setOutputHost] = useState(null);
   const [query, setQuery] = useState('');
   const [height, setHeight] = useState(innerHeight);
+  const [width, setWidth] = useState(innerWidth);
   const [palette, setPalette] = useState(null);
   const [notice, setNotice] = useState('');
   const [catalog, setCatalog] = useState({ crewIds: [], agentIds: [] });
@@ -68,7 +69,7 @@ export function Workbench({ renderThread, renderRunControls }) {
     try { localStorage.setItem(layoutKey, JSON.stringify(layout)); } catch { /* Layout remains usable when profile storage is unavailable. */ }
   }, [layout]);
   useEffect(() => {
-    function resize() { setHeight(innerHeight); setLayout(previous => clampLayout(previous, innerHeight)); }
+    function resize() { setHeight(innerHeight); setWidth(innerWidth); setLayout(previous => clampLayout(previous, innerHeight)); }
     window.addEventListener('resize', resize); return () => window.removeEventListener('resize', resize);
   }, []);
   const updateLayout = patch => setLayout(previous => ({ ...previous, ...patch }));
@@ -210,7 +211,8 @@ export function Workbench({ renderThread, renderRunControls }) {
         <EditorArea regions={regions} section={section} active={active} run={run} client={client}
           refresh={refresh} renderThread={renderThread} renderRunControls={renderRunControls} outputHost={outputHost}
           crewOpened={crewOpened} appearance={appearance} connected={connected} loading={loading} error={error} creating={creating} onCreated={onCreated}
-          runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch} />
+          runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch}
+          ledgerBeside={ledgerBeside(layout, width)} setLedgerBeside={value => updateLayout({ ledgerBeside: value })} />
         <BottomPanel panel={panelTab} setPanel={setPanel} layout={layout} updateLayout={updateLayout} height={height}
           section={section} run={run} refresh={refresh} setOutputHost={setOutputHost} connected={connected} loading={loading} error={error}
           openInspector={() => openInspector(run)} />
