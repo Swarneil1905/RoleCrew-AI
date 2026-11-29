@@ -97,7 +97,7 @@ export function ThreadLog({ history, revision, error, retry, onDecision, readArt
   const submissions = useRef(new Map());
   const [, updateApproval] = useReducer(value => value + 1, 0);
   const summary = useRef(''), announceTimer = useRef(0);
-  const viewport = useRef(null), following = useRef(true), pendingFocus = useRef(null);
+  const viewport = useRef(null), following = useRef(true), pendingFocus = useRef(null), latestCommand = useRef(null);
   const rows = useMemo(() => history.visible(filter), [history, filter, revision]);
   useEffect(() => {
     const titles = [];
@@ -172,9 +172,31 @@ export function ThreadLog({ history, revision, error, retry, onDecision, readArt
     if (e.key === 'Enter' && current === e.target && ['tools','handoff'].includes(rows[index].kind)) {
       e.preventDefault(); toggle(rows[index].key); return;
     }
+    if (e.key === 'f') { e.preventDefault(); focusFilter(); return; }
     const next = ({ j:index+1, k:index-1, ArrowDown:index+1, ArrowUp:index-1, Home:0, End:rows.length-1 })[e.key];
     if (next == null) return;
     e.preventDefault();
+    moveTo(next);
+  }
+  const focusFilter = () => viewport.current?.parentElement.querySelector('.thread-filters [aria-pressed=true]')?.focus();
+  latestCommand.current = (id, from) => {
+    if (id === 'thread.filter') return focusFilter();
+    if (!rows.length) return;
+    const index = Number(from?.closest?.('[data-index]')?.dataset.index ?? (virtual.range?.startIndex ?? 0) - 1);
+    if (id === 'thread.next' || id === 'thread.previous') return moveTo(index + (id === 'thread.next' ? 1 : -1));
+    // Wrap so repeated jumps cycle through every open approval.
+    const waiting = rows.findIndex((row, i) => i > index && row.pending);
+    const first = waiting >= 0 ? waiting : rows.findIndex(row => row.pending);
+    if (first >= 0) moveTo(first);
+  };
+  useEffect(() => {
+    const listener = event => {
+      if (event.detail.id.startsWith('thread.') && viewport.current?.isConnected) latestCommand.current(event.detail.id, event.detail.target);
+    };
+    window.addEventListener('rolecrew:command', listener);
+    return () => window.removeEventListener('rolecrew:command', listener);
+  }, []);
+  function moveTo(next) {
     const target = Math.max(0, Math.min(rows.length - 1, next));
     pendingFocus.current = target;
     virtual.scrollToIndex(target, { align: 'auto' });

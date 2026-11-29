@@ -30,8 +30,6 @@ svg { flex: none; vertical-align: middle; }
 .layout-switch button { color: var(--text-secondary); background: transparent; border-color: transparent; font: inherit; }
 .layout-switch button[aria-pressed=true] { background: var(--bg-selected); color: var(--text-primary); font-weight: var(--type-body-strong-weight); }
 .title-divider { color: var(--border-control); }
-.title-actions { display: flex; margin-left: auto; gap: var(--space-4); }
-.title-actions button { border-color: transparent; background: transparent; color: var(--text-secondary); font-size: var(--type-label-size); }
 .workspace-grid { display: flex; min-height: 0; flex: 1; }
 .activity-bar { width: 48px; flex: none; display: flex; flex-direction: column; align-items: center; border-right: 1px solid var(--border-subtle);
   padding-top: var(--space-8); gap: var(--space-8); }

@@ -27,12 +27,25 @@ export function DiffReview({ proposals, close }) {
   const pairs = useMemo(() => mode === 'Side by side' ? splitLines(lines) : [], [lines, mode]);
   useEffect(() => { closeButton.current?.focus(); }, []);
   useEffect(() => { if (viewport.current) viewport.current.scrollTop = 0; }, [file?.path, proposal?.id]);
+  function step(offset) {
+    if (!files.length) return;
+    setPath(files[Math.max(0, Math.min(files.length - 1, files.indexOf(file) + offset))].path);
+  }
+  const latestStep = useRef(step);
+  latestStep.current = step;
+  useEffect(() => {
+    const listener = event => {
+      const offset = { 'diff.next': 1, 'diff.previous': -1 }[event.detail.id];
+      if (offset) latestStep.current(offset);
+    };
+    window.addEventListener('rolecrew:command', listener);
+    return () => window.removeEventListener('rolecrew:command', listener);
+  }, []);
   function navigate(event) {
     if (event.key === 'Escape') { event.preventDefault(); close(); return; }
     if (!event.altKey || !['ArrowDown','ArrowUp'].includes(event.key) || !files.length) return;
     event.preventDefault();
-    const next = files.indexOf(file) + (event.key === 'ArrowDown' ? 1 : -1);
-    setPath(files[Math.max(0, Math.min(files.length - 1, next))].path);
+    step(event.key === 'ArrowDown' ? 1 : -1);
   }
   function changeMode(next) {
     if (mode === next) return;

@@ -24,7 +24,7 @@ export function BottomPanel({ panel, setPanel, layout, updateLayout, height, ...
   if (!layout.panelOpen) return null;
   function collapse() {
     updateLayout({ panelOpen: false });
-    document.querySelector('.title-actions button:last-child')?.focus();
+    document.querySelector('.editor-main')?.focus();
   }
   return <>
     <ResizeHandle direction="horizontal" value={layout.panelHeight} min={120} max={Math.max(120, height / 2)}

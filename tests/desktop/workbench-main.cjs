@@ -183,6 +183,7 @@ app.once('browser-window-created', (_event, window) => {
       assert.deepEqual(await js("Array.from(document.querySelectorAll('.editor-tabs [role=tab]'), tab => tab.textContent.trim())"),
         ['Welcome', 'owner-entered test prompt', 'Second independent run']);
       assert.equal(await js("document.querySelector('.bottom-panel [role=tab][aria-selected=true]').textContent.trim()"), 'Output');
+      await require('./palette-walkthrough.cjs')({ contents, js, until, key, requests });
       await click('Pause');
       await until(`document.querySelector('.run-toolbar').textContent.includes('Paused')`);
       assert.deepEqual(requests.filter(request => request.method === 'runs.pause').at(-1).params, { runId: 'second-run' });

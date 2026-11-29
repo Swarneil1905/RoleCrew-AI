@@ -136,6 +136,16 @@ for (const fixture of fixtures) {
           await page.locator('.approval-card.awaiting').waitFor();
           await page.locator('.run-inspector').waitFor();
           await capture('thread-and-inspector');
+          await page.keyboard.press('Control+K');
+          await page.getByRole('combobox', {name:'Search runs, crews and commands'}).fill('re');
+          await page.locator('.command-palette [role=status]').filter({hasText:/results?\./}).waitFor();
+          await capture('command-palette');
+          await page.keyboard.press('Escape');
+          await page.locator('dialog[open]').waitFor({state:'detached'});
+          await page.locator('.menu-bar').getByRole('menuitem', {name:'Run', exact:true}).click();
+          await page.getByRole('menu', {name:'Run'}).waitFor();
+          await capture('run-menu');
+          await page.keyboard.press('Escape');
           await page.locator('.approval-card.awaiting [data-packet]').click();
           await page.getByRole('dialog').waitFor();
           await capture('dispatch-packet');

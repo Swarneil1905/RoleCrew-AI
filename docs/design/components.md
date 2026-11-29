@@ -134,6 +134,14 @@ This contract covers the reusable controls in `src/app/design/components/`. The 
 | States | Appears on pointer hover and keyboard focus after the same short delay; remains visible while either the trigger or tooltip is hovered, or while the trigger retains keyboard focus. Esc dismisses it without moving focus. It closes once both hover and focus have left. It does not receive focus, cover the trigger, or appear for a disabled native button without a focusable wrapper that explains the reason. No busy state belongs to the tooltip. |
 | Keyboard and check | Focusing the sidebar toggle reveals “Toggle sidebar” and “Ctrl+B”; pressing Esc dismisses the tooltip without toggling the sidebar. A screen reader gets the button’s `aria-label` without depending on tooltip visibility. |
 
+### 16. Command palette and menu bar
+
+| Contract | Requirement |
+|---|---|
+| Anatomy and size | `renderer/frame/CommandPalette.jsx`: a modal dialog with a search combobox and a grouped listbox (Runs, Crews, Agents, Commands). Options are `size.table-row` high; each command shows its shortcut in a `Kbd`. `bg.raised`, `border.control`, `radius.popover`, `elevation.popover`. The title bar menu bar (File, Run, View, Help) and the search button that opens the palette sit in `frame/TitleBar.jsx`. Both read `renderer/commands.js`; a menu entry, a palette result and a shortcut for the same action are one registry entry. |
+| States | Empty query lists recent runs, crews, agents and every command. A command whose control is absent (no run open, no focused approval) is listed with "Unavailable" and `aria-disabled`; Enter does nothing. No matches shows "No matching runs, crews, agents or commands." |
+| Keyboard and check | Ctrl+K opens the palette with focus in the search field. Arrow keys, Page Up/Down, Home and End move the active option (`aria-activedescendant`); Enter runs it; Esc closes. Focus returns to the element that opened it. A polite status announces the result count and the active option ("3 results. Toggle panel, command, Ctrl+J."). Typing `>` limits results to commands; Help > Keyboard shortcuts opens it that way. In the menu bar Left/Right move between menus, Down opens one, Up/Down/Home/End move inside it and Esc returns to the menu button. |
+
 ## Cross-control verification
 
 Review each component in both themes at 1280×800 and 1920×1080, with keyboard only, a screen reader, reduced motion and 200% Windows text scaling. Verify `accent` focus remains visible, control borders use `border.control`, state is announced by word, every action has a keyboard path, and the Thread’s live updates do not repeat more than one streaming summary per two seconds. Screen-level empty, loading, error and filled states are defined by the owning screen; components above specify what each control contributes to them.

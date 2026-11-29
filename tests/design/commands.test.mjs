@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { commands, commandForKey, fuzzyScore, menus, searchPalette, shortcutLabel } from '../../src/app/renderer/commands.js';
+
+// Spec section 7, in table order.
+const keyboardTable = [
+  ['Command palette', 'Ctrl+K'], ['New run', 'Ctrl+N'], ['Toggle sidebar', 'Ctrl+B'], ['Toggle panel', 'Ctrl+J'],
+  ['Approve focused approval', 'Ctrl+Enter'], ['Reject with note', 'Ctrl+Shift+Backspace'],
+  ['Jump to next item waiting for you', 'Ctrl+Shift+W'], ['Pause or resume run', 'Ctrl+.'], ['Stop run', 'Ctrl+Shift+.'],
+  ['Next thread row', 'J'], ['Previous thread row', 'K'], ['Filter thread', 'F'],
+  ['Next diff file', 'Alt+Down'], ['Previous diff file', 'Alt+Up'], ['Close tab', 'Ctrl+W']
+];
+const key = (key, mods = {}) => ({ key, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...mods });
+
+test('every keyboard table action is registered once with its shortcut and is reachable from the palette', () => {
+  const ids = new Set();
+  for (const command of commands) { assert.ok(!ids.has(command.id), command.id); ids.add(command.id); }
+  const palette = searchPalette('', { commands }).filter(item => item.group === 'Commands');
+  for (const [title, shortcut] of keyboardTable) {
+    const command = commands.find(item => item.title === title);
+    assert.ok(command, title);
+    assert.equal(shortcutLabel(command), shortcut, title);
+    assert.ok(palette.some(item => item.command === command), title + ' is listed in the palette');
+  }
+  for (const title of ['Switch to Workbench layout', 'Switch to Native layout', 'Use dark theme', 'Use light theme', 'Follow system theme'])
+    assert.ok(commands.some(item => item.title === title), title);
+});
+
+test('global shortcuts resolve through the registry and never while typing', () => {
+  assert.equal(commandForKey(key('k', { ctrlKey: true }))?.id, 'palette.open');
+  assert.equal(commandForKey(key('K', { ctrlKey: true, shiftKey: false }))?.id, 'palette.open');
+  assert.equal(commandForKey(key('W', { ctrlKey: true, shiftKey: true }))?.id, 'thread.nextWaiting');
+  assert.equal(commandForKey(key('w', { ctrlKey: true }))?.id, 'tab.close');
+  assert.equal(commandForKey(key('.', { ctrlKey: true }))?.id, 'run.pause');
+  assert.equal(commandForKey(key('>', { ctrlKey: true, shiftKey: true, code: 'Period' }))?.id, 'run.stop');
+  assert.equal(commandForKey(key('b', { ctrlKey: true, altKey: true })), undefined);
+  assert.equal(commandForKey(key('b', { ctrlKey: true }), { typing: true }), undefined);
+  // View-scoped keys (J, K, F, Alt+arrows, approval keys) belong to the focused view, not the window.
+  for (const event of [key('j'), key('f'), key('ArrowDown', { altKey: true }), key('Enter', { ctrlKey: true })])
+    assert.equal(commandForKey(event), undefined);
+});
+
+test('fuzzy matching prefers contiguous word-start matches and rejects non-subsequences', () => {
+  assert.equal(fuzzyScore('xyz', 'Toggle sidebar'), 0);
+  assert.ok(fuzzyScore('', 'anything') > 0);
+  assert.ok(fuzzyScore('tog', 'Toggle sidebar') > fuzzyScore('tog', 'Stop run then go'));
+  assert.ok(fuzzyScore('sb', 'Toggle sidebar') > 0);
+  assert.ok(fuzzyScore('side', 'Toggle sidebar') > fuzzyScore('sdbr', 'Toggle sidebar'));
+  assert.ok(fuzzyScore('RETURNS', 'Fix the returns calculation') > 0, 'matching ignores case');
+});
+
+test('results group as Runs, Crews, Agents, Commands and order by score inside each group', () => {
+  const runs = [
+    { runId: 'r1', goal: 'Upgrade the returns report', state: 'running', agents: [{ agentId: 'lead', name: 'Lead', runtime: 'ollama' }] },
+    { runId: 'r2', goal: 'Fix the returns calculation', state: 'awaiting_approval', agents: [{ agentId: 'reviewer', name: 'Reviewer' }] }
+  ];
+  const results = searchPalette('re', { runs, crews: ['returns-crew', 'other'], agents: ['researcher'], commands });
+  const groups = [...new Set(results.map(item => item.group))];
+  assert.deepEqual(groups, ['Runs', 'Crews', 'Agents', 'Commands']);
+  const agents = results.filter(item => item.group === 'Agents').map(item => item.label);
+  assert.deepEqual(agents, ['Reviewer', 'researcher'], 'run agents and catalog agents merge without duplicates');
+  assert.deepEqual(searchPalette('calc', { runs, commands }).map(item => item.label), ['Fix the returns calculation']);
+  assert.equal(searchPalette('upgrade', { runs })[0].detail, 'Running', 'runs show their state word');
+  assert.ok(results.every(item => typeof item.id === 'string' && item.id.length > 0));
+  assert.equal(new Set(results.map(item => item.id)).size, results.length, 'option ids are unique');
+});
+
+test('the menu bar is built from the same registry entries', () => {
+  assert.deepEqual(menus.map(menu => menu.name), ['File', 'Run', 'View', 'Help']);
+  for (const menu of menus) for (const command of menu.items) assert.ok(commands.includes(command));
+  assert.ok(menus.find(menu => menu.name === 'Help').items.some(command => command.id === 'help.shortcuts'));
+});
