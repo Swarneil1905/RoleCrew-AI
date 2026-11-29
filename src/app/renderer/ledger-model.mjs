@@ -22,6 +22,10 @@ export function spendLabel(total) {
   return total.unpriced ? label + ' + unpriced usage' : label;
 }
 
+export function summarySpendLabel(usd) {
+  return usd == null ? 'Price unknown' : spendLabel({ priced: 1, usd: usdUnits(usd) });
+}
+
 export class LedgerModel {
   sections = new Map();
   plan = [];

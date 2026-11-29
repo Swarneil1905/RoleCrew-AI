@@ -62,6 +62,7 @@ internal static partial class Program
         if (args is ["worker", var dir]) { await Worker(dir); return; }
         if (args is ["recover", var folder]) { Restart(folder); return; }
         using var temp = new TemporaryFolder();
+        SummaryChecks();
         Journal(temp.Path);
         RunInterruptions();
         StateMachineChecks();

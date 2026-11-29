@@ -54,7 +54,7 @@ else if (args is ["cases"])
                 case "batch": ProtocolWire.ReadBatch(value); break;
                 case "response":
                     var request = ProtocolWire.ReadRequest(item.GetProperty("request"));
-                    ProtocolWire.ReadResponse(request, value);
+                    ProtocolWire.ReadResponse(request, value, item.TryGetProperty("peerVersion", out var peer) ? peer.GetString()! : ProtocolVersion.Current);
                     break;
                 default: throw new InvalidOperationException("Unknown test operation.");
             }

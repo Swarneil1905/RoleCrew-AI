@@ -130,6 +130,7 @@ app.once('browser-window-created', (_event, window) => {
       await until(`!!document.querySelector('.thread-row .approval-card')`);
       assert.equal(requests.find(request => request.method === 'runs.start').params.crewFile, 'sales');
       assert.match(await js(`document.querySelector('.approval-card').textContent`), /Price unknown/);
+      assert.equal(await js(`document.querySelector('[aria-label="Run spend"]').textContent`), 'Price unknown');
       await until("document.querySelectorAll('.span-list button').length === 2");
       await js("document.querySelectorAll('.span-list button')[1].click()");
       await until("document.querySelector('.span-details').innerText.includes('message.completed')");

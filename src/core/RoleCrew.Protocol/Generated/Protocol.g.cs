@@ -85,12 +85,16 @@ public sealed record CrewRunMember
     public required string Model { get; init; }
     [JsonPropertyName("instructions")]
     public string? Instructions { get; init; }
+    [JsonPropertyName("writes")]
+    public bool? Writes { get; init; }
 }
 
 public sealed record RunCreated
 {
     [JsonPropertyName("crewId")]
     public required string CrewId { get; init; }
+    [JsonPropertyName("budgetUsd")]
+    public string? BudgetUsd { get; init; }
     [JsonPropertyName("crewSnapshotHash")]
     public required string CrewSnapshotHash { get; init; }
     [JsonPropertyName("crewFile")]
@@ -780,8 +784,68 @@ public sealed record WorkspaceKey
     public required string WorkspaceId { get; init; }
 }
 
+public sealed record ApprovalFilter
+{
+    [JsonPropertyName("runId")]
+    public string? RunId { get; init; }
+}
+
+public sealed record RunAgentSummary
+{
+    [JsonPropertyName("agentId")]
+    public required string AgentId { get; init; }
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+    [JsonPropertyName("runtime")]
+    public required string Runtime { get; init; }
+    [JsonPropertyName("kind")]
+    public required string Kind { get; init; }
+    [JsonPropertyName("state")]
+    public required string State { get; init; }
+    [JsonPropertyName("writes")]
+    public required bool Writes { get; init; }
+}
+
+public sealed record RunSummaryV11
+{
+    [JsonPropertyName("runId")]
+    public required string RunId { get; init; }
+    [JsonPropertyName("crewId")]
+    public required string CrewId { get; init; }
+    [JsonPropertyName("goal")]
+    public required string Goal { get; init; }
+    [JsonPropertyName("state")]
+    public required RunState State { get; init; }
+    [JsonPropertyName("lastSeq")]
+    public required long LastSeq { get; init; }
+}
+
+public sealed record RunListV11
+{
+    [JsonPropertyName("runs")]
+    public required IReadOnlyList<RunSummaryV11> Runs { get; init; }
+}
+
 public sealed record RunSummary
 {
+    [JsonPropertyName("crewName")]
+    public required string CrewName { get; init; }
+    [JsonPropertyName("createdAt")]
+    public required DateTimeOffset CreatedAt { get; init; }
+    [JsonPropertyName("updatedAt")]
+    public required DateTimeOffset UpdatedAt { get; init; }
+    [JsonPropertyName("spentUsd")]
+    public required string? SpentUsd { get; init; }
+    [JsonPropertyName("budgetUsd")]
+    public required string? BudgetUsd { get; init; }
+    [JsonPropertyName("stepLabel")]
+    public required string StepLabel { get; init; }
+    [JsonPropertyName("pendingApprovals")]
+    public required long PendingApprovals { get; init; }
+    [JsonPropertyName("worktreeBranch")]
+    public required string? WorktreeBranch { get; init; }
+    [JsonPropertyName("agents")]
+    public required IReadOnlyList<RunAgentSummary> Agents { get; init; }
     [JsonPropertyName("runId")]
     public required string RunId { get; init; }
     [JsonPropertyName("crewId")]
@@ -1402,7 +1466,7 @@ public sealed record RunsExportRequest : RpcRequest
 public sealed record ApprovalsListRequest : RpcRequest
 {
     [JsonPropertyName("params")]
-    public required RunKey Params { get; init; }
+    public required ApprovalFilter Params { get; init; }
 }
 
 public sealed record ApprovalsDecideRequest : RpcRequest
@@ -1635,6 +1699,6 @@ public sealed record ReviewArtifact
 
 public static class ProtocolVersion
 {
-    public const string Current = "1.1.0";
+    public const string Current = "1.2.0";
     public const string Pattern = "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?![\\s\\S])";
 }

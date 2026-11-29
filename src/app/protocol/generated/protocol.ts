@@ -8,7 +8,7 @@ export type UtcTimestamp = string;
 
 export type SemanticVersion = string;
 
-export type CurrentVersion = "1.1.0";
+export type CurrentVersion = "1.2.0";
 
 export type ActorKind = "user" | "agent" | "system";
 
@@ -41,10 +41,12 @@ export interface CrewRunMember {
   agentId: string;
   model: string;
   instructions?: string | null;
+  writes?: boolean | null;
 }
 
 export interface RunCreated {
   crewId: string;
+  budgetUsd?: Usd | null;
   crewSnapshotHash: string;
   crewFile?: string | null;
   lead?: CrewRunMember | null;
@@ -490,7 +492,41 @@ export interface WorkspaceKey {
   workspaceId: string;
 }
 
+export interface ApprovalFilter {
+  runId?: string | null;
+}
+
+export interface RunAgentSummary {
+  agentId: string;
+  name: string;
+  runtime: string;
+  kind: string;
+  state: string;
+  writes: boolean;
+}
+
+export interface RunSummaryV11 {
+  runId: string;
+  crewId: string;
+  goal: string;
+  state: RunState;
+  lastSeq: number;
+}
+
+export interface RunListV11 {
+  runs: Array<RunSummaryV11>;
+}
+
 export interface RunSummary {
+  crewName: string;
+  createdAt: UtcTimestamp;
+  updatedAt: UtcTimestamp;
+  spentUsd: Usd | null;
+  budgetUsd: Usd | null;
+  stepLabel: string;
+  pendingApprovals: number;
+  worktreeBranch: string | null;
+  agents: Array<RunAgentSummary>;
   runId: string;
   crewId: string;
   goal: string;
@@ -883,7 +919,7 @@ export interface RunsExportRequest extends RpcRequestFields {
 
 export interface ApprovalsListRequest extends RpcRequestFields {
   method: "approvals.list";
-  params: RunKey;
+  params: ApprovalFilter;
 }
 
 export interface ApprovalsDecideRequest extends RpcRequestFields {
@@ -1042,7 +1078,7 @@ export interface MethodResults {
 export interface RpcSuccess {
   jsonrpc: "2.0";
   id: string;
-  result: HelloResult | Empty | SetupChecks | ConnectionList | ConnectionSummary | ConnectionTest | AgentList | AgentFile | AgentKey | ValidationResult | CrewList | CrewFile | CrewKey | CrewCatalog | CrewTestResult | WorkspaceStatus | RunSummary | RunList | MessageKey | ExportResult | ApprovalList | Subscription | SpanList | RedactedBlob | DispatchPreviewed;
+  result: HelloResult | Empty | SetupChecks | ConnectionList | ConnectionSummary | ConnectionTest | AgentList | AgentFile | AgentKey | ValidationResult | CrewList | CrewFile | CrewKey | CrewCatalog | CrewTestResult | WorkspaceStatus | RunSummaryV11 | RunListV11 | RunSummary | RunList | MessageKey | ExportResult | ApprovalList | Subscription | SpanList | RedactedBlob | DispatchPreviewed;
 }
 
 export interface ErrorDetail {
@@ -1120,5 +1156,5 @@ export interface ReviewArtifact {
   trace: ArtifactTrace;
 }
 
-export const protocolVersion = "1.1.0" as const;
+export const protocolVersion = "1.2.0" as const;
 export const versionPattern = "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?![\\s\\S])";

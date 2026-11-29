@@ -50,6 +50,8 @@ internal static partial class Program
                 if (decision == "approve")
                 {
                     engine.Ledger.SetStep(run, "a", StepStatus.Done);
+                    LedgerExpect((await host.RunsGetAsync(new() { RunId = run }, default)).StepLabel == "1 of 2",
+                        "the summary shows progress on the current ledger plan");
                     engine.Ledger.SetStep(run, "b", StepStatus.Done); // The owner's answer unblocks the lead; it finishes the plan.
                     await host.ApprovalsDecideAsync(new() { ApprovalId = pending.ApprovalId, Decision = ApprovalDecision.Approve, Note = "Skip the flaky step" }, default);
                     var followUp = engine.Preview(run);

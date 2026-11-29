@@ -70,7 +70,7 @@ public sealed partial class RunService
                     {
                         lock (gate)
                         {
-                            if (Get(run).State == "running") store.InterruptRun(run, "owner", true);
+                            if (store.RunState(run) == "running") store.InterruptRun(run, "owner", true);
                             if (cancellations.TryGetValue(run, out var active)) _ = active.CancelAsync();
                         }
                         throw new OperationCanceledException("The owner stopped the worker at its budget checkpoint.", token);

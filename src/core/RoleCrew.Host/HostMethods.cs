@@ -51,6 +51,11 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         return new() { Agents = members };
     }
     private static RunSummary Summary(RunView run) => new() { RunId = run.RunId, CrewId = run.CrewId, Goal = run.Goal,
+        CrewName = run.CrewName, CreatedAt = run.CreatedAt, UpdatedAt = run.UpdatedAt,
+        SpentUsd = run.SpentUsd, BudgetUsd = run.BudgetUsd, StepLabel = run.StepLabel,
+        PendingApprovals = run.PendingApprovals, WorktreeBranch = run.WorktreeBranch,
+        Agents = run.Agents.Select(a => new RunAgentSummary { AgentId = a.AgentId, Name = a.Name, Runtime = a.Runtime,
+            Kind = a.Kind, State = a.State, Writes = a.Writes }).ToArray(),
         State = JsonSerializer.Deserialize<RunState>(JsonSerializer.Serialize(run.State), ProtocolWire.Options), LastSeq = run.LastSeq };
     public override Task<RunSummary> RunsStartAsync(StartRun p, CancellationToken ct)
     {
@@ -103,19 +108,21 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     }
     private static string? Field(JsonElement row, string name) =>
         row.TryGetProperty(name, out var field) ? field.GetString() : null;
-    public override Task<ApprovalList> ApprovalsListAsync(RunKey p, CancellationToken ct)
+    public override Task<ApprovalList> ApprovalsListAsync(ApprovalFilter p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var approvals = runs.PendingApprovals(p.RunId).Select(row => new PendingApproval {
-            RunId = p.RunId, ApprovalId = row.GetProperty("approvalId").GetString()!,
-            TurnId = Field(row, "turnId"), AgentId = Field(row, "agentId"), PreviewId = Field(row, "previewId"),
-            Kind = row.GetProperty("kind").Deserialize<ApprovalKind>(ProtocolWire.Options),
-            Detail = row.GetProperty("detail").GetString()!, Rule = Field(row, "rule"), EstUsd = Field(row, "estUsd"),
-            Files = row.TryGetProperty("files", out var files) ? files.Deserialize<string[]>() : null,
-            SavableRuleId = Field(row, "savableRuleId")
-        }).ToArray();
+        var approvals = runs.PendingInbox(p.RunId).Select(entry => ToApproval(entry.RunId, entry.Request)).ToArray();
         return Task.FromResult(new ApprovalList { Approvals = approvals });
     }
+    private static PendingApproval ToApproval(string run, JsonElement row) => new() {
+        RunId = run, ApprovalId = row.GetProperty("approvalId").GetString()!,
+        TurnId = Field(row, "turnId"), AgentId = Field(row, "agentId"), PreviewId = Field(row, "previewId"),
+        Kind = row.GetProperty("kind").Deserialize<ApprovalKind>(ProtocolWire.Options),
+        Detail = row.GetProperty("detail").GetString()!, Rule = Field(row, "rule"), EstUsd = Field(row, "estUsd"),
+        Files = row.TryGetProperty("files", out var files) ? files.Deserialize<string[]>() : null,
+        SavableRuleId = Field(row, "savableRuleId")
+    };
+
     public override Task<Empty> ApprovalsDecideAsync(DecideApproval p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

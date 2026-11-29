@@ -31,6 +31,16 @@ internal static partial class Program
             Task<RunSummary> Start(string goal, string workspace = "repo") =>
                 host.RunsStartAsync(new() { CrewId = crew, WorkspaceId = workspace, Goal = goal,
                     Budget = new() { MaxTokens = 200000, MaxUsd = "0" } }, default);
+            var earlier = await Start("First inbox item");
+            var later = await Start("Second inbox item");
+            var inbox = (await host.ApprovalsListAsync(new(), default)).Approvals;
+            if (!inbox.Select(p => p.RunId).SequenceEqual([later.RunId, earlier.RunId]) ||
+                later.PendingApprovals != 1 || later.BudgetUsd != "0" || later.SpentUsd != null)
+                throw new Exception("The cross-run inbox or its summary lost the order, scope or unknown price.");
+            await host.RunsStopAsync(new() { RunId = later.RunId }, default);
+            await host.RunsStopAsync(new() { RunId = earlier.RunId }, default);
+            if ((await host.ApprovalsListAsync(new(), default)).Approvals.Count != 0)
+                throw new Exception("Stopped runs still appear in the inbox.");
             async Task<PendingApproval> Pending(string run, bool runtime = false)
             {
                 using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
