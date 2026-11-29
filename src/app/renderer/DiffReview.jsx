@@ -51,14 +51,19 @@ export function DiffReview({ proposals, close }) {
         {files.map(f => <option key={f.path} value={f.path}>{f.path} (+{f.added} −{f.removed})</option>)}
       </select></label>}</div>
       {!file ? <p>This change set contains no file changes.</p> : <>
-        <div className="diff-toolbar"><span role="status">{file.path} <b className="diff-count-add">+{file.added}</b> <b className="diff-count-del">−{file.removed}</b></span>
+        <div className="diff-toolbar">
+          <span role="status">{file.path} <b className="diff-count-add">+{file.added}</b> <b className="diff-count-del">−{file.removed}</b></span>
           <div role="group" aria-label="Diff layout">{['Inline','Side by side'].map(value => <button key={value} aria-pressed={mode === value}
-            disabled={file.patch == null} title={file.patch == null ? 'Patch text unavailable' : value} onClick={() => changeMode(value)}>{value}</button>)}</div></div>
+            disabled={file.patch == null} title={file.patch == null ? 'Patch text unavailable' : value}
+              onClick={() => changeMode(value)}>{value}</button>)}</div></div>
         <div className="diff-viewport" ref={viewport} tabIndex={0} aria-label="Patch lines">
           {file.patch == null ? <p>Only the change counts were recorded for this file.</p> : !lines.length ? <p>No changed lines.</p> :
-            <table aria-label={mode + ' patch'}><thead><tr>{(mode === 'Inline' ? ['Before / After'] : ['Before','After']).map(title => <th scope="col" key={title}>{title}</th>)}</tr></thead><tbody>
-            {mode === 'Inline' ? lines.map((row,i) => <tr key={i}>{row.kind === 'meta' ? <td className="diff-marker">{row.text}</td> : <Line row={row} side="both"/>}</tr>) :
-              pairs.map((pair,i) => <tr key={i}>{pair.meta ? <td colSpan={2} className="diff-marker">{pair.meta.text}</td> : <><Line row={pair.before} side="before"/><Line row={pair.after} side="after"/></>}</tr>)}
+            <table aria-label={mode + ' patch'}><thead>
+              <tr>{(mode === 'Inline' ? ['Before / After'] : ['Before','After']).map(title => <th scope="col" key={title}>{title}</th>)}</tr></thead><tbody>
+            {mode === 'Inline' ? lines.map((row,i) => <tr key={i}>{row.kind === 'meta' ? <td
+              className="diff-marker">{row.text}</td> : <Line row={row} side="both"/>}</tr>) :
+              pairs.map((pair,i) => <tr key={i}>{pair.meta ? <td colSpan={2} className="diff-marker">{pair.meta.text}</td> : <>
+                <Line row={pair.before} side="before"/><Line row={pair.after} side="after"/></>}</tr>)}
           </tbody></table>}</div>
       </>}
       {proposal.branch && <p>Changes stay on branch {proposal.branch}.</p>}

@@ -14,7 +14,8 @@
 .crew-library-row strong, .crew-library-row small { display: block; overflow-wrap: anywhere; }
 .crew-library-row .crew-actions, .crew-library > button { margin-top: var(--space-8); }
 .crew-member { margin-bottom: var(--space-8); }
-.crew-member-name { display: grid; grid-template-columns: auto 1fr; gap: var(--space-4) var(--space-8); text-align: left; width: 100%; padding: var(--space-8); }
+.crew-member-name { display: grid; grid-template-columns: auto 1fr; gap: var(--space-4) var(--space-8); text-align: left; width: 100%;
+  padding: var(--space-8); }
 .crew-member-name strong { overflow-wrap: anywhere; }
 .crew-member-name small { grid-column: 2; }
 .crew-member-name[aria-pressed=true] { border-color: var(--accent); background: var(--bg-selected); }

@@ -9,6 +9,7 @@
 .briefing small { display:block; color:var(--text-secondary); margin-top:var(--space-4); }
 .briefing aside { border-inline-start:1px solid var(--border-subtle); padding-inline-start:var(--space-12); overflow-wrap:anywhere; }
 .briefing details p,.briefing blockquote p { white-space:pre-wrap; }
-.briefing blockquote { margin:var(--space-8) 0 var(--space-12) var(--space-16); padding-inline-start:var(--space-12); border-inline-start:2px solid var(--border-subtle); overflow-wrap:anywhere; }
+.briefing blockquote { margin:var(--space-8) 0 var(--space-12) var(--space-16); padding-inline-start:var(--space-12);
+  border-inline-start:2px solid var(--border-subtle); overflow-wrap:anywhere; }
 .briefing footer { justify-content:flex-end; }
 @media(max-width:850px) { .briefing-grid {grid-template-columns:minmax(0,1fr);} }
