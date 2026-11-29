@@ -41,6 +41,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [palette, setPalette] = useState(null);
   const [notice, setNotice] = useState('');
   const [catalog, setCatalog] = useState({ crewIds: [], agentIds: [] });
+  const [crewTarget, setCrewTarget] = useState(null); // The crew or agent last chosen from the palette.
   useEffect(() => {
     try { localStorage.setItem(navigationKey, JSON.stringify(navigation)); } catch { /* Storage may be unavailable in this profile. */ }
   }, [navigation]);
@@ -158,12 +159,16 @@ export function Workbench({ renderThread, renderRunControls }) {
   }
   function choose(item) {
     if (item.run) open(item.run);
-    else if (item.crewId) setSection('crews');
-    else if (item.agentId) {
-      const latestRun = runs.filter(run => run.agents?.some(agent => agent.agentId === item.agentId)).at(-1);
-      if (latestRun) open(latestRun); else setSection('crews');
+    else if (item.crewId || item.agentId) {
+      // A new object each time, so choosing the same crew or agent again still opens and focuses it.
+      setCrewTarget(item.crewId ? { crewId: item.crewId } : { agentId: item.agentId });
+      setSection('crews');
     }
-    closePalette(target => { if (item.command) runCommand(item.command, target); });
+    closePalette(target => {
+      if (item.command) runCommand(item.command, target);
+      else if (item.agentId) document.querySelector(`[data-agent-id="${CSS.escape(item.agentId)}"]`)?.focus();
+      else if (item.crewId) document.querySelector('.crew-setup select[aria-label="Saved crew"]:not(:disabled)')?.focus();
+    });
   }
   useEffect(() => {
     function keyboard(event) {
@@ -210,7 +215,8 @@ export function Workbench({ renderThread, renderRunControls }) {
       <div className="editor-column">
         <EditorArea regions={regions} section={section} active={active} run={run} client={client}
           refresh={refresh} renderThread={renderThread} renderRunControls={renderRunControls} outputHost={outputHost}
-          crewOpened={crewOpened} appearance={appearance} connected={connected} loading={loading} error={error} creating={creating} onCreated={onCreated}
+          crewOpened={crewOpened} crewTarget={crewTarget} appearance={appearance} connected={connected} loading={loading} error={error}
+          creating={creating} onCreated={onCreated}
           runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch}
           ledgerBeside={ledgerBeside(layout, width)} setLedgerBeside={value => updateLayout({ ledgerBeside: value })} />
         <BottomPanel panel={panelTab} setPanel={setPanel} layout={layout} updateLayout={updateLayout} height={height}

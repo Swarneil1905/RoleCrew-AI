@@ -13,6 +13,11 @@ const timeout = setTimeout(() => {
 }, 25000);
 const requests = [];
 const runs = [];
+let catalog = { crewIds: ['sales'], agentIds: [] };
+const crewFiles = {
+  sales: 'name: sales\nmode: delegation\nmain: {agent: analyst, access: write}\nsubagents: []\n',
+  support: 'name: support\nmode: delegation\nmain: {agent: writer, access: write}\nsubagents: [{agent: analyst}]\n'
+};
 let listError = '';
 const transport = new EventEmitter();
 const preview = { previewId: 'preview-1', agentId: 'Analyst', provider: 'ollama', model: 'test-model',
@@ -39,7 +44,8 @@ transport.request = async (method, params) => {
     if (listError) throw new Error(listError);
     return { runs };
   }
-  if (method === 'crews.catalog') return { crewIds: ['sales'], agentIds: [] };
+  if (method === 'crews.catalog') return catalog;
+  if (method === 'crews.get') return { crewId: params.crewId, yaml: crewFiles[params.crewId] };
   if (method === 'runs.start') {
     const run = { runId: 'test-run', crewId: params.crewId, goal: params.goal, state: 'awaiting_approval', lastSeq: 2 };
     runs.push(run); return run;
@@ -202,6 +208,8 @@ app.once('browser-window-created', (_event, window) => {
         ['Welcome', 'owner-entered test prompt', 'Second independent run']);
       assert.equal(await js("document.querySelector('.bottom-panel [role=tab][aria-selected=true]').textContent.trim()"), 'Output');
       await require('./palette-walkthrough.cjs')({ contents, js, until, key, requests });
+      await require('./palette-identity-walkthrough.cjs')({ js, until, key, requests, setCatalog: next => { catalog = next; },
+        emit: events => transport.emit('batch', { params: events }) });
       await require('./sidebar-walkthrough.cjs')({ js, until, key, requests, runs, emit: events => transport.emit('batch', { params: events }) });
       await require('./run-tabs-walkthrough.cjs')({ js, until, key, emit: events => transport.emit('batch', { params: events }) });
       await require('./diff-walkthrough.cjs')({ js, until, emit: events => transport.emit('batch', { params: events }) });

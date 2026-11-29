@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Document, isMap, isSeq, parseDocument } from 'yaml';
 import { Icon } from '../design/Icon.js';
 import './crew-setup.css';
@@ -25,7 +25,7 @@ function loadCrew(file) {
   return doc;
 }
 
-export function CrewSetup({ client, connected }) {
+export function CrewSetup({ client, connected, target }) {
   const [agents, setAgents] = useState([]);
   const [files, setFiles] = useState([]);
   const [attempt, setAttempt] = useState(0);
@@ -41,6 +41,8 @@ export function CrewSetup({ client, connected }) {
   const [result, setResult] = useState(null);
   const [agentName, setAgentName] = useState('');
   const [creating, setCreating] = useState(false);
+  const [highlight, setHighlight] = useState(null);
+  const savedSelect = useRef(null), focusSaved = useRef(false);
   useEffect(() => {
     let active = true;
     setLoaded(false);
@@ -61,6 +63,25 @@ export function CrewSetup({ client, connected }) {
     edit(next);
     setDoc(next); setDirty(true); setError(''); setNotice(''); setResult(null);
   }
+  // The palette names a saved crew (open it, or ask first when there are unsaved edits) or a library agent (show it).
+  useEffect(() => {
+    if (!target || !loaded) return;
+    if (target.crewId) {
+      setHighlight(null);
+      focusSaved.current = true;
+      if (target.crewId !== file?.crewId) { if (dirty) setPending(target.crewId); else open(target.crewId); }
+      return;
+    }
+    setHighlight(target.agentId);
+    if (members.some(member => member.agent === target.agentId)) select(target.agentId);
+    if (!document.querySelector('dialog[open]')) document.querySelector(`[data-agent-id="${CSS.escape(target.agentId)}"]`)?.focus();
+  }, [target, loaded]);
+  // The select is disabled while a crew loads; focus it once it can take focus and the palette has closed.
+  useEffect(() => {
+    if (busy || !focusSaved.current || document.querySelector('dialog[open]')) return;
+    focusSaved.current = false;
+    savedSelect.current?.focus();
+  }, [busy, target]);
   function setValue(path, value) {
     change(next => { if (value === '') next.deleteIn(path); else next.setIn(path, value); });
   }
@@ -125,7 +146,7 @@ export function CrewSetup({ client, connected }) {
   </div> : <p className="muted">Choose a main agent from the library.</p>;
   return <div className="crew-setup">
     <header><h1>Crew setup</h1>
-      <label>Saved crew<select aria-label="Saved crew" disabled={busy || !loaded}
+      <label>Saved crew<select ref={savedSelect} aria-label="Saved crew" disabled={busy || !loaded}
         value={file?.crewId || ''} onChange={e => dirty ? setPending(e.target.value) : open(e.target.value)}>
       <option value="">New crew</option>{files.map(id => <option key={id} value={id}>{id}</option>)}</select></label></header>
     {dirty && pending === null && <button disabled={busy} onClick={() => setPending(file?.crewId || '')}>Reset draft</button>}
@@ -139,7 +160,8 @@ export function CrewSetup({ client, connected }) {
       <div className="crew-layout">
         <section className="crew-library"><h2>Agent library</h2>
           {agents.length === 0 && <p className="muted">Create an agent to start your crew.</p>}
-          {agents.map(id => <div className="crew-library-row" key={id}><strong>{id}</strong>
+          {agents.map(id => <div className="crew-library-row" key={id} data-agent-id={id} tabIndex={-1}
+            aria-current={highlight === id || undefined}><strong>{id}</strong>
             {members.some(x => x.agent === id) ? <small>In this crew</small> : <div className="crew-actions">
               <button aria-label={'Set ' + id + ' as main agent'} onClick={() => assign(id, true)}>Set main</button>
               <button aria-label={'Add ' + id + ' as subagent'} onClick={() => assign(id, false)}>Add subagent</button></div>}</div>)}

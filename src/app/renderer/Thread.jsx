@@ -128,6 +128,11 @@ export function ThreadLog({ history, revision, error, retry, onDecision, readArt
     if (id === 'thread.filter') return focusFilter();
     if (!rows.length) return;
     const index = Number(from?.closest?.('[data-index]')?.dataset.index ?? (virtual.range?.startIndex ?? 0) - 1);
+    if (id === 'thread.expand') {
+      const row = rows[index];
+      if (from?.closest?.('[data-index]') && ['tools', 'handoff'].includes(row?.kind)) { toggle(row.key); pendingFocus.current = index; }
+      return;
+    }
     if (id === 'thread.next' || id === 'thread.previous') return moveTo(index + (id === 'thread.next' ? 1 : -1));
     // Wrap so repeated jumps cycle through every open approval.
     const waiting = rows.findIndex((row, i) => i > index && row.pending);

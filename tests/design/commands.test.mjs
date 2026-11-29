@@ -7,7 +7,7 @@ const keyboardTable = [
   ['Command palette', 'Ctrl+K'], ['New run', 'Ctrl+N'], ['Toggle sidebar', 'Ctrl+B'], ['Toggle panel', 'Ctrl+J'],
   ['Approve focused approval', 'Ctrl+Enter'], ['Reject with note', 'Ctrl+Shift+Backspace'],
   ['Jump to next item waiting for you', 'Ctrl+Shift+W'], ['Pause or resume run', 'Ctrl+.'], ['Stop run', 'Ctrl+Shift+.'],
-  ['Next thread row', 'J'], ['Previous thread row', 'K'], ['Filter thread', 'F'],
+  ['Next thread row', 'J'], ['Previous thread row', 'K'], ['Expand or collapse focused thread row', 'Enter'], ['Filter thread', 'F'],
   ['Next diff file', 'Alt+Down'], ['Previous diff file', 'Alt+Up'], ['Close tab', 'Ctrl+W']
 ];
 const key = (key, mods = {}) => ({ key, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...mods });
@@ -36,7 +36,7 @@ test('global shortcuts resolve through the registry and never while typing', () 
   assert.equal(commandForKey(key('b', { ctrlKey: true, altKey: true })), undefined);
   assert.equal(commandForKey(key('b', { ctrlKey: true }), { typing: true }), undefined);
   // View-scoped keys (J, K, F, Alt+arrows, approval keys) belong to the focused view, not the window.
-  for (const event of [key('j'), key('f'), key('ArrowDown', { altKey: true }), key('Enter', { ctrlKey: true })])
+  for (const event of [key('j'), key('f'), key('ArrowDown', { altKey: true }), key('Enter', { ctrlKey: true }), key('Enter')])
     assert.equal(commandForKey(event), undefined);
 });
 
@@ -83,4 +83,25 @@ test('run sub-tab commands go through the navigation reducer and need an open ru
   assert.equal(byId('view.split').when(ctx({ tab: 'inspector' })), false, 'the Inspector is never split');
   for (const id of ['subtab.next', 'subtab.previous', 'view.split', 'subtab.diff']) byId(id).run(ctx({ tab: 'thread' }));
   assert.deepEqual(sent, [{ type: 'cycleTab', delta: 1 }, { type: 'cycleTab', delta: -1 }, { type: 'toggleSplit' }, { type: 'selectTab', tab: 'diff' }]);
+});
+
+test('expanding a thread row is offered only for a focused expandable row', async () => {
+  const { commandContext } = await import('../../src/app/renderer/command-context.js');
+  const expand = commands.find(item => item.id === 'thread.expand');
+  const rowWith = selector => ({ isConnected: true, closest: () => ({ querySelector: found => found.startsWith(selector) ? {} : null }) });
+  assert.equal(expand.when(commandContext({}, rowWith('.thread-content > button[aria-expanded]'))), true);
+  assert.equal(expand.when(commandContext({}, rowWith('[data-approve]'))), false, 'an approval row has nothing to expand');
+  assert.equal(expand.when(commandContext({}, null)), false, 'no focused row');
+  const sent = [];
+  globalThis.window = { dispatchEvent: event => sent.push(event.detail.id) };
+  globalThis.CustomEvent ??= class { constructor(type, init) { this.type = type; this.detail = init.detail; } };
+  expand.run(commandContext({}, rowWith('x')));
+  assert.deepEqual(sent, ['thread.expand']);
+  delete globalThis.window;
+});
+
+test('crew and agent results carry the identity the palette opens', () => {
+  const items = searchPalette('', { crews: ['sales', 'support'], agents: ['analyst', 'writer'] });
+  assert.deepEqual(items.filter(item => item.group === 'Crews').map(item => item.crewId), ['sales', 'support']);
+  assert.deepEqual(items.filter(item => item.group === 'Agents').map(item => item.agentId), ['analyst', 'writer']);
 });

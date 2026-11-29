@@ -32,6 +32,8 @@ export const commands = [
   { id: 'thread.next', title: 'Next thread row', keys: { key: 'j' }, scope: 'view', ...viewCommand('thread.next', thread) },
   { id: 'thread.previous', title: 'Previous thread row', keys: { key: 'k' }, scope: 'view', ...viewCommand('thread.previous', thread) },
   { id: 'thread.filter', title: 'Filter thread', keys: { key: 'f' }, scope: 'view', ...viewCommand('thread.filter', thread) },
+  { id: 'thread.expand', title: 'Expand or collapse focused thread row', keys: { key: 'enter' }, scope: 'view',
+    run: ctx => ctx.view('thread.expand'), when: ctx => ctx.existsIn('.thread-content > button[aria-expanded]') },
   { id: 'diff.next', title: 'Next diff file', keys: { alt: true, key: 'arrowdown' }, scope: 'view', ...viewCommand('diff.next', diff) },
   { id: 'diff.previous', title: 'Previous diff file', keys: { alt: true, key: 'arrowup' }, scope: 'view', ...viewCommand('diff.previous', diff) },
   { id: 'subtab.next', title: 'Next run view', keys: { ctrl: true, key: 'tab' }, menu: 'View', ...runView(ctx => ({ type: 'cycleTab', delta: 1 })) },
