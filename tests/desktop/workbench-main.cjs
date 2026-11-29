@@ -208,7 +208,7 @@ app.once('browser-window-created', (_event, window) => {
       await key('w', true);
       await until(`document.querySelector('main h1')?.textContent==='RoleCrew AI'`);
       await js(`document.querySelector('[aria-label="Settings"]').click()`);
-      await js(`const select=document.querySelector('select');select.value='light';select.dispatchEvent(new Event('change',{bubbles:true}))`);
+      await click('Native');
       await until(`document.documentElement.dataset.theme==='light'`);
       assert.equal(await js(scheme), "light", "explicit light overrides a dark system preference");
       window.setSize(1920, 1080);
@@ -244,6 +244,7 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), 'Waiting for you. Review the request in the thread.');
       operation = 'capture Native light screenshot';
       writeFileSync(path.join(screenshotDir, 'light-1920.png'), (await contents.capturePage()).toPNG());
+      await require('./capture-layouts.cjs')({ contents, js, until, click });
       window.setSize(1024, 640);
       await until(`innerWidth<1100`);
       assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false, 'Compact window must not overflow');

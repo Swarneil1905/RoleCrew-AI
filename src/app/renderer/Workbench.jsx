@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RpcClient } from '../protocol/generated/client.ts';
 import { Icon } from '../design/Icon.js';
-import { clampLayout, closeTab, readLayout, runState } from './workbench-state.js';
+import { clampLayout, closeTab, readLayout, runState, selectLayout } from './workbench-state.js';
 import { NewRun, RunPreview, RunControls, Connections } from './run-forms.jsx';
 import { RunInspector } from './RunInspector.jsx';
 import { OutputHost } from './AgentOutput.jsx';
 import { CrewSetup } from './CrewSetup.jsx';
-import { DiagnosticsSettings } from './DiagnosticsSettings.jsx';
+import { AppearanceSettings } from './AppearanceSettings.jsx';
+import { TitleBar } from './frame/TitleBar.jsx';
 import './workbench.css';
 import './analyst.css';
 
@@ -146,12 +147,13 @@ export function Workbench({ renderThread, renderRunControls }) {
     }
     window.addEventListener('keydown', keyboard); return () => window.removeEventListener('keydown', keyboard);
   }, [tabs.active, section]);
-  const analyst = layout.theme === 'light';
+  const changeLayout = value => setLayout(previous => selectLayout(previous, value));
+  const analyst = layout.layout === 'native';
   const run = runs.find(item => item.runId === tabs.active);
   const visibleRuns = runs.filter(item => `${item.goal} ${item.runId}`.toLowerCase().includes(query.toLowerCase()));
   const editorItems = tabs.tabs.map(id => ({ id, label: id === 'welcome' ? 'Welcome' : runs.find(run => run.runId === id)?.goal || id, icon: id === 'welcome' ? 'crews' : 'runs', closable: id !== 'welcome' }));
   return <div className={analyst ? 'workbench analyst' : 'workbench'}>
-    <header className="titlebar"><img className="brand-mark" src="../brand/rolecrew.png" alt="" /><strong>RoleCrew AI</strong><span className="title-divider">/</span><span className="muted">{analyst ? 'Native light' : 'Workbench'}</span><div className="title-actions"><button onClick={() => updateLayout({ sidebarOpen: !layout.sidebarOpen })} aria-expanded={layout.sidebarOpen} aria-label={analyst ? 'Toggle navigation labels' : 'Toggle sidebar'} title="Toggle sidebar (Ctrl+B)">{analyst ? 'Navigation' : 'Sidebar'}</button><button onClick={() => updateLayout({ panelOpen: !layout.panelOpen })} aria-expanded={layout.panelOpen} title="Toggle bottom panel (Ctrl+J)">Panel</button></div></header>
+    <TitleBar layout={layout} changeLayout={changeLayout} updateLayout={updateLayout} />
     <div className="workspace-grid">
       <nav className={analyst && layout.sidebarOpen ? 'activity-bar expanded' : 'activity-bar'} aria-label={analyst ? 'Navigation pane' : 'Activity bar'} data-focus-region>
         {[['runs', 'Runs'], ['crews', 'Crews'], ['connections', 'Connections'], ['settings', 'Settings']].map(([id, name]) => <button key={id} aria-label={name} aria-pressed={section === id} title={name} onClick={() => { setSection(id); if (id === 'crews') setCrewOpened(true); }}><Icon name={id} size={20} />{analyst && layout.sidebarOpen && <span>{name}</span>}</button>)}
@@ -178,7 +180,7 @@ export function Workbench({ renderThread, renderRunControls }) {
           {analyst && section === 'runs' && <AnalystRuns runs={visibleRuns} active={tabs.active} open={open} loading={loading} query={query} onFilter={setQuery} error={error} />}
           <section id="Editor-body" role={analyst ? 'region' : 'tabpanel'} aria-label={analyst ? (section === 'runs' ? 'Run detail' : section) : undefined}
             aria-labelledby={analyst ? undefined : `Editor-${section === 'runs' ? tabs.active : section}`} data-focus-region={analyst || undefined} tabIndex={analyst ? -1 : undefined}>
-            {section === 'crews' ? null : section === 'settings' ? <div className="detail-content"><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><label>Appearance<select value={layout.theme} onChange={event => updateLayout({ theme: event.target.value })}><option value="system">Follow system</option><option value="dark">Workbench dark</option><option value="light">Native light</option></select></label><p className="muted">Appearance and panel sizes are saved in this desktop profile.</p><button onClick={() => setLayout(clampLayout({}, height))}>Reset layout</button><DiagnosticsSettings/></div>
+            {section === 'crews' ? null : section === 'settings' ? <AppearanceSettings layout={layout} updateLayout={updateLayout} changeLayout={changeLayout} resetLayout={() => setLayout(clampLayout({}, height))} />
               : section === 'connections' ? <Connections client={client} /> : analyst && tabs.active === 'welcome' && !creating ? <div className="detail-content"><h2>Run detail</h2><p>Select a run to see its thread and ledger.</p></div>
               : tabs.active === 'welcome' ? <NewRun client={client} connected={connected} onCreated={created => { setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]); open(created); refresh(); }} />
               : run ? <div className="run-detail"><div className="run-heading"><div><div className="eyebrow">RUN · {run.runId}</div><h1>{run.goal}</h1><Status state={run.state} /></div></div>

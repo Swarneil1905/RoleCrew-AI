@@ -31,3 +31,9 @@ jobs:
       - name: Build and test (diagnostics on failure)
         shell: pwsh
         run: ./scripts/ci.ps1
+      - name: Upload UI screenshots
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ui-screens
+          path: artifacts/ui-screens/
+          if-no-files-found: error

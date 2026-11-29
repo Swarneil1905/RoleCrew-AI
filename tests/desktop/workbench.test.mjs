@@ -1,6 +1,36 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readLayout, clampLayout, closeTab, runState } from '../../src/app/renderer/workbench-state.js';
+import { readLayout, clampLayout, closeTab, runState, selectLayout } from '../../src/app/renderer/workbench-state.js';
+
+test('v1 migrates its frame and theme together and preserves panel preferences', () => {
+  for (const theme of ['dark', 'light', 'system']) {
+    const migrated = readLayout(JSON.stringify({version: 1, theme, sidebarWidth: 350, panelOpen: false}));
+    assert.equal(migrated.version, 2);
+    assert.equal(migrated.layout, theme === 'light' ? 'native' : 'workbench');
+    assert.equal(migrated.theme, theme);
+    assert.equal(migrated.panelOpen, false);
+    assert.equal(migrated.sidebarWidth, 350);
+  }
+});
+
+test('Native starts light once, and subsequent switches preserve the chosen theme across restarts', () => {
+  let state = selectLayout(readLayout(null), 'native');
+  assert.equal(state.theme, 'light');
+  for (const theme of ['dark', 'system', 'light']) {
+    state = selectLayout({ ...state, theme }, 'workbench');
+    state = selectLayout(readLayout(JSON.stringify(state)), 'native');
+    assert.equal(state.theme, theme);
+  }
+});
+
+test('invalid v2 layout, theme and first-visit flag recover independently', () => {
+  const state = readLayout(JSON.stringify({version: 2, theme: 'bad', layout: 'bad', nativeVisited: 'true'}));
+  assert.equal(state.layout, 'workbench');
+  assert.equal(state.theme, 'system');
+  assert.equal(selectLayout(state, 'native').theme, 'light');
+  const restored = readLayout('{"version":2,"layout":"native","theme":"dark"}');
+  assert.equal(selectLayout(selectLayout(restored, 'workbench'), 'native').theme, 'dark');
+});
 
 test('a fresh or invalid profile follows the system, explicit saved themes survive', () => {
   assert.equal(readLayout(null).theme, 'system');
