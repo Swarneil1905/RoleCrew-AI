@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoleCrew mockup: Workbench</title>
+<!-- Static export of a design-canvas mockup. Direction only: docs/design/UI-UX-SPEC.md governs. -->
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1E1E1E}
+a{color:#4DAAFC}a:hover{color:#7CC1FF}
+.m{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.ib{width:48px;height:44px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:#8B8B8B;cursor:pointer}
+.ib-on{color:#E6E6E6;box-shadow:inset 2px 0 0 #0078D4}
+.tab{font:13px Inter,sans-serif;height:35px;padding:0 14px;display:flex;align-items:center;gap:8px;border:0;border-right:1px solid #2B2B2B;background:#181818;color:#9D9D9D;cursor:pointer}
+.tab-on{background:#1F1F1F;color:#E6E6E6;box-shadow:inset 0 1px 0 #0078D4}
+.ptab{font:11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;height:32px;padding:0 10px;border:0;background:transparent;color:#9D9D9D;cursor:pointer}
+.ptab-on{color:#E6E6E6;box-shadow:inset 0 -1px 0 #E6E6E6}
+.row{display:flex;align-items:center;gap:8px;height:26px;padding:0 12px 0 20px;font-size:13px;color:#CCCCCC;cursor:pointer}
+.kbd{font:11px 'JetBrains Mono',monospace;color:#9D9D9D;border:1px solid #3C3C3C;border-radius:3px;padding:0 4px}
+.b{font:13px Inter,sans-serif;height:26px;padding:0 10px;border-radius:2px;border:1px solid #3C3C3C;background:#313131;color:#E6E6E6;cursor:pointer}
+.bp{background:#0078D4;border-color:#0078D4;color:#FFFFFF}
+.h{font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#9D9D9D}
+</style>
+
+</head>
+<body>
+
+
+<div style="width: 100%; min-height: 900px; display: flex; flex-direction: column; background: #1F1F1F; color: #CCCCCC; font-family: Inter, 'Segoe UI', system-ui, sans-serif; font-size: 13px">
+
+  <header style="height: 35px; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #181818; border-bottom: 1px solid #2B2B2B">
+    <span style="font-weight: 600; color: #E6E6E6; padding: 0 8px">RoleCrew</span>
+    <button class="ptab" style="text-transform: none; letter-spacing: 0; font-size: 13px">File</button>
+    <button class="ptab" style="text-transform: none; letter-spacing: 0; font-size: 13px">Run</button>
+    <button class="ptab" style="text-transform: none; letter-spacing: 0; font-size: 13px">View</button>
+    <div style="flex: 1 1 auto; display: flex; justify-content: center">
+      <button style="width: 420px; max-width: 100%; height: 24px; border-radius: 4px; border: 1px solid #3C3C3C; background: #222222; color: #9D9D9D; font: 12px Inter, sans-serif; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; cursor: pointer">
+        <span>Search runs, agents and commands</span><span class="kbd">Ctrl K</span>
+      </button>
+    </div>
+    <div style="width: 160px"></div>
+  </header>
+
+  <div style="display: flex; flex: 1 1 auto; min-height: 0">
+    <nav aria-label="Activity" style="width: 48px; flex: none; background: #181818; border-right: 1px solid #2B2B2B; display: flex; flex-direction: column">
+      <button class="ib ib-on" aria-label="Runs"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 4l14 8-14 8z"></path></svg></button>
+      <button class="ib" aria-label="Crews"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><circle cx="17" cy="10" r="2.5"></circle><path d="M3 19c0-3 3-5 6-5s6 2 6 5M14 19c.3-2 1.6-3.5 3-3.5s3 1.5 3.5 3.5"></path></svg></button>
+      <button class="ib" aria-label="Review"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 10l2.5 2.5L16 8"></path></svg></button>
+      <button class="ib" aria-label="Agents"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="7" width="14" height="11" rx="2"></rect><path d="M12 3v4M9 12h.01M15 12h.01"></path></svg></button>
+      <div style="flex: 1 1 auto"></div>
+      <button class="ib" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg></button>
+    </nav>
+
+    <aside aria-label="Runs" style="width: 264px; flex: none; background: #181818; border-right: 1px solid #2B2B2B; display: flex; flex-direction: column; padding-top: 8px">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 0 12px 6px 20px"><span class="h">Runs</span><button class="b" style="height: 22px">New</button></div>
+      
+        <div style="display: flex; flex-direction: column; padding-bottom: 6px">
+          <div class="row" style="color: #9D9D9D; font-size: 11px; height: 22px; text-transform: uppercase; letter-spacing: .05em; padding-left: 12px">Needs you</div>
+          
+            <div class="row" style="background: #04395E">
+              <svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="#CCA700"></circle></svg>
+              <span style="flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #FFFFFF">CSV import drops rows</span>
+              <span class="m" style="font-size: 11px; color: #8B8B8B">6m</span>
+            </div>
+          
+            <div class="row" style="background: transparent">
+              <svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="#F48771"></circle></svg>
+              <span style="flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #CCCCCC">Q3 churn brief</span>
+              <span class="m" style="font-size: 11px; color: #8B8B8B">14m</span>
+            </div>
+          
+        </div>
+      
+        <div style="display: flex; flex-direction: column; padding-bottom: 6px">
+          <div class="row" style="color: #9D9D9D; font-size: 11px; height: 22px; text-transform: uppercase; letter-spacing: .05em; padding-left: 12px">Running</div>
+          
+            <div class="row" style="background: transparent">
+              <svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="#3794FF"></circle></svg>
+              <span style="flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #CCCCCC">Upgrade Avalonia 11.3</span>
+              <span class="m" style="font-size: 11px; color: #8B8B8B">2m</span>
+            </div>
+          
+        </div>
+      
+        <div style="display: flex; flex-direction: column; padding-bottom: 6px">
+          <div class="row" style="color: #9D9D9D; font-size: 11px; height: 22px; text-transform: uppercase; letter-spacing: .05em; padding-left: 12px">Done today</div>
+          
+            <div class="row" style="background: transparent">
+              <svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="#73C991"></circle></svg>
+              <span style="flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #CCCCCC">Vault key rotation docs</span>
+              <span class="m" style="font-size: 11px; color: #8B8B8B">$0.42</span>
+            </div>
+          
+            <div class="row" style="background: transparent">
+              <svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="#73C991"></circle></svg>
+              <span style="flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #CCCCCC">Flaky lease test</span>
+              <span class="m" style="font-size: 11px; color: #8B8B8B">$0.18</span>
+            </div>
+          
+        </div>
+      
+      <div style="border-top: 1px solid #2B2B2B; margin-top: auto; padding: 10px 12px 12px 20px; display: flex; flex-direction: column; gap: 4px">
+        <span class="h" style="padding-bottom: 4px">Crew · Bug fix</span>
+        
+          <div style="display: flex; align-items: center; gap: 8px; height: 24px">
+            <span class="m" style="width: 18px; height: 18px; border-radius: 3px; background: #2B2B2B; color: #E6E6E6; font-size: 10px; display: flex; align-items: center; justify-content: center">L</span>
+            <span style="flex: 1 1 auto">Lead · Claude Code</span>
+            <span style="font-size: 11px; color: #CCA700">waiting</span>
+          </div>
+        
+          <div style="display: flex; align-items: center; gap: 8px; height: 24px">
+            <span class="m" style="width: 18px; height: 18px; border-radius: 3px; background: #2B2B2B; color: #E6E6E6; font-size: 10px; display: flex; align-items: center; justify-content: center">R</span>
+            <span style="flex: 1 1 auto">Researcher · Ollama</span>
+            <span style="font-size: 11px; color: #73C991">done</span>
+          </div>
+        
+          <div style="display: flex; align-items: center; gap: 8px; height: 24px">
+            <span class="m" style="width: 18px; height: 18px; border-radius: 3px; background: #2B2B2B; color: #E6E6E6; font-size: 10px; display: flex; align-items: center; justify-content: center">V</span>
+            <span style="flex: 1 1 auto">Reviewer · Codex</span>
+            <span style="font-size: 11px; color: #8B8B8B">idle</span>
+          </div>
+        
+      </div>
+    </aside>
+
+    <section style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+      <div role="tablist" style="display: flex; background: #181818; border-bottom: 1px solid #2B2B2B">
+        <button class="tab tab-on" role="tab" aria-selected="true">Thread · fix-bom</button>
+        <button class="tab" role="tab" aria-selected="false">Sales.cs <span style="color: #73C991">M</span></button>
+        <button class="tab" role="tab" aria-selected="false">Ledger</button>
+      </div>
+
+      <div style="display: flex; flex: 1 1 auto; min-height: 0">
+        <div style="flex: 1 1 50%; min-width: 0; border-right: 1px solid #2B2B2B; display: flex; flex-direction: column">
+          <div style="height: 30px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid #2B2B2B; font-size: 12px; color: #9D9D9D">
+            <span>Delegation</span><span>·</span><span>Approve key steps</span><span style="flex: 1 1 auto"></span><span>Filter</span><span class="kbd">F</span>
+          </div>
+          <div style="padding: 8px 0; display: flex; flex-direction: column">
+            
+              <div style="display: grid; grid-template-columns: 52px 108px 1fr; gap: 8px; padding: 5px 16px; line-height: 1.5; background: transparent">
+                <span class="m" style="font-size: 11px; color: #6E6E6E; padding-top: 2px">09:02</span>
+                <span style="color: #E6E6E6; font-weight: 500">You</span>
+                <span style="color: #BBBBBB">Excel CSV imports drop the first row. Fix with a test, keep it small.</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 52px 108px 1fr; gap: 8px; padding: 5px 16px; line-height: 1.5; background: transparent">
+                <span class="m" style="font-size: 11px; color: #6E6E6E; padding-top: 2px">09:03</span>
+                <span style="color: #4DAAFC; font-weight: 500">Lead</span>
+                <span style="color: #BBBBBB">Plan posted to ledger (5 steps). Suspect BOM on header row.</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 52px 108px 1fr; gap: 8px; padding: 5px 16px; line-height: 1.5; background: transparent">
+                <span class="m" style="font-size: 11px; color: #6E6E6E; padding-top: 2px">09:03</span>
+                <span style="color: #4DAAFC; font-weight: 500">Lead → Researcher</span>
+                <span style="color: #BBBBBB">Find every header read in SalesData. Read only.</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 52px 108px 1fr; gap: 8px; padding: 5px 16px; line-height: 1.5; background: transparent">
+                <span class="m" style="font-size: 11px; color: #6E6E6E; padding-top: 2px">09:05</span>
+                <span style="color: #73C991; font-weight: 500">Researcher</span>
+                <span style="color: #BBBBBB">Two read sites (Sales.cs:131, :418). Neither strips U+FEFF.</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 52px 108px 1fr; gap: 8px; padding: 5px 16px; line-height: 1.5; background: transparent">
+                <span class="m" style="font-size: 11px; color: #6E6E6E; padding-top: 2px">09:06</span>
+                <span style="color: #4DAAFC; font-weight: 500">Lead</span>
+                <span style="color: #BBBBBB">Decision: strip BOM once at file open. Failing test added.</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 52px 108px 1fr; gap: 8px; padding: 5px 16px; line-height: 1.5; background: #232A33">
+                <span class="m" style="font-size: 11px; color: #6E6E6E; padding-top: 2px">09:07</span>
+                <span style="color: #4DAAFC; font-weight: 500">Lead</span>
+                <span style="color: #E6E6E6">Requesting write access to apply the patch.</span>
+              </div>
+            
+          </div>
+          <div style="margin: 4px 16px 12px; border: 1px solid #CCA700; border-left-width: 3px; background: #2A2511; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; justify-content: space-between"><span style="color: #E6E6E6; font-weight: 600">Lead requests write access</span><span class="m" style="font-size: 11px; color: #9D9D9D">policy: first-write</span></div>
+            <div class="m" style="font-size: 12px; color: #CCCCCC; line-height: 1.6">worktree/fix-bom · 2 files · +14 −3 · est. $0.31 · 6.2k tok in</div>
+            <div style="display: flex; gap: 6px; align-items: center">
+              <button class="b bp">Approve</button><span class="kbd">Ctrl Enter</span>
+              <button class="b" style="margin-left: 8px">Show packet</button>
+              <button class="b">Reject…</button>
+            </div>
+          </div>
+          <div style="margin-top: auto; border-top: 1px solid #2B2B2B; padding: 8px 16px; display: flex; gap: 8px; align-items: center">
+            <span style="font-size: 12px; color: #9D9D9D">@Lead</span>
+            <label for="wb-in" style="position: absolute; left: -9999px">Message Lead</label>
+            <input id="wb-in" placeholder="Message the crew. Enter to send" style="flex: 1 1 auto; height: 26px; background: #313131; border: 1px solid #3C3C3C; border-radius: 2px; color: #E6E6E6; padding: 0 8px; font: 13px Inter, sans-serif">
+          </div>
+        </div>
+
+        <div style="flex: 1 1 50%; min-width: 0; display: flex; flex-direction: column; background: #1F1F1F">
+          <div style="height: 30px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid #2B2B2B; font-size: 12px; color: #9D9D9D">
+            <span class="m">core/Sales.cs</span><span style="flex: 1 1 auto"></span><span>Proposed by Lead</span><span class="m" style="color: #73C991">+14</span><span class="m" style="color: #F48771">−3</span>
+          </div>
+          <div class="m" style="font-size: 12px; line-height: 20px; padding: 6px 0">
+            
+              <div style="display: grid; grid-template-columns: 44px 18px 1fr; background: transparent; color: #BBBBBB; white-space: pre">
+                <span style="text-align: right; padding-right: 8px; color: #6E6E6E">128</span><span> </span><span>    using var reader = OpenReader(path);</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 44px 18px 1fr; background: #4B1818; color: #F2B8B5; white-space: pre">
+                <span style="text-align: right; padding-right: 8px; color: #6E6E6E">129</span><span>−</span><span>    var header = reader.ReadLine();</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 44px 18px 1fr; background: #1E3A23; color: #B5E8BF; white-space: pre">
+                <span style="text-align: right; padding-right: 8px; color: #6E6E6E">129</span><span>+</span><span>    var header = StripBom(reader.ReadLine());</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 44px 18px 1fr; background: transparent; color: #BBBBBB; white-space: pre">
+                <span style="text-align: right; padding-right: 8px; color: #6E6E6E">130</span><span> </span><span>    if (header is null) return Empty;</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 44px 18px 1fr; background: transparent; color: #BBBBBB; white-space: pre">
+                <span style="text-align: right; padding-right: 8px; color: #6E6E6E"></span><span> </span><span></span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 44px 18px 1fr; background: #1E3A23; color: #B5E8BF; white-space: pre">
+                <span style="text-align: right; padding-right: 8px; color: #6E6E6E">412</span><span>+</span><span>    private static string? StripBom(string? line) =&gt;</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 44px 18px 1fr; background: #1E3A23; color: #B5E8BF; white-space: pre">
+                <span style="text-align: right; padding-right: 8px; color: #6E6E6E">413</span><span>+</span><span>        line is { Length: &gt; 0 } &amp;&amp; line[0] == '\uFEFF'</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 44px 18px 1fr; background: #1E3A23; color: #B5E8BF; white-space: pre">
+                <span style="text-align: right; padding-right: 8px; color: #6E6E6E">414</span><span>+</span><span>            ? line[1..] : line;</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 44px 18px 1fr; background: transparent; color: #BBBBBB; white-space: pre">
+                <span style="text-align: right; padding-right: 8px; color: #6E6E6E"></span><span> </span><span></span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 44px 18px 1fr; background: #4B1818; color: #F2B8B5; white-space: pre">
+                <span style="text-align: right; padding-right: 8px; color: #6E6E6E">418</span><span>−</span><span>    var cols = first.Split(',');</span>
+              </div>
+            
+              <div style="display: grid; grid-template-columns: 44px 18px 1fr; background: #1E3A23; color: #B5E8BF; white-space: pre">
+                <span style="text-align: right; padding-right: 8px; color: #6E6E6E">418</span><span>+</span><span>    var cols = StripBom(first)!.Split(',');</span>
+              </div>
+            
+          </div>
+        </div>
+      </div>
+
+      <div style="height: 196px; flex: none; border-top: 1px solid #2B2B2B; background: #181818; display: flex; flex-direction: column">
+        <div role="tablist" style="display: flex; gap: 4px; padding: 0 8px">
+          <button class="ptab ptab-on" role="tab" aria-selected="true">Trace</button>
+          <button class="ptab" role="tab" aria-selected="false">Terminal · Lead</button>
+          <button class="ptab" role="tab" aria-selected="false">Checks</button>
+          <button class="ptab" role="tab" aria-selected="false">Events</button>
+        </div>
+        <div style="display: grid; grid-template-columns: 1.4fr 1fr 80px 80px 70px; gap: 0; font-size: 12px; padding: 0 16px">
+          <span class="h" style="padding: 6px 0">Span</span><span class="h" style="padding: 6px 0">Agent</span><span class="h" style="padding: 6px 0; text-align: right">Time</span><span class="h" style="padding: 6px 0; text-align: right">Tokens</span><span class="h" style="padding: 6px 0; text-align: right">Cost</span>
+          
+            <span class="m" style="padding: 3px 0; color: #CCCCCC; padding-left: 0px">invoke_agent Lead</span>
+            <span style="padding: 3px 0; color: #9D9D9D">Claude Code</span>
+            <span class="m" style="padding: 3px 0; text-align: right">5m 12s</span>
+            <span class="m" style="padding: 3px 0; text-align: right">41.2k</span>
+            <span class="m" style="padding: 3px 0; text-align: right">$0.84</span>
+          
+            <span class="m" style="padding: 3px 0; color: #CCCCCC; padding-left: 16px">invoke_agent Researcher</span>
+            <span style="padding: 3px 0; color: #9D9D9D">Ollama qwen3</span>
+            <span class="m" style="padding: 3px 0; text-align: right">1m 48s</span>
+            <span class="m" style="padding: 3px 0; text-align: right">9.1k</span>
+            <span class="m" style="padding: 3px 0; text-align: right">local</span>
+          
+            <span class="m" style="padding: 3px 0; color: #CCCCCC; padding-left: 32px">execute_tool read_file ×3</span>
+            <span style="padding: 3px 0; color: #9D9D9D">Researcher</span>
+            <span class="m" style="padding: 3px 0; text-align: right">0.4s</span>
+            <span class="m" style="padding: 3px 0; text-align: right">·</span>
+            <span class="m" style="padding: 3px 0; text-align: right">·</span>
+          
+            <span class="m" style="padding: 3px 0; color: #CCCCCC; padding-left: 16px">execute_tool run_checks</span>
+            <span style="padding: 3px 0; color: #9D9D9D">Lead</span>
+            <span class="m" style="padding: 3px 0; text-align: right">22s</span>
+            <span class="m" style="padding: 3px 0; text-align: right">·</span>
+            <span class="m" style="padding: 3px 0; text-align: right">·</span>
+          
+            <span class="m" style="padding: 3px 0; color: #CCCCCC; padding-left: 16px">approval first-write</span>
+            <span style="padding: 3px 0; color: #9D9D9D">You</span>
+            <span class="m" style="padding: 3px 0; text-align: right">pending</span>
+            <span class="m" style="padding: 3px 0; text-align: right">·</span>
+            <span class="m" style="padding: 3px 0; text-align: right">·</span>
+          
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer style="height: 22px; display: flex; align-items: center; gap: 16px; padding: 0 10px; background: #181818; border-top: 1px solid #2B2B2B; font-size: 12px; color: #CCCCCC">
+    <span class="m">⎇ fix-bom</span>
+    <span style="color: #CCA700">● Lead waiting for approval</span>
+    <span>3 agents · 1 writer</span>
+    <span style="flex: 1 1 auto"></span>
+    <span class="m">$0.84 / $5.00</span>
+    <span>Ollama ✓ · Anthropic ✓ · Codex ✓</span>
+  </footer>
+</div>
+
+</body>
+</html>

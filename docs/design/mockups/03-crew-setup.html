@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoleCrew mockup: Crew Canvas</title>
+<!-- Static export of a design-canvas mockup. Direction only: docs/design/UI-UX-SPEC.md governs. -->
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1013}
+a{color:#7FB2FF}a:hover{color:#A9CBFF}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.btn{font:500 13px Inter,sans-serif;border-radius:8px;padding:0 14px;min-height:36px;cursor:pointer;border:1px solid #2E333B;background:#1B1F25;color:#E7E9EE}
+.btn-primary{background:#3D7BF0;border-color:#3D7BF0;color:#FFFFFF}
+.badge{font:500 11px 'JetBrains Mono',monospace;border-radius:4px;padding:2px 6px;border:1px solid #343A43;color:#B4BAC5}
+.seg{font:500 13px Inter,sans-serif;padding:0 14px;min-height:32px;border:0;background:transparent;color:#B4BAC5;border-radius:6px;cursor:pointer}
+.seg-on{background:#2A2F37;color:#E7E9EE}
+.field{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#9AA1AD}
+.input{font:13px Inter,sans-serif;background:#0E1013;border:1px solid #2E333B;border-radius:8px;color:#E7E9EE;padding:8px 10px;min-height:20px}
+</style>
+
+</head>
+<body>
+
+
+<div style="width: 100%; min-height: 900px; display: flex; flex-direction: column; background: #0E1013; color: #E7E9EE; font-family: Inter, system-ui, sans-serif; font-size: 14px">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid #22262D; background: #121519">
+    <div style="font-weight: 600">Crew · Bug fix (write + review)</div>
+    <div role="group" aria-label="Conversation mode" style="display: flex; gap: 2px; padding: 3px; border: 1px solid #2E333B; border-radius: 8px">
+      <button class="seg seg-on">Delegation</button>
+      <button class="seg">Huddle</button>
+    </div>
+    <div style="flex: 1 1 auto"></div>
+    <span style="font-size: 12px; color: #9AA1AD">Saved to .rolecrew/crews/bug-fix.yaml</span>
+    <button class="btn">Test with fake agents</button>
+    <button class="btn btn-primary">Start run</button>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <nav aria-label="Agent library" style="flex: 1 1 220px; max-width: 250px; border-right: 1px solid #22262D; background: #111317; padding: 16px 12px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 12px; font-weight: 600; color: #9AA1AD; text-transform: uppercase; letter-spacing: .06em; padding: 0 4px 4px">Agents</div>
+      
+        <button style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; border-radius: 8px; border: 1px solid #262A31; background: #15181D; color: #E7E9EE; cursor: grab; font: 13px Inter, sans-serif; text-align: left">
+          <span>Claude Code</span><span class="badge">cli</span>
+        </button>
+      
+        <button style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; border-radius: 8px; border: 1px solid #262A31; background: #15181D; color: #E7E9EE; cursor: grab; font: 13px Inter, sans-serif; text-align: left">
+          <span>Codex</span><span class="badge">cli</span>
+        </button>
+      
+        <button style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; border-radius: 8px; border: 1px solid #262A31; background: #15181D; color: #E7E9EE; cursor: grab; font: 13px Inter, sans-serif; text-align: left">
+          <span>Gemini CLI</span><span class="badge">cli</span>
+        </button>
+      
+        <button style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; border-radius: 8px; border: 1px solid #262A31; background: #15181D; color: #E7E9EE; cursor: grab; font: 13px Inter, sans-serif; text-align: left">
+          <span>Ollama qwen3</span><span class="badge">model</span>
+        </button>
+      
+        <button style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; border-radius: 8px; border: 1px solid #262A31; background: #15181D; color: #E7E9EE; cursor: grab; font: 13px Inter, sans-serif; text-align: left">
+          <span>DeepSeek</span><span class="badge">model</span>
+        </button>
+      
+        <button style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; border-radius: 8px; border: 1px solid #262A31; background: #15181D; color: #E7E9EE; cursor: grab; font: 13px Inter, sans-serif; text-align: left">
+          <span>Claude API</span><span class="badge">model</span>
+        </button>
+      
+      <button class="btn" style="margin-top: 6px">Import from .claude/agents</button>
+      <div style="font-size: 12px; color: #9AA1AD; line-height: 1.5; padding: 4px">Drag an agent onto the canvas. Agents are Markdown files with YAML settings, so they diff in Git.</div>
+    </nav>
+
+    <main style="flex: 999 1 520px; min-width: 0; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; background-color: #0E1013; background-image: radial-gradient(#22262D 1px, transparent 1px); background-size: 20px 20px">
+      <div style="border: 1px solid #3D7BF0; background: #131B2A; border-radius: 14px; padding: 14px 16px; width: 280px; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: #8FB8FF; color: #0E1013; font-weight: 700; display: flex; align-items: center; justify-content: center">L</div>
+          <div style="display: flex; flex-direction: column"><span style="font-weight: 600">Lead</span><span style="font-size: 12px; color: #9AA1AD">Claude Code · main agent</span></div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="badge">writes · own worktree</span><span class="badge">$3.00 cap</span></div>
+      </div>
+
+      <div style="width: 2px; height: 32px; background: #3A404A"></div>
+      <div style="width: 66%; max-width: 640px; height: 2px; background: #3A404A"></div>
+      <div style="width: 66%; max-width: 640px; display: flex; justify-content: space-between">
+        <div style="width: 2px; height: 28px; background: #3A404A"></div>
+        <div style="width: 2px; height: 28px; background: #3A404A"></div>
+        <div style="width: 2px; height: 28px; background: #3A404A"></div>
+      </div>
+      <div style="width: 66%; max-width: 640px; display: flex; justify-content: space-between; font-size: 11px; color: #9AA1AD; margin-bottom: 6px">
+        <span style="transform: translateX(-40%)">delegates</span><span>delegates</span><span style="transform: translateX(40%)">reviews diff</span>
+      </div>
+
+      <div style="width: calc(66% + 260px); max-width: 900px; display: flex; justify-content: space-between; gap: 16px">
+        
+          <div style="border: 1px solid #262A31; background: #15181D; border-radius: 14px; padding: 14px 16px; width: 240px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; align-items: center; gap: 10px">
+              <div style="width: 30px; height: 30px; border-radius: 8px; background: #A6E3B8; color: #0E1013; font-weight: 700; display: flex; align-items: center; justify-content: center">R</div>
+              <div style="display: flex; flex-direction: column"><span style="font-weight: 600">Researcher</span><span style="font-size: 12px; color: #9AA1AD">Ollama qwen3</span></div>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="badge">read only</span><span class="badge">local</span></div>
+          </div>
+        
+          <div style="border: 1px solid #262A31; background: #15181D; border-radius: 14px; padding: 14px 16px; width: 240px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; align-items: center; gap: 10px">
+              <div style="width: 30px; height: 30px; border-radius: 8px; background: #FFD59E; color: #0E1013; font-weight: 700; display: flex; align-items: center; justify-content: center">T</div>
+              <div style="display: flex; flex-direction: column"><span style="font-weight: 600">Test writer</span><span style="font-size: 12px; color: #9AA1AD">DeepSeek</span></div>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="badge">proposes patches</span><span class="badge">$0.50 cap</span></div>
+          </div>
+        
+          <div style="border: 1px solid #262A31; background: #15181D; border-radius: 14px; padding: 14px 16px; width: 240px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; align-items: center; gap: 10px">
+              <div style="width: 30px; height: 30px; border-radius: 8px; background: #E7B8FF; color: #0E1013; font-weight: 700; display: flex; align-items: center; justify-content: center">V</div>
+              <div style="display: flex; flex-direction: column"><span style="font-weight: 600">Reviewer</span><span style="font-size: 12px; color: #9AA1AD">Codex</span></div>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="badge">read only · runs checks</span><span class="badge">$1.00 cap</span></div>
+          </div>
+        
+      </div>
+
+      <div style="margin-top: 40px; border: 1px dashed #3A404A; border-radius: 12px; padding: 14px 18px; max-width: 640px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 12px; font-weight: 600; color: #B4BAC5">Rules for this crew</span>
+        <span style="font-size: 13px; color: #CDD2DA; line-height: 1.5">One writer per worktree. Reviewer must run checks before it can approve. Stop after 3 stalled rounds or $5.00, whichever comes first.</span>
+      </div>
+    </main>
+
+    <aside aria-label="Selected agent" style="flex: 1 1 320px; max-width: 380px; border-left: 1px solid #22262D; background: #111317; padding: 18px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Lead</h2>
+        <span class="badge">main agent</span>
+      </div>
+      <div class="field"><label for="rt">Runtime</label><select id="rt" class="input"><option>Claude Code (via ACP)</option><option>Codex (app-server)</option><option>Gemini CLI (ACP)</option><option>API model</option></select></div>
+      <div class="field"><label for="wa">Write access</label><select id="wa" class="input"><option>Own worktree</option><option>Read only</option></select></div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <div class="field"><label for="cap">Budget per run</label><input id="cap" class="input" value="$3.00"></div>
+        <div class="field"><label for="turns">Max turns</label><input id="turns" class="input" value="20"></div>
+      </div>
+      <div class="field"><label for="auto">Ask me before</label><select id="auto" class="input"><option>Key steps: first write, spawning agents, shell commands</option><option>Every step</option><option>Nothing (watch only)</option></select></div>
+      <div class="field"><label for="ins">Instructions</label><textarea id="ins" class="input mono" rows="7" style="resize: vertical; font-size: 12px; line-height: 1.6">Keep fixes small. Write a failing test first.
+Delegate reading to Researcher.
+Post decisions to the ledger before editing.</textarea></div>
+      <div style="font-size: 12px; color: #9AA1AD; line-height: 1.5">This agent is saved as agents/lead.md. Changes here edit that file.</div>
+    </aside>
+  </div>
+</div>
+
+</body>
+</html>
