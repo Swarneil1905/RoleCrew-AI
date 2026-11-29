@@ -15,6 +15,7 @@ app.once('browser-window-created', (_, window) => {
       throw new Error('Timed out waiting for ' + expression + '\n' + await js('document.body.innerText'));
     };
     const field = label => `document.querySelector('[aria-label="${label}"]')`;
+    const savedCrewOption = field('Saved crew') + `?.querySelector('option[value="setup-test"]')`;
     const click = label => js(field(label) + '.click()');
     const set = (label, value) => js(`{
       const el=${field(label)};
@@ -28,7 +29,7 @@ app.once('browser-window-created', (_, window) => {
       await js(preset + '.click()');
       assert.equal(await js("document.querySelector('.new-run select').value"), 'analyst-debate');
       await click('Crews');
-      await until("document.querySelector('[value=\"setup-test\"]')");
+      await until(savedCrewOption);
       await set('Saved crew', 'setup-test');
       await until(field('Edit setup-lead'));
       await click('Edit setup-lead');
@@ -66,7 +67,7 @@ app.once('browser-window-created', (_, window) => {
       window.webContents.reload();
       await until("document.querySelector('.status-bar')?.textContent.includes('Core connected')");
       await click('Crews');
-      await until("document.querySelector('[value=\"setup-test\"]')");
+      await until(savedCrewOption);
       await set('Saved crew', 'setup-test');
       await until(field('Edit setup-lead'));
       await click('Edit setup-lead');
