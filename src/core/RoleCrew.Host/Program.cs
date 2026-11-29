@@ -8,6 +8,12 @@ using RoleCrew.Runtimes.Model;
 
 if (args is ["--crew-mcp"]) return await RoleCrew.McpShim.StdioRelay.RunAsync();
 if (args is ["--check-crew-mcp"]) return await CrewMcpCheck.RunAsync();
+#if ROLECREW_DEV_FIXTURES
+string? fixture = args is ["--fixture", "analyst-debate-done" or "bug-fix-waiting" or "empty-profile"] ? args[1] : null;
+if (args.Length != 0 && fixture == null) return 64;
+#else
+if (args.Length != 0) return 64;
+#endif
 
 // Launch secrets travel only on inherited stdin, never command line or stdout.
 using var stop = new CancellationTokenSource();
@@ -20,6 +26,9 @@ try
         bootstrap.pipeName.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-') ||
         string.IsNullOrWhiteSpace(bootstrap.launchToken) || bootstrap.launchToken.Length < 32 ||
         !Path.IsPathFullyQualified(bootstrap.profilePath)) throw new ArgumentException("Invalid bootstrap.");
+#if ROLECREW_DEV_FIXTURES
+    if (fixture != null) UiFixture.RequireTemporaryProfile(bootstrap.profilePath);
+#endif
     Directory.CreateDirectory(bootstrap.profilePath);
     using var ownership = new FileStream(Path.Combine(bootstrap.profilePath, "core.lock"),
         FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
@@ -33,10 +42,26 @@ try
     }
     IAgentRuntime Runtime(ModelSelection selection) => ModelRuntime.ForProfile(
         new(selection.Provider, selection.Model, selection.Endpoint, selection.MaxOutputTokens), bootstrap.profilePath, selection.Provider);
-    var crews = new CrewLibrary(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.CurrentDirectory);
-    using var runs = new RunService(bootstrap.profilePath, Runtime, credentials.Scrub, crewLibrary: crews);
+    var user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    var repo = Environment.CurrentDirectory;
+    Func<ModelSelection, IAgentRuntime> runtimeFactory = Runtime;
+#if ROLECREW_DEV_FIXTURES
+    if (fixture != null)
+    {
+        repo = user = bootstrap.profilePath;
+        var scripted = UiFixture.Runtime();
+        runtimeFactory = _ => scripted;
+    }
+#endif
+    var crews = new CrewLibrary(user, repo);
+    var agents = new AgentLibrary(user, repo);
+    using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews);
+#if ROLECREW_DEV_FIXTURES
+    if (fixture != null) await UiFixture.SeedAsync(fixture, runs, crews);
+#endif
     var crewServing = runs.ServeCrewTools(CrewMcpCheck.LocalEndpoint(), stop.Token);
-    var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken, new HostMethods(stop, credentials, runs) { Crews = crews }, Read, journal.LastSequence);
+    var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken,
+        new HostMethods(stop, credentials, runs) { Crews = crews, Agents = agents }, Read, journal.LastSequence);
     var serving = server.RunAsync(stop.Token, () => Console.WriteLine("READY"));
     var eof = Task.Run(async () => { while (await Console.In.ReadLineAsync() != null) { } await stop.CancelAsync(); });
     try { await await Task.WhenAny(serving, crewServing); }

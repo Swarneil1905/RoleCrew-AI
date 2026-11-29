@@ -1,0 +1,65 @@
+using RoleCrew.Engine;
+using RoleCrew.Runtimes.Fake;
+
+namespace RoleCrew.Host;
+
+internal static class UiFixture
+{
+    internal static void RequireTemporaryProfile(string path)
+    {
+        var directory = new DirectoryInfo(path);
+        if (!directory.Exists || !directory.Name.StartsWith("rolecrew-ui-fixture-", StringComparison.Ordinal) ||
+            !string.Equals(directory.Parent?.FullName, Path.TrimEndingDirectorySeparator(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase) ||
+            directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            throw new ArgumentException("UI fixtures require a new temporary desktop profile.");
+    }
+
+    internal static FakeRuntime Runtime()
+    {
+        var sequence = 0;
+        return new(new Dictionary<string,string> {
+            ["patch-author"] = """
+                turns:
+                - - text: Include refunded units once per receipt.
+                  - patch: {path: src/Returns.cs, added: 1, removed: 1, unified: "@@ -8 +8 @@\n-return shipped;\n+return shipped - returned;"}
+                  - permission: {kind: Write, detail: Apply the returns calculation fix, paths: [src/Returns.cs]}
+                """,
+            ["patch-reviewer"] = "turns: [[{text: Review completed.}]]",
+            ["debate-analyst"] = "turns: [[{text: 'North has twelve returns in two hundred orders (North!B2).'}]]",
+            ["debate-skeptic"] = "turns: [[{text: 'Compare rates because order volumes differ.'}]]",
+            ["debate-editor"] = """turns: [[{text: "South returned 10% (South!B2), compared with 6% at North (North!B2).\nHuddle complete"}]]"""
+        }, TimeProvider.System, () => $"fixture-{Interlocked.Increment(ref sequence)}");
+    }
+
+    internal static async Task SeedAsync(string name, RunService runs, CrewLibrary crews)
+    {
+        if (name == "empty-profile" || runs.List().Count != 0) return;
+        var debate = name == "analyst-debate-done";
+        const string crew = "bug-fix-fixture";
+        if (!debate)
+            crews.Save(crew, """
+                name: bug-fix-fixture
+                mode: huddle
+                speakerSelection: round-robin
+                autonomy: approve-everything
+                main: {agent: patch-author, access: write}
+                subagents: [{agent: patch-reviewer}, {agent: debate-skeptic}]
+                """, default);
+        var goal = debate
+            ? "Compare warehouse returns.\nNorth!B2 = 12 returns from 200 orders\nSouth!B2 = 9 returns from 90 orders"
+            : "Fix the returns calculation";
+        var run = runs.Start("ollama:fixture", "Warehouse", goal, null, 0, crews, debate ? "analyst-debate" : crew).RunId;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        int count = debate ? 3 : 1;
+        for (int i = 0; i < count; ++i)
+        {
+            var packet = runs.Preview(run);
+            runs.Approve(packet.PreviewId, packet.ConsentScope);
+            if (debate) await runs.WaitAsync(run).WaitAsync(timeout.Token);
+            else while (!runs.PendingApprovals(run).Any(row => row.GetProperty("kind").GetString() == "write"))
+                await Task.Delay(20, timeout.Token);
+        }
+        if (runs.Get(run).State != (debate ? "completed" : "awaiting_approval"))
+            throw new InvalidDataException("Fixture run did not reach its expected state.");
+    }
+}
