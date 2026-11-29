@@ -1,11 +1,10 @@
 import React from 'react';
 import { Icon } from '../../design/Icon.js';
-import { RunInspector } from '../RunInspector.jsx';
 import { ResizeHandle, Tabs } from './controls.jsx';
 
 const panels = ['Trace', 'Checks', 'Events', 'Output'].map(id => ({ id, label: id }));
 
-function PanelContent({ panel, connected, loading, error, section, run, client, refresh, setOutputHost }) {
+function PanelContent({ panel, connected, loading, error, section, run, refresh, setOutputHost, openInspector }) {
   if (panel === 'Output') return <div ref={setOutputHost}>{!run || section !== 'runs' ? <p>Open a run to see its command output.</p> : null}</div>;
   if (panel === 'Events') return <>
     <p>{run ? `${run.lastSeq} recorded events for this run.` : 'Select a run to inspect its recorded activity.'}</p>
@@ -17,7 +16,11 @@ function PanelContent({ panel, connected, loading, error, section, run, client, 
     <p className="muted">{connected ? 'Run history is available from the local core.' : error || 'Waiting for the local core.'}</p>
     {!connected && <button onClick={refresh}>Retry connection</button>}
   </>;
-  return run && section === 'runs' ? <RunInspector key={run.runId} run={run} client={client} /> : <p>Select a run to inspect its trace.</p>;
+  // The full Inspector is a run sub-tab; this strip only points to it.
+  return run && section === 'runs' ? <>
+    <p>Spans, timings, tokens and cost for this run are in its Inspector tab.</p>
+    <button onClick={openInspector}>Open Inspector</button>
+  </> : <p>Select a run to inspect its trace.</p>;
 }
 
 export function BottomPanel({ panel, setPanel, layout, updateLayout, height, ...props }) {

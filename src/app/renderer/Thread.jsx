@@ -1,66 +1,12 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { ArtifactDetails, TraceDialog } from './HandoffTrace.jsx';
-import { Briefing } from './Briefing.jsx';
-import { LedgerPanel } from './LedgerPanel.jsx';
-import { OutputPortal } from './AgentOutput.jsx';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { filters, ThreadHistory, handoffTraceEvents } from './thread-model.mjs';
+import { filters, handoffTraceEvents } from './thread-model.mjs';
 import { ApprovalRow, PacketSheet } from './ApprovalRow.jsx';
 import './thread.css';
-import { DiffReview } from './DiffReview.jsx';
-
-// The desktop owns one subscription per run. Serialize registration and release
-// for that run when a tab closes and reopens during an outstanding IPC request.
-const subscriptions = new Map();
-function enqueue(runId, action) {
-  const next = (subscriptions.get(runId) || Promise.resolve()).catch(() => {}).then(action);
-  subscriptions.set(runId, next);
-  next.finally(() => { if (subscriptions.get(runId) === next) subscriptions.delete(runId); }).catch(() => {});
-  return next;
-}
-
-export function Thread({ run, client, refresh }) {
-  return run ? <RunThread key={run.runId} run={run} client={client} refresh={refresh} /> : <p>Select a run to read its thread.</p>;
-}
-
-function RunThread({ run, client, refresh }) {
-  const runId = run.runId;
-  const [briefing,setBriefing] = useState(null);
-  const [history] = useState(() => new ThreadHistory());
-  const [revision, redraw] = useReducer(value => value + 1, 0);
-  const [error, setError] = useState('');
-  const [attempt, retry] = useReducer(value => value + 1, 0);
-  const readArtifact = useCallback(hash => client.request('inspector.blob', { hash }), [client]);
-  useEffect(() => {
-    let active = true, frame = 0, subscription;
-    setError('');
-    const detach = window.rolecrew.subscribe(batch => {
-      if (!active || batch.params.runId !== runId) return;
-      history.append(batch.params.events);
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; redraw(); });
-    });
-    enqueue(runId, async () => {
-      if (active) subscription = await client.request('events.subscribe', { runId, afterSeq: history.lastSeq });
-    }).catch(reason => { if (active) setError(reason.message || 'Could not open the thread.'); });
-    return () => {
-      active = false;
-      detach();
-      cancelAnimationFrame(frame);
-      enqueue(runId, async () => { if (subscription) await client.request('events.unsubscribe', subscription); }).catch(() => {});
-    };
-  }, [runId, client, history, attempt]);
-  if (briefing ?? (run.state === 'completed' && run.crewId === 'crew:analyst-debate')) return <Briefing history={history} revision={revision} runId={runId}
-    ready={!error && run.state === 'completed' && history.lastSeq >= run.lastSeq} close={()=>setBriefing(false)} />;
-  return <div className="thread-with-ledger">
-    <ThreadLog openBriefing={()=>setBriefing(true)} history={history} revision={revision} error={error} retry={retry}
-      readArtifact={readArtifact} onDecision={async params => {
-    await client.request('approvals.decide', params);
-    await refresh?.();
-  }} /><LedgerPanel model={history.ledger} revision={history.ledger.revision} /></div>;
-}
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrace }) {
+function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrace, openSpan }) {
   let content = row.text;
   if (row.approvalId) content = <ApprovalRow row={row} {...approval} />;
   else if (row.kind === 'tools') {
@@ -73,6 +19,7 @@ function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrac
           && <div>Result <code>{call.resultDigest}</code></div>}</li>)}</ul>}</>;
   } else if (row.kind === 'handoff') {
     content = <><button type="button" aria-expanded={expanded} onClick={toggle}>{expanded ? '▾' : '▸'} Handoff</button> {row.text}
+      {openSpan && <button type="button" className="row-link" onClick={() => openSpan(row.seq)}>Open in Inspector</button>}
       {expanded && <div>{row.inputs?.length ? 'Inputs · ' + row.inputs.join(', ') : 'No inputs recorded'}
         {artifact && readArtifact ? <ArtifactDetails record={artifact} readArtifact={readArtifact}
           openTrace={openTrace} /> : row.artifact && <div>Artifact · {row.artifact}</div>}</div>}</>;
@@ -83,10 +30,8 @@ function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrac
       {row.state && <span className={'thread-state' + (row.pending ? ' pending' : '')}>{row.state}</span>}</>}</div></>;
 }
 
-export function ThreadLog({ history, revision, error, retry, onDecision, readArtifact, openBriefing }) {
+export function ThreadLog({ history, revision, error, retry, onDecision, readArtifact, openBriefing, showChanges, openSpan }) {
   const [filter, setFilter] = useState('All');
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const reviewButton = useRef(null);
   const [expanded, setExpanded] = useState(new Set());
   const [newActivity, setNewActivity] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -203,15 +148,13 @@ export function ThreadLog({ history, revision, error, retry, onDecision, readArt
     const node = viewport.current.querySelector('[data-index="' + target + '"]');
     if (node) { node.focus({ preventScroll:true }); pendingFocus.current = null; }
   }
-  return <section className={'run-thread' + (reviewOpen ? ' reviewing-diff' : '')} aria-label="Conversation thread">
+  return <section className="run-thread" aria-label="Conversation thread">
     <span className="thread-announcement" role="status">{announcement}</span>
     <div className="thread-filters" role="group" aria-label="Filter thread">{filters.map(label =>
       <button key={label} type="button" aria-pressed={filter === label} onClick={() => {
         following.current = true; setNewActivity(false); setFilter(label);
       }}>{label}</button>)}
-      {openBriefing && <button onClick={openBriefing}>Briefing</button>}
-      <button className="diff-trigger" ref={reviewButton} aria-pressed={reviewOpen}
-        onClick={() => setReviewOpen(previous => !previous)}>Changes{history.diffs.size > 0 && ' · ' + history.diffs.size}</button></div>
+      {openBriefing && <button onClick={openBriefing}>Briefing</button>}</div>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
     <span className="thread-announcement" role="alert">{approvalNotice}</span>
     <div className="thread-viewport" role="log" aria-label="Run events" aria-live="off" tabIndex={0} ref={viewport}
@@ -221,15 +164,14 @@ export function ThreadLog({ history, revision, error, retry, onDecision, readArt
         if (following.current) setNewActivity(false);
       }}>
       {!rows.length && <p className="thread-empty">{filter === 'All' ? 'No conversation yet.' : 'No matching activity.'}</p>}
-      <OutputPortal output={history.output} />
       <div className="thread-spacer" style={{ height }}>{items.map(item => {
         const row = rows[item.index];
         return <article className="thread-row" key={item.key} data-index={item.index} ref={virtual.measureElement} tabIndex={-1}
           style={{ transform: 'translateY(' + item.start + 'px)' }}>
           <Row row={row} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)} artifact={history.artifacts.get(row.artifact)}
-            readArtifact={readArtifact}
+            readArtifact={readArtifact} openSpan={openSpan}
             openTrace={(trace, trigger) => setTraceView({ trace, trigger, events: handoffTraceEvents(row.trace, trace) })}
-            approval={{ decide, submission: submissions.current.get(row.key), showPacket: (row, trigger) => setSheet({ row, trigger }) }} />
+            approval={{ decide, submission: submissions.current.get(row.key), showPacket: (row, trigger) => setSheet({ row, trigger }), showChanges }} />
         </article>;
       })}</div>
     </div>
@@ -240,6 +182,5 @@ export function ThreadLog({ history, revision, error, retry, onDecision, readArt
     }} />}
     {newActivity && <button className="thread-follow"
       onClick={() => { following.current = true; viewport.current.scrollTop = viewport.current.scrollHeight; setNewActivity(false); }}>New activity ↓</button>}
-    {reviewOpen && <DiffReview proposals={history.diffs} close={() => { setReviewOpen(false); reviewButton.current?.focus(); }} />}
   </section>;
 }

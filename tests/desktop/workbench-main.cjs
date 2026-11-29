@@ -29,7 +29,8 @@ transport.request = async (method, params) => {
     const span = {spanId:'turn',parentSpanId:null,name:'invoke_agent',startedAt:'2026-11-27T14:00:00Z',endedAt:'2026-11-27T14:00:01Z',attributes:[],events:[]};
     return {spans:[span,{...span,spanId:'call',parentSpanId:'turn',name:'chat',
       attributes:[{key:'gen_ai.usage.input_tokens',value:'8'},{key:'rolecrew.cost.usd',value:'0.002'},{key:'rolecrew.preview.id',value:'trace-preview'},{key:'rolecrew.artifact.hash',value:'trace-artifact'}],
-      events:[{seq:2,type:'message.completed',at:span.endedAt}]}]};
+      events:[{seq:2,type:'message.completed',at:span.endedAt}]},
+      {...span,spanId:'handoff-span',parentSpanId:'turn',name:'handoff',events:[{seq:20,type:'rolecrew.handoff.started',at:span.startedAt}]}]};
   }
   if (method === 'inspector.blob' && params.previewId === 'trace-preview') return {content:'Approved test input'};
   if (method === 'inspector.blob') return {content:'Test artifact content'};
@@ -131,7 +132,9 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(requests.find(request => request.method === 'runs.start').params.crewFile, 'sales');
       assert.match(await js(`document.querySelector('.approval-card').textContent`), /Price unknown/);
       assert.equal(await js(`document.querySelector('[aria-label="Run spend"]').textContent`), 'Price unknown');
-      await until("document.querySelectorAll('.span-list button').length === 2");
+      await js("document.querySelector('#Run-inspector').click()");
+      await until("document.querySelectorAll('.span-list button').length === 3");
+      assert.equal(await js("!!document.querySelector('.bottom-panel .run-inspector')"), false, 'The bottom panel no longer hosts the Inspector');
       await js("document.querySelectorAll('.span-list button')[1].click()");
       await until("document.querySelector('.span-details').innerText.includes('message.completed')");
       await click('View packet'); await until("document.querySelector('.span-details pre')?.textContent === 'Approved test input'");
@@ -139,6 +142,8 @@ app.once('browser-window-created', (_event, window) => {
       await click('Export transcript'); await until("document.querySelector('.run-inspector output')?.textContent.includes('transcript.json')");
       await click('Replay with fake agents'); await until("document.querySelector('.run-inspector output')?.textContent.includes('Replayed 2 turns')");
       await click('Save trace'); await until("document.querySelector('.run-inspector output')?.textContent.includes('local-trace.json')");
+      await js("document.querySelector('#Run-thread').click()");
+      await until("!!document.querySelector('[data-packet]')");
       await js(`document.querySelector('[data-packet]').focus()`);
       await click('Show what will be sent');
       await until(`!!document.querySelector('dialog[open] pre')`);
@@ -185,6 +190,7 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js("document.querySelector('.bottom-panel [role=tab][aria-selected=true]').textContent.trim()"), 'Output');
       await require('./palette-walkthrough.cjs')({ contents, js, until, key, requests });
       await require('./sidebar-walkthrough.cjs')({ js, until, key, requests, runs, emit: events => transport.emit('batch', { params: events }) });
+      await require('./run-tabs-walkthrough.cjs')({ js, until, key, emit: events => transport.emit('batch', { params: events }) });
       await click('Pause');
       await until(`document.querySelector('.run-toolbar').textContent.includes('Paused')`);
       assert.deepEqual(requests.filter(request => request.method === 'runs.pause').at(-1).params, { runId: 'second-run' });

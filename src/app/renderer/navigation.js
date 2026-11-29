@@ -1,10 +1,21 @@
 const sections = ['runs', 'crews', 'connections', 'settings'];
 const panels = ['Trace', 'Checks', 'Events', 'Output'];
-const tabs = ['thread', 'diff', 'ledger', 'inspector'];
+export const runTabs = ['thread', 'diff', 'ledger', 'inspector'];
+const pairs = ['diff', 'ledger'];
 const validRun = id => typeof id === 'string' && id.length > 0 && id !== 'welcome';
+const newRun = runId => ({ runId, tab: 'thread', split: false, pair: 'diff' });
+
+// Each open run keeps its sub-tab, whether Thread is split beside Diff or Ledger, and the last deep-link target.
+function restoreRun(item) {
+  const run = { ...newRun(item.runId), tab: runTabs.includes(item.tab) ? item.tab : 'thread', split: item.split === true,
+    pair: pairs.includes(item.pair) ? item.pair : 'diff' };
+  if (typeof item.diffPath === 'string' && item.diffPath) run.diffPath = item.diffPath;
+  if (Number.isSafeInteger(item.spanSeq) && item.spanSeq > 0) run.spanSeq = item.spanSeq;
+  return run;
+}
 
 export function restoreNavigation(text) {
-  const initial = { version: 1, section: 'runs', openRuns: [], activeRunId: null, panelTab: 'Trace', split: false };
+  const initial = { version: 1, section: 'runs', openRuns: [], activeRunId: null, panelTab: 'Trace' };
   let saved;
   try { saved = JSON.parse(text); } catch { return initial; }
   if (saved?.version !== 1) return initial;
@@ -13,13 +24,17 @@ export function restoreNavigation(text) {
   for (const item of Array.isArray(saved.openRuns) ? saved.openRuns : []) {
     if (!validRun(item?.runId) || seen.has(item.runId)) continue;
     seen.add(item.runId);
-    openRuns.push({ runId: item.runId, tab: tabs.includes(item.tab) ? item.tab : 'thread' });
+    openRuns.push(restoreRun(item));
   }
   return { ...initial, openRuns,
     activeRunId: seen.has(saved.activeRunId) ? saved.activeRunId : null,
     section: sections.includes(saved.section) ? saved.section : initial.section,
-    panelTab: panels.includes(saved.panelTab) ? saved.panelTab : initial.panelTab,
-    split: saved.split === true };
+    panelTab: panels.includes(saved.panelTab) ? saved.panelTab : initial.panelTab };
+}
+
+function updateActive(state, change) {
+  if (!state.activeRunId) return state;
+  return { ...state, openRuns: state.openRuns.map(run => run.runId === state.activeRunId ? change(run) : run) };
 }
 
 export function navigate(state, action) {
@@ -28,8 +43,7 @@ export function navigate(state, action) {
     case 'openRun': {
       if (!validRun(runId)) return state;
       const existing = state.openRuns.some(run => run.runId === runId);
-      return { ...state, section: 'runs', activeRunId: runId,
-        openRuns: existing ? state.openRuns : [...state.openRuns, { runId, tab: 'thread' }] };
+      return { ...state, section: 'runs', activeRunId: runId, openRuns: existing ? state.openRuns : [...state.openRuns, newRun(runId)] };
     }
     case 'closeRun': {
       const index = state.openRuns.findIndex(run => run.runId === runId);
@@ -40,10 +54,20 @@ export function navigate(state, action) {
     }
     case 'welcome': return { ...state, section: 'runs', activeRunId: null };
     case 'selectTab':
-      if (!state.activeRunId || !tabs.includes(action.tab)) return state;
-      return { ...state, openRuns: state.openRuns.map(run => run.runId === state.activeRunId ? { ...run, tab: action.tab } : run) };
+      if (!runTabs.includes(action.tab)) return state;
+      return updateActive(state, run => {
+        const next = { ...run, tab: action.tab, pair: pairs.includes(action.tab) ? action.tab : run.pair };
+        if (typeof action.diffPath === 'string') next.diffPath = action.diffPath;
+        if (Number.isSafeInteger(action.spanSeq)) next.spanSeq = action.spanSeq;
+        return next;
+      });
+    case 'cycleTab':
+      return updateActive(state, run => {
+        const tab = runTabs[(runTabs.indexOf(run.tab) + action.delta + runTabs.length) % runTabs.length];
+        return { ...run, tab, pair: pairs.includes(tab) ? tab : run.pair };
+      });
+    case 'toggleSplit': return updateActive(state, run => ({ ...run, split: !run.split }));
     case 'selectPanel': return panels.includes(action.panelTab) ? { ...state, panelTab: action.panelTab } : state;
-    case 'toggleSplit': return { ...state, split: !state.split };
     case 'setSection': return sections.includes(action.section) ? { ...state, section: action.section } : state;
     default: return state;
   }

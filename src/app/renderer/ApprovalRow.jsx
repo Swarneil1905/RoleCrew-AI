@@ -30,7 +30,7 @@ export function PacketSheet({ row, onClose }) {
   </dialog>, document.body);
 }
 
-export function ApprovalRow({ row, showPacket, decide, submission }) {
+export function ApprovalRow({ row, showPacket, showChanges, decide, submission }) {
   const [mode, setMode] = useState(null);
   const [note, setNote] = useState('');
   const { request, preview } = row;
@@ -83,6 +83,8 @@ export function ApprovalRow({ row, showPacket, decide, submission }) {
         aria-keyshortcuts="Control+Enter" onClick={() => submit('approve')}>Approve <kbd>Ctrl+Enter</kbd></button>}
       <button type="button" data-packet
         onClick={event => showPacket(row, event.currentTarget)}>{row.pending ? 'Show what will be sent' : 'View packet'}</button>
+      {showChanges && !!request?.files?.length && <button type="button" data-changes
+        onClick={() => showChanges(request.files[0])}>Show changes</button>}
       {row.pending && <>
         {request && (!dispatch || request.savableRuleId) && <button type="button" disabled={busy} onClick={() => selectMode('edit')}>Edit instruction</button>}
         <button type="button" data-reject disabled={busy} aria-keyshortcuts="Control+Shift+Backspace"

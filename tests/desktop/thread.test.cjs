@@ -15,6 +15,7 @@ test('Electron thread scrolls 10,000 rows, filters and expands recorded calls', 
       import React, {useState} from 'react';
       import {createRoot} from 'react-dom/client';
       import {ThreadLog} from './Thread.jsx';
+      import {DiffReview} from './DiffReview.jsx';
       import {ThreadHistory} from './thread-model.mjs';
       import '../design/styles.css';
       const history = new ThreadHistory();
@@ -53,10 +54,14 @@ test('Electron thread scrolls 10,000 rows, filters and expands recorded calls', 
             detail:'Write report '+id, files:['reports/output.csv'], rule:'Review file writes', savableRuleId:'rule-'+id });
           update(v=>v+1);
         };
-        return <ThreadLog history={history} revision={revision} readArtifact={readArtifact} onDecision={async params=>{
+        const [tab, setTab] = useState('thread');
+        // The run workspace shows the Diff as a sibling sub-tab of the thread.
+        return <><button id="Run-diff" onClick={()=>setTab('diff')}>Diff</button><button id="Run-thread" onClick={()=>setTab('thread')}>Thread</button>
+          {tab === 'diff' ? <DiffReview proposals={history.diffs} revision={revision}/> :
+          <ThreadLog history={history} revision={revision} readArtifact={readArtifact} onDecision={async params=>{
           window.decisions.push(params);
           add('rolecrew.approval.decided',params);update(v=>v+1);
-        }}/>;
+        }}/>}</>;
       }
       createRoot(document.getElementById('root')).render(<App/>);
     `, loader:'jsx',resolveDir:renderer }, bundle:true, outfile:path.join(folder,'fixture.js'), loader:{'.woff2':'file'} });

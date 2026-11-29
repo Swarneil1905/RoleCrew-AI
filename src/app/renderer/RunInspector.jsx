@@ -51,7 +51,7 @@ function SpanDetails({span, client}) {
   </section>;
 }
 
-export function RunInspector({run, client}) {
+export function RunInspector({run, client, focusSeq}) {
   const [spans, setSpans] = useState(null);
   const [error, setError] = useState('');
   const refresh = useRef(null);
@@ -70,6 +70,23 @@ export function RunInspector({run, client}) {
   }, [client, run.runId]);
   useEffect(() => { refresh.current.request(); }, [client, run.runId, run.lastSeq]);
   const rows = useMemo(() => traceRows(spans || []), [spans]);
+  // A thread handoff links here by the sequence of its start event; select that span once and focus it.
+  const focused = useRef(null), list = useRef(null), pendingFocus = useRef(null);
+  useEffect(() => {
+    if (!focusSeq || focused.current === focusSeq || !rows.length) return;
+    const has = row => row.span.events?.some(event => event.seq === focusSeq);
+    const handoff = rows.findIndex(row => row.span.name === 'handoff' && has(row));
+    const index = handoff >= 0 ? handoff : rows.findIndex(has);
+    if (index < 0) return;
+    focused.current = focusSeq;
+    setSelected(rows[index].span.spanId);
+    setSpanPage(Math.floor(index / pageSize));
+    pendingFocus.current = rows[index].span.spanId;
+  }, [focusSeq, rows]);
+  useEffect(() => {
+    const target = pendingFocus.current && list.current?.querySelector(`[data-span-id="${CSS.escape(pendingFocus.current)}"]`);
+    if (target) { pendingFocus.current = null; target.focus(); }
+  });
   const selectedSpan = rows.find(row => row.span.spanId === selected)?.span || rows[0]?.span;
   const range = useMemo(() => traceRange(spans || []), [spans]);
   async function action(kind) {
@@ -99,13 +116,13 @@ export function RunInspector({run, client}) {
     {error && <p role="alert">{error} <button onClick={() => refresh.current.request()}>Retry</button></p>}
     {!error && !rows.length && <p className="muted">{spans === null ? 'Loading trace…' : 'No spans recorded.'}</p>}
     {!!rows.length && <div className="inspector-columns"><section aria-label="Span timeline"><div className="inspector-ruler"><span>Timeline</span>
-      <span>{durationText(range[1]-range[0])}</span></div><ol className="span-list">
+      <span>{durationText(range[1]-range[0])}</span></div><ol className="span-list" ref={list}>
       {rows.slice(start,start+pageSize).map(({span,depth}) => {
         const timing = spanTiming(span,...range);
         const attrs = Object.fromEntries((span.attributes || []).map(a=>[a.key,a.value]));
         const actor = attrs['gen_ai.tool.name'] || attrs['gen_ai.agent.id'] || attrs['gen_ai.request.model'];
         const usage = ['gen_ai.usage.input_tokens','gen_ai.usage.output_tokens'].filter(key=>attrs[key]!=null);
-        return <li key={span.spanId}><button aria-pressed={span === selectedSpan} onClick={() => setSelected(span.spanId)}
+        return <li key={span.spanId}><button data-span-id={span.spanId} aria-pressed={span === selectedSpan} onClick={() => setSelected(span.spanId)}
           style={{'--span-depth':Math.min(depth,6)}}>
           <span className="span-caption">{spanNames[span.name] || span.name}{actor && <small>{actor}</small>}</span>
           <span className="span-track" aria-hidden="true"><i style={{left:timing.offset+'%',width:timing.width+'%'}}/></span>
