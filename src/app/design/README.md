@@ -6,10 +6,10 @@ esbuild bundles it through the renderer's `design/styles.css` import. Commit the
 JSON and generated CSS together. `npm test` checks that they match.
 
 CSS names replace dots with hyphens: `bg.surface` becomes `--bg-surface`.
-New profiles follow the operating system. Settings → Appearance saves the choice
-in the desktop profile. On the document root, `data-theme="system"` follows live
-OS changes, while `light` and `dark` select Native light and Workbench dark.
-The light palette establishes the token contract; the Native layout is separate.
+New profiles follow the operating system. The title bar switches between Workbench and Native.
+Settings saves both layout and theme in the desktop profile. Native starts in Light on its
+first visit. Either layout can use Dark, Light or Follow system. On the document root,
+`data-theme="system"` follows live OS changes.
 
 Use primary, secondary or muted text, accent links, and state text on any `bg.*`
 surface, including hover and selected. Use `text.on-accent` on `accent.solid`,

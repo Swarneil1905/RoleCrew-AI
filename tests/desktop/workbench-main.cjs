@@ -108,6 +108,19 @@ app.once('browser-window-created', (_event, window) => {
       await key('F6');
       assert.equal(await js(`document.activeElement.closest('[data-focus-region]').getAttribute('aria-label')`), 'Runs sidebar');
       await js(`for (const [selector,value] of [['.field-grid input','test-model'],['.field-grid label:nth-child(2) input','test workspace'],['textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(element.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
+      await click('Native');
+      await until("document.querySelector('.analyst .new-run textarea')?.value === 'owner-entered test prompt'");
+      await js('document.querySelector("nav button[aria-label=Settings]").click()');
+      await js(`const layoutSelect = [...document.querySelectorAll('label')].find(label => label.firstChild.textContent === 'Layout').querySelector('select');
+        layoutSelect.value = 'workbench'; layoutSelect.dispatchEvent(new Event('change', { bubbles: true }));`);
+      await js('document.querySelector("nav button[aria-label=Crews]").click()');
+      await until("document.querySelector('[aria-label=\"Saved crew\"]:not(:disabled)')");
+      await js("document.querySelector('.editor-tabs [aria-selected=true]').focus()");
+      await key('F6');
+      assert.equal(await js("document.activeElement.closest('main') !== null && !document.activeElement.closest('[hidden]')"), true);
+      await js('document.querySelector("nav button[aria-label=Runs]").click()');
+      assert.deepEqual(await js("Array.from(document.querySelectorAll('.new-run input, .new-run textarea'), field => field.value)"),
+        ['test-model', 'test workspace', 'owner-entered test prompt']);
       await js(`document.querySelector('textarea').focus()`);
       await key('b', true);
       assert.equal(await js(`!!document.querySelector('.sidebar')`), true, 'Typing must not trigger Workbench shortcuts');
@@ -208,7 +221,7 @@ app.once('browser-window-created', (_event, window) => {
       await key('w', true);
       await until(`document.querySelector('main h1')?.textContent==='RoleCrew AI'`);
       await js(`document.querySelector('[aria-label="Settings"]').click()`);
-      await js(`const select=document.querySelector('select');select.value='light';select.dispatchEvent(new Event('change',{bubbles:true}))`);
+      await click('Native');
       await until(`document.documentElement.dataset.theme==='light'`);
       assert.equal(await js(scheme), "light", "explicit light overrides a dark system preference");
       window.setSize(1920, 1080);
@@ -244,6 +257,7 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), 'Waiting for you. Review the request in the thread.');
       operation = 'capture Native light screenshot';
       writeFileSync(path.join(screenshotDir, 'light-1920.png'), (await contents.capturePage()).toPNG());
+      await require('./capture-layouts.cjs')({ contents, js, until, click });
       window.setSize(1024, 640);
       await until(`innerWidth<1100`);
       assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false, 'Compact window must not overflow');

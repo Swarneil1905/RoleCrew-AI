@@ -1,7 +1,12 @@
-export const defaultLayout = { version: 1, sidebarOpen: true, panelOpen: true, sidebarWidth: 260, panelHeight: 200, theme: 'system' };
+export const defaultLayout = {
+  version: 2, layout: 'workbench', theme: 'system', nativeVisited: false,
+  sidebarOpen: true, panelOpen: true, sidebarWidth: 260, panelHeight: 200
+};
 const clamp = (value, min, max, fallback) => Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 export function clampLayout(layout, height = 1080) {
   return { ...defaultLayout,
+    layout: layout.layout === 'native' ? 'native' : 'workbench',
+    nativeVisited: layout.nativeVisited === true || layout.layout === 'native',
     sidebarOpen: typeof layout.sidebarOpen === 'boolean' ? layout.sidebarOpen : true,
     panelOpen: typeof layout.panelOpen === 'boolean' ? layout.panelOpen : true,
     sidebarWidth: clamp(layout.sidebarWidth, 200, 420, 260),
@@ -9,8 +14,21 @@ export function clampLayout(layout, height = 1080) {
     theme: ['dark', 'light'].includes(layout.theme) ? layout.theme : 'system' };
 }
 export function readLayout(text) {
-  try { const value = JSON.parse(text); return value?.version === 1 ? clampLayout(value) : { ...defaultLayout }; }
+  try {
+    const value = JSON.parse(text);
+    if (value?.version === 1) {
+      return clampLayout({ ...value, layout: value.theme === 'light' ? 'native' : 'workbench', nativeVisited: false });
+    }
+    return value?.version === 2 ? clampLayout(value) : { ...defaultLayout };
+  }
   catch { return { ...defaultLayout }; }
+}
+export function selectLayout(previous, layout) {
+  if (layout === previous.layout || !['workbench', 'native'].includes(layout)) return previous;
+  if (layout === 'native' && !previous.nativeVisited) {
+    return { ...previous, layout, theme: 'light', nativeVisited: true };
+  }
+  return { ...previous, layout };
 }
 export function closeTab(tabs, active, closing) {
   if (closing === 'welcome') return { tabs, active };
