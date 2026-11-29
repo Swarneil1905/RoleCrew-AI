@@ -87,3 +87,33 @@ test('unauthenticated, mismatched version and invalid framed peers cannot dispat
   const client = await PipeClient.connect(pipePath, 'fixture-token');
   assert.deepEqual(await client.request('system.ping', {}), {}); client.close();
 });
+
+test('hello negotiates legacy summaries and creation events without changing journal history', options, async t => {
+  const { pipePath } = await launch(t, true);
+  const token = 'x'.repeat(64);
+  const modern = await PipeClient.connect(pipePath, token);
+  const run = await modern.request('runs.start', { crewId:'ollama:local', workspaceId:'repo', goal:'Check returns', crewFile:'analyst-debate' });
+  assert.ok(run.agents.length > 1);
+  async function creation(client) {
+    const first = once(client, 'batch');
+    const {subscriptionId} = await client.request('events.subscribe', {runId: run.runId, afterSeq: 0});
+    const payload = (await first)[0].params.events[0].payload;
+    await client.request('events.unsubscribe', {subscriptionId});
+    return payload;
+  }
+  const recorded = await creation(modern);
+  assert.ok(Object.hasOwn(recorded, 'budgetUsd') && Object.hasOwn(recorded.lead, 'writes'));
+  modern.close(); await once(modern, 'close');
+
+  const socket = net.createConnection(pipePath); await once(socket, 'connect');
+  const legacy = new PipeClient(socket); t.after(() => legacy.close());
+  const hello = await legacy.request('system.hello', {launchToken: token, clientVersion: '1.1.0'});
+  assert.equal(hello.protocolVersion, '1.1.0');
+  const keys = ['crewId','goal','lastSeq','runId','state'];
+  assert.deepEqual(Object.keys(await legacy.request('runs.get', {runId:run.runId})).sort(), keys);
+  assert.deepEqual(Object.keys((await legacy.request('runs.list', {})).runs[0]).sort(), keys);
+  const {budgetUsd, ...expected} = recorded;
+  delete expected.lead.writes;
+  for (const member of expected.workers) delete member.writes;
+  assert.deepEqual(await creation(legacy), expected);
+});

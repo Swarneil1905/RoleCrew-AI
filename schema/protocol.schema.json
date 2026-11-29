@@ -588,6 +588,24 @@
       "required": ["agentId", "name", "runtime", "kind", "state", "writes"],
       "additionalProperties": false
     },
+    "RunSummaryV11": {
+      "type": "object",
+      "properties": {
+        "runId": {"type": "string", "minLength": 1},
+        "crewId": {"type": "string", "minLength": 1},
+        "goal": {"type": "string"},
+        "state": {"$ref": "#/$defs/RunState"},
+        "lastSeq": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+      },
+      "required": ["runId", "crewId", "goal", "state", "lastSeq"],
+      "additionalProperties": false
+    },
+    "RunListV11": {
+      "type": "object",
+      "properties": {"runs": {"type": "array", "items": {"$ref": "#/$defs/RunSummaryV11"}}},
+      "required": ["runs"],
+      "additionalProperties": false
+    },
     "RunSummary": {
       "type": "object",
       "properties": {
@@ -1123,6 +1141,8 @@
             {"$ref": "#/$defs/CrewCatalog"},
             {"$ref": "#/$defs/CrewTestResult"},
             {"$ref": "#/$defs/WorkspaceStatus"},
+            {"$ref": "#/$defs/RunSummaryV11"},
+            {"$ref": "#/$defs/RunListV11"},
             {"$ref": "#/$defs/RunSummary"},
             {"$ref": "#/$defs/RunList"},
             {"$ref": "#/$defs/MessageKey"},

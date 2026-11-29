@@ -112,3 +112,22 @@ test('both validators agree on the handshake, RPC correlation and the event cata
     assert.equal(core[i], c.ok, 'C#: ' + c.name);
   }
 });
+
+test('strict peers negotiate the complete v1.1 or v1.2 run summary for get and list', () => {
+  const base = {runId: 'sample', crewId: 'crew', goal: 'Compare returns', state: 'planned', lastSeq: 1};
+  const full = { ...base, createdAt: '2026-11-28T00:00:00Z', updatedAt: '2026-11-28T00:00:00Z',
+    crewName: 'crew', budgetUsd: null, spentUsd: null, stepLabel: '', pendingApprovals: 0, worktreeBranch: null, agents: [] };
+  const cases = [];
+  for (const method of ['runs.get', 'runs.list'] as const) {
+    const request = {jsonrpc: '2.0', id: 'r', method, params: method === 'runs.get' ? {runId:'sample'} : {}};
+    for (const [peerVersion, summary, ok] of [
+      ['1.1.0', base, true], ['1.2.0', base, false], ['1.1.0', full, false], ['1.2.0', full, true]
+    ] as const) {
+      const value = {jsonrpc: '2.0', id: 'r', result: method === 'runs.list' ? {runs:[summary]} : summary};
+      cases.push({kind:'response', request, value, peerVersion, ok});
+      const read = () => parseResponse(request, value, peerVersion);
+      if (ok) assert.doesNotThrow(read); else assert.throws(read);
+    }
+  }
+  assert.deepEqual(JSON.parse(dotnet('cases', JSON.stringify(cases))), cases.map(c => c.ok));
+});

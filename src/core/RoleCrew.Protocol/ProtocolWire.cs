@@ -46,6 +46,12 @@ public static class ProtocolWire
             throw new ArgumentException("Invalid or incompatible protocol version.");
     }
 
+    public static bool UsesLegacySummaries(string version)
+    {
+        RequireCompatible(version);
+        return version.Split('.')[1] is "0" or "1";
+    }
+
     public static RpcRequest ReadRequest(JsonElement value)
     {
         Validate("#/$defs/RpcRequest", value);
@@ -69,7 +75,7 @@ public static class ProtocolWire
     }
 
     // A JSON-RPC success has no method tag. Decode its result using the outstanding request.
-    public static object ReadResponse(RpcRequest request, JsonElement value)
+    public static object ReadResponse(RpcRequest request, JsonElement value, string peerVersion = ProtocolVersion.Current)
     {
         if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty("id", out var id)
             || id.ValueKind != JsonValueKind.String || id.GetString() != request.Id)
@@ -81,6 +87,11 @@ public static class ProtocolWire
         }
         Validate("#/$defs/RpcSuccess", value);
         var (schema, type) = RpcMethods.ResultFor(request);
+        if (UsesLegacySummaries(peerVersion))
+        {
+            if (type == typeof(RunSummary)) (schema, type) = ("#/$defs/RunSummaryV11", typeof(RunSummaryV11));
+            else if (type == typeof(RunList)) (schema, type) = ("#/$defs/RunListV11", typeof(RunListV11));
+        }
         var result = value.GetProperty("result");
         Validate(schema, result);
         var decoded = result.Deserialize(type, Options)!;

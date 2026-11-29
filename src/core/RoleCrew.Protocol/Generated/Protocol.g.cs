@@ -806,6 +806,26 @@ public sealed record RunAgentSummary
     public required bool Writes { get; init; }
 }
 
+public sealed record RunSummaryV11
+{
+    [JsonPropertyName("runId")]
+    public required string RunId { get; init; }
+    [JsonPropertyName("crewId")]
+    public required string CrewId { get; init; }
+    [JsonPropertyName("goal")]
+    public required string Goal { get; init; }
+    [JsonPropertyName("state")]
+    public required RunState State { get; init; }
+    [JsonPropertyName("lastSeq")]
+    public required long LastSeq { get; init; }
+}
+
+public sealed record RunListV11
+{
+    [JsonPropertyName("runs")]
+    public required IReadOnlyList<RunSummaryV11> Runs { get; init; }
+}
+
 public sealed record RunSummary
 {
     [JsonPropertyName("crewName")]

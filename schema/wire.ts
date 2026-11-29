@@ -2,7 +2,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import { fullFormats } from 'ajv-formats/dist/formats.js';
 import contract from './protocol.schema.json' with { type: 'json' };
 import { protocolVersion, resultSchemas, versionPattern } from '../src/app/protocol/generated/protocol.ts';
-import type { EventsBatch, HelloResult, MethodResults, RpcFailure, RpcRequest } from '../src/app/protocol/generated/protocol.ts';
+import type { EventsBatch, HelloResult, MethodResults, RunSummary, RunList, RunSummaryV11, RunListV11, RpcFailure, RpcRequest } from '../src/app/protocol/generated/protocol.ts';
 
 const ajv = new Ajv2020({ formats: { 'date-time': fullFormats['date-time'] }, ownProperties: true });
 ajv.addKeyword({ keyword: 'x-result', schemaType: 'object', valid: true });
@@ -38,17 +38,30 @@ export function parseBatch(value: unknown): EventsBatch {
   return batch;
 }
 
+type Response<T> = { ok: true; result: T } | { ok: false; error: RpcFailure['error'] };
+type PeerResult<T> = T extends RunSummary ? T | RunSummaryV11 : T extends RunList ? T | RunListV11 : T;
+type RequestKey<M> = { method: M; id: string };
+
+export function parseResponse<M extends RpcRequest['method']>(request: RequestKey<M>, value: unknown): Response<MethodResults[M]>;
 export function parseResponse<M extends RpcRequest['method']>(
-  request: { method: M; id: string }, value: unknown
-): { ok: true; result: MethodResults[M] } | { ok: false; error: RpcFailure['error'] } {
+  request: RequestKey<M>, value: unknown, peerVersion: string
+): Response<PeerResult<MethodResults[M]>>;
+export function parseResponse<M extends RpcRequest['method']>(
+  request: RequestKey<M>, value: unknown, peerVersion: string = protocolVersion
+): Response<MethodResults[M] | RunSummaryV11 | RunListV11> {
+  requireCompatible(peerVersion);
+  let shape: string = resultSchemas[request.method];
+  if (['0', '1'].includes(peerVersion.split('.')[1]!)) {
+    if (shape === '#/$defs/RunSummary' || shape === '#/$defs/RunList') shape += 'V11';
+  }
   if (typeof value !== 'object' || value === null || !('id' in value) || value.id !== request.id)
     throw new Error('Mismatched response ID.');
   if ('error' in value) {
     if (!matches('#/$defs/RpcFailure', value)) throw new Error('Invalid RPC error.');
     return { ok: false, error: (value as RpcFailure).error };
   }
-  if (!matches('#/$defs/RpcSuccess', value) || !('result' in value) || !matches(resultSchemas[request.method], value.result))
+  if (!matches('#/$defs/RpcSuccess', value) || !('result' in value) || !matches(shape, value.result))
     throw new Error('Invalid result for RPC method.');
   if (request.method === 'system.hello') requireCompatible((value.result as HelloResult).protocolVersion);
-  return { ok: true, result: value.result as MethodResults[M] };
+  return { ok: true, result: value.result as MethodResults[M] | RunSummaryV11 | RunListV11 };
 }

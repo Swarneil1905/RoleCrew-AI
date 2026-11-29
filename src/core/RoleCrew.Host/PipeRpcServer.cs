@@ -34,12 +34,17 @@ public sealed class PipeRpcServer(string pipeName, string launchToken, RpcServer
         var subscriptions = new Dictionary<string, (string Run, CancellationTokenSource Source, Task Pump)>();
         var tasks = new List<Task>();
         bool authenticated = false;
+        bool legacy = false;
         Task Write(object value) => PipeFraming.WriteAsync(pipe, value, gate, ct);
         Task Success(string id, object result) => Write(new { jsonrpc = "2.0", id, result });
         Task Failure(string? id, int code, string message) => Write(new { jsonrpc = "2.0", id, error = new { code, message } });
         async Task Dispatch(RpcRequest request, CancellationTokenSource cancellation)
         {
-            try { await Success(request.Id, await handler.DispatchAsync(request, cancellation.Token)); }
+            try
+            {
+                var result = await handler.DispatchAsync(request, cancellation.Token);
+                await Success(request.Id, legacy ? LegacyPeer.Result(result) : result);
+            }
             catch (OperationCanceledException) { await Failure(request.Id, -32800, "Request cancelled."); }
             catch (RoleCrew.Engine.LibraryConflictException conflict) { await Failure(request.Id, -32009, conflict.Message); }
             catch (NotSupportedException) { await Failure(request.Id, -32601, "Method not implemented."); }
@@ -57,7 +62,7 @@ public sealed class PipeRpcServer(string pipeName, string launchToken, RpcServer
                         Params = new EventBatchParams { RunId = run, Events = new[] { item } } };
                     ProtocolWire.ReadBatch(JsonSerializer.SerializeToElement(batch, ProtocolWire.Options));
                     // Once the header starts, finish this frame even if its subscription is cancelled.
-                    await PipeFraming.WriteAsync(pipe, batch, gate, ct, token);
+                    await PipeFraming.WriteAsync(pipe, legacy && item is RunCreatedEvent ? LegacyPeer.CreationBatch(batch) : batch, gate, ct, token);
                     after = item.Seq;
                 }
             }
@@ -78,8 +83,12 @@ public sealed class PipeRpcServer(string pipeName, string launchToken, RpcServer
                     if (request is not SystemHelloRequest hello || !CryptographicOperations.FixedTimeEquals(
                         SHA256.HashData(Encoding.UTF8.GetBytes(hello.Params.LaunchToken)), SHA256.HashData(Encoding.UTF8.GetBytes(launchToken))))
                     { await Failure(id, -32001, "Authentication required."); return; }
+                    legacy = ProtocolWire.UsesLegacySummaries(hello.Params.ClientVersion);
                     authenticated = true;
-                    await Success(request.Id, new HelloResult { ProtocolVersion = ProtocolVersion.Current, Capabilities = ["events.resume", "rpc.cancel"] });
+                    await Success(request.Id, new HelloResult {
+                        ProtocolVersion = legacy ? $"1.{hello.Params.ClientVersion.Split('.')[1]}.0" : ProtocolVersion.Current,
+                        Capabilities = legacy ? ["events.resume", "rpc.cancel"] : ["events.resume", "rpc.cancel", "runs.summary.v2", "approvals.inbox"]
+                    });
                     continue;
                 }
                 switch (request)

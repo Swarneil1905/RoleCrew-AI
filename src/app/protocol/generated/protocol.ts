@@ -505,6 +505,18 @@ export interface RunAgentSummary {
   writes: boolean;
 }
 
+export interface RunSummaryV11 {
+  runId: string;
+  crewId: string;
+  goal: string;
+  state: RunState;
+  lastSeq: number;
+}
+
+export interface RunListV11 {
+  runs: Array<RunSummaryV11>;
+}
+
 export interface RunSummary {
   crewName: string;
   createdAt: UtcTimestamp;
@@ -1066,7 +1078,7 @@ export interface MethodResults {
 export interface RpcSuccess {
   jsonrpc: "2.0";
   id: string;
-  result: HelloResult | Empty | SetupChecks | ConnectionList | ConnectionSummary | ConnectionTest | AgentList | AgentFile | AgentKey | ValidationResult | CrewList | CrewFile | CrewKey | CrewCatalog | CrewTestResult | WorkspaceStatus | RunSummary | RunList | MessageKey | ExportResult | ApprovalList | Subscription | SpanList | RedactedBlob | DispatchPreviewed;
+  result: HelloResult | Empty | SetupChecks | ConnectionList | ConnectionSummary | ConnectionTest | AgentList | AgentFile | AgentKey | ValidationResult | CrewList | CrewFile | CrewKey | CrewCatalog | CrewTestResult | WorkspaceStatus | RunSummaryV11 | RunListV11 | RunSummary | RunList | MessageKey | ExportResult | ApprovalList | Subscription | SpanList | RedactedBlob | DispatchPreviewed;
 }
 
 export interface ErrorDetail {

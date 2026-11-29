@@ -41,9 +41,19 @@ public sealed partial class SqliteEventStore
             """, r => (Agent: r.GetString(0), Status: r.GetString(1), Id: r.GetString(2)), h.Run);
         var costs = db.Query("SELECT turn,usd,price_status FROM costs WHERE run_id=$p0", r =>
             (Turn:r.GetString(0), Usd:DbSession.Optional(r,1), Known:r.GetString(2) == "known"), h.Run);
-        var pricedTurns = costs.Select(c => c.Turn).ToHashSet();
-        var completeCosts = costs.Count > 0 && costs.All(c => c.Known && c.Usd != null)
-            && turns.Where(t => t.Status == "completed").All(t => pricedTurns.Contains(t.Id));
+        // A retry reuses its turn ID but gets a fresh attempt. Match receipts by the committed sequence
+        // interval to support older receipts that did not record their lease as a causation ID.
+        var completeCosts = costs.Count > 0 && costs.All(c => c.Known && c.Usd != null) && db.Scalar("""
+            WITH attempts AS (
+              SELECT seq,json_extract(payload,'$.turnId') AS turn,
+                     lead(seq) OVER (PARTITION BY json_extract(payload,'$.turnId') ORDER BY seq) AS next_start
+              FROM events WHERE run_id=$p0 AND type='turn.started'
+            )
+            SELECT 1 FROM attempts a WHERE NOT EXISTS (
+              SELECT 1 FROM costs c WHERE c.run_id=$p0 AND c.turn=a.turn AND c.seq>a.seq
+                AND (a.next_start IS NULL OR c.seq<a.next_start)
+            ) LIMIT 1
+            """, h.Run) == null;
         var spend = completeCosts ? costs.Sum(c => decimal.Parse(c.Usd!, CultureInfo.InvariantCulture))
             .ToString(CultureInfo.InvariantCulture) : null;
         var members = new Dictionary<string, bool?>(StringComparer.Ordinal);
@@ -55,7 +65,7 @@ public sealed partial class SqliteEventStore
             foreach (var worker in workers.EnumerateArray()) AddMember(worker);
         foreach (var turn in turns) members.TryAdd(turn.Agent, null);
         if (members.Count == 0 && crew.StartsWith("ollama:", StringComparison.Ordinal)) members.Add("assistant", null);
-        var waiting = approvals.Select(e => e.Request is { } p && p.TryGetProperty("agentId", out var id) ? id.GetString() : null).ToHashSet();
+        var waiting = approvals.Select(e => e.AgentId).ToHashSet();
         var recordedWriters = db.Query("""
             SELECT DISTINCT json_extract(payload,'$.agentId') FROM events
             WHERE run_id=$p0 AND type='rolecrew.workspace.lease_granted'
@@ -85,9 +95,12 @@ public sealed partial class SqliteEventStore
         int? round = null;
         if (Field("speakerSelection") != null && agents.Length > 0)
         {
-            var complete = turns.Count(t => t.Status == "completed");
-            var terminal = h.State is "completed" or "failed" or "cancelled";
-            round = Math.Max(1, (complete + (terminal ? agents.Length - 1 : agents.Length)) / agents.Length);
+            var selections = (long)db.Scalar("""
+                SELECT count(*) FROM events WHERE run_id=$p0 AND type='rolecrew.huddle.speaker_selected'
+                """, h.Run)!;
+            // A selected speaker can be awaiting approval, or its turn can fail. Either belongs to its round.
+            var positions = Math.Max(turns.Count, selections);
+            round = checked((int)Math.Max(1, (positions + agents.Length - 1) / agents.Length));
         }
         var steps = db.Query("SELECT section,value FROM ledger WHERE run_id=$p0 AND section IN ('plan','progress') ORDER BY seq",
             r => new LedgerEntry(r.GetString(0),r.GetString(1)), h.Run);

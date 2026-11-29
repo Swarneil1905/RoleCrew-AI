@@ -38,3 +38,5 @@ Windows CI builds `RoleCrew.Tests.Transport` and runs `node --test tests/desktop
 Run summaries carry the roster captured for that run, timestamps, current plan or huddle progress, pending approval count and latest recorded worktree branch. USD values are decimal strings. A missing or unpriced usage receipt gives a null total. A null budget means the journal predates recorded dollar limits. An empty step label means the run has no recorded plan or huddle. Historical runs can have a partial roster.
 
 Send `approvals.list` with `{}` for the pending inbox across runs, newest request first. Supplying `{runId}` restricts it to that run. Each response row carries its owning run ID.
+
+The handshake negotiates summary shapes per connection. A 1.1 client receives the five original fields and its original run-creation event shape. A 1.2 client and core exchange rich summaries. Pass the version returned by `system.hello` to `parseResponse` or `ProtocolWire.ReadResponse` when decoding replies from an older core.

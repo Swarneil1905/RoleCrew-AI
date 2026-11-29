@@ -9,7 +9,7 @@ public sealed partial class SqliteEventStore
         JsonSerializer.Deserialize<JsonElement>((string?)db.Scalar("SELECT payload FROM events WHERE run_id=$p0 AND seq=1", run)
             ?? throw new InvalidOperationException("Unknown run.")));
 
-    public sealed record InboxEntry(string RunId, JsonElement? Request, string? LegacyPreviewId);
+    public sealed record InboxEntry(string RunId, JsonElement? Request, string? LegacyPreviewId, string? AgentId);
 
     // Both the scoped inbox and the summary count use this snapshot, including old
     // databases that recorded their dispatch before approval request events existed.
@@ -18,22 +18,25 @@ public sealed partial class SqliteEventStore
         var scope = run == null ? "" : " AND r.run_id=$p0";
         var order = run == null ? "4 DESC,1,5 DESC" : "5";
         return db.Query($"""
-            SELECT r.run_id,e.payload,NULL AS preview,e.ts,e.seq
+            SELECT r.run_id,e.payload,NULL AS preview,e.ts,e.seq,json_extract(e.payload,'$.agentId')
             FROM runs r JOIN approvals a ON a.run_id=r.run_id JOIN events e ON e.run_id=a.run_id AND e.seq=a.seq
             WHERE r.state='awaiting_approval' AND a.status='pending'{scope}
               AND (a.turn='' OR EXISTS (SELECT 1 FROM turns t WHERE t.run_id=a.run_id AND t.turn_id=a.turn AND t.status='active'))
             UNION ALL
-            SELECT r.run_id,NULL,json_extract(e.payload,'$.previewId'),e.ts,e.seq
+            SELECT r.run_id,NULL,json_extract(e.payload,'$.previewId'),e.ts,e.seq,json_extract(e.payload,'$.agentId')
             FROM runs r JOIN events e ON e.run_id=r.run_id
             WHERE r.state='awaiting_approval'{scope} AND e.type='rolecrew.dispatch.previewed'
               AND NOT EXISTS (SELECT 1 FROM approvals a WHERE a.run_id=r.run_id)
               AND e.seq=(SELECT MAX(last.seq) FROM events last WHERE last.run_id=r.run_id AND last.type=e.type)
             ORDER BY {order}
             """, r => new InboxEntry(r.GetString(0), r.IsDBNull(1) ? null : JsonSerializer.Deserialize<JsonElement>(r.GetString(1)),
-                    DbSession.Optional(r,2)), run == null ? [] : [run]);
+                    DbSession.Optional(r,2),DbSession.Optional(r,5)), run == null ? [] : [run]);
     }
 
-    public IReadOnlyList<InboxEntry> PendingInbox(string? run) => Transaction(false, db => PendingEntries(db, run));
+    public IReadOnlyList<InboxEntry> PendingInbox(string? run) => Transaction(false, db => {
+        if (run != null) _ = State(db, run);
+        return PendingEntries(db, run);
+    });
 
     public IReadOnlyList<JsonElement> PendingApprovals(string run) => PendingInbox(run)
         .Where(entry => entry.Request.HasValue).Select(entry => entry.Request!.Value).ToArray();
