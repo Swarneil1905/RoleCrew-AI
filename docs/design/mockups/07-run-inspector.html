@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoleCrew mockup: Run Inspector</title>
+<!-- Static export of a design-canvas mockup. Direction only: docs/design/UI-UX-SPEC.md governs. -->
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#111214}
+a{color:#7AA7FF}a:hover{color:#A3C2FF}
+.m{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.h{font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8A8F98}
+.b{height:28px;padding:0 10px;border-radius:4px;border:1px solid #2F3237;background:#1A1C20;color:#E3E5E8;font:500 12px Inter,sans-serif;cursor:pointer}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:12px}
+.k{color:#8A8F98;font-family:'JetBrains Mono',monospace}
+.v{color:#E3E5E8;font-family:'JetBrains Mono',monospace;word-break:break-all}
+</style>
+
+</head>
+<body>
+
+
+<div style="width: 100%; min-height: 900px; display: flex; flex-direction: column; background: #111214; color: #C9CCD1; font-family: Inter, system-ui, sans-serif; font-size: 13px">
+
+  <header style="padding: 14px 20px 12px; border-bottom: 1px solid #232529; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+      <span style="color: #8A8F98">Runs /</span>
+      <span style="color: #E3E5E8; font-weight: 600; font-size: 15px">CSV import drops rows</span>
+      <span class="m" style="font-size: 11px; color: #8A8F98">run_01JD8K2Q4M</span>
+      <span style="font-size: 12px; color: #D9A93A">● Waiting for you</span>
+      <span style="flex: 1 1 auto"></span>
+      <button class="b">Replay with fake agents</button>
+      <button class="b">Export transcript</button>
+      <button class="b">Copy as OTLP</button>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: #232529; border: 1px solid #232529; border-radius: 6px; overflow: hidden">
+      
+        <div style="background: #16171A; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+          <span class="h">Duration</span>
+          <span class="m" style="font-size: 16px; color: #E3E5E8">5m 12s</span>
+        </div>
+      
+        <div style="background: #16171A; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+          <span class="h">Turns</span>
+          <span class="m" style="font-size: 16px; color: #E3E5E8">9</span>
+        </div>
+      
+        <div style="background: #16171A; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+          <span class="h">Agents</span>
+          <span class="m" style="font-size: 16px; color: #E3E5E8">3</span>
+        </div>
+      
+        <div style="background: #16171A; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+          <span class="h">Tokens</span>
+          <span class="m" style="font-size: 16px; color: #E3E5E8">50.3k</span>
+        </div>
+      
+        <div style="background: #16171A; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+          <span class="h">Cost</span>
+          <span class="m" style="font-size: 16px; color: #E3E5E8">$0.84</span>
+        </div>
+      
+        <div style="background: #16171A; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+          <span class="h">Approvals</span>
+          <span class="m" style="font-size: 16px; color: #E3E5E8">1 open</span>
+        </div>
+      
+    </div>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; min-height: 0">
+    <main style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column">
+      <div style="display: grid; grid-template-columns: 300px 1fr 72px 72px; align-items: center; height: 30px; padding: 0 20px; border-bottom: 1px solid #232529">
+        <span class="h">Span</span>
+        <div class="m" style="display: flex; justify-content: space-between; font-size: 11px; color: #6B7079"><span>0s</span><span>1m</span><span>2m</span><span>3m</span><span>4m</span><span>5m</span></div>
+        <span class="h" style="text-align: right">Tokens</span>
+        <span class="h" style="text-align: right">Cost</span>
+      </div>
+      
+        <div style="display: grid; grid-template-columns: 300px 1fr 72px 72px; align-items: center; height: 30px; padding: 0 20px; background: transparent; border-bottom: 1px solid #1A1C1F">
+          <div style="display: flex; align-items: center; gap: 8px; padding-left: 0px; min-width: 0">
+            <span class="m" style="font-size: 10px; color: #7AA7FF; border: 1px solid #7AA7FF; border-radius: 3px; padding: 0 4px">agent</span>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #C9CCD1">Lead · Claude Code</span>
+          </div>
+          <div style="position: relative; height: 12px">
+            <div style="position: absolute; top: 2px; height: 8px; border-radius: 2px; left: 0%; width: 100%; background: #7AA7FF"></div>
+          </div>
+          <span class="m" style="text-align: right; font-size: 12px">41.2k</span>
+          <span class="m" style="text-align: right; font-size: 12px">$0.84</span>
+        </div>
+      
+        <div style="display: grid; grid-template-columns: 300px 1fr 72px 72px; align-items: center; height: 30px; padding: 0 20px; background: transparent; border-bottom: 1px solid #1A1C1F">
+          <div style="display: flex; align-items: center; gap: 8px; padding-left: 16px; min-width: 0">
+            <span class="m" style="font-size: 10px; color: #B39DFF; border: 1px solid #B39DFF; border-radius: 3px; padding: 0 4px">chat</span>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #C9CCD1">plan</span>
+          </div>
+          <div style="position: relative; height: 12px">
+            <div style="position: absolute; top: 2px; height: 8px; border-radius: 2px; left: 1%; width: 9%; background: #B39DFF"></div>
+          </div>
+          <span class="m" style="text-align: right; font-size: 12px">6.0k</span>
+          <span class="m" style="text-align: right; font-size: 12px">$0.11</span>
+        </div>
+      
+        <div style="display: grid; grid-template-columns: 300px 1fr 72px 72px; align-items: center; height: 30px; padding: 0 20px; background: #1C2230; border-bottom: 1px solid #1A1C1F">
+          <div style="display: flex; align-items: center; gap: 8px; padding-left: 16px; min-width: 0">
+            <span class="m" style="font-size: 10px; color: #E0A35A; border: 1px solid #E0A35A; border-radius: 3px; padding: 0 4px">handoff</span>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #FFFFFF">Lead → Researcher</span>
+          </div>
+          <div style="position: relative; height: 12px">
+            <div style="position: absolute; top: 2px; height: 8px; border-radius: 2px; left: 11%; width: 35%; background: #E0A35A"></div>
+          </div>
+          <span class="m" style="text-align: right; font-size: 12px">·</span>
+          <span class="m" style="text-align: right; font-size: 12px">·</span>
+        </div>
+      
+        <div style="display: grid; grid-template-columns: 300px 1fr 72px 72px; align-items: center; height: 30px; padding: 0 20px; background: transparent; border-bottom: 1px solid #1A1C1F">
+          <div style="display: flex; align-items: center; gap: 8px; padding-left: 32px; min-width: 0">
+            <span class="m" style="font-size: 10px; color: #7AA7FF; border: 1px solid #7AA7FF; border-radius: 3px; padding: 0 4px">agent</span>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #C9CCD1">Researcher · Ollama qwen3</span>
+          </div>
+          <div style="position: relative; height: 12px">
+            <div style="position: absolute; top: 2px; height: 8px; border-radius: 2px; left: 12%; width: 33%; background: #7AA7FF"></div>
+          </div>
+          <span class="m" style="text-align: right; font-size: 12px">9.1k</span>
+          <span class="m" style="text-align: right; font-size: 12px">local</span>
+        </div>
+      
+        <div style="display: grid; grid-template-columns: 300px 1fr 72px 72px; align-items: center; height: 30px; padding: 0 20px; background: transparent; border-bottom: 1px solid #1A1C1F">
+          <div style="display: flex; align-items: center; gap: 8px; padding-left: 48px; min-width: 0">
+            <span class="m" style="font-size: 10px; color: #6FCF97; border: 1px solid #6FCF97; border-radius: 3px; padding: 0 4px">tool</span>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #C9CCD1">read_file ×3</span>
+          </div>
+          <div style="position: relative; height: 12px">
+            <div style="position: absolute; top: 2px; height: 8px; border-radius: 2px; left: 14%; width: 4%; background: #6FCF97"></div>
+          </div>
+          <span class="m" style="text-align: right; font-size: 12px">·</span>
+          <span class="m" style="text-align: right; font-size: 12px">·</span>
+        </div>
+      
+        <div style="display: grid; grid-template-columns: 300px 1fr 72px 72px; align-items: center; height: 30px; padding: 0 20px; background: transparent; border-bottom: 1px solid #1A1C1F">
+          <div style="display: flex; align-items: center; gap: 8px; padding-left: 16px; min-width: 0">
+            <span class="m" style="font-size: 10px; color: #B39DFF; border: 1px solid #B39DFF; border-radius: 3px; padding: 0 4px">chat</span>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #C9CCD1">write test</span>
+          </div>
+          <div style="position: relative; height: 12px">
+            <div style="position: absolute; top: 2px; height: 8px; border-radius: 2px; left: 48%; width: 14%; background: #B39DFF"></div>
+          </div>
+          <span class="m" style="text-align: right; font-size: 12px">11.4k</span>
+          <span class="m" style="text-align: right; font-size: 12px">$0.22</span>
+        </div>
+      
+        <div style="display: grid; grid-template-columns: 300px 1fr 72px 72px; align-items: center; height: 30px; padding: 0 20px; background: transparent; border-bottom: 1px solid #1A1C1F">
+          <div style="display: flex; align-items: center; gap: 8px; padding-left: 16px; min-width: 0">
+            <span class="m" style="font-size: 10px; color: #6FCF97; border: 1px solid #6FCF97; border-radius: 3px; padding: 0 4px">tool</span>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #C9CCD1">run_checks</span>
+          </div>
+          <div style="position: relative; height: 12px">
+            <div style="position: absolute; top: 2px; height: 8px; border-radius: 2px; left: 63%; width: 8%; background: #6FCF97"></div>
+          </div>
+          <span class="m" style="text-align: right; font-size: 12px">·</span>
+          <span class="m" style="text-align: right; font-size: 12px">·</span>
+        </div>
+      
+        <div style="display: grid; grid-template-columns: 300px 1fr 72px 72px; align-items: center; height: 30px; padding: 0 20px; background: transparent; border-bottom: 1px solid #1A1C1F">
+          <div style="display: flex; align-items: center; gap: 8px; padding-left: 16px; min-width: 0">
+            <span class="m" style="font-size: 10px; color: #B39DFF; border: 1px solid #B39DFF; border-radius: 3px; padding: 0 4px">chat</span>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #C9CCD1">draft patch</span>
+          </div>
+          <div style="position: relative; height: 12px">
+            <div style="position: absolute; top: 2px; height: 8px; border-radius: 2px; left: 72%; width: 15%; background: #B39DFF"></div>
+          </div>
+          <span class="m" style="text-align: right; font-size: 12px">14.6k</span>
+          <span class="m" style="text-align: right; font-size: 12px">$0.29</span>
+        </div>
+      
+        <div style="display: grid; grid-template-columns: 300px 1fr 72px 72px; align-items: center; height: 30px; padding: 0 20px; background: transparent; border-bottom: 1px solid #1A1C1F">
+          <div style="display: flex; align-items: center; gap: 8px; padding-left: 16px; min-width: 0">
+            <span class="m" style="font-size: 10px; color: #D9A93A; border: 1px solid #D9A93A; border-radius: 3px; padding: 0 4px">approval</span>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #C9CCD1">first-write · waiting</span>
+          </div>
+          <div style="position: relative; height: 12px">
+            <div style="position: absolute; top: 2px; height: 8px; border-radius: 2px; left: 88%; width: 12%; background: #D9A93A"></div>
+          </div>
+          <span class="m" style="text-align: right; font-size: 12px">·</span>
+          <span class="m" style="text-align: right; font-size: 12px">·</span>
+        </div>
+      
+
+      <div style="margin: 16px 20px; display: flex; flex-direction: column; gap: 8px">
+        <span class="h">Checks on this run</span>
+        
+          <div style="display: flex; gap: 10px; align-items: baseline; font-size: 13px">
+            <span class="m" style="width: 44px; color: #6FCF97">pass</span>
+            <span style="color: #E3E5E8">Single writer per worktree</span>
+            <span style="color: #8A8F98">only Lead holds write</span>
+          </div>
+        
+          <div style="display: flex; gap: 10px; align-items: baseline; font-size: 13px">
+            <span class="m" style="width: 44px; color: #6FCF97">pass</span>
+            <span style="color: #E3E5E8">Budget under limit</span>
+            <span style="color: #8A8F98">$0.84 of $5.00</span>
+          </div>
+        
+          <div style="display: flex; gap: 10px; align-items: baseline; font-size: 13px">
+            <span class="m" style="width: 44px; color: #D9A93A">warn</span>
+            <span style="color: #E3E5E8">Reviewer has not run yet</span>
+            <span style="color: #8A8F98">required before you can accept</span>
+          </div>
+        
+          <div style="display: flex; gap: 10px; align-items: baseline; font-size: 13px">
+            <span class="m" style="width: 44px; color: #6FCF97">pass</span>
+            <span style="color: #E3E5E8">No loop or stall</span>
+            <span style="color: #8A8F98">progress on every turn</span>
+          </div>
+        
+      </div>
+    </main>
+
+    <aside aria-label="Span details" style="flex: 1 1 380px; max-width: 460px; border-left: 1px solid #232529; background: #16171A; padding: 16px 18px; display: flex; flex-direction: column; gap: 18px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span class="h">Selected span</span>
+        <span style="color: #E3E5E8; font-size: 15px; font-weight: 600">handoff Lead → Researcher</span>
+        <span style="font-size: 12px; color: #8A8F98">09:03:41 → 09:05:29 · 1m 48s · plan step 1</span>
+      </div>
+      <section style="display: flex; flex-direction: column; gap: 8px">
+        <span class="h">Attributes</span>
+        <div class="kv">
+          <span class="k">gen_ai.operation.name</span><span class="v">invoke_agent</span>
+          <span class="k">gen_ai.agent.name</span><span class="v">Researcher</span>
+          <span class="k">gen_ai.request.model</span><span class="v">qwen3:14b</span>
+          <span class="k">gen_ai.usage.input_tokens</span><span class="v">7 412</span>
+          <span class="k">gen_ai.usage.output_tokens</span><span class="v">1 688</span>
+          <span class="k">rolecrew.write_access</span><span class="v">none</span>
+          <span class="k">rolecrew.parent_turn</span><span class="v">turn_0007 (Lead)</span>
+        </div>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; justify-content: space-between"><span class="h">Packet sent</span><a href="#" style="font-size: 12px">Open full packet</a></div>
+        <pre class="m" style="margin: 0; background: #0E0F11; border: 1px solid #232529; border-radius: 4px; padding: 10px; font-size: 11.5px; line-height: 1.6; color: #C9CCD1; white-space: pre-wrap">role: Researcher (read only)
+task: Find every place SalesData reads
+      the header row. Report file, line
+      and whether a BOM is stripped.
+context: plan step 1 · 2 files attached
+limits: 12 turns · no writes</pre>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 8px">
+        <span class="h">Returned artifact</span>
+        <div style="border: 1px solid #232529; border-radius: 4px; padding: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.5">
+          <span class="m" style="font-size: 11px; color: #8A8F98">Report · 2 findings · 3 citations</span>
+          <span style="color: #E3E5E8">Sales.cs:131 and Sales.cs:418 read the header without stripping U+FEFF.</span>
+        </div>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 6px">
+        <span class="h">Events</span>
+        
+          <div style="display: grid; grid-template-columns: 64px 1fr; font-size: 12px"><span class="m" style="color: #6B7079">09:03:41</span><span>HandoffStarted · plan step 1</span></div>
+        
+          <div style="display: grid; grid-template-columns: 64px 1fr; font-size: 12px"><span class="m" style="color: #6B7079">09:03:42</span><span>DispatchPreviewed · local model, no consent needed</span></div>
+        
+          <div style="display: grid; grid-template-columns: 64px 1fr; font-size: 12px"><span class="m" style="color: #6B7079">09:05:29</span><span>ArtifactReturned · Report</span></div>
+        
+          <div style="display: grid; grid-template-columns: 64px 1fr; font-size: 12px"><span class="m" style="color: #6B7079">09:05:29</span><span>LedgerUpdated · 2 facts added</span></div>
+        
+      </section>
+    </aside>
+  </div>
+</div>
+
+</body>
+</html>

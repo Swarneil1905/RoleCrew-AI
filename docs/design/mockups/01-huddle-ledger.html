@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoleCrew mockup: Huddle and Ledger</title>
+<!-- Static export of a design-canvas mockup. Direction only: docs/design/UI-UX-SPEC.md governs. -->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1013}
+a{color:#7FB2FF}a:hover{color:#A9CBFF}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.btn{font:500 13px Inter,sans-serif;border-radius:8px;padding:0 14px;min-height:36px;cursor:pointer;border:1px solid #2E333B;background:#1B1F25;color:#E7E9EE}
+.btn-primary{background:#3D7BF0;border-color:#3D7BF0;color:#FFFFFF}
+.chip{font:500 12px Inter,sans-serif;border-radius:999px;padding:0 12px;min-height:30px;border:1px solid #2E333B;background:transparent;color:#B4BAC5;cursor:pointer}
+.chip-on{background:#E7E9EE;color:#0E1013;border-color:#E7E9EE}
+.badge{font:500 11px 'JetBrains Mono',monospace;border-radius:4px;padding:2px 6px;border:1px solid #343A43;color:#B4BAC5}
+</style>
+
+</head>
+<body>
+
+
+<div style="width: 100%; min-height: 900px; display: flex; flex-direction: column; background: #0E1013; color: #E7E9EE; font-family: Inter, system-ui, sans-serif; font-size: 14px">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid #22262D; background: #121519">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <div style="width: 28px; height: 28px; border-radius: 7px; background: #3D7BF0; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; color: #FFFFFF">RC</div>
+      <div style="font-weight: 600">CSV import drops rows</div>
+      <span class="badge">Delegation</span>
+      <span class="badge">Approve key steps</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px; color: #9AA1AD; font-size: 13px">
+      <svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="5" fill="#F5A524"></circle></svg>
+      <span>Waiting for you · step 3 of 5</span>
+    </div>
+    <div style="flex: 1 1 auto"></div>
+    <div style="display: flex; align-items: center; gap: 10px; min-width: 220px">
+      <span style="color: #9AA1AD; font-size: 13px">Budget</span>
+      <div style="flex: 1 1 auto; height: 6px; border-radius: 3px; background: #262A31; overflow: hidden"><div style="width: 17%; height: 6px; background: #3D7BF0"></div></div>
+      <span class="mono" style="font-size: 12px">$0.84 / $5.00</span>
+    </div>
+    <button class="btn" aria-label="Pause crew">Pause</button>
+    <button class="btn">Stop</button>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; min-height: 0">
+
+    <nav aria-label="Crew" style="flex: 1 1 240px; max-width: 280px; border-right: 1px solid #22262D; padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; background: #111317">
+      <div style="font-size: 12px; font-weight: 600; color: #9AA1AD; text-transform: uppercase; letter-spacing: .06em; padding: 0 8px 6px">Crew</div>
+      
+        <button style="display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 10px 8px; border-radius: 8px; border: 1px solid transparent; background: #1A1F27; color: #E7E9EE; cursor: pointer; font-family: Inter, sans-serif">
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: #8FB8FF; color: #0E1013; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none">L</div>
+          <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+            <div style="display: flex; gap: 6px; align-items: center"><span style="font-weight: 600; font-size: 14px">Lead</span><span class="badge">cli</span></div>
+            <span style="font-size: 12px; color: #9AA1AD">Claude Code · writes</span>
+            <span style="font-size: 12px; color: #F5C46B">Waiting for you</span>
+          </div>
+        </button>
+      
+        <button style="display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 10px 8px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: #E7E9EE; cursor: pointer; font-family: Inter, sans-serif">
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: #A6E3B8; color: #0E1013; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none">R</div>
+          <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+            <div style="display: flex; gap: 6px; align-items: center"><span style="font-weight: 600; font-size: 14px">Researcher</span><span class="badge">model</span></div>
+            <span style="font-size: 12px; color: #9AA1AD">Ollama qwen3 · read only</span>
+            <span style="font-size: 12px; color: #7DD3A0">Done</span>
+          </div>
+        </button>
+      
+        <button style="display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 10px 8px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: #E7E9EE; cursor: pointer; font-family: Inter, sans-serif">
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: #E7B8FF; color: #0E1013; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none">V</div>
+          <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+            <div style="display: flex; gap: 6px; align-items: center"><span style="font-weight: 600; font-size: 14px">Reviewer</span><span class="badge">cli</span></div>
+            <span style="font-size: 12px; color: #9AA1AD">Codex · read only</span>
+            <span style="font-size: 12px; color: #9AA1AD">Idle</span>
+          </div>
+        </button>
+      
+      <button class="btn" style="margin-top: 8px">Add agent</button>
+      <div style="flex: 1 1 auto"></div>
+      <div style="border-top: 1px solid #22262D; padding: 12px 8px 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #B4BAC5">
+        <a href="#">Review inbox · 1</a>
+        <a href="#">Runs history</a>
+        <a href="#">Connections</a>
+      </div>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 24px; border-bottom: 1px solid #22262D">
+        <button class="chip chip-on">Everything</button>
+        <button class="chip">Needs you · 1</button>
+        <button class="chip">Handoffs</button>
+        <button class="chip">Decisions</button>
+        <button class="chip">Tool calls</button>
+      </div>
+
+      <div style="flex: 1 1 auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 18px">
+
+        <div style="display: flex; gap: 12px">
+          <div style="width: 32px; height: 32px; border-radius: 50%; background: #2E333B; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: none">You</div>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="font-size: 13px; color: #9AA1AD"><b style="color: #E7E9EE">You</b> · goal · 9:02</div>
+            <div style="line-height: 1.5">Importing a CSV exported from Excel drops the first row. Find why, fix it with a test, and keep the fix small.</div>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 12px">
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: #8FB8FF; color: #0E1013; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none">L</div>
+          <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+            <div style="font-size: 13px; color: #9AA1AD"><b style="color: #E7E9EE">Lead</b> <span class="badge">cli</span> Claude Code · posted a plan · 9:03</div>
+            <div style="line-height: 1.5">Likely a byte-order mark on the header row. Plan is in the ledger. I'll ask Researcher to confirm where the parser reads the first line before I touch anything.</div>
+          </div>
+        </div>
+
+        <div style="margin-left: 44px; border: 1px solid #2B3B5C; background: #131B2A; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px">
+          <div style="font-size: 12px; color: #8FB8FF; font-weight: 600">Handoff · Lead → Researcher</div>
+          <div style="line-height: 1.5">Find every place SalesData reads the header row. Report file, line and whether a BOM is stripped. Read only.</div>
+          <div style="font-size: 12px; color: #9AA1AD">Linked to plan step 1 · 2.1k tokens in · $0.00 (local)</div>
+        </div>
+
+        <div style="display: flex; gap: 12px">
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: #A6E3B8; color: #0E1013; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none">R</div>
+          <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+            <div style="font-size: 13px; color: #9AA1AD"><b style="color: #E7E9EE">Researcher</b> <span class="badge">model</span> Ollama qwen3 · returned a report · 9:05</div>
+            <div style="line-height: 1.5">Two read sites. Neither strips U+FEFF, so the first header becomes "﻿Region" and the row fails the column match.</div>
+            <details style="border: 1px solid #262A31; border-radius: 8px; padding: 8px 12px; background: #121519">
+              <summary style="cursor: pointer; font-size: 13px; color: #B4BAC5">3 tool calls · read_file ×3</summary>
+              <div class="mono" style="font-size: 12px; color: #9AA1AD; padding-top: 8px; line-height: 1.7">read_file core/Sales.cs:118-164<br>read_file core/Sales.cs:402-430<br>read_file checks/SalesPlotChecks.cs:1-60</div>
+            </details>
+          </div>
+        </div>
+
+        <div style="margin-left: 44px; border: 1px solid #6B4A12; background: #1E170B; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: center; gap: 8px">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l6.5 12h-13z" fill="none" stroke="#F5A524" stroke-width="1.5" stroke-linejoin="round"></path><path d="M8 6v3.5M8 11.2v.3" stroke="#F5A524" stroke-width="1.5" stroke-linecap="round"></path></svg>
+            <span style="font-weight: 600; color: #F5C46B">Waiting for you · Lead wants to edit 2 files</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; font-size: 13px">
+            <div><div style="color: #9AA1AD">Writes to</div><div class="mono" style="font-size: 12px">worktree/fix-bom</div></div>
+            <div><div style="color: #9AA1AD">Files</div><div class="mono" style="font-size: 12px">Sales.cs, SalesChecks.cs</div></div>
+            <div><div style="color: #9AA1AD">Estimated cost</div><div class="mono" style="font-size: 12px">~$0.31</div></div>
+            <div><div style="color: #9AA1AD">Why you're asked</div><div style="font-size: 12px">First write in this run</div></div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px">
+            <button class="btn btn-primary">Approve</button>
+            <button class="btn">See exact packet</button>
+            <button class="btn">Edit instruction</button>
+            <button class="btn">Reject with note</button>
+            <button class="btn" style="background: transparent; border-color: transparent; color: #9AA1AD">Always allow writes for this crew</button>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 12px; opacity: .55">
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: #E7B8FF; color: #0E1013; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none">V</div>
+          <div style="font-size: 13px; color: #9AA1AD; padding-top: 6px"><b style="color: #E7E9EE">Reviewer</b> Codex · idle until a diff exists</div>
+        </div>
+      </div>
+
+      <div style="padding: 14px 24px 20px; border-top: 1px solid #22262D">
+        <div style="border: 1px solid #2E333B; border-radius: 12px; background: #15181D; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; gap: 8px; align-items: center; font-size: 13px; color: #9AA1AD">To <button class="chip" style="min-height: 26px">Lead</button><button class="chip" style="min-height: 26px">+ add</button></div>
+          <label for="composer" style="position: absolute; left: -9999px">Message the crew</label>
+          <textarea id="composer" rows="2" placeholder="Guide the crew or ask a question" style="resize: none; border: 0; outline: none; background: transparent; color: #E7E9EE; font: 14px Inter, sans-serif"></textarea>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #9AA1AD">
+            <span>Lead reads this before its next step</span>
+            <button class="btn btn-primary">Send</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <aside aria-label="Ledger" style="flex: 1 1 300px; max-width: 360px; border-left: 1px solid #22262D; background: #111317; padding: 18px; display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Ledger</h2>
+        <span style="font-size: 12px; color: #9AA1AD">Stalls 0 of 3</span>
+      </div>
+      <section style="display: flex; flex-direction: column; gap: 10px">
+        <h3 style="margin: 0; font-size: 12px; color: #9AA1AD; text-transform: uppercase; letter-spacing: .06em">Plan</h3>
+        
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <div style="width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #7DD3A0; background: #7DD3A0; flex: none; margin-top: 1px"></div>
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 13px; color: #9AA1AD">Find where the header row is read</span>
+              <span style="font-size: 12px; color: #9AA1AD">Researcher · done</span>
+            </div>
+          </div>
+        
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <div style="width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #7DD3A0; background: #7DD3A0; flex: none; margin-top: 1px"></div>
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 13px; color: #9AA1AD">Confirm cause with a failing test</span>
+              <span style="font-size: 12px; color: #9AA1AD">Lead · done</span>
+            </div>
+          </div>
+        
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <div style="width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #F5A524; background: transparent; flex: none; margin-top: 1px"></div>
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 13px; color: #E7E9EE">Strip BOM at file open</span>
+              <span style="font-size: 12px; color: #9AA1AD">Lead · waiting for approval</span>
+            </div>
+          </div>
+        
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <div style="width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #4A505A; background: transparent; flex: none; margin-top: 1px"></div>
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 13px; color: #B4BAC5">Review diff and run checks</span>
+              <span style="font-size: 12px; color: #9AA1AD">Reviewer · not started</span>
+            </div>
+          </div>
+        
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <div style="width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #4A505A; background: transparent; flex: none; margin-top: 1px"></div>
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 13px; color: #B4BAC5">You accept the revision</span>
+              <span style="font-size: 12px; color: #9AA1AD">You · not started</span>
+            </div>
+          </div>
+        
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 8px">
+        <h3 style="margin: 0; font-size: 12px; color: #9AA1AD; text-transform: uppercase; letter-spacing: .06em">Facts</h3>
+        <div style="font-size: 13px; line-height: 1.5; color: #CDD2DA">Header row starts with U+FEFF in Excel exports.</div>
+        <div style="font-size: 13px; line-height: 1.5; color: #CDD2DA">Two read sites in Sales.cs, neither strips it.</div>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 8px">
+        <h3 style="margin: 0; font-size: 12px; color: #9AA1AD; text-transform: uppercase; letter-spacing: .06em">Decisions</h3>
+        <div style="font-size: 13px; line-height: 1.5; color: #CDD2DA; border-left: 2px solid #3D7BF0; padding-left: 10px">Strip the BOM once at file open, not per row. Lead, 9:06</div>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 8px">
+        <h3 style="margin: 0; font-size: 12px; color: #9AA1AD; text-transform: uppercase; letter-spacing: .06em">Spend by agent</h3>
+        
+          <div style="display: flex; justify-content: space-between; font-size: 13px"><span>Lead</span><span class="mono" style="font-size: 12px; color: #B4BAC5">$0.84</span></div>
+        
+          <div style="display: flex; justify-content: space-between; font-size: 13px"><span>Researcher</span><span class="mono" style="font-size: 12px; color: #B4BAC5">$0.00 local</span></div>
+        
+          <div style="display: flex; justify-content: space-between; font-size: 13px"><span>Reviewer</span><span class="mono" style="font-size: 12px; color: #B4BAC5">$0.00</span></div>
+        
+      </section>
+    </aside>
+  </div>
+</div>
+
+</body>
+</html>

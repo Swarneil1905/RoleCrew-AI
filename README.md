@@ -1,39 +1,78 @@
-<img src="src/app/brand/rolecrew.png" alt="" width="64">
+<p align="center">
+  <img src="src/app/brand/rolecrew.png" alt="RoleCrew AI logo" width="72">
+</p>
 
-# RoleCrew AI
+<h1 align="center">RoleCrew AI</h1>
 
-RoleCrew AI is a Windows desktop workbench for giving a project to a team of AI agents. You choose the crew, see what each member will receive, and follow the conversation through handoff and review.
+<p align="center">
+  A Windows desktop app for running a crew of AI agents on one piece of work,<br>
+  where you watch the agents talk to each other and approve the steps that matter.
+</p>
 
-## Install the Windows beta
+<p align="center">
+  <a href="https://github.com/Swarneil1905/RoleCrew-AI/actions/workflows/ci.yml"><img alt="Windows CI" src="https://github.com/Swarneil1905/RoleCrew-AI/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Platform: Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-informational">
+  <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
-Download the signed x64 installer attached to a beta on the [Releases page](https://github.com/Swarneil1905/RoleCrew-AI/releases). If there is no published beta there yet, use the source build below. The installer includes the desktop app and its .NET core. The local crew example also needs [Ollama for Windows](https://ollama.com/download/windows) and an installed chat model. Run `ollama list` to find its exact name.
+<!-- Add real v0.2 screenshots here after issue UI-20: docs/assets/screens/workbench.png and native.png -->
 
-## Run an analyst debate
+## Why RoleCrew
 
-1. Open **RoleCrew AI**. In **New run**, enter your installed Ollama model name, give the workspace a name, and select **Analyst debate**.
-2. Paste the following into **Goal**.
+Most multi-agent tools either run several coding agents side by side without letting them talk, or give you a framework to script conversations in code. RoleCrew sits between the two:
 
-   ```text
-   Which warehouse has the higher return rate? Show your calculation and cite North!B2 and South!B2 exactly as written in parentheses next to the corresponding result.
-   North!B2 = 12 returns from 200 orders
-   South!B2 = 9 returns from 90 orders
-   ```
+- **Mixed crews.** Put API models (Ollama, OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Kimi) and coding CLIs (Claude Code, Codex, Gemini CLI) in the same crew.
+- **One main agent, many subagents.** Pick who leads. The lead plans and delegates; subagents research, review or argue, and hand back typed results.
+- **The conversation is the product.** Every message, handoff, tool call and approval appears in one thread you can read, filter and replay.
+- **Nothing leaves your computer unseen.** Before any call, RoleCrew shows what will be sent, to which provider, and what it will cost. Budgets stop runs instead of just warning.
+- **One writer at a time.** Only one agent may change a workspace. Writers work in their own Git worktree; advisors are read only.
 
-3. Select **Preview run**, inspect the destination and exact packet, then approve each dispatch. The Analyst proposes an answer, the Skeptic checks it, and the Editor writes the briefing.
-4. Select the Editor’s claim to inspect its evidence and any objections. North had more returns, but South had the higher rate (10% versus 6%). Check the arithmetic before accepting the briefing. The cells in this example are excerpts from the goal. A row reference opens the recorded excerpt.
+## Status
 
-## Other crews and controls
+| | |
+|---|---|
+| Version | 0.1 beta |
+| Platform | Windows 10 and 11, x64 |
+| Installer | Signed release pending publication; build from source in the meantime |
+| Next | v0.2 completes the Workbench, Native layout, Crew canvas and Run Inspector screens ([plan](docs/plan/UI-COMPLETION-PLAN.md)) |
 
-- **Bug fix** drafts a patch from code you provide, then hands it to a reviewer. The local model returns the proposed patch in the conversation.
-- **Writer + critic** produces a draft and a critique against your audience and source material.
-- **Crew setup** lets you edit the roster, instructions, budgets and approval rules. **Inspector** replays a recorded run and exports a transcript. Inspect transcripts before sharing them.
-- In **Settings**, you can choose the light or dark layout. Diagnostic collection is off by default. If you enable it, you can inspect the local reliability report before sharing it.
+## How it works
 
-If a local run stalls, check that Ollama is running, that the model tag matches `ollama list`, and that the thread has no pending approval or owner question. If a tool was interrupted mid-write, inspect the run’s reconciliation state before trying it again. The [Workbench guide](docs/guide/index.html) is viewable offline in a browser. The [User guide workflow](https://github.com/Swarneil1905/RoleCrew-AI/actions/workflows/user-guide.yml) also packages it as a downloadable artifact.
+```mermaid
+flowchart LR
+  ui["Desktop UI<br/>Electron + React<br/>(no file, network or secret access)"]
+  core[".NET 10 core<br/>runs, policy, budgets,<br/>event log, worktrees, vault"]
+  models["API models<br/>Ollama and cloud providers"]
+  clis["Coding CLIs<br/>Claude Code, Codex, Gemini CLI"]
+  repo[("Your repo<br/>one worktree per writer")]
+  ui <-- "named pipe<br/>JSON-RPC" --> core
+  core -- "after preview<br/>and approval" --> models
+  core -- "supervised<br/>child processes" --> clis
+  clis --> repo
+```
 
-## Build from source
+| Concept | Meaning |
+|---|---|
+| **Crew** | A saved team: one main agent, its subagents, a mode, an autonomy level and a budget. Stored as YAML you can keep in Git. |
+| **Agent** | A Markdown file with settings: runtime, model, write access, budget and instructions. |
+| **Handoff** | The main agent delegating a task to a subagent and receiving a typed result (plan, report, diff or review). |
+| **Ledger** | The run's shared plan, facts, decisions and spend, kept outside any model's context. |
+| **Approval** | A pause for your decision: approve, reject with a note, edit the instruction, or always allow that step for this crew. |
+| **Modes** | *Delegation* (the main agent delegates through a tool) or *Huddle* (a shared thread where a selector picks who speaks next). |
 
-On Windows x64, install the .NET 10 SDK and Node.js 22.12 or newer in the 22 LTS line, then run these commands from the repository root.
+## Quick start
+
+### Requirements
+
+- Windows 10 or 11, x64
+- [Ollama for Windows](https://ollama.com/download/windows) with at least one chat model (`ollama list` shows the exact name), or an API key for a cloud provider
+- Optional: Claude Code or Codex CLI, signed in, to use them as agents
+- To build from source: .NET 10 SDK and Node.js 22 LTS (22.12 or newer)
+
+### Install
+
+When a signed beta is published, download the x64 installer from [Releases](https://github.com/Swarneil1905/RoleCrew-AI/releases). It installs per user and includes the .NET core. Until then, build from source:
 
 ```powershell
 dotnet build src/core/RoleCrew.sln -c Release
@@ -41,4 +80,82 @@ npm ci --prefix src/app
 npm start --prefix src/app
 ```
 
-The Electron and React workbench lives in `src/app`, the .NET orchestration core in `src/core`, and the frozen Avalonia prototype in `legacy`. See the [Windows checks](scripts/README.md), [architecture decisions](docs/adr/) and [beta release checklist](docs/release/beta-checklist.md). The project originated in [LocalMind](https://github.com/Swarneil1905/LocalMind).
+### Your first run
+
+1. Open RoleCrew AI and choose **New run**.
+2. Pick the **Analyst debate** crew and your Ollama model.
+3. Paste this goal:
+   ```text
+   Which warehouse has the higher return rate? Show your calculation and cite
+   North!B2 and South!B2 exactly as written next to each result.
+   North!B2 = 12 returns from 200 orders
+   South!B2 = 9 returns from 90 orders
+   ```
+4. Choose **Preview run**, check what will be sent, and approve each step. The Analyst answers, the Skeptic checks, and the Editor writes the briefing.
+5. Select the Editor's claim to see its evidence and any objections. The right answer: North had more returns, but South had the higher rate (10% versus 6%).
+
+## Crew templates
+
+| Template | What it does |
+|---|---|
+| **Bug fix** | A lead drafts a patch from the code you provide; a reviewer checks it before you accept. |
+| **Analyst debate** | Analyst, Skeptic and Editor produce a briefing where each claim links to its evidence. |
+| **Writer + critic** | A draft and a critique against your audience and sources. |
+
+Build your own in **Crews**: choose the main agent, add subagents, and set each one's runtime, write access, budget and when it must ask you.
+
+## Safety and privacy
+
+- **Local first.** Runs, transcripts and settings stay in your Windows profile. Local models never send anything off your machine.
+- **Previews and consent.** The first call to a cloud model asks for your consent, and every call shows its exact packet and estimated cost first.
+- **Keys** are stored in Windows Credential Manager and read only by the core at call time; they never reach the UI, and the core removes known key values from exports. Anything you type into a goal is stored with the run, so check exports before sharing them.
+- **Agents are contained.** CLI agents run as supervised child processes in their own worktree, and close with the app. Model or file text can never authorize a command or a write; only your rules and approvals can.
+- **Diagnostics are off by default.** If you turn them on, you can read the local report before sharing it.
+
+The threat model is in [docs/security/windows-beta.md](docs/security/windows-beta.md).
+
+## Repository layout
+
+```
+src/app/        Electron shell, preload bridge and React renderer
+src/core/       .NET 10 core: Domain, Engine, EventStore, Policy, Registry,
+                Runtimes (Model, Codex, Acp, Fake), Workspaces, Vault, CrewMcp, Host
+schema/         Protocol schema; C# and TypeScript types are generated from it
+tests/          Architecture, contract, golden transcript, event store, policy,
+                transport, workspace, design and desktop tests
+evals/          Ten scored crew tasks with recorded baselines
+docs/           ADRs, design, plans, security, release and the offline user guide
+legacy/         The earlier Avalonia prototype, kept for reference only
+```
+
+## Development
+
+Run the same gate as CI from the repository root:
+
+```powershell
+pwsh -File scripts/ci.ps1
+```
+
+It installs dependencies in locked mode, builds the core and renderer, checks layer boundaries, and runs the protocol, runtime contract, golden transcript and event store suites. Details are in [scripts/README.md](scripts/README.md). Crew evaluations are described in [evals/README.md](evals/README.md).
+
+Contributors and coding agents start with [AGENTS.md](AGENTS.md): roles, hard rules and the definition of done.
+
+## Documentation
+
+| Topic | Where |
+|---|---|
+| Product direction and vocabulary | [docs/product/PRODUCT-SPEC.md](docs/product/PRODUCT-SPEC.md) |
+| UI and UX spec | [docs/design/UI-UX-SPEC.md](docs/design/UI-UX-SPEC.md) |
+| Architecture decisions | [docs/adr/](docs/adr/) |
+| v0.2 UI completion plan | [docs/plan/UI-COMPLETION-PLAN.md](docs/plan/UI-COMPLETION-PLAN.md) |
+| User guide (offline) | [docs/guide/index.html](docs/guide/index.html) |
+| Release checklist | [docs/release/beta-checklist.md](docs/release/beta-checklist.md) |
+
+## Roadmap
+
+- **v0.2:** complete Workbench, Native layout, Crew canvas and Run Inspector; command palette; review inbox.
+- **Later:** macOS build, team sharing of transcripts and crews, more agent runtimes.
+
+## License
+
+[MIT](LICENSE). RoleCrew grew out of the Agent Hub work in [LocalMind](https://github.com/Swarneil1905/LocalMind).

@@ -1,0 +1,458 @@
+{
+  "milestone": {
+    "title": "v0.2 UI completion",
+    "due_on": "2026-12-19T23:59:59Z",
+    "description": "Complete the Workbench, Run Inspector, Crew canvas and Native layout to match docs/design/UI-UX-SPEC.md and docs/design/mockups. Plan: docs/plan/UI-COMPLETION-PLAN.md."
+  },
+  "labels": [
+    {
+      "name": "core:protocol",
+      "color": "5319e7"
+    },
+    {
+      "name": "ui:crew",
+      "color": "1d76db"
+    },
+    {
+      "name": "ui:design-system",
+      "color": "1d76db"
+    },
+    {
+      "name": "ui:foundation",
+      "color": "1d76db"
+    },
+    {
+      "name": "ui:inspector",
+      "color": "1d76db"
+    },
+    {
+      "name": "ui:models",
+      "color": "1d76db"
+    },
+    {
+      "name": "ui:native",
+      "color": "1d76db"
+    },
+    {
+      "name": "ui:quality",
+      "color": "1d76db"
+    },
+    {
+      "name": "ui:settings",
+      "color": "1d76db"
+    },
+    {
+      "name": "ui:workbench",
+      "color": "1d76db"
+    }
+  ],
+  "issues": [
+    {
+      "key": "UI-01",
+      "title": "UI-01 Separate layout from theme",
+      "labels": [
+        "ui:foundation",
+        "size:M"
+      ],
+      "depends_on": [],
+      "body": "**Goal:** Make Workbench and Native two layouts the user can switch between, independent of dark or light theme.\n\n**Today:** `workbench-state.js` stores one `theme` value; choosing `light` in Settings also switches to the analyst layout (`analyst = layout.theme === 'light'` in `Workbench.jsx`). With the default `system` theme on a dark Windows install, the Native layout never appears.\n\n**Scope**\n\n- Layout state `{ version: 2, layout: 'workbench' | 'native', theme: 'system' | 'dark' | 'light', ... }`; migrate v1 (`theme: 'light'` becomes `layout: 'native', theme: 'light'`).\n- Layout switch in the title bar (segmented control: Workbench | Native) and in Settings; theme stays in Settings.\n- Native defaults to the light theme the first time it is chosen; the user can still pick dark.\n- Command palette entries (added in UI-05): 'Switch to Workbench layout', 'Switch to Native layout'.\n\n**Acceptance criteria**\n\n- [ ] Both layouts reachable in one click from the title bar on every screen.\n- [ ] Every theme works with every layout (4 combinations) and passes the contrast tests in `tests/design`.\n- [ ] Unit tests for the v1 to v2 migration and for invalid stored values.\n- [ ] Screenshots of the 4 combinations attached to the PR.\n\n**Depends on:** none\n**Stage:** U0 Foundations (2026-11-30 to 2026-12-01)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-02",
+      "title": "UI-02 Split the Workbench into frame components and a view reducer",
+      "labels": [
+        "ui:foundation",
+        "size:M"
+      ],
+      "depends_on": [],
+      "body": "**Goal:** Give both layouts one navigation model so new views (per-run tabs, Review, Agents) don't keep growing one file.\n\n**Today:** `Workbench.jsx` (210 lines, several over 300 characters) holds navigation, polling, layout, keyboard handling and both layouts.\n\n**Scope**\n\n- `renderer/frame/`: `TitleBar.jsx`, `ActivityBar.jsx`, `RunsSidebar.jsx`, `EditorArea.jsx`, `BottomPanel.jsx`, `StatusBar.jsx`.\n- `renderer/navigation.js`: a pure reducer for `{ section, openRuns: [{ runId, tab }], activeRunId, panelTab, split }` with actions (openRun, closeRun, selectTab, toggleSplit, setSection). Persist open runs per profile.\n- Layouts (`layouts/WorkbenchLayout.jsx`, `layouts/NativeLayout.jsx`) compose the same frame pieces and views.\n- No behavior change in this PR except bug fixes found while splitting.\n\n**Acceptance criteria**\n\n- [ ] Reducer has unit tests for every action, including closing the active run and restoring after restart.\n- [ ] Existing desktop tests pass unchanged.\n- [ ] No renderer file over 250 lines; no line over 160 characters (lint rule added).\n\n**Depends on:** none\n**Stage:** U0 Foundations (2026-11-30 to 2026-12-01)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-03",
+      "title": "UI-03 Add a UI fixture mode and screenshot tests",
+      "labels": [
+        "ui:foundation",
+        "size:M"
+      ],
+      "depends_on": [],
+      "body": "**Goal:** Let every UI PR show real screens with realistic data, and let reviewers compare them with the mockups.\n\n**Today:** Desktop tests start the real core; there is no way to put the UI into a known, data-rich state for screenshots.\n\n**Scope**\n\n- Dev and test only: launching with `--fixture <name>` starts the core against a scripted profile built from FakeRuntime runs (no network, no keys). Never available in packaged builds (build-time flag plus a test that the packaged app rejects it).\n- Fixtures: `bug-fix-waiting` (3 agents, approval open, diff pending), `analyst-debate-done`, `empty-profile`, `core-offline`.\n- Playwright-for-Electron test that opens each screen in each layout at 1280x800 and 1920x1080 and saves PNGs as CI artifacts under `artifacts/ui-screens/`.\n- Document the fixture list and how to add one in `docs/design/fixtures.md`.\n\n**Acceptance criteria**\n\n- [ ] `npm run test:screens` produces the screenshot set locally and in Windows CI.\n- [ ] Packaged build check proves `--fixture` is ignored.\n- [ ] Every later UI issue attaches screens from this harness.\n\n**Depends on:** none\n**Stage:** U0 Foundations (2026-11-30 to 2026-12-01)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-04",
+      "title": "UI-04 Extend run summaries and add cross-run approvals for the UI",
+      "labels": [
+        "core:protocol",
+        "size:M"
+      ],
+      "depends_on": [],
+      "body": "**Goal:** Give the sidebar, runs table, status bar and Review inbox the data the designs show.\n\n**Today:** `RunSummary` has only runId, crewId, goal, state and lastSeq. The designs need spend, step, update time, crew name, branch and agent states.\n\n**Scope**\n\n- Schema: `RunSummary` gains `crewName`, `createdAt`, `updatedAt`, `spentUsd` (nullable when unknown), `budgetUsd`, `stepLabel` (for example '3 of 5' or 'Round 4'), `pendingApprovals`, `worktreeBranch` (nullable), `agents: [{ agentId, name, runtime, kind, state, writes }]`. Bump `protocolVersion` minor.\n- Core projections fill these from events; no new writes outside the event path.\n- `approvals.list` accepts no `runId` to return pending approvals across all runs, newest first.\n- Regenerate C# and TypeScript; update golden transcripts only if the event log changes (it should not).\n\n**Protocol change:** RunSummary v2 fields; approvals.list without runId.\n\n**Acceptance criteria**\n\n- [ ] Projection rebuild test: dropping and replaying events gives identical summaries.\n- [ ] Unknown spend stays `null` and the UI shows 'Price unknown', never $0.00.\n- [ ] Contract test for `approvals.list` without `runId`.\n\n**Depends on:** none\n**Stage:** U0 Foundations (2026-11-30 to 2026-12-01)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-05",
+      "title": "UI-05 Command palette and title bar menu",
+      "labels": [
+        "ui:workbench",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-02"
+      ],
+      "body": "**Goal:** One keyboard entry point to every run, crew, agent and command.\n\n**Today:** The title bar has text buttons 'Sidebar' and 'Panel'. There is no command palette and no app menu.\n\n**Scope**\n\n- Title bar: app menu (File, Run, View, Help) as a menu button; centered search field 'Search runs, crews and commands' with a Ctrl K hint; layout switch from UI-01.\n- `CommandPalette` component (spec section 4): Ctrl+K opens it; groups Runs, Crews, Agents, Commands; fuzzy match; each command shows its shortcut; Enter runs, Esc closes and returns focus.\n- Commands registry in `renderer/commands.js` used by menu, palette and shortcuts so each action is defined once.\n\n**Acceptance criteria**\n\n- [ ] Every action in the keyboard table (spec section 7) is in the registry and reachable from the palette.\n- [ ] Screen reader announces result count and the selected item.\n- [ ] Tests for matching, ordering and focus return.\n\n**Depends on:** UI-02\n**Stage:** U1 Workbench frame (2026-12-02 to 2026-12-06)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-06",
+      "title": "UI-06 Grouped runs sidebar with the active crew",
+      "labels": [
+        "ui:workbench",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-02",
+        "UI-04"
+      ],
+      "body": "**Goal:** Show what needs attention first, and who is in the active run.\n\n**Today:** The sidebar is one flat list of run rows with the goal and state.\n\n**Scope**\n\n- Groups: Needs you, Running, Paused, Done today, Earlier; empty groups hidden; counts in the group header.\n- Row: state icon, goal (ellipsis), right-aligned meta (age, or spend when done) in mono.\n- Below a separator, the active run's crew: each agent's provider mark, name, model, kind badge and state; the writer marked.\n- Context menu (keyboard: Shift+F10): Pause, Stop, Open Inspector, Export transcript.\n\n**Acceptance criteria**\n\n- [ ] Runs move between groups live as events arrive.\n- [ ] Empty, loading and core-offline states per spec section 5.2.\n- [ ] Matches `mockups/05-workbench` structure; screenshots from the fixture harness attached.\n\n**Depends on:** UI-02, UI-04\n**Stage:** U1 Workbench frame (2026-12-02 to 2026-12-06)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-07",
+      "title": "UI-07 Per-run tabs: Thread, Diff, Ledger, Inspector",
+      "labels": [
+        "ui:workbench",
+        "size:L"
+      ],
+      "depends_on": [
+        "UI-02"
+      ],
+      "body": "**Goal:** Make each run a workspace with its own views, as designed, instead of overlays and side columns.\n\n**Today:** A run shows the Thread with the Ledger as a side column; the diff opens as an overlay (`DiffReview`); the Run Inspector is only in the bottom panel's Trace tab.\n\n**Scope**\n\n- Opening a run opens its Thread tab. A sub-tab strip under the run title: Thread | Diff | Ledger | Inspector, with counts (for example 'Diff · 2 files').\n- Split view: Ctrl+\\ shows Thread beside Diff (or Thread beside Ledger); split choice persists per run.\n- Editor tabs keep one tab per open run (unchanged); Ctrl+W closes the run tab; Ctrl+Tab cycles sub-tabs.\n- Deep links from thread rows: a handoff opens its Inspector span; an approval's 'Show changes' opens the Diff tab at that file.\n\n**Acceptance criteria**\n\n- [ ] All four sub-tabs reachable by mouse and keyboard; state survives switching runs.\n- [ ] No overlay remains for the diff; the bottom panel no longer hosts the full Inspector.\n- [ ] Screenshots: Thread, Diff, Ledger, Inspector and Thread+Diff split.\n\n**Depends on:** UI-02\n**Stage:** U1 Workbench frame (2026-12-02 to 2026-12-06)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-08",
+      "title": "UI-08 Diff tab",
+      "labels": [
+        "ui:workbench",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-07"
+      ],
+      "body": "**Goal:** Review proposed and applied changes in a proper editor-style view.\n\n**Today:** `DiffReview.jsx` (67 lines) renders proposals in an overlay.\n\n**Scope**\n\n- File list on the left with added and removed counts and status (proposed, applied, rejected).\n- Unified view by default, side-by-side toggle; line numbers; Alt+Down and Alt+Up for next and previous file.\n- Header: proposing agent, worktree branch, and 'Changes stay on branch <name>' when the run is done.\n- Uses `diff.add` and `diff.del` tokens; monospace; virtualized for large files.\n\n**Acceptance criteria**\n\n- [ ] A 2,000-line diff scrolls smoothly.\n- [ ] Keyboard-only review possible end to end.\n- [ ] Screenshot with two files, one proposed and one applied.\n\n**Depends on:** UI-07\n**Stage:** U1 Workbench frame (2026-12-02 to 2026-12-06)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-09",
+      "title": "UI-09 Ledger tab",
+      "labels": [
+        "ui:workbench",
+        "size:S"
+      ],
+      "depends_on": [
+        "UI-07"
+      ],
+      "body": "**Goal:** Give the plan, facts and decisions a full view, and keep a compact column as an option.\n\n**Today:** `LedgerPanel.jsx` renders beside the thread only.\n\n**Scope**\n\n- Full-width Ledger tab with sections: Goal, Plan (owner and state per step), Facts, Decisions (agent and time), Spend by agent, Stall count.\n- Thread tab gets a 'Show ledger beside thread' toggle (off by default when the window is under 1440px).\n\n**Acceptance criteria**\n\n- [ ] Updates live from events; stall count shows 'n of 3'.\n- [ ] Screenshot of the tab and of the thread with the compact column.\n\n**Depends on:** UI-07\n**Stage:** U1 Workbench frame (2026-12-02 to 2026-12-06)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-10",
+      "title": "UI-10 Bottom panel: Trace summary, run checks, events, output",
+      "labels": [
+        "ui:workbench",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-07",
+        "UI-04"
+      ],
+      "body": "**Goal:** Make the panel a quick-glance strip, not a cramped copy of the Inspector.\n\n**Today:** Trace hosts the whole Inspector; Checks shows only core connection; Events shows a count.\n\n**Scope**\n\n- Trace: the last 10 spans with agent, duration, tokens and cost; 'Open in Inspector' opens the Inspector tab at that span.\n- Checks: the run checks (single writer per worktree, budget, reviewer ran before accept, stalls, core connection) with pass, warn or fail and the fix.\n- Events: virtualized list of the run's events (seq, time, type, actor) with a type filter.\n- Output: unchanged (per-agent command output).\n\n**Acceptance criteria**\n\n- [ ] Each tab has empty, loading and error states.\n- [ ] Events list handles 10,000 events.\n- [ ] Screenshot of each tab with the `bug-fix-waiting` fixture.\n\n**Depends on:** UI-07, UI-04\n**Stage:** U1 Workbench frame (2026-12-02 to 2026-12-06)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-11",
+      "title": "UI-11 Status bar items",
+      "labels": [
+        "ui:workbench",
+        "size:S"
+      ],
+      "depends_on": [
+        "UI-04"
+      ],
+      "body": "**Goal:** Show the run's essentials at all times.\n\n**Today:** Status bar shows 'Local workspace', run state, core connection and Connections.\n\n**Scope**\n\n- Items in order: worktree branch, run state, 'n agents · 1 writer', budget meter (`spent / limit`, warning at 50%, danger at 90%), per-connection health ('Ollama ✓ Anthropic ✓ Codex ✓'; a failure shows ✕).\n- Each item is a button to its detail (branch opens the Diff tab, budget opens the Ledger spend section, health opens Connections).\n\n**Acceptance criteria**\n\n- [ ] Status bar never wraps at 1280px; items collapse from the right with an overflow menu.\n- [ ] Screenshot at 1280 and 1920 widths.\n\n**Depends on:** UI-04\n**Stage:** U1 Workbench frame (2026-12-02 to 2026-12-06)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-12",
+      "title": "UI-12 Review inbox and Agents views",
+      "labels": [
+        "ui:workbench",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-02",
+        "UI-04",
+        "UI-25"
+      ],
+      "body": "**Goal:** Add the two activity bar destinations the design calls for.\n\n**Today:** Activity bar has Runs, Crews, Connections, Settings.\n\n**Scope**\n\n- Review: pending approvals across all runs (from `approvals.list` without `runId`), newest first, each with run, agent, action, estimated cost and Approve or Open. Count badge on the activity icon.\n- Agents: list of agent files (user and repo) with provider mark, model, kind, runtime and where used; open in an editor with validation (reuses `agents.validate`).\n- Activity order: Runs, Review, Crews, Agents, Models, Settings (bottom). Models opens the screens from UI-27 to UI-29.\n\n**Acceptance criteria**\n\n- [ ] Approving from Review is identical to approving in the thread (same event, same copy).\n- [ ] Badge count updates live; screen reader name includes the count.\n\n**Depends on:** UI-02, UI-04, UI-25\n**Stage:** U1 Workbench frame (2026-12-02 to 2026-12-06)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-13",
+      "title": "UI-13 Complete the keyboard map",
+      "labels": [
+        "ui:workbench",
+        "size:S"
+      ],
+      "depends_on": [
+        "UI-05",
+        "UI-07"
+      ],
+      "body": "**Goal:** Every shortcut in spec section 7 works and is discoverable.\n\n**Today:** Ctrl+B, Ctrl+J, Ctrl+W, F6 and Enter-to-approve inside the thread exist; the rest do not.\n\n**Scope**\n\n- Add: Ctrl+N new run, Ctrl+Enter approve focused approval, Ctrl+Shift+Backspace reject with note, Ctrl+Shift+W next item waiting for you, Ctrl+. pause or resume, Ctrl+Shift+. stop (with confirm), J and K in the thread, F thread filter, Alt+Up and Alt+Down in Diff.\n- Help menu item 'Keyboard shortcuts' lists them from the command registry.\n\n**Acceptance criteria**\n\n- [ ] Shortcuts never fire while typing in an input except Enter, Shift+Enter, Esc and Ctrl+Enter.\n- [ ] Tests for each shortcut through the command registry.\n\n**Depends on:** UI-05, UI-07\n**Stage:** U1 Workbench frame (2026-12-02 to 2026-12-06)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-14",
+      "title": "UI-14 Run Inspector as a full tab",
+      "labels": [
+        "ui:inspector",
+        "size:L"
+      ],
+      "depends_on": [
+        "UI-07",
+        "UI-04"
+      ],
+      "body": "**Goal:** Make the Inspector the place to understand any run step by step.\n\n**Today:** `RunInspector.jsx` lists spans with details and event paging inside the 200px bottom panel; no run stats, no timeline, no run checks.\n\n**Scope**\n\n- Header: run title, run id (mono), state, and six stats: Duration, Turns, Agents, Tokens, Cost, Open approvals.\n- Body: span tree (agent turn, model call, handoff, tool call, approval) with indentation, a kind label, a timeline column with bars positioned by start and duration, tokens and cost columns. Selected row highlighted.\n- Right pane: selected span details (attributes table with a key column wide enough for `gen_ai.usage.output_tokens`, packet, returned artifact, events).\n- Footer: run checks (same source as UI-10).\n- Actions: Export transcript, Replay with fake agents (existing `runs.export`).\n\n**Acceptance criteria**\n\n- [ ] Keyboard: arrows move through spans, Right and Left expand and collapse, Enter focuses details.\n- [ ] 1,000 spans render and scroll smoothly.\n- [ ] Matches `mockups/07-run-inspector` structure; screenshot from the fixture harness.\n\n**Depends on:** UI-07, UI-04\n**Stage:** U2 Run Inspector (2026-12-07 to 2026-12-09)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-15",
+      "title": "UI-15 Crew canvas layout",
+      "labels": [
+        "ui:crew",
+        "size:L"
+      ],
+      "depends_on": [
+        "UI-02",
+        "UI-25",
+        "UI-30"
+      ],
+      "body": "**Goal:** Show the crew as the design does: library, the main agent with its subagents, and an inspector.\n\n**Today:** `CrewSetup.jsx` is a form: agent rows with 'Set main' and 'Add subagent' buttons, crew fields, and member fields.\n\n**Scope**\n\n- Three columns: Agent library (left; saved agents and installed runtimes with provider marks and kind badges; search; 'Import from .claude/agents'), Crew canvas (center), Inspector (right).\n- Canvas: the main agent card on top, subagent cards below, connected by labeled edges ('delegates', 'reviews diff', 'huddle'). Cards show the provider mark (UI-25), agent name, model, runtime, write access and budget. Built from positioned elements, not a canvas bitmap, so it stays accessible.\n- Add agents by dragging from the library or with the card's 'Add to crew' button (keyboard path required). 'Make main' on any subagent card.\n- Header: crew name, mode switch (Delegation | Huddle), 'Saved to <path>', Test with fake agents, Start run.\n- Rules strip under the canvas: one writer per worktree, reviewer must run checks, stop conditions.\n\n**Acceptance criteria**\n\n- [ ] YAML stays the source of truth: every canvas action round-trips through the existing YAML document code and `crews.validate`.\n- [ ] Full keyboard path: Tab to a library item, Enter adds it, arrow keys move between cards.\n- [ ] Matches `mockups/03-crew-setup` structure, restyled to tokens (no colored avatar tiles); screenshot attached.\n\n**Depends on:** UI-02, UI-25, UI-30\n**Stage:** U3 Crew canvas (2026-12-10 to 2026-12-13)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-16",
+      "title": "UI-16 Crew inspector fields and validation messages",
+      "labels": [
+        "ui:crew",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-15",
+        "UI-23",
+        "UI-30"
+      ],
+      "body": "**Goal:** Let the user configure each agent fully from the crew screen.\n\n**Today:** Member fields are runtime, write access, worktree and instructions. Budget is a crew token budget only.\n\n**Scope**\n\n- Per agent: runtime, model (the model picker from UI-30, any configured provider), write access, worktree, budget per run (USD and tokens), max turns, 'Ask me before' (autonomy override), instructions (monospace).\n- Crew: mode, autonomy, crew budget, huddle settings (existing), checks to run before accept.\n- Validation messages name the field and the fix ('Two agents can write worktree main. Set Reviewer to Read only.'), shown inline and in a summary.\n\n**Acceptance criteria**\n\n- [ ] All fields saved to YAML and validated by the core; schema updated in `schema/registry/` if needed.\n- [ ] Tests for each validation rule's message.\n\n**Depends on:** UI-15, UI-23, UI-30\n**Stage:** U3 Crew canvas (2026-12-10 to 2026-12-13)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-17",
+      "title": "UI-17 Native layout: navigation pane, command bar, runs table, detail pane",
+      "labels": [
+        "ui:native",
+        "size:L"
+      ],
+      "depends_on": [
+        "UI-01",
+        "UI-02",
+        "UI-04"
+      ],
+      "body": "**Goal:** Build the analyst-friendly layout from `mockups/06-native-light` as a full layout, not a restyled Workbench.\n\n**Today:** Choosing the light theme shows a runs table (goal, state, crew, events) beside the run detail, using the Workbench components.\n\n**Scope**\n\n- Navigation pane (labels and icons, 280px, collapsible): Home, Runs, Review (badge), Crews, Agents, Models, Settings.\n- Page header ('Runs', 28px) and command bar: New run, Pause all, Filter, Export transcripts; today's spend on the right.\n- Runs table: status, run (goal plus status text), crew, step, spend, updated. Sortable; selected row highlighted.\n- Detail pane: run title and meta line; message bar for an open approval or error ('Lead wants to write 2 files' with Review changes and Allow); pivot tabs Conversation | Plan | Changes | Trace backed by the same views as the Workbench sub-tabs.\n- Analyst runs that finished with a briefing open the Briefing view in the Conversation pivot.\n\n**Acceptance criteria**\n\n- [ ] Same data, events and components as the Workbench; no duplicated business logic.\n- [ ] Works in light and dark themes.\n- [ ] Screenshots match `mockups/06-native-light` structure at 1280 and 1920 widths.\n\n**Depends on:** UI-01, UI-02, UI-04\n**Stage:** U4 Native layout (2026-12-14 to 2026-12-17)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-18",
+      "title": "UI-18 First-launch layout choice and Home page",
+      "labels": [
+        "ui:native",
+        "size:S"
+      ],
+      "depends_on": [
+        "UI-17"
+      ],
+      "body": "**Goal:** Let a new user pick the layout that fits them and land somewhere useful.\n\n**Today:** The app opens on a Welcome tab with the New run form.\n\n**Scope**\n\n- First launch: a one-step chooser 'How do you want to work?' with Workbench (for engineers) and Native (for analysts), each with a screenshot from the fixture set; changeable later.\n- Home (Native) and Welcome (Workbench): setup checks summary, recent runs, crew templates, New run.\n\n**Acceptance criteria**\n\n- [ ] Choice stored in layout state; skipping keeps Workbench.\n- [ ] Screenshots of the chooser and both home screens.\n\n**Depends on:** UI-17\n**Stage:** U4 Native layout (2026-12-14 to 2026-12-17)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-19",
+      "title": "UI-19 Visual and accessibility QA pass",
+      "labels": [
+        "ui:quality",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-05",
+        "UI-06",
+        "UI-08",
+        "UI-09",
+        "UI-10",
+        "UI-11",
+        "UI-12",
+        "UI-13",
+        "UI-14",
+        "UI-16",
+        "UI-18",
+        "UI-26",
+        "UI-27",
+        "UI-28",
+        "UI-29",
+        "UI-31",
+        "UI-32"
+      ],
+      "body": "**Goal:** Close the gap between the build and the design before calling the UI done.\n\n**Today:** No systematic comparison with the mockups or automated accessibility checks.\n\n**Scope**\n\n- Compare every screen from the fixture harness with the mockups and `UI-UX-SPEC.md`; file and fix differences in spacing, hierarchy, copy and states.\n- Add axe-core checks to the screenshot test for every screen in both layouts; zero serious or critical violations.\n- Check Windows text scaling at 150% and 200% for the main flows.\n- Copy pass against spec section 6 (no engine terms, every error names an action).\n\n**Acceptance criteria**\n\n- [ ] A checklist in the PR with each screen, its screenshot and pass or fixed notes.\n- [ ] axe results attached; text-scaling screenshots attached.\n\n**Depends on:** UI-05, UI-06, UI-08, UI-09, UI-10, UI-11, UI-12, UI-13, UI-14, UI-16, UI-18, UI-26, UI-27, UI-28, UI-29, UI-31, UI-32\n**Stage:** U5 Visual QA and release (2026-12-18 to 2026-12-19)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-20",
+      "title": "UI-20 Release v0.2 with the completed UI",
+      "labels": [
+        "ui:quality",
+        "size:S"
+      ],
+      "depends_on": [
+        "UI-19"
+      ],
+      "body": "**Goal:** Ship the completed interface to beta users.\n\n**Today:** v0.1 beta is published.\n\n**Scope**\n\n- Update README screenshots and the offline guide (`docs/guide`) for both layouts.\n- Release notes listing the new screens and the layout switch.\n- Run the existing beta checklist and signed release workflow.\n\n**Acceptance criteria**\n\n- [ ] Signed v0.2 release published after a clean-machine install.\n- [ ] Guide and README show the real v0.2 screens.\n\n**Depends on:** UI-19\n**Stage:** U5 Visual QA and release (2026-12-18 to 2026-12-19)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-21",
+      "title": "UI-21 Implement provider connections and setup checks in the core",
+      "labels": [
+        "core:protocol",
+        "size:M"
+      ],
+      "depends_on": [],
+      "body": "**Goal:** Make the connection methods that already exist in the protocol actually work, and report what is installed on this computer.\n\n**Today:** `connections.list`, `connections.add`, `connections.test`, `connections.remove`, `system.checks`, `workspaces.open` and `workspaces.status` are in `schema/protocol.schema.json` but not implemented in `RoleCrew.Host/HostMethods.cs`; calls throw 'RPC method is not implemented.' Only `connections.setKey` works. `ModelRuntime` already knows seven providers and can list models.\n\n**Scope**\n\n- Implement `connections.list/add/test/remove` over a `connections` projection (events `connection.added`, `connection.removed`, `connection.tested`). Seed one Ollama connection at `http://localhost:11434` on first run.\n- `connections.test` calls the provider's model-list endpoint with the stored key and returns reachable, model count and a message that names the fix ('OpenAI rejected the key. Replace it in Models.').\n- `system.checks` returns rows for Ollama (reachable, version), Git, Claude Code, Codex and Gemini CLI (found on PATH, version, signed in where the CLI can report it), each with status found, missing or needs sign-in, and the fix.\n- `workspaces.open` validates a folder path chosen by the user (exists, is a Git repo or plain folder) and records it; `workspaces.status` reports branch and dirty state.\n- Removing a connection deletes its key from Windows Credential Manager after a confirm event.\n\n**Protocol change:** Implements existing methods; adds events connection.added, connection.removed, connection.tested.\n\n**Acceptance criteria**\n\n- [ ] Every method in `connections.*`, `system.checks` and `workspaces.*` has a contract test; none throws 'not implemented'.\n- [ ] Keys never appear in events, logs or results (redaction test).\n- [ ] A connection with a bad key reports `provider.auth` with the fix text.\n\n**Depends on:** none\n**Stage:** UM Models, providers and settings (2026-12-02 to 2026-12-08)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-22",
+      "title": "UI-22 Model catalog with capabilities and prices",
+      "labels": [
+        "core:protocol",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-21"
+      ],
+      "body": "**Goal:** Give the UI a real list of models per provider, with what each can do and what it costs.\n\n**Today:** Runs take a typed Ollama model name. There is no way to list models for a connection, and prices are unknown unless hand-entered in code.\n\n**Scope**\n\n- New `models.list { connectionId? }` returning per model: id, display name, provider, local or cloud, context window, supports tools, supports vision, input and output price per million tokens with `priceSource` (provider API, bundled table with date, user-entered, unknown), and enabled flag.\n- Sources: Ollama `/api/tags` (size, family, quantization); OpenRouter's model list (includes pricing and context); OpenAI-compatible and Anthropic model lists. Prices the provider does not publish through its API come from a bundled, dated price table in `src/core/RoleCrew.Policy/prices.json`, or stay unknown.\n- `models.setEnabled` (hide models the user does not want in pickers) and `prices.set` (user-entered price for a model, recorded as an event).\n- Cache the catalog per connection; refresh on `connections.test` and on demand.\n\n**Protocol change:** New models.list, models.setEnabled, prices.set.\n\n**Acceptance criteria**\n\n- [ ] Unknown prices are returned as unknown, never as zero.\n- [ ] Contract tests with recorded model-list responses for each provider family.\n- [ ] OpenRouter models carry their provider prefix (for example `anthropic/...`) so the UI can show the right mark.\n\n**Depends on:** UI-21\n**Stage:** UM Models, providers and settings (2026-12-02 to 2026-12-08)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-23",
+      "title": "UI-23 Let any agent use any configured model",
+      "labels": [
+        "core:protocol",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-22"
+      ],
+      "body": "**Goal:** Remove the Ollama-only limit so a crew can mix local and cloud models.\n\n**Today:** `runs.start` is called with `crewId: 'ollama:<model>'`; the crew schema's runtime enum is `ollama | acp | codex`.\n\n**Scope**\n\n- Crew and agent schema: runtime `model` (any HTTP provider) with `connection` and `model` fields; keep `ollama` as an alias that maps to the seeded Ollama connection. `acp` and `codex` unchanged.\n- `runs.start` takes `{ crewId, workspaceId, goal, overrides?: [{ agentId, connectionId, model }] }`; remove the `ollama:` prefix convention with a compatibility shim for one release.\n- Dispatch preview shows provider, model, local or cloud, and price source.\n- Update the three shipped templates so they work with any configured model (default to the Ollama connection when present).\n\n**Protocol change:** StartRun gains overrides; crew schema gains runtime model with connection and model.\n\n**Acceptance criteria**\n\n- [ ] Golden transcript with a mixed crew: Ollama researcher and a scripted OpenAI-compatible lead.\n- [ ] Old crew files with `runtime: ollama` still load.\n- [ ] Registry validation errors name the missing connection and the fix.\n\n**Depends on:** UI-22\n**Stage:** UM Models, providers and settings (2026-12-02 to 2026-12-08)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-24",
+      "title": "UI-24 Download and remove local models through Ollama",
+      "labels": [
+        "core:protocol",
+        "size:S"
+      ],
+      "depends_on": [
+        "UI-21"
+      ],
+      "body": "**Goal:** Let users get open-source models without leaving RoleCrew.\n\n**Today:** Users must run `ollama pull` in a terminal and type the model name.\n\n**Scope**\n\n- `ollama.pull { model }` calls Ollama's pull API on the local connection and streams progress as events (`model.pull_progress`, `model.pull_completed`, `model.pull_failed`); cancellable.\n- `ollama.remove { model }` after a confirm.\n- Only the local Ollama connection; no other download path. The user starts every download.\n\n**Protocol change:** New ollama.pull, ollama.remove and pull progress events.\n\n**Acceptance criteria**\n\n- [ ] Progress reaches the UI within 1s of Ollama reporting it; cancel stops the pull.\n- [ ] Disk-space and network errors map to messages with a fix.\n\n**Depends on:** UI-21\n**Stage:** UM Models, providers and settings (2026-12-02 to 2026-12-08)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-25",
+      "title": "UI-25 Provider marks",
+      "labels": [
+        "ui:design-system",
+        "size:S"
+      ],
+      "depends_on": [],
+      "body": "**Goal:** Show each provider's mark next to its models, so users recognize GPT, Claude, Gemini and the rest at a glance.\n\n**Today:** Agents and models are shown as plain text ids.\n\n**Scope**\n\n- `ProviderMark` component in `src/app/design/` (16, 20 and 24px) for Ollama, OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek, Moonshot (Kimi), plus Claude Code, Codex and Gemini CLI.\n- Use each company's official mark only from its own published brand or press kit, following its brand guidelines (no recoloring, stretching or combining; nominative use only, never implying endorsement). Record the source URL, date retrieved and guideline link for each in `src/app/brand/providers/NOTICE.md`.\n- Where a guideline does not allow this use, or no official asset exists, use a neutral monogram tile (two letters, `bg.raised`, `text.secondary`) instead. Never draw a look-alike.\n- OpenRouter models show the underlying provider's mark with a small 'via OpenRouter' label.\n\n**Acceptance criteria**\n\n- [ ] Every mark has a NOTICE entry; the owner signs off the list in the PR.\n- [ ] Marks have accessible names ('OpenAI', 'Anthropic') and never carry meaning alone; the provider name is always nearby.\n- [ ] Screenshot of the full set at each size in both themes.\n\n**Depends on:** none\n**Stage:** UM Models, providers and settings (2026-12-02 to 2026-12-08)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-26",
+      "title": "UI-26 Settings redesign",
+      "labels": [
+        "ui:settings",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-01",
+        "UI-02"
+      ],
+      "body": "**Goal:** Replace the single-dropdown Settings page with a structured settings screen like mature desktop apps have.\n\n**Today:** Settings has an Appearance dropdown, a Reset layout button and a diagnostics checkbox.\n\n**Scope**\n\n- Layout: left category list, right content; a search box that filters settings across categories.\n- Each setting is a row: label and one-line description on the left, the control on the right; rows grouped under section headings with 1px separators, not cards.\n- Categories: General (start-up view, default workspace, confirm before stop), Appearance (layout with Workbench and Native preview thumbnails, theme with previews, density, reset layout), Runs and approvals (default autonomy, default run and crew budgets, ask before cloud calls), Privacy and data (what stays local, diagnostics, export and delete run history), Updates (version, check now, channel), Keyboard (shortcut list from the command registry), About (version, licenses and third-party notices).\n- Models and providers live under the Models activity item (UI-27 to UI-29), linked from Settings.\n\n**Acceptance criteria**\n\n- [ ] Every setting persists and applies immediately; changes that need a restart say so.\n- [ ] Search finds settings by label and description.\n- [ ] Screenshots of every category in both layouts and themes.\n\n**Depends on:** UI-01, UI-02\n**Stage:** UM Models, providers and settings (2026-12-02 to 2026-12-08)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-27",
+      "title": "UI-27 Models and providers screen",
+      "labels": [
+        "ui:models",
+        "size:L"
+      ],
+      "depends_on": [
+        "UI-21",
+        "UI-22",
+        "UI-25"
+      ],
+      "body": "**Goal:** Let users connect providers, paste API keys, and see and choose the models they can use, including many models through one OpenRouter key.\n\n**Today:** Connections only tests the core and says Ollama is 'Not checked'.\n\n**Scope**\n\n- Models screen with tabs: Providers, Local models (UI-28), CLI agents (UI-29).\n- Providers: one row or tile per provider with its mark, name, local or cloud, status (Connected, Not set up, Key rejected, Unreachable) and model count; Set up or Manage.\n- Setup sheet: endpoint (prefilled, editable for self-hosted gateways), API key field (masked, write-only; after saving shows 'Saved in Windows Credential Manager, changed <date>' and Replace or Remove, never the key), Test connection with the result, and a note: 'Calls to <company> leave this computer and are billed to your key.'\n- OpenRouter explainer in its sheet: one key gives access to models from many providers; usage is billed by OpenRouter.\n- Models table for a provider: mark, model, context, tools, vision, input and output price with its source, enabled toggle, search and filters (local, cloud, tools, vision); 'Set price' for unknown prices.\n\n**Acceptance criteria**\n\n- [ ] Add, test, replace and remove a key end to end with a real provider in a manual test, and with recorded responses in automated tests.\n- [ ] The renderer never receives a key after it is submitted.\n- [ ] Empty, loading, unreachable and key-rejected states; screenshots of each.\n\n**Depends on:** UI-21, UI-22, UI-25\n**Stage:** UM Models, providers and settings (2026-12-02 to 2026-12-08)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-28",
+      "title": "UI-28 Local models screen (Ollama)",
+      "labels": [
+        "ui:models",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-24",
+        "UI-27"
+      ],
+      "body": "**Goal:** Make open-source models easy: see what is installed, download more, remove what you don't need.\n\n**Today:** There is no local model view.\n\n**Scope**\n\n- Status of Ollama (running, version, endpoint) with the fix when it is not running ('Start Ollama, then retry').\n- Installed models: name, family, size on disk, quantization, last used; Remove.\n- Download: a model name field plus a short recommended list (small, medium and large general models and a coding model) maintained in `src/app/renderer/models/recommended.json` with sizes; progress bar, cancel, and an error with a fix.\n- Downloaded models appear in every model picker immediately.\n\n**Acceptance criteria**\n\n- [ ] Pull progress and cancel work against a recorded Ollama stream in tests.\n- [ ] Screenshots: Ollama not running, installed list, download in progress.\n\n**Depends on:** UI-24, UI-27\n**Stage:** UM Models, providers and settings (2026-12-02 to 2026-12-08)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-29",
+      "title": "UI-29 CLI agents screen",
+      "labels": [
+        "ui:models",
+        "size:S"
+      ],
+      "depends_on": [
+        "UI-21",
+        "UI-25"
+      ],
+      "body": "**Goal:** Show whether Claude Code, Codex and Gemini CLI are ready to use as agents, and how to fix them if not.\n\n**Today:** CLI readiness is only discovered when a run fails.\n\n**Scope**\n\n- One row per CLI with its mark: found or missing, version, signed in or needs sign-in, from `system.checks`.\n- Fix actions: 'Install guide' (opens the vendor's official install page in the browser), the exact sign-in command to run with a Copy button, and Recheck.\n- Explain that each CLI uses its own account and billing; RoleCrew never sees those credentials.\n\n**Acceptance criteria**\n\n- [ ] Recheck updates the rows without restarting the app.\n- [ ] Screenshot with one CLI ready, one missing and one signed out.\n\n**Depends on:** UI-21, UI-25\n**Stage:** UM Models, providers and settings (2026-12-02 to 2026-12-08)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-30",
+      "title": "UI-30 Model picker",
+      "labels": [
+        "ui:design-system",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-22",
+        "UI-25"
+      ],
+      "body": "**Goal:** One consistent control for choosing a model anywhere in the app.\n\n**Today:** Models are typed by hand.\n\n**Scope**\n\n- `ModelPicker` combobox in `src/app/design/`: search, grouped by provider with marks, each option showing context, tools and vision badges, and price (or 'Price unknown').\n- Providers that are not set up appear at the bottom with 'Set up' linking to the Models screen.\n- Full keyboard support (type to filter, arrows, Enter, Esc) and screen reader announcements.\n\n**Acceptance criteria**\n\n- [ ] Used by New run (UI-31), the crew inspector (UI-16) and the Agents view (UI-12).\n- [ ] Handles 500 models (OpenRouter) without lag.\n- [ ] Tests for filtering, grouping and keyboard behavior.\n\n**Depends on:** UI-22, UI-25\n**Stage:** UM Models, providers and settings (2026-12-02 to 2026-12-08)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-31",
+      "title": "UI-31 New run redesign",
+      "labels": [
+        "ui:workbench",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-23",
+        "UI-30"
+      ],
+      "body": "**Goal:** Start a run in a few seconds with any crew and any models.\n\n**Today:** The Welcome tab asks for a typed Ollama model name, a typed workspace path, an 'Analyst debate' button beside a separate Crew dropdown, and a goal.\n\n**Scope**\n\n- Goal-first: a large goal field at the top.\n- Crew choice as a row of cards (Single agent, the three templates and saved crews), each showing its members' provider marks and mode.\n- Agents section: each crew member with its model from the crew file and a model picker to override it for this run.\n- Workspace: recent workspaces plus 'Choose folder' using a narrow preload API that opens the OS folder dialog and returns only the chosen path (record the decision in an ADR; the renderer still never touches the file system).\n- Footer: estimated cost range from the selected models, which providers will receive data, and Preview run.\n\n**Acceptance criteria**\n\n- [ ] A run with a cloud lead and a local researcher starts from this screen.\n- [ ] No free-text model or path entry is required.\n- [ ] Screenshots: empty, filled with a mixed crew, provider not set up.\n\n**Depends on:** UI-23, UI-30\n**Stage:** UM Models, providers and settings (2026-12-02 to 2026-12-08)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    },
+    {
+      "key": "UI-32",
+      "title": "UI-32 Thread composer and reconciliation",
+      "labels": [
+        "ui:workbench",
+        "size:M"
+      ],
+      "depends_on": [
+        "UI-07"
+      ],
+      "body": "**Goal:** Let the user talk to the crew during a run, and recover clearly after a crash.\n\n**Today:** The thread has no composer; `runs.postMessage` and `runs.reconcile` are in the schema but not implemented.\n\n**Scope**\n\n- Core: implement `runs.postMessage` (event `message.user_posted`, delivered to the recipient's next turn) and `runs.reconcile` (resume, discard changes, stop).\n- Composer at the bottom of the Thread: recipient selector (main agent by default, any agent or Everyone), multi-line input, Enter sends, Shift+Enter new line, hint 'Lead reads this before its next step.'\n- Reconciliation banner on runs in `needs_reconciliation`: what was in flight, the worktree diff link, and Resume, Discard changes, Stop.\n\n**Protocol change:** Implements runs.postMessage and runs.reconcile.\n\n**Acceptance criteria**\n\n- [ ] A posted message appears in the thread immediately and in the recipient's next packet (visible in the Inspector).\n- [ ] Reconcile actions are events and covered by golden tests.\n\n**Depends on:** UI-07\n**Stage:** UM Models, providers and settings (2026-12-02 to 2026-12-08)\n**Read first:** AGENTS.md, docs/plan/UI-COMPLETION-PLAN.md, docs/design/UI-UX-SPEC.md and the mockup named above.\n**Definition of done:** tests first, fixture screenshots at 1280x800 and 1920x1080 attached, fresh Codex review session passes, Windows CI green, PR says Closes #this."
+    }
+  ]
+}

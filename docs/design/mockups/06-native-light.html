@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoleCrew mockup: Native desktop runs</title>
+<!-- Static export of a design-canvas mockup. Direction only: docs/design/UI-UX-SPEC.md governs. -->
+
+<style>
+body{margin:0;background:#F3F3F3}
+a{color:#0F6CBD}a:hover{color:#115EA3}
+.t{font-family:'Segoe UI Variable Text','Segoe UI',system-ui,-apple-system,sans-serif}
+.n{font-variant-numeric:tabular-nums}
+.nav{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-radius:4px;border:0;background:transparent;color:#242424;font:14px 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;cursor:pointer;text-align:left;width:100%}
+.nav-on{background:#E8E8E8;box-shadow:inset 3px 0 0 #0F6CBD;font-weight:600}
+.cb{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:4px;border:1px solid transparent;background:transparent;color:#242424;font:14px 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;cursor:pointer}
+.btn{height:32px;padding:0 12px;border-radius:4px;border:1px solid #D1D1D1;background:#FFFFFF;color:#242424;font:600 14px 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;cursor:pointer}
+.bp{background:#0F6CBD;border-color:#0F6CBD;color:#FFFFFF}
+.th{font:600 12px 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:#616161;text-align:left;padding:0 12px;height:32px;border-bottom:1px solid #E0E0E0}
+.td{padding:0 12px;height:40px;border-bottom:1px solid #F0F0F0;font-size:14px;color:#242424}
+.pv{height:40px;padding:0 4px;margin-right:16px;border:0;background:transparent;font:14px 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:#424242;cursor:pointer}
+.pv-on{font-weight:600;color:#242424;box-shadow:inset 0 -3px 0 #0F6CBD}
+</style>
+
+</head>
+<body>
+
+
+<div class="t" style="width: 100%; min-height: 900px; display: flex; flex-wrap: wrap; background: #F3F3F3; color: #242424; font-size: 14px">
+
+  <nav aria-label="Main" style="flex: 1 1 260px; max-width: 280px; padding: 12px 8px; display: flex; flex-direction: column; gap: 2px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 6px 12px 14px">
+      <div style="width: 20px; height: 20px; border-radius: 4px; background: #0F6CBD"></div>
+      <span style="font-size: 14px; font-weight: 600">RoleCrew</span>
+    </div>
+    <label for="fs" style="position: absolute; left: -9999px">Search</label>
+    <input id="fs" placeholder="Search" style="height: 32px; margin: 0 4px 10px; padding: 0 10px; border: 1px solid #D1D1D1; border-bottom-color: #616161; border-radius: 4px; background: #FFFFFF; font: 14px 'Segoe UI', system-ui, sans-serif">
+    
+      <button class="nav" style="background: transparent; box-shadow: none; font-weight: 400">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#424242" stroke-width="1.25" aria-hidden="true"><path d="M3 9l7-6 7 6v8H3z"></path></svg>
+        <span style="flex: 1 1 auto">Home</span>
+        
+      </button>
+    
+      <button class="nav" style="background: #E8E8E8; box-shadow: inset 3px 0 0 #0F6CBD; font-weight: 600">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#424242" stroke-width="1.25" aria-hidden="true"><path d="M6 4l10 6-10 6z"></path></svg>
+        <span style="flex: 1 1 auto">Runs</span>
+        
+      </button>
+    
+      <button class="nav" style="background: transparent; box-shadow: none; font-weight: 400">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#424242" stroke-width="1.25" aria-hidden="true"><path d="M7 8a3 3 0 100-6 3 3 0 000 6zM2 17c0-3 2-5 5-5s5 2 5 5M14 9a2 2 0 100-4M13 12c2 0 4 2 4 5"></path></svg>
+        <span style="flex: 1 1 auto">Crews</span>
+        
+      </button>
+    
+      <button class="nav" style="background: transparent; box-shadow: none; font-weight: 400">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#424242" stroke-width="1.25" aria-hidden="true"><path d="M4 6h12v10H4zM10 2v4M8 11h.01M12 11h.01"></path></svg>
+        <span style="flex: 1 1 auto">Agents</span>
+        
+      </button>
+    
+      <button class="nav" style="background: transparent; box-shadow: none; font-weight: 400">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#424242" stroke-width="1.25" aria-hidden="true"><path d="M3 4h14v10H8l-5 4zM7 9l2 2 4-4"></path></svg>
+        <span style="flex: 1 1 auto">Review</span>
+        <span style="min-width: 20px; height: 20px; border-radius: 10px; background: #0F6CBD; color: #FFFFFF; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">2</span>
+      </button>
+    
+      <button class="nav" style="background: transparent; box-shadow: none; font-weight: 400">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#424242" stroke-width="1.25" aria-hidden="true"><path d="M7 13l6-6M5 11l-1 1a3 3 0 004 4l1-1M15 9l1-1a3 3 0 00-4-4l-1 1"></path></svg>
+        <span style="flex: 1 1 auto">Connections</span>
+        
+      </button>
+    
+      <button class="nav" style="background: transparent; box-shadow: none; font-weight: 400">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#424242" stroke-width="1.25" aria-hidden="true"><path d="M10 7a3 3 0 110 6 3 3 0 010-6zM10 1v3M10 16v3M1 10h3M16 10h3"></path></svg>
+        <span style="flex: 1 1 auto">Settings</span>
+        
+      </button>
+    
+  </nav>
+
+  <main style="flex: 999 1 640px; min-width: 0; margin: 8px 8px 8px 0; background: #FFFFFF; border: 1px solid #E5E5E5; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden">
+    <div style="padding: 20px 24px 8px; display: flex; flex-direction: column; gap: 12px">
+      <h1 style="margin: 0; font-size: 28px; line-height: 36px; font-weight: 600">Runs</h1>
+      <div role="toolbar" aria-label="Run commands" style="display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid #E0E0E0; padding-bottom: 8px">
+        <button class="cb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#0F6CBD" stroke-width="1.5" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg>New run</button>
+        <button class="cb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><path d="M5 3v10M11 3v10"></path></svg>Pause all</button>
+        <button class="cb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><path d="M2 4h12M4 8h8M6 12h4"></path></svg>Filter</button>
+        <button class="cb">Export transcripts</button>
+        <span style="flex: 1 1 auto"></span>
+        <span style="align-self: center; font-size: 12px; color: #616161">Today: <b class="n" style="color: #242424">$2.17</b> of $20.00 daily limit</span>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; min-height: 0">
+      <div style="flex: 1 1 520px; min-width: 0; overflow-x: auto; border-right: 1px solid #E0E0E0">
+        <table style="width: 100%; border-collapse: collapse">
+          <thead><tr><th class="th" style="width: 28px"></th><th class="th">Run</th><th class="th">Crew</th><th class="th">Step</th><th class="th" style="text-align: right">Spend</th><th class="th" style="text-align: right">Updated</th></tr></thead>
+          <tbody>
+            
+              <tr style="background: #EBF3FC">
+                <td class="td"><svg width="12" height="12" role="img" aria-label="Waiting for you"><circle cx="6" cy="6" r="5" fill="#BC4B09"></circle></svg></td>
+                <td class="td"><div style="display: flex; flex-direction: column"><span style="font-weight: 600">CSV import drops rows</span><span style="font-size: 12px; color: #BC4B09">Waiting for you</span></div></td>
+                <td class="td" style="color: #424242">Bug fix</td>
+                <td class="td n" style="color: #424242">3 of 5</td>
+                <td class="td n" style="text-align: right">$0.84</td>
+                <td class="td n" style="text-align: right; color: #616161">1 min</td>
+              </tr>
+            
+              <tr style="background: transparent">
+                <td class="td"><svg width="12" height="12" role="img" aria-label="Paused: loop detected"><circle cx="6" cy="6" r="5" fill="#C50F1F"></circle></svg></td>
+                <td class="td"><div style="display: flex; flex-direction: column"><span style="font-weight: 600">Q3 churn brief</span><span style="font-size: 12px; color: #C50F1F">Paused: loop detected</span></div></td>
+                <td class="td" style="color: #424242">Analyst debate</td>
+                <td class="td n" style="color: #424242">Round 4</td>
+                <td class="td n" style="text-align: right">$0.74</td>
+                <td class="td n" style="text-align: right; color: #616161">3 min</td>
+              </tr>
+            
+              <tr style="background: transparent">
+                <td class="td"><svg width="12" height="12" role="img" aria-label="Working"><circle cx="6" cy="6" r="5" fill="#0F6CBD"></circle></svg></td>
+                <td class="td"><div style="display: flex; flex-direction: column"><span style="font-weight: 400">Upgrade Avalonia 11.3</span><span style="font-size: 12px; color: #616161">Working</span></div></td>
+                <td class="td" style="color: #424242">Bug fix</td>
+                <td class="td n" style="color: #424242">2 of 6</td>
+                <td class="td n" style="text-align: right">$0.27</td>
+                <td class="td n" style="text-align: right; color: #616161">now</td>
+              </tr>
+            
+              <tr style="background: transparent">
+                <td class="td"><svg width="12" height="12" role="img" aria-label="Accepted"><circle cx="6" cy="6" r="5" fill="#107C10"></circle></svg></td>
+                <td class="td"><div style="display: flex; flex-direction: column"><span style="font-weight: 400">Vault key rotation docs</span><span style="font-size: 12px; color: #616161">Accepted</span></div></td>
+                <td class="td" style="color: #424242">Docs writer</td>
+                <td class="td n" style="color: #424242">Done</td>
+                <td class="td n" style="text-align: right">$0.42</td>
+                <td class="td n" style="text-align: right; color: #616161">1 h</td>
+              </tr>
+            
+              <tr style="background: transparent">
+                <td class="td"><svg width="12" height="12" role="img" aria-label="Accepted"><circle cx="6" cy="6" r="5" fill="#107C10"></circle></svg></td>
+                <td class="td"><div style="display: flex; flex-direction: column"><span style="font-weight: 400">Flaky lease test</span><span style="font-size: 12px; color: #616161">Accepted</span></div></td>
+                <td class="td" style="color: #424242">Bug fix</td>
+                <td class="td n" style="color: #424242">Done</td>
+                <td class="td n" style="text-align: right">$0.18</td>
+                <td class="td n" style="text-align: right; color: #616161">2 h</td>
+              </tr>
+            
+              <tr style="background: transparent">
+                <td class="td"><svg width="12" height="12" role="img" aria-label="Rejected by you"><circle cx="6" cy="6" r="5" fill="#616161"></circle></svg></td>
+                <td class="td"><div style="display: flex; flex-direction: column"><span style="font-weight: 400">Pricing page copy</span><span style="font-size: 12px; color: #616161">Rejected by you</span></div></td>
+                <td class="td" style="color: #424242">Writer + critic</td>
+                <td class="td n" style="color: #424242">Done</td>
+                <td class="td n" style="text-align: right">$0.09</td>
+                <td class="td n" style="text-align: right; color: #616161">Yesterday</td>
+              </tr>
+            
+          </tbody>
+        </table>
+      </div>
+
+      <section aria-label="Run details" style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column">
+        <div style="padding: 16px 20px 0; display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">CSV import drops rows</h2>
+          <span style="font-size: 12px; color: #616161">Bug fix crew · Delegation · started 9:02 by you</span>
+        </div>
+        <div role="alert" style="margin: 14px 20px 0; border: 1px solid #FDCFB4; background: #FFF9F5; border-radius: 4px; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#BC4B09"></circle><path d="M10 6v5M10 13.5v.5" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round"></path></svg>
+          <div style="flex: 1 1 200px; display: flex; flex-direction: column"><b>Lead wants to write 2 files</b><span style="font-size: 12px; color: #424242">Sales.cs and SalesChecks.cs in its own worktree · about $0.31</span></div>
+          <button class="btn">Review changes</button>
+          <button class="btn bp">Allow</button>
+        </div>
+        <div role="tablist" style="display: flex; padding: 8px 20px 0; border-bottom: 1px solid #E0E0E0">
+          <button class="pv pv-on" role="tab" aria-selected="true">Conversation</button>
+          <button class="pv" role="tab" aria-selected="false">Plan</button>
+          <button class="pv" role="tab" aria-selected="false">Changes</button>
+          <button class="pv" role="tab" aria-selected="false">Trace</button>
+        </div>
+        <ol style="list-style: none; margin: 0; padding: 8px 20px 16px; display: flex; flex-direction: column">
+          
+            <li style="display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid #F0F0F0">
+              <span style="width: 28px; height: 28px; border-radius: 50%; background: #E0E0E0; color: #242424; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">Y</span>
+              <div style="display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 12px; color: #616161"><b style="color: #242424">You</b> · goal · 9:02</span>
+                <span style="line-height: 20px">Excel CSV imports drop the first row. Fix it with a test and keep it small.</span>
+              </div>
+            </li>
+          
+            <li style="display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid #F0F0F0">
+              <span style="width: 28px; height: 28px; border-radius: 50%; background: #CFE4FA; color: #0F548C; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">L</span>
+              <div style="display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 12px; color: #616161"><b style="color: #242424">Lead</b> · Claude Code · 9:03</span>
+                <span style="line-height: 20px">Posted a 5-step plan. Asked Researcher to find where the header row is read.</span>
+              </div>
+            </li>
+          
+            <li style="display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid #F0F0F0">
+              <span style="width: 28px; height: 28px; border-radius: 50%; background: #D9F0D2; color: #0E700E; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">R</span>
+              <div style="display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 12px; color: #616161"><b style="color: #242424">Researcher</b> · Ollama qwen3 · 9:05</span>
+                <span style="line-height: 20px">Two read sites, neither strips the byte-order mark.</span>
+              </div>
+            </li>
+          
+            <li style="display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid #F0F0F0">
+              <span style="width: 28px; height: 28px; border-radius: 50%; background: #CFE4FA; color: #0F548C; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">L</span>
+              <div style="display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 12px; color: #616161"><b style="color: #242424">Lead</b> · Claude Code · 9:06</span>
+                <span style="line-height: 20px">Decided to strip it once at file open. Added a failing test.</span>
+              </div>
+            </li>
+          
+            <li style="display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid #F0F0F0">
+              <span style="width: 28px; height: 28px; border-radius: 50%; background: #CFE4FA; color: #0F548C; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">L</span>
+              <div style="display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 12px; color: #616161"><b style="color: #242424">Lead</b> · Claude Code · 9:07</span>
+                <span style="line-height: 20px">Needs your OK to write the patch.</span>
+              </div>
+            </li>
+          
+        </ol>
+      </section>
+    </div>
+  </main>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoleCrew mockup: Briefing Doc</title>
+<!-- Static export of a design-canvas mockup. Direction only: docs/design/UI-UX-SPEC.md governs. -->
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Source+Serif+4:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1013}
+a{color:#7FB2FF}a:hover{color:#A9CBFF}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.btn{font:500 13px Inter,sans-serif;border-radius:8px;padding:0 14px;min-height:36px;cursor:pointer;border:1px solid #2E333B;background:#1B1F25;color:#E7E9EE}
+.btn-primary{background:#3D7BF0;border-color:#3D7BF0;color:#FFFFFF}
+.badge{font:500 11px 'JetBrains Mono',monospace;border-radius:4px;padding:2px 6px;border:1px solid #343A43;color:#B4BAC5}
+</style>
+
+</head>
+<body>
+
+
+<div style="width: 100%; min-height: 900px; display: flex; flex-direction: column; background: #0E1013; color: #E7E9EE; font-family: Inter, system-ui, sans-serif; font-size: 14px">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid #22262D; background: #121519">
+    <div style="font-weight: 600">Q3 churn brief</div>
+    <span class="badge">Huddle · debate</span>
+    <span style="font-size: 13px; color: #9AA1AD">Round 4 of 6 · Analyst is writing section 2</span>
+    <div style="flex: 1 1 auto"></div>
+    <button class="btn">Version history</button>
+    <button class="btn">Export</button>
+    <button class="btn btn-primary">Accept brief</button>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <aside aria-label="Huddle" style="flex: 1 1 280px; max-width: 320px; border-right: 1px solid #22262D; background: #111317; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+      <div style="font-size: 12px; font-weight: 600; color: #9AA1AD; text-transform: uppercase; letter-spacing: .06em">Huddle</div>
+      
+        <div style="display: flex; gap: 10px">
+          <div style="width: 26px; height: 26px; border-radius: 7px; background: #C9CED6; color: #0E1013; font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center; flex: none">Y</div>
+          <div style="display: flex; flex-direction: column; gap: 3px">
+            <span style="font-size: 12px; color: #9AA1AD"><b style="color: #E7E9EE">You</b> · goal</span>
+            <span style="font-size: 13px; line-height: 1.45; color: #CDD2DA">Explain Q3 churn for the leadership review. One page, cite every number.</span>
+          </div>
+        </div>
+      
+        <div style="display: flex; gap: 10px">
+          <div style="width: 26px; height: 26px; border-radius: 7px; background: #FFD59E; color: #0E1013; font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center; flex: none">A</div>
+          <div style="display: flex; flex-direction: column; gap: 3px">
+            <span style="font-size: 12px; color: #9AA1AD"><b style="color: #E7E9EE">Analyst</b> · round 1</span>
+            <span style="font-size: 13px; line-height: 1.45; color: #CDD2DA">Pulled the churn export and cancellation reasons. Drafting by segment.</span>
+          </div>
+        </div>
+      
+        <div style="display: flex; gap: 10px">
+          <div style="width: 26px; height: 26px; border-radius: 7px; background: #FFB4B4; color: #0E1013; font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center; flex: none">S</div>
+          <div style="display: flex; flex-direction: column; gap: 3px">
+            <span style="font-size: 12px; color: #9AA1AD"><b style="color: #E7E9EE">Skeptic</b> · round 2</span>
+            <span style="font-size: 13px; line-height: 1.45; color: #CDD2DA">Segment cut looks right. Price claim needs the reason codes, not free text.</span>
+          </div>
+        </div>
+      
+        <div style="display: flex; gap: 10px">
+          <div style="width: 26px; height: 26px; border-radius: 7px; background: #FFD59E; color: #0E1013; font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center; flex: none">A</div>
+          <div style="display: flex; flex-direction: column; gap: 3px">
+            <span style="font-size: 12px; color: #9AA1AD"><b style="color: #E7E9EE">Analyst</b> · round 3</span>
+            <span style="font-size: 13px; line-height: 1.45; color: #CDD2DA">Re-ran with reason codes. Added onboarding as a second factor.</span>
+          </div>
+        </div>
+      
+        <div style="display: flex; gap: 10px">
+          <div style="width: 26px; height: 26px; border-radius: 7px; background: #FFB4B4; color: #0E1013; font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center; flex: none">S</div>
+          <div style="display: flex; flex-direction: column; gap: 3px">
+            <span style="font-size: 12px; color: #9AA1AD"><b style="color: #E7E9EE">Skeptic</b> · round 4</span>
+            <span style="font-size: 13px; line-height: 1.45; color: #CDD2DA">Onboarding link may be selection bias. See margin note.</span>
+          </div>
+        </div>
+      
+      <div style="flex: 1 1 auto"></div>
+      <div style="border: 1px solid #2E333B; border-radius: 10px; padding: 10px; font-size: 13px; color: #9AA1AD">Next speaker: <b style="color: #E7E9EE">Skeptic</b>, picked because section 2 has an open objection.</div>
+    </aside>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 32px; display: flex; justify-content: center; background: #16191E">
+      <article style="width: 100%; max-width: 720px; background: #F7F6F2; color: #1C1E22; border-radius: 6px; padding: 48px 56px; display: flex; flex-direction: column; gap: 18px; font-family: 'Source Serif 4', Georgia, serif; font-size: 17px; line-height: 1.6">
+        <div style="font-family: Inter, sans-serif; font-size: 12px; color: #5B616B">Draft 3 · written by Analyst (Gemini), checked by Skeptic (DeepSeek)</div>
+        <h1 style="margin: 0; font-size: 34px; font-weight: 600; line-height: 1.2">Why customers left in Q3</h1>
+        <p style="margin: 0">Churn rose in [MONTH], concentrated in accounts on the legacy plan. Most cancellations cite price, but the timing lines up with the onboarding change shipped in [MONTH].</p>
+        <h2 style="margin: 8px 0 0; font-size: 22px; font-weight: 600">1. Where churn concentrated</h2>
+        <p style="margin: 0">Accounts under [N] seats make up most of the loss. Larger accounts were flat quarter over quarter.</p>
+        <h2 style="margin: 8px 0 0; font-size: 22px; font-weight: 600">2. Price or onboarding?</h2>
+        <p style="margin: 0"><span style="background: #FFE7B3; padding: 1px 2px">Cancellation reasons point to price, but accounts that skipped the new onboarding churned at a higher rate.</span> Analyst is drafting the comparison now.</p>
+        <div style="display: flex; align-items: center; gap: 8px; font-family: Inter, sans-serif; font-size: 13px; color: #3D7BF0">
+          <svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="5" fill="#3D7BF0"></circle></svg>
+          Analyst is writing…
+        </div>
+      </article>
+
+      <div style="width: 240px; flex: none; margin-left: 16px; padding-top: 330px; display: flex; flex-direction: column; gap: 10px">
+        <div style="border: 1px solid #5C2424; background: #1F1213; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 12px; font-weight: 600; color: #FF9E9E">Skeptic · objection</span>
+          <span style="font-size: 13px; line-height: 1.45; color: #E7E9EE">Skipping onboarding may be a symptom of low intent, not a cause. Compare against signup source first.</span>
+          <div style="display: flex; gap: 6px; margin-top: 4px"><button class="btn" style="min-height: 30px; font-size: 12px">Send to Analyst</button><button class="btn" style="min-height: 30px; font-size: 12px; background: transparent; border-color: transparent; color: #9AA1AD">Dismiss</button></div>
+        </div>
+      </div>
+    </main>
+
+    <aside aria-label="Evidence" style="flex: 1 1 280px; max-width: 320px; border-left: 1px solid #22262D; background: #111317; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+      <div style="font-size: 12px; font-weight: 600; color: #9AA1AD; text-transform: uppercase; letter-spacing: .06em">Evidence</div>
+      
+        <div style="border: 1px solid #262A31; background: #15181D; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 13px; font-weight: 600">churn_q3.csv</span><span class="badge">file</span></div>
+          <span class="mono" style="font-size: 11px; color: #9AA1AD">rows 2–[N] · columns plan, seats</span>
+          <span style="font-size: 12px; color: #B4BAC5">Used in section 1</span>
+        </div>
+      
+        <div style="border: 1px solid #262A31; background: #15181D; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 13px; font-weight: 600">Cancellation reasons</span><span class="badge">query</span></div>
+          <span class="mono" style="font-size: 11px; color: #9AA1AD">SELECT reason_code, count(*) …</span>
+          <span style="font-size: 12px; color: #B4BAC5">Used in section 2</span>
+        </div>
+      
+        <div style="border: 1px solid #262A31; background: #15181D; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 13px; font-weight: 600">Onboarding events</span><span class="badge">query</span></div>
+          <span class="mono" style="font-size: 11px; color: #9AA1AD">events.onboarding_step</span>
+          <span style="font-size: 12px; color: #B4BAC5">Used in section 2</span>
+        </div>
+      
+        <div style="border: 1px solid #262A31; background: #15181D; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 13px; font-weight: 600">Release notes</span><span class="badge">doc</span></div>
+          <span class="mono" style="font-size: 11px; color: #9AA1AD">onboarding-v2.md</span>
+          <span style="font-size: 12px; color: #B4BAC5">Used in intro</span>
+        </div>
+      
+      <div style="font-size: 12px; color: #9AA1AD; line-height: 1.5">Every sentence in the brief links back to a row, query or file here. Claims without evidence are flagged before you can accept.</div>
+    </aside>
+  </div>
+</div>
+
+</body>
+</html>

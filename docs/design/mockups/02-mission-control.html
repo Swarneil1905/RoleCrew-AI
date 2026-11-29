@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoleCrew mockup: Mission Control</title>
+<!-- Static export of a design-canvas mockup. Direction only: docs/design/UI-UX-SPEC.md governs. -->
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1013}
+a{color:#7FB2FF}a:hover{color:#A9CBFF}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.btn{font:500 13px Inter,sans-serif;border-radius:8px;padding:0 14px;min-height:36px;cursor:pointer;border:1px solid #2E333B;background:#1B1F25;color:#E7E9EE}
+.badge{font:500 11px 'JetBrains Mono',monospace;border-radius:4px;padding:2px 6px;border:1px solid #343A43;color:#B4BAC5}
+</style>
+
+</head>
+<body>
+
+
+<div style="width: 100%; min-height: 900px; display: flex; flex-direction: column; background: #0E1013; color: #E7E9EE; font-family: Inter, system-ui, sans-serif; font-size: 14px">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 14px 24px; border-bottom: 1px solid #22262D; background: #121519">
+    <div style="font-weight: 600; font-size: 16px">All crews</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; font-size: 13px; color: #9AA1AD">
+      <span><b class="mono" style="color: #E7E9EE">3</b> runs active</span>
+      <span><b class="mono" style="color: #F5C46B">2</b> waiting for you</span>
+      <span><b class="mono" style="color: #FF8F8F">1</b> stalled</span>
+      <span><b class="mono" style="color: #E7E9EE">$2.17</b> spent today</span>
+    </div>
+    <div style="flex: 1 1 auto"></div>
+    <button class="btn">New run</button>
+    <button class="btn">Pause all</button>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <main style="flex: 999 1 640px; min-width: 0; padding: 20px 24px; display: flex; flex-direction: column; gap: 20px">
+      
+        <section style="display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: baseline; gap: 12px">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 600">CSV import drops rows</h2>
+            <span style="font-size: 12px; color: #9AA1AD">Delegation · step 3 of 5 · 6 min</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+            
+              <div style="border: 1px solid #6B4A12; background: #15181D; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 150px">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <div style="width: 28px; height: 28px; border-radius: 7px; background: #8FB8FF; color: #0E1013; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center">L</div>
+                  <div style="display: flex; flex-direction: column">
+                    <span style="font-weight: 600; font-size: 13px">Lead</span>
+                    <span style="font-size: 11px; color: #9AA1AD">Claude Code</span>
+                  </div>
+                  <div style="flex: 1 1 auto"></div>
+                  <span style="font-size: 12px; color: #F5C46B">Waiting for you</span>
+                </div>
+                <div style="font-size: 13px; line-height: 1.45; color: #CDD2DA; flex: 1 1 auto">Wants to edit Sales.cs and SalesChecks.cs in worktree fix-bom.</div>
+                <div style="display: flex; justify-content: space-between; font-size: 12px; color: #9AA1AD">
+                  <span class="mono">41k tok</span><span class="mono">$0.84</span>
+                </div>
+              </div>
+            
+              <div style="border: 1px solid #262A31; background: #15181D; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 150px">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <div style="width: 28px; height: 28px; border-radius: 7px; background: #A6E3B8; color: #0E1013; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center">R</div>
+                  <div style="display: flex; flex-direction: column">
+                    <span style="font-weight: 600; font-size: 13px">Researcher</span>
+                    <span style="font-size: 11px; color: #9AA1AD">Ollama qwen3</span>
+                  </div>
+                  <div style="flex: 1 1 auto"></div>
+                  <span style="font-size: 12px; color: #7DD3A0">Done</span>
+                </div>
+                <div style="font-size: 13px; line-height: 1.45; color: #CDD2DA; flex: 1 1 auto">Reported two header read sites without BOM handling.</div>
+                <div style="display: flex; justify-content: space-between; font-size: 12px; color: #9AA1AD">
+                  <span class="mono">9k tok</span><span class="mono">local</span>
+                </div>
+              </div>
+            
+              <div style="border: 1px solid #262A31; background: #15181D; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 150px">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <div style="width: 28px; height: 28px; border-radius: 7px; background: #E7B8FF; color: #0E1013; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center">V</div>
+                  <div style="display: flex; flex-direction: column">
+                    <span style="font-weight: 600; font-size: 13px">Reviewer</span>
+                    <span style="font-size: 11px; color: #9AA1AD">Codex</span>
+                  </div>
+                  <div style="flex: 1 1 auto"></div>
+                  <span style="font-size: 12px; color: #9AA1AD">Idle</span>
+                </div>
+                <div style="font-size: 13px; line-height: 1.45; color: #CDD2DA; flex: 1 1 auto">Starts when a diff exists.</div>
+                <div style="display: flex; justify-content: space-between; font-size: 12px; color: #9AA1AD">
+                  <span class="mono">0 tok</span><span class="mono">$0.00</span>
+                </div>
+              </div>
+            
+          </div>
+        </section>
+      
+        <section style="display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: baseline; gap: 12px">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 600">Q3 churn brief</h2>
+            <span style="font-size: 12px; color: #9AA1AD">Huddle · round 4 of 6 · 14 min</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+            
+              <div style="border: 1px solid #262A31; background: #15181D; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 150px">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <div style="width: 28px; height: 28px; border-radius: 7px; background: #FFD59E; color: #0E1013; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center">A</div>
+                  <div style="display: flex; flex-direction: column">
+                    <span style="font-weight: 600; font-size: 13px">Analyst</span>
+                    <span style="font-size: 11px; color: #9AA1AD">Gemini</span>
+                  </div>
+                  <div style="flex: 1 1 auto"></div>
+                  <span style="font-size: 12px; color: #8FB8FF">Working</span>
+                </div>
+                <div style="font-size: 13px; line-height: 1.45; color: #CDD2DA; flex: 1 1 auto">Writing section 2 from the churn export.</div>
+                <div style="display: flex; justify-content: space-between; font-size: 12px; color: #9AA1AD">
+                  <span class="mono">88k tok</span><span class="mono">$0.61</span>
+                </div>
+              </div>
+            
+              <div style="border: 1px solid #5C2424; background: #15181D; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 150px">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <div style="width: 28px; height: 28px; border-radius: 7px; background: #FFB4B4; color: #0E1013; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center">S</div>
+                  <div style="display: flex; flex-direction: column">
+                    <span style="font-weight: 600; font-size: 13px">Skeptic</span>
+                    <span style="font-size: 11px; color: #9AA1AD">DeepSeek</span>
+                  </div>
+                  <div style="flex: 1 1 auto"></div>
+                  <span style="font-size: 12px; color: #FF8F8F">Stalled</span>
+                </div>
+                <div style="font-size: 13px; line-height: 1.45; color: #CDD2DA; flex: 1 1 auto">Repeated the same objection 3 times. Selector paused it.</div>
+                <div style="display: flex; justify-content: space-between; font-size: 12px; color: #9AA1AD">
+                  <span class="mono">22k tok</span><span class="mono">$0.09</span>
+                </div>
+              </div>
+            
+              <div style="border: 1px solid #262A31; background: #15181D; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 150px">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <div style="width: 28px; height: 28px; border-radius: 7px; background: #B8E0FF; color: #0E1013; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center">E</div>
+                  <div style="display: flex; flex-direction: column">
+                    <span style="font-weight: 600; font-size: 13px">Editor</span>
+                    <span style="font-size: 11px; color: #9AA1AD">Claude API</span>
+                  </div>
+                  <div style="flex: 1 1 auto"></div>
+                  <span style="font-size: 12px; color: #9AA1AD">Waiting</span>
+                </div>
+                <div style="font-size: 13px; line-height: 1.45; color: #CDD2DA; flex: 1 1 auto">Waits for Analyst to finish section 2.</div>
+                <div style="display: flex; justify-content: space-between; font-size: 12px; color: #9AA1AD">
+                  <span class="mono">4k tok</span><span class="mono">$0.05</span>
+                </div>
+              </div>
+            
+          </div>
+        </section>
+      
+
+      <section style="border: 1px solid #22262D; border-radius: 12px; padding: 16px; background: #121519; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Timeline · last 20 minutes</h2><span style="font-size: 12px; color: #9AA1AD">Click a bar to open its trace</span></div>
+        
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span style="width: 120px; font-size: 12px; color: #B4BAC5">Lead</span>
+            <div style="flex: 1 1 auto; height: 14px; position: relative; background: #191C22; border-radius: 4px">
+              
+                <div style="position: absolute; top: 2px; height: 10px; border-radius: 3px; left: 4%; width: 18%; background: #8FB8FF"></div>
+              
+                <div style="position: absolute; top: 2px; height: 10px; border-radius: 3px; left: 62%; width: 30%; background: #F5C46B"></div>
+              
+            </div>
+          </div>
+        
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span style="width: 120px; font-size: 12px; color: #B4BAC5">Researcher</span>
+            <div style="flex: 1 1 auto; height: 14px; position: relative; background: #191C22; border-radius: 4px">
+              
+                <div style="position: absolute; top: 2px; height: 10px; border-radius: 3px; left: 24%; width: 34%; background: #8FB8FF"></div>
+              
+            </div>
+          </div>
+        
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span style="width: 120px; font-size: 12px; color: #B4BAC5">Analyst</span>
+            <div style="flex: 1 1 auto; height: 14px; position: relative; background: #191C22; border-radius: 4px">
+              
+                <div style="position: absolute; top: 2px; height: 10px; border-radius: 3px; left: 0%; width: 96%; background: #8FB8FF"></div>
+              
+            </div>
+          </div>
+        
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span style="width: 120px; font-size: 12px; color: #B4BAC5">Skeptic</span>
+            <div style="flex: 1 1 auto; height: 14px; position: relative; background: #191C22; border-radius: 4px">
+              
+                <div style="position: absolute; top: 2px; height: 10px; border-radius: 3px; left: 10%; width: 50%; background: #8FB8FF"></div>
+              
+                <div style="position: absolute; top: 2px; height: 10px; border-radius: 3px; left: 60%; width: 36%; background: #FF8F8F"></div>
+              
+            </div>
+          </div>
+        
+        <div style="display: flex; gap: 16px; font-size: 12px; color: #9AA1AD">
+          <span>■ <span style="color: #8FB8FF">working</span></span><span>■ <span style="color: #F5C46B">waiting for you</span></span><span>■ <span style="color: #FF8F8F">failed or stalled</span></span>
+        </div>
+      </section>
+    </main>
+
+    <aside aria-label="Alerts" style="flex: 1 1 300px; max-width: 360px; border-left: 1px solid #22262D; background: #111317; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0 0 4px; font-size: 15px; font-weight: 600">Needs attention</h2>
+      
+        <div style="border: 1px solid #6B4A12; background: #1E170B; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 12px; font-weight: 600; color: #F5C46B">Approval</span>
+          <span style="font-size: 13px; line-height: 1.45">Lead (Claude Code) wants to write 2 files. Estimated ~$0.31.</span>
+          <div style="display: flex; gap: 8px"><button class="btn" style="min-height: 32px">Review</button><button class="btn" style="min-height: 32px; background: transparent; border-color: transparent; color: #9AA1AD">Open thread</button></div>
+        </div>
+      
+        <div style="border: 1px solid #5C2424; background: #1F1213; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 12px; font-weight: 600; color: #FF8F8F">Loop detected</span>
+          <span style="font-size: 13px; line-height: 1.45">Skeptic made the same point 3 rounds in a row. The huddle is paused at round 4.</span>
+          <div style="display: flex; gap: 8px"><button class="btn" style="min-height: 32px">Re-plan</button><button class="btn" style="min-height: 32px; background: transparent; border-color: transparent; color: #9AA1AD">Open thread</button></div>
+        </div>
+      
+        <div style="border: 1px solid #2E333B; background: #15181D; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 12px; font-weight: 600; color: #B4BAC5">Budget</span>
+          <span style="font-size: 13px; line-height: 1.45">Q3 churn brief has used 74% of its $1.00 budget.</span>
+          <div style="display: flex; gap: 8px"><button class="btn" style="min-height: 32px">Raise limit</button><button class="btn" style="min-height: 32px; background: transparent; border-color: transparent; color: #9AA1AD">Open thread</button></div>
+        </div>
+      
+    </aside>
+  </div>
+</div>
+
+</body>
+</html>
