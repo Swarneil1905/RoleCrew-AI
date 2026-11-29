@@ -41,6 +41,23 @@ await using (var session = await runtime.StartSessionAsync(new("delayed"), ct))
 var first = await Transcript(Create(new FakeTimeProvider()));
 var second = await Transcript(Create(new FakeTimeProvider()));
 RuntimeContract.Check(first == second && first.Contains("fixture-1"), "fresh clocks and ID sequences reproduce the transcript");
+// Scripts can record an applied change set beside a proposal; any other state is a script error.
+var patchStates = new FakeRuntime(new Dictionary<string, string> {
+    ["patches"] = "turns: [[{patch: {path: a.cs, added: 1, removed: 0, state: applied}}, {patch: {path: b.cs, added: 2, removed: 1}}]]"
+}, new FakeTimeProvider(), () => "patch-" + Guid.NewGuid());
+await using (var session = await patchStates.StartSessionAsync(new("patches"), ct))
+{
+    var recorded = new List<string>();
+    await foreach (var item in session.SendAsync(new("t", "Patch"), ct)) if (item is FilePatch patch) recorded.Add(patch.Path + ":" + patch.State);
+    RuntimeContract.Check(string.Join(",", recorded) == "a.cs:applied,b.cs:proposed", "scripted patches keep their recorded state");
+}
+try
+{
+    _ = new FakeRuntime(new Dictionary<string, string> {
+        ["bad"] = "turns: [[{patch: {path: a.cs, added: 1, removed: 0, state: merged}}]]" }, new FakeTimeProvider(), () => "x");
+    RuntimeContract.Check(false, "an unknown patch state is rejected");
+}
+catch (FormatException) { }
 static async Task<string> Transcript(IAgentRuntime runtime)
 {
     var result = new List<string>();

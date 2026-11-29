@@ -50,7 +50,7 @@ internal sealed class FakeSession(IReadOnlyList<List<Step>> turns, TimeProvider 
 
                 messageId = null;
                 if (step.Patch is { } patch)
-                    yield return new FilePatch(patch.Path!, patch.Added, patch.Removed, "proposed") { ProposalId = nextId(), Patch = patch.Unified };
+                    yield return new FilePatch(patch.Path!, patch.Added, patch.Removed, patch.State) { ProposalId = nextId(), Patch = patch.Unified };
                 else if (step.Permission is { } permission)
                 {
                     var request = new PendingApproval(nextId(), new(TaskCreationOptions.RunContinuationsAsynchronously));

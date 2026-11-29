@@ -54,7 +54,8 @@ internal sealed class Step
         if (Usage is { TokensIn: < 0 } or { TokensOut: < 0 } or { Usd: < 0 })
             throw new FormatException("Usage amounts must be nonnegative.");
         Tool?.ParsePayload();
-        if (Patch != null && (string.IsNullOrWhiteSpace(Patch.Path) || Patch.Added < 0 || Patch.Removed < 0))
+        if (Patch != null && (string.IsNullOrWhiteSpace(Patch.Path) || Patch.Added < 0 || Patch.Removed < 0 ||
+            Patch.State is not ("proposed" or "applied" or "rejected")))
             throw new FormatException("Invalid proposed patch.");
     }
 }
@@ -65,6 +66,8 @@ internal sealed class PatchStep
     public string? Unified { get; set; }
     public int Added { get; set; }
     public int Removed { get; set; }
+    // Scripts may record an already applied or rejected change set; the default is a proposal.
+    public string State { get; set; } = "proposed";
 }
 
 internal sealed class ToolStep

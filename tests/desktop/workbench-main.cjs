@@ -191,6 +191,7 @@ app.once('browser-window-created', (_event, window) => {
       await require('./palette-walkthrough.cjs')({ contents, js, until, key, requests });
       await require('./sidebar-walkthrough.cjs')({ js, until, key, requests, runs, emit: events => transport.emit('batch', { params: events }) });
       await require('./run-tabs-walkthrough.cjs')({ js, until, key, emit: events => transport.emit('batch', { params: events }) });
+      await require('./diff-walkthrough.cjs')({ js, until, emit: events => transport.emit('batch', { params: events }) });
       await click('Pause');
       await until(`document.querySelector('.run-toolbar').textContent.includes('Paused')`);
       assert.deepEqual(requests.filter(request => request.method === 'runs.pause').at(-1).params, { runId: 'second-run' });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePatch, splitLines } from '../../src/app/renderer/diff-model.mjs';
+import { diffFiles, longestLine, parsePatch, splitLines } from '../../src/app/renderer/diff-model.mjs';
 import { ThreadHistory } from '../../src/app/renderer/thread-model.mjs';
 
 test('diff hunks keep real line numbers, blank lines and literal patch markers', () => {
@@ -24,4 +24,27 @@ test('thread retains each proposal, updates its files and accepts older summarie
   assert.equal(h.diffs.get('t/1').files.get('a').patch,a.patch);
   assert.equal(h.diffs.get('t/1').state,'applied');
   assert.equal(h.diffs.get('t/1').actor,'Engineer');
+});
+
+test('the Diff tab lists each changed file once with the state of its latest change set', () => {
+  const file = (path, added, removed) => [path, { path, added, removed, patch: '@@ -1 +1 @@\n-a\n+b' }];
+  const proposals = new Map([
+    ['p1', { id: 'p1', actor: 'Lead', branch: 'rolecrew/lead', state: 'applied', files: new Map([file('src/A.cs', 3, 1), file('src/B.cs', 1, 0)]) }],
+    ['p2', { id: 'p2', actor: 'Reviewer', branch: undefined, state: 'proposed', files: new Map([file('src/B.cs', 2, 2), file('docs/C.md', 5, 0)]) }]
+  ]);
+  const files = diffFiles(proposals);
+  assert.deepEqual(files.map(f => [f.path, f.state, f.actor, f.added, f.removed]),
+    [['src/A.cs', 'applied', 'Lead', 3, 1], ['src/B.cs', 'proposed', 'Reviewer', 2, 2], ['docs/C.md', 'proposed', 'Reviewer', 5, 0]]);
+  assert.equal(files[0].branch, 'rolecrew/lead');
+  assert.deepEqual(diffFiles(new Map()), []);
+});
+
+test('unified and side-by-side rows keep a stable shape for virtual scrolling', () => {
+  const patch = '@@ -1,2001 +1,2001 @@\n' + Array.from({ length: 2000 }, (_, i) => (i % 2 ? '+' : '-') + 'line ' + i).join('\n');
+  const rows = parsePatch(patch);
+  assert.equal(rows.length, 2001);
+  const pairs = splitLines(rows);
+  assert.equal(pairs.length, 1001);
+  assert.ok(pairs.slice(1).every(pair => pair.before?.kind === 'del' && pair.after?.kind === 'add'));
+  assert.equal(longestLine(rows), '@@ -1,2001 +1,2001 @@'.length, 'hunk headers count too');
 });
