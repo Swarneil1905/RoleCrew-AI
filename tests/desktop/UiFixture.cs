@@ -5,6 +5,23 @@ namespace RoleCrew.Host;
 
 internal static class UiFixture
 {
+    internal sealed class Timeline(string profile) : TimeProvider
+    {
+        // Each restarted host gets a new namespace. Two independent first launches both start at zero.
+        private readonly long generation = BeginSession(profile);
+        private long sequence;
+        internal string NextId() => $"{generation:x16}{Interlocked.Increment(ref sequence):x16}";
+        public override DateTimeOffset GetUtcNow() =>
+            new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero).AddDays(generation).AddMilliseconds(125 * Interlocked.Read(ref sequence));
+
+        private static long BeginSession(string profile)
+        {
+            var file = Path.Combine(profile, "fixture-session");
+            long session = File.Exists(file) ? long.Parse(File.ReadAllText(file)) + 1 : 0;
+            File.WriteAllText(file, session.ToString());
+            return session;
+        }
+    }
     internal static void RequireTemporaryProfile(string path)
     {
         var directory = new DirectoryInfo(path);
@@ -14,9 +31,8 @@ internal static class UiFixture
             throw new ArgumentException("UI fixtures require a new temporary desktop profile.");
     }
 
-    internal static FakeRuntime Runtime()
+    internal static FakeRuntime Runtime(Timeline timeline)
     {
-        var sequence = 0;
         return new(new Dictionary<string,string> {
             ["patch-author"] = """
                 turns:
@@ -28,7 +44,7 @@ internal static class UiFixture
             ["debate-analyst"] = "turns: [[{text: 'North has twelve returns in two hundred orders (North!B2).'}]]",
             ["debate-skeptic"] = "turns: [[{text: 'Compare rates because order volumes differ.'}]]",
             ["debate-editor"] = """turns: [[{text: "South returned 10% (South!B2), compared with 6% at North (North!B2).\nHuddle complete"}]]"""
-        }, TimeProvider.System, () => $"fixture-{Interlocked.Increment(ref sequence)}");
+        }, timeline, timeline.NextId);
     }
 
     internal static async Task SeedAsync(string name, RunService runs, CrewLibrary crews)

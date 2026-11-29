@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { mkdir, rm } = require('node:fs/promises');
+const { mkdir, readFile, stat } = require('node:fs/promises');
+const { setTimeout: delay } = require('node:timers/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { createRequire } = require('node:module');
@@ -10,13 +11,64 @@ const { _electron } = appRequire('playwright-core');
 const output = path.resolve(__dirname, '../../artifacts/ui-screens');
 const fixtures = ['empty-profile', 'bug-fix-waiting', 'analyst-debate-done', 'core-offline'];
 
+async function checkProfileRemoved(profile) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (!await stat(profile).catch(error => { if (error.code !== 'ENOENT') throw error; })) return;
+    await delay(100);
+  }
+  assert.fail('Fixture profile remained after Electron exited: ' + profile);
+}
+
+async function launch(fixture) {
+  const env = {...process.env};
+  delete env.ELECTRON_RUN_AS_NODE;
+  return _electron.launch({args: [appDir, '--fixture', fixture, '--disable-gpu','--force-device-scale-factor=1'], env});
+}
+
+async function settleThread(page) {
+  await page.locator('.thread-viewport').evaluate(view => { view.scrollTop = view.scrollHeight; });
+  await page.waitForFunction(async () => {
+    const viewport = document.querySelector('.thread-viewport');
+    const approval = viewport?.querySelector('.approval-card.awaiting');
+    if (!approval || viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight > 1) return false;
+    const bounds = () => [...viewport.querySelectorAll('.thread-row')].map(row => {
+      const {top,bottom} = row.getBoundingClientRect();
+      return [top,bottom];
+    });
+    const first = bounds();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const second = bounds();
+    if (first.length !== second.length || second.length === 0) return false;
+    return second.every(([top,bottom],i) => Math.abs(top-first[i][0]) < 0.5 && Math.abs(bottom-first[i][1]) < 0.5 &&
+      (i === 0 || top >= second[i-1][1] - 1));
+  });
+}
+
+async function recordedState(fixture) {
+  const app = await launch(fixture);
+  try {
+    const page = await app.firstWindow();
+    await page.locator('.run-row').first().waitFor();
+    const {run,trace,artifactId} = await page.evaluate(async () => {
+      const request = window.rolecrew.request;
+      const {runs:[run]} = await request('runs.list', {});
+      const trace = await request('inspector.spans', {runId:run.runId});
+      const {artifactId} = await request('runs.export', {runId:run.runId});
+      return {run,trace,artifactId};
+    });
+    return {run,trace,transcript:JSON.parse(await readFile(artifactId,'utf8'))};
+  } finally { await app.close(); }
+}
+
+test('fresh scripted profiles produce identical run summaries, transcripts and timelines', {timeout:120000}, async () => {
+  for (const name of ['bug-fix-waiting','analyst-debate-done'])
+    assert.deepEqual(await recordedState(name), await recordedState(name), name);
+});
+
 for (const fixture of fixtures) {
   test('Capture ' + fixture, {timeout: 120000}, async () => {
-    const env = {...process.env};
-    delete env.ELECTRON_RUN_AS_NODE;
-    const desktop = await _electron.launch({
-      args: [appDir, '--fixture', fixture, '--disable-gpu','--force-device-scale-factor=1'], env,
-    });
+    const desktop = await launch(fixture);
     let profile;
     try {
       const page = await desktop.firstWindow();
@@ -38,6 +90,9 @@ for (const fixture of fixtures) {
           await page.setViewportSize({width,height});
           async function capture(name) {
             await page.evaluate(() => document.fonts.ready);
+            if (await page.locator('.run-inspector').isVisible())
+              await page.locator('.run-inspector .span-list li').first().waitFor();
+            if (await page.locator('.approval-card.awaiting').isVisible()) await settleThread(page);
             const file = path.join(output, [fixture,layout,width+'x'+height,name].join('_')+'.png');
             const image = await page.screenshot({path:file,animations:'disabled',scale:'css'});
             assert.equal(image.readUInt32BE(16),width);
@@ -53,10 +108,8 @@ for (const fixture of fixtures) {
           await page.getByRole('button',{name:'Core connected',exact:true}).waitFor();
           if (fixture === 'empty-profile') {
             await page.getByText(/No runs yet/).first().waitFor();
-            if (layout === 'native') {
-              await capture('runs');
-              await page.getByRole('button',{name:'New run',exact:true}).click();
-            }
+            if (layout === 'native') await capture('runs');
+            await page.getByRole('button',{name:/^[＋+\s]*New run$/}).click();
             await page.getByRole('button',{name:'Analyst debate',exact:true}).waitFor();
             await capture('new-run');
             await nav('Crews');
@@ -100,10 +153,7 @@ for (const fixture of fixtures) {
       }
     } finally {
       await desktop.close();
-      if (profile && path.dirname(profile).toLowerCase() === path.resolve(tmpdir()).toLowerCase()
-          && /^rolecrew-ui-fixture-[a-zA-Z0-9]+$/.test(path.basename(profile))) {
-        await rm(profile, {recursive:true,force:true,maxRetries:10,retryDelay:100});
-      }
+      if (profile) await checkProfileRemoved(profile);
     }
   });
 }

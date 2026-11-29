@@ -162,7 +162,7 @@ public sealed partial class RunService
     private async Task<ApprovalDecision> AskAsync(AttemptLease lease, DispatchPreview preview, GateStep step, string kind,
         string detail, IReadOnlyList<string> files, bool gated, CancellationToken ct)
     {
-        var id = Guid.NewGuid().ToString("N"); // Runtime request identifiers may be reused across sessions.
+        var id = nextId(); // Runtime request identifiers may be reused across sessions.
         var reply = new TaskCompletionSource<ApprovalDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
         bool auto;
         lock (gate)

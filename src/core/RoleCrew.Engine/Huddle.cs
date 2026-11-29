@@ -105,7 +105,7 @@ public sealed partial class RunService
         if (point.Length > 0 && replies.Any(group => group.Key != lease.TurnId &&
             string.Equals(point, HuddlePoint(string.Join("\n", group.Select(m => m.Text))), StringComparison.OrdinalIgnoreCase)))
         {
-            var request = JsonSerializer.SerializeToElement(new { approvalId = Guid.NewGuid().ToString("N"), turnId = (string?)null,
+            var request = JsonSerializer.SerializeToElement(new { approvalId = nextId(), turnId = (string?)null,
                 agentId = current.Request.AgentId, previewId = preview.PreviewId, kind = "ask_human", files = Array.Empty<string>(), estUsd = (string?)null,
                 detail = $"{current.Request.AgentId} repeated an earlier point. What should {choice.AgentId} explore next? Decline to stop the huddle.",
                 rule = "A repeated contribution needs your direction before the next speaker can start." });

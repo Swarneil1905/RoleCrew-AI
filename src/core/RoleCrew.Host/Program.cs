@@ -33,7 +33,13 @@ try
     using var ownership = new FileStream(Path.Combine(bootstrap.profilePath, "core.lock"),
         FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     var credentials = new ProfileCredentials(bootstrap.profilePath);
-    var journal = new CommittedEvents(bootstrap.profilePath, credentials.Scrub);
+    TimeProvider clock = TimeProvider.System;
+    Func<string>? nextId = null;
+#if ROLECREW_DEV_FIXTURES
+    var timeline = fixture == null ? null : new UiFixture.Timeline(bootstrap.profilePath);
+    if (timeline != null) { clock = timeline; nextId = timeline.NextId; }
+#endif
+    var journal = new CommittedEvents(bootstrap.profilePath, credentials.Scrub, clock, nextId);
     journal.RecoverAfterTakingOwnership();
     async IAsyncEnumerable<WireEvent> Read(string run, long after, [EnumeratorCancellation] CancellationToken ct)
     {
@@ -49,13 +55,13 @@ try
     if (fixture != null)
     {
         repo = user = bootstrap.profilePath;
-        var scripted = UiFixture.Runtime();
+        var scripted = UiFixture.Runtime(timeline!);
         runtimeFactory = _ => scripted;
     }
 #endif
     var crews = new CrewLibrary(user, repo);
     var agents = new AgentLibrary(user, repo);
-    using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews);
+    using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews, clock: clock, nextId: nextId);
 #if ROLECREW_DEV_FIXTURES
     if (fixture != null) await UiFixture.SeedAsync(fixture, runs, crews);
 #endif

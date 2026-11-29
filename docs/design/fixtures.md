@@ -13,7 +13,7 @@ npm start --prefix src/app -- --fixture bug-fix-waiting
 | `empty-profile` | The core is online with the built-in crew catalog and an empty run history. |
 | `core-offline` | The shell opens without a core connection. The run list offers a retry. |
 
-Each launch uses a fresh `rolecrew-ui-fixture-*` folder in the operating system’s temporary directory. The core reads its crew library and journal from that folder. Scripted turns run through FakeRuntime, dispatch policy, the SQLite journal and the usual IPC subscription. The fixture runtime never dispatches to a provider. Screenshots use fictional data. Generated run IDs and event timestamps identify the capture.
+Each launch uses a fresh `rolecrew-ui-fixture-*` folder in the operating system’s temporary directory. The folder is removed after Electron exits. The core reads its crew library and journal from that folder. Scripted turns run through FakeRuntime, dispatch policy, SQLite and the usual IPC subscription. They use fictional data, a fixed starting time and repeatable event identifiers. The fixture runtime never dispatches to a provider. Pipe authentication and MCP session tokens still use fresh random values.
 
 ## Capture a change
 

@@ -22,7 +22,7 @@ public sealed class LedgerValidationException(string message) : ArgumentExceptio
 
 // Task ledger (goal, facts, plan, decisions) and progress ledger, both stored only as
 // rolecrew.ledger.updated events so a restart or projection rebuild yields the same state.
-public sealed partial class LedgerService(SqliteEventStore store)
+public sealed partial class LedgerService(SqliteEventStore store, TimeProvider? clock = null, Func<string>? nextId = null)
 {
     public const int StallLimit = 3;
     private const int MaxText = 10_000;
@@ -238,8 +238,8 @@ public sealed partial class LedgerService(SqliteEventStore store)
 
     private void Write(string run, params EventData[] events) => store.Append(run, store.LastSequence(run), events);
 
-    private static EventData Event(string section, string op, string value) =>
-        new(Guid.NewGuid().ToString("N"), "rolecrew.ledger.updated", Actor, DateTimeOffset.UtcNow,
+    private EventData Event(string section, string op, string value) =>
+        new(nextId?.Invoke() ?? Guid.NewGuid().ToString("N"), "rolecrew.ledger.updated", Actor, (clock ?? TimeProvider.System).GetUtcNow(),
             JsonSerializer.SerializeToElement(new { section, op, value }));
 
     private static RunLedger Build(IReadOnlyList<LedgerEntry> rows)

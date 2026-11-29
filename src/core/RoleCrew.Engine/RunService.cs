@@ -28,16 +28,21 @@ public sealed partial class RunService : IDisposable
     private readonly Dictionary<string, AttemptLease> leases = new();
     private readonly Dictionary<string, CancellationTokenSource> cancellations = new();
     private readonly TimeSpan attemptTtl;
+    private readonly TimeProvider clock;
+    private readonly Func<string> nextId;
     public LedgerService Ledger { get; }
     public static readonly TimeSpan InterruptDeadline = TimeSpan.FromSeconds(2);
 
-    public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null, TimeSpan? attemptTtl = null, CrewLibrary? crewLibrary = null)
+    public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null,
+        TimeSpan? attemptTtl = null, CrewLibrary? crewLibrary = null, TimeProvider? clock = null, Func<string>? nextId = null)
     {
-        store = new(Path.Combine(profilePath, "events.db"), redact: redact);
+        this.clock = clock ?? TimeProvider.System;
+        this.nextId = nextId ?? (() => Guid.NewGuid().ToString("N"));
+        store = new(Path.Combine(profilePath, "events.db"), this.clock, nextEventId: this.nextId, redact: redact);
         exportDirectory = Path.Combine(Path.GetFullPath(profilePath), "exports");
-        policy = new(store);
+        policy = new(store, this.nextId);
         Artifacts = new(Path.Combine(profilePath, "artifacts"), store);
-        Ledger = new(store);
+        Ledger = new(store, this.clock, this.nextId);
         this.runtimeFactory = runtimeFactory;
         budgetLibrary = crewLibrary;
         store.ReadCrewTokenLimit = scope => Volatile.Read(ref budgetLibrary)?.TokenLimit(scope[5..]);
@@ -65,7 +70,7 @@ public sealed partial class RunService : IDisposable
         var fallbackModel = LocalModel(crewId);
         if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
-        var run = Guid.NewGuid().ToString("N");
+        var run = nextId();
         var lead = crew?.Lead ?? new CrewLaunchMember("assistant", fallbackModel);
         var workers = crew?.Workers.Select(w => new { agentId = w.AgentId, model = w.Model, instructions = w.Instructions }).ToArray();
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
@@ -259,7 +264,7 @@ public sealed partial class RunService : IDisposable
         }
         var action = Ledger.RecordRound(run, Ledger.Advanced(run), () => JsonSerializer.SerializeToElement(new
         {
-            approvalId = Guid.NewGuid().ToString("N"), turnId = (string?)null, agentId = (string?)null, previewId = (string?)null,
+            approvalId = nextId(), turnId = (string?)null, agentId = (string?)null, previewId = (string?)null,
             kind = "ask_human", files = Array.Empty<string>(), estUsd = (string?)null,
             detail = "The crew has made no progress after re-planning. Tell it how to continue, or stop the run.",
             rule = "The crew cannot continue without your answer."
@@ -288,7 +293,7 @@ public sealed partial class RunService : IDisposable
             lock (gate)
             {
                 ct.ThrowIfCancellationRequested();
-                lease = store.Acquire(run, Guid.NewGuid().ToString("N"), request.AgentId, preview.PreviewId, attemptTtl, AttemptEffect.ReadOnly);
+                lease = store.Acquire(run, nextId(), request.AgentId, preview.PreviewId, attemptTtl, AttemptEffect.ReadOnly);
                 if (UsesCrewTools(run)) IssueCrewToken(lease, request.AgentId);
                 leases[run] = lease;
                 if (Ledger.Read(run).Plan.Count > 0) Ledger.BeginRound(run);
@@ -420,8 +425,8 @@ public sealed partial class RunService : IDisposable
             packet = p.Packet, endpoint = p.Endpoint, consentScope = preview.ConsentScope });
     }
     private void Write(string run, string type, object payload, EventActor? actor = null) =>
-        store.Append(run, store.LastSequence(run), new EventData(Guid.NewGuid().ToString("N"), type, actor ?? new("system", null), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(payload)));
+        store.Append(run, store.LastSequence(run), new EventData(nextId(), type, actor ?? new("system", null), clock.GetUtcNow(), JsonSerializer.SerializeToElement(payload)));
     private void WriteTurn(AttemptLease lease, string type, object payload, string agentId = "assistant") =>
-        store.AppendTurn(lease, store.LastSequence(lease.RunId), new EventData(Guid.NewGuid().ToString("N"), type, new("agent", agentId), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(payload), CausationId: lease.LeaseId));
+        store.AppendTurn(lease, store.LastSequence(lease.RunId), new EventData(nextId(), type, new("agent", agentId), clock.GetUtcNow(), JsonSerializer.SerializeToElement(payload), CausationId: lease.LeaseId));
     private static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }

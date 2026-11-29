@@ -75,8 +75,8 @@ public sealed partial class RunService
         private void Append(CrewScope s, string type, object payload)
         {
             lock (svc.gate)
-                svc.store.AppendTurn(Lease(s), svc.store.LastSequence(s.RunId), new EventData(Guid.NewGuid().ToString("N"), type,
-                    new("agent", s.AgentId), DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(payload), CausationId: s.LeaseId));
+                svc.store.AppendTurn(Lease(s), svc.store.LastSequence(s.RunId), new EventData(svc.nextId(), type,
+                    new("agent", s.AgentId), svc.clock.GetUtcNow(), JsonSerializer.SerializeToElement(payload), CausationId: s.LeaseId));
         }
 
         // The event's actor is the agent; the thread shows that name, not "You".
@@ -92,7 +92,7 @@ public sealed partial class RunService
             lock (svc.gate)
             {
                 var snapshot = svc.store.Snapshot(s.RunId);
-                if (snapshot.State != "running" || snapshot.Turns.All(t => t.LeaseId != s.LeaseId || t.Status != "active" || t.Expires <= DateTimeOffset.UtcNow))
+                if (snapshot.State != "running" || snapshot.Turns.All(t => t.LeaseId != s.LeaseId || t.Status != "active" || t.Expires <= svc.clock.GetUtcNow()))
                     throw new InvalidOperationException("This crew tool session is no longer active.");
                 try { svc.Ledger.ApplyUpdate(s.RunId, section, op, value); }
                 catch (LedgerValidationException error) { throw new FormatException(error.Message); }
@@ -105,7 +105,7 @@ public sealed partial class RunService
         {
             lock (svc.gate)
             {
-                svc.store.RequestRuntimeApproval(Lease(s), JsonSerializer.SerializeToElement(new { approvalId = Guid.NewGuid().ToString("N"),
+                svc.store.RequestRuntimeApproval(Lease(s), JsonSerializer.SerializeToElement(new { approvalId = svc.nextId(),
                     turnId = (string?)null, agentId = s.AgentId, previewId = (string?)null, kind = "ask_human", files, estUsd = (string?)null,
                     detail = (kind == "review" ? "Review requested: " : "Question for you: ") + text,
                     rule = "The agent is waiting for your answer." }));
