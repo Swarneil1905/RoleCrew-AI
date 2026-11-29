@@ -113,6 +113,11 @@ app.once('browser-window-created', (_event, window) => {
       await js('document.querySelector("nav button[aria-label=Settings]").click()');
       await js(`const layoutSelect = [...document.querySelectorAll('label')].find(label => label.firstChild.textContent === 'Layout').querySelector('select');
         layoutSelect.value = 'workbench'; layoutSelect.dispatchEvent(new Event('change', { bubbles: true }));`);
+      await js('document.querySelector("nav button[aria-label=Crews]").click()');
+      await until("document.querySelector('[aria-label=\"Saved crew\"]:not(:disabled)')");
+      await js("document.querySelector('.editor-tabs [aria-selected=true]').focus()");
+      await key('F6');
+      assert.equal(await js("document.activeElement.closest('main') !== null && !document.activeElement.closest('[hidden]')"), true);
       await js('document.querySelector("nav button[aria-label=Runs]").click()');
       assert.deepEqual(await js("Array.from(document.querySelectorAll('.new-run input, .new-run textarea'), field => field.value)"),
         ['test-model', 'test workspace', 'owner-entered test prompt']);

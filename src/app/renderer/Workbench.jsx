@@ -135,7 +135,9 @@ export function Workbench({ renderThread, renderRunControls }) {
         const regions = [...document.querySelectorAll('[data-focus-region]')];
         const index = regions.findIndex(region => region.contains(document.activeElement));
         const next = regions[(index + (event.shiftKey ? -1 : 1) + regions.length) % regions.length];
-        (next?.querySelector('button:not(:disabled), [tabindex="0"], input, textarea') || next)?.focus();
+        const controls = next?.querySelectorAll('button, [tabindex="0"], input, select, textarea') || [];
+        const first = [...controls].find(control => !control.matches(':disabled') && control.getClientRects().length);
+        (first || next)?.focus();
         return;
       }
       if (event.target.closest('input, textarea, select, [contenteditable=true]')) return;
