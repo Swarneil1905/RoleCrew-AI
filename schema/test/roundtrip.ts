@@ -47,6 +47,9 @@ test('both validators agree on the handshake, RPC correlation and the event cata
   const cases: Case[] = [];
   const check = (name: string, kind: Case['kind'], value: unknown, ok: boolean) =>
     cases.push({ name, kind, value, ok, ...(kind === 'response' ? { request: hello } : {}) });
+  check('pending across all runs', 'request', { ...hello, method: 'approvals.list', params: {} }, true);
+  check('pending for one run', 'request', { ...hello, method: 'approvals.list', params: { runId: 'one' } }, true);
+  check('empty run filter', 'request', { ...hello, method: 'approvals.list', params: { runId: '' } }, false);
   check('compatible request', 'request', hello, true);
   check('invalid params', 'request', { ...hello, params: {} }, false);
   check('unsupported major in request', 'request', { ...hello, params: { ...hello.params, clientVersion: '2.0.0' } }, false);

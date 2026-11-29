@@ -32,3 +32,9 @@ Frames are UTF-8 JSON with `Content-Length: <byte length>\r\n\r\n` and a 1 MiB b
 `src/app/main/pipe-client.cjs` provides `PipeClient.connect(pipePath, launchToken)`, `request(method, params, { signal }?)`, `on('batch', listener)` and `close()`. The generated TypeScript `RpcClient` supplies typed parameter/result dispatch over a transport. `rpc.cancel` cancels a pending request on the same connection; `events.unsubscribe` drains the selected subscription before acknowledging. Use `events.subscribe` with a run ID and the last applied `afterSeq` to resume. A connection permits one subscription per run, at most 32 subscriptions and 128 concurrent requests. The core streams only committed contiguous records from `<profilePath>/events.db`; the client disconnects on sequence gaps. Reconnect and re-subscribe using the application's last applied cursor.
 
 Windows CI builds `RoleCrew.Tests.Transport` and runs `node --test tests/desktop/transport.test.cjs` against real named pipes and SQLite, covering authentication, version rejection, malformed frames, request/reply, cancellation, replay, unsubscribe/re-subscribe and Host stdin shutdown. No runtime/provider credentials are needed.
+
+## Run summaries and approvals in 1.2
+
+Run summaries carry the roster captured for that run, timestamps, current plan or huddle progress, pending approval count and latest recorded worktree branch. USD values are decimal strings. A missing or unpriced usage receipt gives a null total. A null budget means the journal predates recorded dollar limits. An empty step label means the run has no recorded plan or huddle. Historical runs can have a partial roster.
+
+Send `approvals.list` with `{}` for the pending inbox across runs, newest request first. Supplying `{runId}` restricts it to that run. Each response row carries its owning run ID.

@@ -37,6 +37,7 @@ public sealed partial class SqliteEventStore
                 case 1: break;
                 default: throw new InvalidOperationException("Unsupported event store version.");
             }
+            db.Execute("CREATE INDEX IF NOT EXISTS events_run_type_seq ON events(run_id,type,seq)");
             tx.Commit();
         }
         RecoverExpired();

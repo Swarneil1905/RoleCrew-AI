@@ -10,7 +10,6 @@ using RoleCrew.Runtimes;
 
 namespace RoleCrew.Engine;
 
-public sealed record RunView(string RunId, string CrewId, string Goal, string State, long LastSeq);
 public sealed record ModelSelection(string Provider, string Model, string Endpoint, int MaxOutputTokens);
 
 // Host owns profile exclusivity; each dispatch has one supervised, cancellable task.
@@ -67,11 +66,11 @@ public sealed partial class RunService : IDisposable
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
         var run = Guid.NewGuid().ToString("N");
         var lead = crew?.Lead ?? new CrewLaunchMember("assistant", fallbackModel);
-        var workers = crew?.Workers.Select(w => new { agentId = w.AgentId, model = w.Model, instructions = w.Instructions }).ToArray();
+        var workers = crew?.Workers.Select(w => new { agentId = w.AgentId, model = w.Model, instructions = w.Instructions, writes = w.Writes }).ToArray();
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
         var crewScope = crew == null ? crewId : "crew:" + crew.Name;
         Write(run, "run.created", new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
-            crewFile = crew?.Name, maxRounds = crew?.MaxRounds, completionAgent = crew?.CompletionAgent, speakerSelection = crew?.SpeakerSelection, lead = new { agentId = lead.AgentId, model = lead.Model, instructions = lead.Instructions }, workers });
+            budgetUsd = maxUsd.ToString(CultureInfo.InvariantCulture), crewFile = crew?.Name, maxRounds = crew?.MaxRounds, completionAgent = crew?.CompletionAgent, speakerSelection = crew?.SpeakerSelection, lead = new { agentId = lead.AgentId, model = lead.Model, instructions = lead.Instructions, writes = lead.Writes }, workers });
         var recorded = store.Read(run)[0].Data.Payload;
         var instructions = recorded.GetProperty("lead").GetProperty("instructions").GetString();
         goal = recorded.GetProperty("goal").GetString()!; // Use the committed, redacted text for both preview and dispatch.
@@ -99,7 +98,7 @@ public sealed partial class RunService : IDisposable
         }
         catch
         {
-            if (Get(run).State == "planned") store.Transition(run, "planned", "failed", "Dispatch preparation failed.");
+            if (store.RunState(run) == "planned") store.Transition(run, "planned", "failed", "Dispatch preparation failed.");
             throw;
         }
         return Get(run);
@@ -113,7 +112,6 @@ public sealed partial class RunService : IDisposable
         return parts[1];
     }
 
-    private static RunView View(RunSummaryRecord run) => new(run.RunId, run.CrewId, run.Goal, run.State, run.LastSeq);
     public IReadOnlyDictionary<string, string> CrewWorkers(string run)
     {
         var created = store.RunCreated(run);
@@ -185,7 +183,7 @@ public sealed partial class RunService : IDisposable
     {
         lock (gate)
         {
-            if (Get(run).State != "paused") throw new InvalidOperationException("Only a paused run can resume.");
+            if (store.RunState(run) != "paused") throw new InvalidOperationException("Only a paused run can resume.");
             if (HuddleStrategy(store.RunCreated(run)) != null && store.RestoreHuddleQuestion(run)) return Get(run);
             var previous = Preview(run);
             var reply = OwnerContinuation(previous);
@@ -202,7 +200,7 @@ public sealed partial class RunService : IDisposable
         {
             lock (gate)
             {
-                if (cancellations.GetValueOrDefault(run) != source || Get(run).State is not ("running" or "awaiting_approval")) return;
+                if (cancellations.GetValueOrDefault(run) != source || store.RunState(run) is not ("running" or "awaiting_approval")) return;
                 store.InterruptRun(run, "owner", false);
                 _ = source.CancelAsync();
             }
@@ -221,7 +219,7 @@ public sealed partial class RunService : IDisposable
         lock (gate)
         {
             var run = preview.Request.RunId;
-            if (ct.IsCancellationRequested || Get(run).State != "running") return;
+            if (ct.IsCancellationRequested || store.RunState(run) != "running") return;
             try
             {
                 // The ledger changes the packet. Only an owner decision on the new preview may start its turn.
@@ -251,7 +249,7 @@ public sealed partial class RunService : IDisposable
     private string? EndOfRound(string run)
     {
         // The lead asked the owner mid-turn: an answer that already came becomes the next turn, otherwise wait.
-        if (Get(run).State == "awaiting_approval") return null;
+        if (store.RunState(run) == "awaiting_approval") return null;
         if (!Ledger.IsActive(run))
         {
             store.Transition(run, "running", "completed", "Assistant completed its reply.");
@@ -368,7 +366,7 @@ public sealed partial class RunService : IDisposable
                 }
                 store.Complete(lease);
                 leases.Remove(run);
-                followUp = Get(run).State == "running"
+                followUp = store.RunState(run) == "running"
                     ? OwnerContinuation(preview) ?? toolResults ?? EndOfRound(run) : null;
             }
         }
@@ -380,7 +378,7 @@ public sealed partial class RunService : IDisposable
                 if (lease != null && store.FenceFailedWriter(lease)) return null;
                 var cancelled = error is OperationCanceledException;
                 if (lease != null) store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failure, cancelled);
-                if (Get(run).State == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
+                if (store.RunState(run) == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
             }
         }
         finally

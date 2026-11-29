@@ -1,3 +1,4 @@
+import { summarySpendLabel } from './ledger-model.mjs';
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../design/Icon.js';
 
@@ -98,7 +99,9 @@ export function RunControls({ run, client, refresh }) {
   const paused = run?.state === 'paused';
   const canPause = run?.state === 'running' || paused;
   const canStop = run && !['completed', 'failed', 'cancelled'].includes(run.state);
-  return <div className="run-controls"><div className="control-buttons"><button disabled={busy || !canPause} aria-busy={busy} onClick={() => act(paused ? 'runs.resume' : 'runs.pause')}>{paused ? 'Resume' : 'Pause'}</button><button disabled={busy || !canStop} onClick={() => setConfirmStop(true)}>Stop run</button></div>
+  return <div className="run-controls"><div className="control-buttons">
+    {run && <span aria-label="Run spend">{summarySpendLabel(run.spentUsd)}</span>}
+    <button disabled={busy || !canPause} aria-busy={busy} onClick={() => act(paused ? 'runs.resume' : 'runs.pause')}>{paused ? 'Resume' : 'Pause'}</button><button disabled={busy || !canStop} onClick={() => setConfirmStop(true)}>Stop run</button></div>
     {confirmStop && <div className="stop-confirm" role="group" aria-label="Confirm stop"><p>Stop this run? Work already completed will remain recorded.</p><button className="danger" disabled={busy} onClick={() => act('runs.stop')}>Confirm stop</button><button disabled={busy} onClick={() => setConfirmStop(false)}>Keep running</button></div>}
     {error && <p role="alert" className="error">{error}</p>}</div>;
 }

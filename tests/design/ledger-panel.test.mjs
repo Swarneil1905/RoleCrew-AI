@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ThreadHistory } from '../../src/app/renderer/thread-model.mjs';
-import { spendLabel } from '../../src/app/renderer/ledger-model.mjs';
+import { spendLabel, summarySpendLabel } from '../../src/app/renderer/ledger-model.mjs';
 
 test('ledger replays plan ownership, progress, decisions and precise spend from the run stream', () => {
   const history = new ThreadHistory();
@@ -34,4 +34,10 @@ test('ledger replays plan ownership, progress, decisions and precise spend from 
   history.append([ledger('plan','remove',JSON.stringify({id:'a',text:'Trace receipts',owner:'analyst'})), ledger('progress','set','legacy note')]);
   assert.deepEqual(panel.plan.map(p=>p.id),['b']);
   assert.equal(panel.stalls,0);
+});
+
+test('run summary keeps an unknown price distinct from a priced zero', () => {
+  assert.equal(summarySpendLabel(null), 'Price unknown');
+  assert.equal(summarySpendLabel('0'), '$0.00');
+  assert.equal(summarySpendLabel('0.000000003'), '$0.000000003');
 });

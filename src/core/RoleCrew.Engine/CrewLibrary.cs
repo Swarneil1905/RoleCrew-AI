@@ -6,6 +6,7 @@ namespace RoleCrew.Engine;
 public sealed record LibraryCrew(string CrewId, string Yaml);
 public sealed record CrewLaunchMember(string AgentId, string Model)
 {
+    public bool Writes { get; init; }
     public string? Instructions { get; init; }
     public static string Packet(string text, string? instructions) => string.IsNullOrWhiteSpace(instructions) ? text : instructions + "\n\n" + text;
 }
@@ -49,7 +50,7 @@ public sealed class CrewLibrary(string userHome, string repositoryRoot)
             if (model.Length is 0 or > 128 || !char.IsAsciiLetterOrDigit(model[0]) ||
                 model.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or ':' or '/' or '-')))
                 throw new InvalidDataException($"Choose a valid local model for '{member.AgentId}'.");
-            return new(member.AgentId, model) { Instructions = member.Instructions };
+            return new(member.AgentId, model) { Instructions = member.Instructions, Writes = member.Writer };
         }
         return new(crew.Name, crew.Autonomy, Member(crew.Main), crew.Subagents.Select(Member).ToArray()) { CompletionAgent = crew.CompletionAgent, MaxRounds = crew.MaxRounds, MaxTokens = crew.MaxTokens, SpeakerSelection = crew.SpeakerSelection };
     }

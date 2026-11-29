@@ -57,17 +57,16 @@ public sealed partial class RunService
             approved.Contains(e.Data.Payload.GetProperty("approvalId").GetString()));
     }
 
-    public IReadOnlyList<JsonElement> PendingApprovals(string run)
+    public IReadOnlyList<(string RunId, JsonElement Request)> PendingInbox(string? run)
     {
         lock (gate)
         {
-            var rows = store.PendingApprovals(run);
-            if (rows.Count != 0 || Get(run).State != "awaiting_approval") return rows;
-            // Older databases can have a pending preview without an approval request event.
-            var preview = Preview(run);
-            return [DispatchApproval(preview, Workspace(run))];
+            return store.PendingInbox(run).Select(entry => (entry.RunId, entry.Request ??
+                DispatchApproval(policy.GetPreview(entry.LegacyPreviewId!), Workspace(entry.RunId)))).ToArray();
         }
     }
+
+    public IReadOnlyList<JsonElement> PendingApprovals(string run) => PendingInbox(run).Select(e => e.Request).ToArray();
 
     public void Decide(string id, string decision, string? note, string? consentScope, string? alwaysAllowRuleId)
     {
@@ -120,7 +119,7 @@ public sealed partial class RunService
             }
             var preview = policy.GetPreview(id);
             var run = preview.Request.RunId;
-            if (Get(run).State != "awaiting_approval" || Preview(run).PreviewId != id || pending.Values.Any(x => x.Lease.RunId == run))
+            if (store.RunState(run) != "awaiting_approval" || Preview(run).PreviewId != id || pending.Values.Any(x => x.Lease.RunId == run))
                 throw new InvalidOperationException("This dispatch is no longer awaiting consent.");
             if (store.PendingApprovals(run).Any(p => p.GetProperty("kind").GetString() == "ask_human"))
                 throw new InvalidOperationException("Answer the pending owner question before dispatch.");

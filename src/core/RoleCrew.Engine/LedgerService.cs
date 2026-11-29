@@ -161,7 +161,7 @@ public sealed partial class LedgerService(SqliteEventStore store)
     public RunLedger Read(string run)
     {
         var ledger = Build(store.Snapshot(run).Ledger);
-        return ledger.Goal.Length == 0 ? ledger with { Goal = store.RunSummary(run).Goal } : ledger;
+        return ledger.Goal.Length == 0 ? ledger with { Goal = store.RunCreated(run).GetProperty("goal").GetString()! } : ledger;
     }
 
     /// <summary>True while the plan has an item whose step is not done. A run without a plan has no rounds.</summary>
@@ -241,6 +241,15 @@ public sealed partial class LedgerService(SqliteEventStore store)
     private static EventData Event(string section, string op, string value) =>
         new(Guid.NewGuid().ToString("N"), "rolecrew.ledger.updated", Actor, DateTimeOffset.UtcNow,
             JsonSerializer.SerializeToElement(new { section, op, value }));
+
+    internal static string StepLabel(RunSummaryRecord summary)
+    {
+        if (summary.Round is { } round) return $"Round {round}";
+        var ledger = Build(summary.Steps);
+        if (ledger.Plan.Count == 0) return "";
+        var done = ledger.Progress.Steps.Where(s => s.Status == StepStatus.Done).Select(s => s.Id).ToHashSet();
+        return $"{ledger.Plan.Count(p => done.Contains(p.Id))} of {ledger.Plan.Count}";
+    }
 
     private static RunLedger Build(IReadOnlyList<LedgerEntry> rows)
     {

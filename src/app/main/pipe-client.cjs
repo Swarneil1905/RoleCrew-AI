@@ -22,7 +22,7 @@ class PipeClient extends EventEmitter {
     }
     const client = new PipeClient(socket);
     try {
-      const hello = await client.request('system.hello', { launchToken, clientVersion: '1.1.0' });
+      const hello = await client.request('system.hello', { launchToken, clientVersion: '1.2.0' });
       if (!/^1\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(hello.protocolVersion)) throw new Error('Incompatible core protocol.');
       return client;
     } catch (error) { client.close(); throw error; }
