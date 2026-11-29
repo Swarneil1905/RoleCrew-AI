@@ -27,6 +27,7 @@ module.exports = async function captureLayouts({ contents, js, until, click }) {
           assert.equal(await js("!!document.querySelector('.analyst-runs')"), layout === 'Native');
           assert.equal(await js('getComputedStyle(document.documentElement).colorScheme'), theme);
           await js('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+          await js('Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {}))).then(() => true)');
           const { data } = await debuggerClient.sendCommand('Page.captureScreenshot', {format:'png'});
           const bytes = Buffer.from(data, 'base64');
           assert.equal(bytes.readUInt32BE(16), width);
