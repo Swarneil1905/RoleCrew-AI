@@ -24,3 +24,5 @@
 .crew-state { grid-area: state; justify-self: end; display: inline-flex; align-items: center; gap: var(--space-4); white-space: nowrap; }
 .run-menu.menu-popup { position: fixed; z-index: 30; list-style: none; margin: 0; }
 .run-group h3, .sidebar-crew h2 { text-transform: var(--type-caps-text-transform); }
+.crew-row[aria-current=true] { background: var(--bg-selected); }
+.crew-row:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: calc(-1 * var(--focus-width)); }
