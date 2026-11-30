@@ -51,7 +51,7 @@ internal static partial class Program
                 seq = e.Seq, type = e.Data.Type, actor = new { kind = e.Data.Actor.Kind, id = e.Data.Actor.Id }, at = e.Data.At,
                 payload = e.Data.Payload
             });
-            var actual = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(events, new JsonSerializerOptions { WriteIndented = true }) + "\n");
+            var actual = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(events, new JsonSerializerOptions { WriteIndented = true }).ReplaceLineEndings("\n") + "\n");
             var path = Path.GetFullPath(Path.Combine(Project, "..", "shared", "ledger-cycle.json"));
             if (update) { File.WriteAllBytes(path, actual); Console.WriteLine("Updated " + path); return; }
             if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(actual))
