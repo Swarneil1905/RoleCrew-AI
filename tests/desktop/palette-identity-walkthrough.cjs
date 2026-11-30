@@ -43,6 +43,28 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
   assert.equal(await js(`document.querySelector('[aria-label="Edit analyst"]')?.getAttribute('aria-pressed')`), 'true');
   assert.equal(await js(`document.activeElement.dataset.agentId`), 'analyst', 'focus stays on the newer choice');
   for (const crew of ['support', 'sales']) delete crewDelays[crew];
+
+  // A pending save owns the form: a palette choice made meanwhile waits for it, so no edit can be made and then marked clean.
+  const mode = value => js(`(() => { const el = document.querySelector('select[aria-label="Mode"]');
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, '${value}');
+    el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const locked = `document.querySelector('.crew-fields').disabled`;
+  crewDelays.save = 400;
+  for (const [choice, id] of [['writer', 'palette-agent_writer'], ['support', 'palette-crew_support']]) {
+    await mode(choice === 'writer' ? 'huddle' : 'delegation');
+    await js(`document.querySelector('[aria-label="Save crew"]').click()`);
+    await until(locked);
+    await choose(choice, id);
+    assert.equal(await js(locked), true, 'the form stays locked while the save is pending (' + choice + ')');
+    await until(`!${locked}`);
+    assert.match(requests.filter(request => request.method === 'crews.save').at(-1).params.yaml,
+      choice === 'writer' ? /mode: huddle/ : /mode: delegation/, 'the save wrote the edit made before it');
+    if (choice === 'writer') await until(`${current} === 'writer' && ${savedCrew} === 'sales'`);
+    else await until(`${savedCrew} === 'support'`);
+  }
+  delete crewDelays.save;
+  await choose('sales', 'palette-crew_sales');
+  await until(`${savedCrew} === 'sales'`);
   // writer is not in the sales roster: the library shows it. analyst is the main agent: it is also selected for editing.
   await choose('writer', 'palette-agent_writer');
   await until(`${current} === 'writer' && document.activeElement.dataset.agentId === 'writer'`);

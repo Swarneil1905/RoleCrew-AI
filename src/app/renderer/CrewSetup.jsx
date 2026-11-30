@@ -43,6 +43,7 @@ export function CrewSetup({ client, connected, target }) {
   const [creating, setCreating] = useState(false);
   const [highlight, setHighlight] = useState(null);
   const savedSelect = useRef(null), focusSaved = useRef(false), latestLoad = useRef(0);
+  const loadingCrew = useRef(false), handled = useRef(null);
   const [opened, setOpened] = useState(0); // Counts completed latest loads, so focus follows the crew that won.
   useEffect(() => {
     let active = true;
@@ -65,8 +66,11 @@ export function CrewSetup({ client, connected, target }) {
     setDoc(next); setDirty(true); setError(''); setNotice(''); setResult(null);
   }
   // The palette names a saved crew (open it, or ask first when there are unsaved edits) or a library agent (show it).
+  // A save, test or create in flight owns the form until it settles; a palette choice waits for it (the form stays locked),
+  // while a crew that is only loading is superseded.
   useEffect(() => {
-    if (!target || !loaded) return;
+    if (!target || !loaded || handled.current === target || (busy && !loadingCrew.current)) return;
+    handled.current = target;
     if (target.crewId) {
       setHighlight(null);
       focusSaved.current = true;
@@ -75,12 +79,12 @@ export function CrewSetup({ client, connected, target }) {
       return;
     }
     // A newer palette choice of an agent supersedes a crew still loading: drop that load and its pending focus.
-    if (busy) { latestLoad.current++; setBusy(false); }
+    if (loadingCrew.current) { latestLoad.current++; loadingCrew.current = false; setBusy(false); }
     focusSaved.current = false;
     setHighlight(target.agentId);
     if (members.some(member => member.agent === target.agentId)) select(target.agentId);
     if (!document.querySelector('dialog[open]')) document.querySelector(`[data-agent-id="${CSS.escape(target.agentId)}"]`)?.focus();
-  }, [target, loaded]);
+  }, [target, loaded, busy]);
   // The select is disabled while a crew loads; focus it once the latest load completes, if the palette has closed
   // (otherwise the palette focuses it as it closes).
   useEffect(() => {
@@ -94,6 +98,7 @@ export function CrewSetup({ client, connected, target }) {
   async function open(id) {
     // Only the latest selection may apply its result or end the loading state; earlier loads can finish later.
     const load = ++latestLoad.current;
+    loadingCrew.current = true;
     setBusy(true);
     try {
       const saved = id ? await client.request('crews.get', { crewId: id }) : null;
@@ -102,7 +107,7 @@ export function CrewSetup({ client, connected, target }) {
       setDoc(next); setFile(saved); select(next.getIn(['main', 'agent']));
       setDirty(false); setPending(null); setNotice(''); setError(''); setResult(null); setOpened(count => count + 1);
     } catch (reason) { if (load === latestLoad.current) { setError('Could not open ' + id + '. ' + reason.message); setPending(null); } }
-    finally { if (load === latestLoad.current) setBusy(false); }
+    finally { if (load === latestLoad.current) { loadingCrew.current = false; setBusy(false); } }
   }
   function assign(id, main) {
     change(next => {

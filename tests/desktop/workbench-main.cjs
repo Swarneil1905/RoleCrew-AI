@@ -46,6 +46,12 @@ transport.request = async (method, params) => {
     return { runs };
   }
   if (method === 'crews.catalog') return catalog;
+  if (method === 'crews.validate') return { errors: [] };
+  if (method === 'crews.save') {
+    await new Promise(resolve => setTimeout(resolve, crewDelays.save ?? 0));
+    crewFiles[params.crewId] = params.yaml;
+    return {};
+  }
   if (method === 'crews.get') {
     await new Promise(resolve => setTimeout(resolve, crewDelays[params.crewId] ?? 0));
     return { crewId: params.crewId, yaml: crewFiles[params.crewId] };
