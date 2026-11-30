@@ -113,6 +113,10 @@ internal static partial class Program
             !McpFailed(await Send(a.Token, "update_ledger", new { section = "plan", op = "set", value = "[{\"id\":\"s1\",\"text\":\"Find D8\"}]" })), "Valid ledger update failed.");
         var ledger = engine.Ledger.Read(a.Run);
         Expect(ledger.Facts.Single() == "fact one" && ledger.Plan.Single().Id == "s1", "The ledger service did not see the tool's updates.");
+        // The journal names the authenticated caller, not the ledger service, and fences the write by that caller's turn.
+        var fact = store.Read(a.Run).Single(e => e.Data.Type == "rolecrew.ledger.updated" && e.Data.Payload.GetProperty("section").GetString() == "facts");
+        Expect(fact.Data.Actor.Kind == "agent" && fact.Data.Actor.Id == posted.Data.Actor.Id && fact.Data.CausationId != null,
+            "A tool ledger write was not attributed to its caller.");
         var events = store.LastSequence(a.Run);
         foreach (var bad in new object[] {
             new { section = "nope", op = "append", value = "x" }, new { section = "plan", op = "set", value = "not json" },

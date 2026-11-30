@@ -193,11 +193,23 @@ app.once('browser-window-created', (_event, window) => {
         '1 of 3']) assert.ok(ledger.includes(expected), expected);
       emitEvents([event(8, 'rolecrew.ledger.updated', {section:'progress', op:'set', value:JSON.stringify({steps:[{id:'trace',status:'done'}],stallCount:2,replans:0})})]);
       await until("document.querySelector('.ledger-stall')?.textContent.includes('2 of 3')");
+      assert.match(await js("document.querySelector('.ledger-stall').textContent"), /At 3 the lead re-plans/);
+      assert.match(await js("document.querySelector('.ledger-decisions').textContent"), /Include refundsAuthor not recorded/,
+        'an entry without an agent actor names no author');
+      // An agent revises the goal and records a decision; the core then re-plans after three stalls.
+      emitEvents([{...event(9, 'rolecrew.ledger.updated', {section:'goal', op:'set', value:'Trace and reconcile sales receipts'}), actor:{kind:'agent',id:'analyst'}},
+        {...event(10, 'rolecrew.ledger.updated', {section:'decisions', op:'append', value:'Exclude test orders'}), actor:{kind:'agent',id:'analyst'}},
+        {...event(11, 'rolecrew.ledger.updated', {section:'progress', op:'set', value:JSON.stringify({steps:[{id:'trace',status:'done'}],stallCount:0,replans:1})}),
+          actor:{kind:'system',id:'rolecrew'}}]);
+      await until("document.querySelector('.ledger-goal')?.textContent === 'Trace and reconcile sales receipts'");
+      assert.match(await js("document.querySelector('.ledger-tab').innerText"), /Revised by analyst[\s\S]*Earlier goals \(1\)/);
+      assert.match(await js("document.querySelector('.ledger-decisions').textContent"), /Exclude test ordersanalyst/);
+      assert.match(await js("document.querySelector('.ledger-stall').textContent"), /0 of 3.*already re-planned once; at 3 the run asks you/);
       writeFileSync(path.join(screenshotDir, 'live-ledger-tab.png'), (await contents.capturePage()).toPNG());
       await js("document.querySelector('#Run-thread').click()");
       await click('Show ledger beside thread');
       await until("document.querySelector('.run-ledger')?.innerText.includes('analyst · Done')");
-      assert.match(await js("document.querySelector('.run-ledger').innerText"), /2 of 3/);
+      assert.match(await js("document.querySelector('.run-ledger').innerText"), /0 of 3/);
       assert.equal(await js(`JSON.parse(localStorage.getItem('rolecrew.workbench.layout.v1')).ledgerBeside`), true);
       writeFileSync(path.join(screenshotDir, 'live-ledger.png'), (await contents.capturePage()).toPNG());
       await click('Pause'); await until(`document.querySelector('.run-heading').textContent.includes('Paused')`);

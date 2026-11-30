@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { Icon } from '../design/Icon.js';
-import { spendLabel, stallLabel, stallLimit } from './ledger-model.mjs';
+import { nextStallAction, spendLabel, stallLabel, stallLimit } from './ledger-model.mjs';
 import './ledger-tab.css';
 
 const states = { pending: ['Pending', 'idle'], working: ['Working', 'working'], done: ['Done', 'done'], blocked: ['Blocked', 'blocked'] };
@@ -12,11 +12,22 @@ function Section({ title, count, children }) {
     <h2 id={'ledger-' + title}>{title}{count != null && <span className="ledger-count">{count}</span>}</h2>{children}</section>;
 }
 
+function Goal({ model, goal }) {
+  const latest = model.goals.at(-1);
+  if (!latest) return <p className="ledger-goal">{goal}</p>;
+  const earlier = [goal, ...model.goals.slice(0, -1).map(entry => entry.text)].filter(Boolean);
+  return <><p className="ledger-goal">{latest.text}</p>
+    <p className="muted">Revised{latest.actor ? ' by ' + latest.actor : ''}{time(latest.at) ? ' at ' + time(latest.at) : ''}.</p>
+    {earlier.length > 0 && <details className="ledger-goal-history"><summary>Earlier goals ({earlier.length})</summary>
+      <ol>{earlier.map((text, index) => <li key={index}>{text}</li>)}</ol></details>}</>;
+}
+
 // Full-width, read-only ledger for one run. The owner changes it only through the thread composer.
 export const LedgerTab = memo(function LedgerTab({ model, goal }) {
   const stalled = model.stalls >= stallLimit - 1;
+  const asks = nextStallAction(model.replans) === 'ask';
   return <article className="ledger-tab" aria-label="Ledger">
-    <Section title="Goal"><p className="ledger-goal">{goal}</p></Section>
+    <Section title="Goal"><Goal model={model} goal={goal} /></Section>
     <Section title="Plan" count={model.plan.length}>{model.plan.length ? <ol className="ledger-steps">{model.plan.map((step, index) => {
       const [label, icon] = states[model.statuses.get(step.id)] || states.pending;
       return <li key={step.id}><span className="ledger-step-no">{index + 1}</span><span className="ledger-step-text">{step.text}</span>
@@ -28,7 +39,7 @@ export const LedgerTab = memo(function LedgerTab({ model, goal }) {
       : <p className="muted">No facts recorded.</p>}</Section>
     <Section title="Decisions" count={model.decisionRecords.length}>{model.decisionRecords.length
       ? <ul className="ledger-decisions">{model.decisionRecords.map((decision, index) => <li key={index}>
-        <span>{decision.text}</span><span className="ledger-owner">{decision.actor || 'Unknown agent'}</span>
+        <span>{decision.text}</span><span className="ledger-owner">{decision.actor || 'Author not recorded'}</span>
         <time dateTime={decision.at}>{time(decision.at)}</time></li>)}</ul>
       : <p className="muted">No decisions recorded.</p>}</Section>
     <Section title="Spend by agent">{model.spend.size ? <table className="ledger-spend"><thead><tr><th scope="col">Agent</th>
@@ -37,6 +48,8 @@ export const LedgerTab = memo(function LedgerTab({ model, goal }) {
       : <p className="muted">No usage recorded.</p>}</Section>
     <Section title="Stall count"><p className={stalled ? 'ledger-stall state-waiting' : 'ledger-stall'}>
       {stalled && <Icon name="waiting" />}<strong>{stallLabel(model.stalls)}</strong>
-      <span className="muted"> consecutive steps without progress. The run stops for you at {stallLimit}.</span></p></Section>
+      <span className="muted"> rounds in a row without progress. {asks
+        ? `The lead has already re-planned once; at ${stallLimit} the run asks you.`
+        : `At ${stallLimit} the lead re-plans; if it stalls ${stallLimit} more times, the run asks you.`}</span></p></Section>
   </article>;
 });

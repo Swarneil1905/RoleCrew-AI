@@ -2,4 +2,5 @@
 /src/app/protocol/generated/protocol.ts text eol=lf
 /src/core/RoleCrew.Protocol/Generated/Protocol.g.cs text eol=lf
 /tests/RoleCrew.Tests.Golden/delegation.jsonl text eol=lf
+/tests/shared/ledger-cycle.json text eol=lf
 /src/app/design/tokens.css text eol=lf
