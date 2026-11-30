@@ -3,7 +3,11 @@ using System.Text.Json;
 
 namespace RoleCrew.EventStore;
 
-public sealed record SummaryAgent(string AgentId, string Name, string Runtime, string Kind, string State, bool Writes);
+public sealed record SummaryAgent(string AgentId, string Name, string Runtime, string Kind, string State, bool Writes)
+{
+    // The model the crew assigned to this agent, or the model of its latest dispatch when the roster did not record one.
+    public string? Model { get; init; }
+}
 public sealed record RunSummaryRecord(string RunId, string CrewId, string Goal, string State, long LastSeq,
     string CrewName, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string? SpentUsd, string? BudgetUsd,
     int PendingApprovals, string? WorktreeBranch, IReadOnlyList<SummaryAgent> Agents, int? Round, IReadOnlyList<LedgerEntry> Steps);
@@ -57,9 +61,15 @@ public sealed partial class SqliteEventStore
         var spend = completeCosts ? costs.Sum(c => decimal.Parse(c.Usd!, CultureInfo.InvariantCulture))
             .ToString(CultureInfo.InvariantCulture) : null;
         var members = new Dictionary<string, bool?>(StringComparer.Ordinal);
-        void AddMember(JsonElement member) => members[member.GetProperty("agentId").GetString()!] =
-            member.TryGetProperty("writes", out var write) && write.ValueKind is JsonValueKind.True or JsonValueKind.False
+        var assigned = new Dictionary<string, string>(StringComparer.Ordinal);
+        void AddMember(JsonElement member)
+        {
+            var id = member.GetProperty("agentId").GetString()!;
+            members[id] = member.TryGetProperty("writes", out var write) && write.ValueKind is JsonValueKind.True or JsonValueKind.False
                 ? write.GetBoolean() : null;
+            if (member.TryGetProperty("model", out var model) && model.ValueKind == JsonValueKind.String && model.GetString() is { Length: > 0 } name)
+                assigned[id] = name;
+        }
         if (created.TryGetProperty("lead", out var lead) && lead.ValueKind == JsonValueKind.Object) AddMember(lead);
         if (created.TryGetProperty("workers", out var workers) && workers.ValueKind == JsonValueKind.Array)
             foreach (var worker in workers.EnumerateArray()) AddMember(worker);
@@ -73,24 +83,26 @@ public sealed partial class SqliteEventStore
         foreach (var writer in recordedWriters) members.TryAdd(writer, null);
         // DISTINCT agents may dispatch through different providers. Select only metadata from each latest preview.
         var providers = db.Query("""
-            SELECT agent,provider FROM (
+            SELECT agent,provider,model FROM (
                 SELECT json_extract(payload,'$.agentId') AS agent,json_extract(payload,'$.provider') AS provider,
+                    json_extract(payload,'$.model') AS model,
                     ROW_NUMBER() OVER (PARTITION BY json_extract(payload,'$.agentId') ORDER BY seq DESC) AS position
                 FROM events WHERE run_id=$p0 AND type='rolecrew.dispatch.previewed'
             ) WHERE position=1
-            """, r => (Agent:r.GetString(0), Runtime:r.GetString(1)), h.Run).ToDictionary(x => x.Agent,x => x.Runtime);
+            """, r => (Agent:r.GetString(0), Runtime:r.GetString(1), Model:DbSession.Optional(r,2)), h.Run).ToDictionary(x => x.Agent);
         foreach (var agent in providers.Keys) members.TryAdd(agent, null);
         var rosterRuntime = crew.StartsWith("ollama:", StringComparison.Ordinal) || lead.ValueKind == JsonValueKind.Object ? "ollama" : "unknown";
         var turnsByAgent = turns.ToLookup(t => t.Agent);
         var agents = members.Select(m => {
             var history = turnsByAgent[m.Key];
-            var runtime = providers.GetValueOrDefault(m.Key, rosterRuntime);
+            var dispatched = providers.GetValueOrDefault(m.Key);
+            var runtime = dispatched.Runtime ?? rosterRuntime;
             var kind = runtime switch { "unknown" => "unknown", "acp" or "codex" => "cli", _ => "model" };
             var status = waiting.Contains(m.Key) ? "awaiting_approval"
                 : history.Any(t => t.Status == "active") ? "running" : history.LastOrDefault().Status ?? "idle";
             // Older rosters omitted access. Only a recorded workspace writer lease proves that role.
             return new SummaryAgent(m.Key, m.Key, runtime, kind, status,
-                m.Value ?? recordedWriters.Contains(m.Key));
+                m.Value ?? recordedWriters.Contains(m.Key)) { Model = assigned.GetValueOrDefault(m.Key) ?? dispatched.Model };
         }).ToArray();
         int? round = null;
         if (Field("speakerSelection") != null && agents.Length > 0)

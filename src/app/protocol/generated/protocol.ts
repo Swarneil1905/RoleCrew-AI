@@ -504,6 +504,7 @@ export interface RunAgentSummary {
   kind: string;
   state: string;
   writes: boolean;
+  model?: string | null;
 }
 
 export interface RunSummaryV11 {
