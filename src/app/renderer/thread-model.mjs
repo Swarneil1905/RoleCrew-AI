@@ -1,4 +1,4 @@
-import { LedgerModel } from './ledger-model.mjs';
+import { LedgerModel, ledgerAuthor } from './ledger-model.mjs';
 import { AgentOutput } from './agent-output.mjs';
 
 export const filters = ['All', 'Needs you', 'Handoffs', 'Decisions', 'Tools'];
@@ -174,8 +174,9 @@ export class ThreadHistory {
           this.ledger.receipt(event.actor.id || event.actor.kind, p);
           break;
         case 'rolecrew.ledger.updated':
-          this.ledger.update(p, { actor: event.actor.id || event.actor.kind, at: event.at });
-          if (p.section === 'decisions') Object.assign(this.row(event, 'decision'), { text: p.value, state: p.op });
+          this.ledger.update(p, { actor: ledgerAuthor(event.actor), at: event.at });
+          if (p.section === 'decisions') Object.assign(this.row(event, 'decision'),
+            { text: p.value, state: p.op, actor: ledgerAuthor(event.actor) || 'Author not recorded' });
           break;
         case 'rolecrew.dispatch.previewed':
           this.lastApprovalSeq = event.seq;

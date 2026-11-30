@@ -27,7 +27,11 @@ public sealed partial class LedgerService(SqliteEventStore store, TimeProvider? 
     public const int StallLimit = 3;
     private const int MaxText = 10_000;
     private static readonly ProgressLedger Empty = new([], 0, 0, null, null);
-    private static readonly EventActor Actor = new("system", "ledger");
+    // Entries the service records on its own (stall decisions, round marks). Older journals stamped every write,
+    // including agents' update_ledger calls, as system/ledger, so that actor no longer says who wrote an entry.
+    private static readonly EventActor Actor = new("system", "rolecrew");
+    // Set only for the synchronous duration of one agent update (inside gate), so Write and Event stamp that agent.
+    [ThreadStatic] private static (AttemptLease Lease, string Agent)? caller;
     private static readonly JsonSerializerOptions Wire = new(JsonSerializerDefaults.Web)
     { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) } };
     private static readonly string[] Sections = ["goal", "facts", "plan", "decisions", "progress"];
@@ -52,7 +56,20 @@ public sealed partial class LedgerService(SqliteEventStore store, TimeProvider? 
     /// append one {id,text}, or remove by item id; progress set {stepId,status} and/or {nextSpeaker}.
     /// Anything else throws <see cref="LedgerValidationException"/> with the ledger untouched.
     /// </summary>
-    public RunLedger ApplyUpdate(string run, string section, string op, string value)
+    public RunLedger ApplyUpdate(string run, string section, string op, string value) => ApplyUpdate(run, section, op, value, null, null);
+
+    /// <summary>An update from an authenticated agent: its events carry that agent as actor and are fenced by its turn.</summary>
+    public RunLedger ApplyUpdate(string run, string section, string op, string value, AttemptLease? lease, string? agentId)
+    {
+        if ((lease == null) != (agentId == null) || (lease != null && lease.RunId != run))
+            throw new ArgumentException("An agent update needs that agent's lease for this run.");
+        var previous = caller;
+        caller = lease == null ? null : (lease, agentId!);
+        try { return Apply(run, section, op, value); }
+        finally { caller = previous; }
+    }
+
+    private RunLedger Apply(string run, string section, string op, string value)
     {
         if (!Sections.Contains(section)) throw new LedgerValidationException($"Unknown ledger section '{section}'. Use goal, facts, plan, decisions or progress.");
         if (op is not ("set" or "append" or "remove")) throw new LedgerValidationException("Use set, append or remove.");
@@ -236,11 +253,16 @@ public sealed partial class LedgerService(SqliteEventStore store, TimeProvider? 
         }
     }
 
-    private void Write(string run, params EventData[] events) => store.Append(run, store.LastSequence(run), events);
+    private void Write(string run, params EventData[] events)
+    {
+        if (caller is { } by) store.AppendTurn(by.Lease, store.LastSequence(run), events);
+        else store.Append(run, store.LastSequence(run), events);
+    }
 
     private EventData Event(string section, string op, string value) =>
-        new(nextId?.Invoke() ?? Guid.NewGuid().ToString("N"), "rolecrew.ledger.updated", Actor, (clock ?? TimeProvider.System).GetUtcNow(),
-            JsonSerializer.SerializeToElement(new { section, op, value }));
+        new(nextId?.Invoke() ?? Guid.NewGuid().ToString("N"), "rolecrew.ledger.updated",
+            caller is { } by ? new EventActor("agent", by.Agent) : Actor, (clock ?? TimeProvider.System).GetUtcNow(),
+            JsonSerializer.SerializeToElement(new { section, op, value }), CausationId: caller?.Lease.LeaseId);
 
     internal static string StepLabel(RunSummaryRecord summary)
     {
