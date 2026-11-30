@@ -123,9 +123,13 @@ export class ThreadHistory {
         case 'rolecrew.workspace.diff_updated': {
           const id = p.proposalId ?? 'event:' + event.seq;
           const actor = event.actor.id || event.actor.kind;
-          const diff = this.diffs.get(id) ?? { id, actor, at: event.at, branch: this.branches.get(actor), files: new Map() };
-          for (const file of p.files) diff.files.set(file.path, file);
+          const diff = this.diffs.get(id) ?? { id, actor, at: event.at, branch: this.branches.get(actor), files: new Map(), history: new Map() };
           diff.state = p.state ?? 'recorded';
+          for (const file of p.files) {
+            diff.files.set(file.path, { ...file, seq: event.seq });
+            // A runtime may update one proposal in place (proposed, then applied); keep what each event recorded.
+            diff.history.set(file.path, [...(diff.history.get(file.path) ?? []), { ...file, state: diff.state, seq: event.seq }]);
+          }
           this.diffs.set(id, diff);
           break;
         }
@@ -163,7 +167,7 @@ export class ThreadHistory {
           const row = this.row(event, 'decision', p.approvalId);
           if (event.type.endsWith('requested')) this.lastApprovalSeq = event.seq;
           if (event.type.endsWith('requested')) Object.assign(row, {
-            approvalId: p.approvalId, actor: p.agentId || row.actor, request: p,
+            approvalId: p.approvalId, actor: p.agentId || row.actor, request: p, requestSeq: event.seq,
             preview: this.indexed.get('decision:' + p.previewId)?.preview ?? row.preview,
             text: p.detail, state: 'Needs you', pending: true, rule: p.rule
           });

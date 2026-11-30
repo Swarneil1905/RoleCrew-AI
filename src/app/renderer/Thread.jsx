@@ -30,7 +30,7 @@ function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrac
       {row.state && <span className={'thread-state' + (row.pending ? ' pending' : '')}>{row.state}</span>}</>}</div></>;
 }
 
-export function ThreadLog({ history, revision, error, retry, onDecision, readArtifact, openBriefing, showChanges, openSpan }) {
+export function ThreadLog({ runId, history, revision, error, retry, onDecision, readArtifact, openBriefing, showChanges, openSpan }) {
   const [filter, setFilter] = useState('All');
   const [expanded, setExpanded] = useState(new Set());
   const [newActivity, setNewActivity] = useState(false);
@@ -171,7 +171,7 @@ export function ThreadLog({ history, revision, error, retry, onDecision, readArt
           <Row row={row} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)} artifact={history.artifacts.get(row.artifact)}
             readArtifact={readArtifact} openSpan={openSpan}
             openTrace={(trace, trigger) => setTraceView({ trace, trigger, events: handoffTraceEvents(row.trace, trace) })}
-            approval={{ decide, submission: submissions.current.get(row.key), showPacket: (row, trigger) => setSheet({ row, trigger }), showChanges }} />
+            approval={{ runId, decide, submission: submissions.current.get(row.key), showPacket: (row, trigger) => setSheet({ row, trigger }), showChanges }} />
         </article>;
       })}</div>
     </div>

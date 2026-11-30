@@ -35,12 +35,35 @@ export function splitLines(rows) {
   return result;
 }
 
-// Change sets arrive in order; a later one replaces an earlier version of the same file but keeps its list position.
+// Change sets arrive in order. Each file is listed once, in its first position, showing its latest change set;
+// every change set that touched it stays reachable as a revision, oldest first.
 export function diffFiles(proposals) {
   const files = new Map();
-  for (const proposal of proposals.values()) for (const file of proposal.files.values())
-    files.set(file.path, { ...file, state: proposal.state, actor: proposal.actor, branch: proposal.branch, proposalId: proposal.id });
+  for (const proposal of proposals.values()) for (const file of proposal.files.values()) {
+    const revision = { ...file, state: proposal.state, actor: proposal.actor, branch: proposal.branch, proposalId: proposal.id };
+    const revisions = [...(files.get(file.path)?.revisions ?? []), revision];
+    files.set(file.path, { ...revision, revisions });
+  }
   return [...files.values()];
+}
+
+// The revision a link asks for. An approval link names its proposal and the journal position of its request: it shows
+// the file exactly as that proposal recorded it before the request, even if the runtime later updated the same proposal.
+// null means the record cited no proposal; a proposal with no matching patch before the request is reported, never substituted.
+export function resolveRevision(files, path, proposalId, proposals, beforeSeq) {
+  const file = files.find(item => item.path === path);
+  if (proposalId === undefined) return file ? { file, revision: file.revisions.at(-1) } : { missing: 'file' };
+  if (proposalId === null) return { missing: 'citation' };
+  const revision = file?.revisions.find(item => item.proposalId === proposalId);
+  if (!revision) return { missing: 'revision' };
+  if (!Number.isSafeInteger(beforeSeq)) return { file, revision };
+  const recorded = proposals?.get(proposalId)?.history?.get(path)?.filter(entry => entry.seq < beforeSeq).at(-1);
+  if (!recorded) return { missing: 'revision' };
+  // Identity (proposal, author, branch) from the proposal; content only from the recorded event, so a field that event
+  // omitted (a counts-only update has no patch) never inherits a later update's value.
+  const { proposalId: id, actor, branch } = revision;
+  return { file, revision: { proposalId: id, actor, branch, path: recorded.path, added: recorded.added, removed: recorded.removed,
+    patch: recorded.patch ?? null, state: recorded.state, seq: recorded.seq, asRecorded: recorded.seq !== revision.seq } };
 }
 
 // Width for the scrolling area, so virtual rows can scroll sideways without measuring each one.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diffFiles, longestLine, parsePatch, splitLines } from '../../src/app/renderer/diff-model.mjs';
+import { diffFiles, longestLine, parsePatch, resolveRevision, splitLines } from '../../src/app/renderer/diff-model.mjs';
 import { ThreadHistory } from '../../src/app/renderer/thread-model.mjs';
 
 test('diff hunks keep real line numbers, blank lines and literal patch markers', () => {
@@ -47,4 +47,68 @@ test('unified and side-by-side rows keep a stable shape for virtual scrolling', 
   assert.equal(pairs.length, 1001);
   assert.ok(pairs.slice(1).every(pair => pair.before?.kind === 'del' && pair.after?.kind === 'add'));
   assert.equal(longestLine(rows), '@@ -1,2001 +1,2001 @@'.length, 'hunk headers count too');
+});
+
+test('every revision of a file stays reachable and a link resolves only the proposal it names', () => {
+  const history = new ThreadHistory();
+  const record = (seq, payload) => history.append([{ seq, type: 'rolecrew.workspace.diff_updated', at: '2026-11-27T00:00:00Z',
+    actor: { kind: 'agent', id: 'lead' }, payload: { added: 1, removed: 1, ...payload } }]);
+  const file = (path, text) => ({ path, added: 1, removed: 1, patch: '@@ -1 +1 @@\n-a\n+' + text });
+  record(1, { proposalId: 't1/p1', state: 'proposed', files: [file('src/A.cs', 'first')] });
+  record(2, { proposalId: 't1/p1', state: 'applied', files: [file('src/A.cs', 'first')] });
+  record(3, { proposalId: 't2/p2', state: 'proposed', files: [file('src/A.cs', 'second')] });
+  record(4, { files: [{ path: 'src/Old.cs', added: 2, removed: 0 }] });
+  const files = diffFiles(history.diffs);
+  assert.deepEqual(files.map(f => [f.path, f.proposalId, f.state]), [['src/A.cs', 't2/p2', 'proposed'], ['src/Old.cs', 'event:4', 'recorded']]);
+  assert.deepEqual(files[0].revisions.map(r => [r.proposalId, r.state, r.patch.slice(-6)]), [['t1/p1', 'applied', '+first'], ['t2/p2', 'proposed', 'second']]);
+  assert.equal(resolveRevision(files, 'src/A.cs', 't1/p1').revision.patch.endsWith('+first'), true, 'the earlier approval opens its own patch');
+  assert.equal(resolveRevision(files, 'src/A.cs', 't2/p2').revision.patch.endsWith('+second'), true);
+  assert.equal(resolveRevision(files, 'src/A.cs').revision.proposalId, 't2/p2', 'without a citation the latest revision shows');
+  assert.deepEqual(resolveRevision(files, 'src/B.cs', 't1/p1'), { missing: 'revision' }, 'a request for B with only A recorded');
+  assert.deepEqual(resolveRevision(files, 'src/A.cs', 't9/p9'), { missing: 'revision' }, 'a proposal missing from history');
+  assert.deepEqual(resolveRevision(files, 'src/A.cs', null), { missing: 'citation' }, 'an older approval never guesses');
+});
+
+test('an approval link shows its proposal as recorded before the request, even after the runtime updates it', () => {
+  const at = '2026-11-27T00:00:00Z', actor = { kind: 'agent', id: 'lead' };
+  const diff = (seq, state, text) => ({ seq, at, actor, type: 'rolecrew.workspace.diff_updated',
+    payload: { proposalId: 't1/item', state, added: 1, removed: 0, files: [{ path: 'a.cs', added: 1, removed: 0, patch: '@@ -0,0 +1 @@\n+' + text }] } });
+  const ask = (seq, approvalId, proposalId) => ({ seq, at, actor, type: 'rolecrew.approval.requested',
+    payload: { approvalId, turnId: 't1', proposalId, kind: 'write', detail: approvalId, files: ['a.cs'], rule: 'r' } });
+  const events = [diff(1, 'proposed', 'before'), ask(2, 'write', 't1/item'), diff(3, 'applied', 'after'), ask(4, 'early', 't1/late'),
+    { ...diff(5, 'proposed', 'late'), payload: { ...diff(5, 'proposed', 'late').payload, proposalId: 't1/late' } }];
+  // Live (one event at a time) and replay (one batch from the journal) build the same projection.
+  for (const batches of [events.map(event => [event]), [events]]) {
+    const h = new ThreadHistory();
+    for (const batch of batches) h.append(batch);
+    const files = diffFiles(h.diffs);
+    const write = h.visible('Needs you').find(row => row.approvalId === 'write');
+    const pinned = resolveRevision(files, 'a.cs', write.request.proposalId, h.diffs, write.requestSeq);
+    assert.equal(pinned.revision.patch.endsWith('+before'), true, 'the approval sees what it was asked about');
+    assert.equal(pinned.revision.state, 'proposed');
+    assert.equal(pinned.revision.asRecorded, true);
+    assert.equal(resolveRevision(files, 'a.cs', 't1/item', h.diffs).revision.patch.endsWith('+after'), true, 'ordinary Diff shows the applied result');
+    const early = h.visible('Needs you').find(row => row.approvalId === 'early');
+    assert.deepEqual(resolveRevision(files, 'a.cs', 't1/late', h.diffs, early.requestSeq), { missing: 'revision' },
+      'a patch recorded only after the request is not evidence for it');
+  }
+});
+
+test('a counts-only or null patch recorded for an approval never inherits a later update of the same proposal', () => {
+  const at = '2026-11-27T00:00:00Z', actor = { kind: 'agent', id: 'lead' };
+  for (const earlier of [{ path: 'b', added: 1, removed: 0 }, { path: 'b', added: 1, removed: 0, patch: null }]) {
+    const history = new ThreadHistory();
+    history.append([
+      { seq: 1, at, actor, type: 'rolecrew.workspace.diff_updated', payload: { proposalId: 't/item', state: 'proposed', added: 1, removed: 0, files: [earlier] } },
+      { seq: 2, at, actor, type: 'rolecrew.approval.requested',
+        payload: { approvalId: 'w', turnId: 't', proposalId: 't/item', kind: 'write', detail: 'w', files: ['b'], rule: 'r' } },
+      { seq: 3, at, actor, type: 'rolecrew.workspace.diff_updated', payload: { proposalId: 't/item', state: 'applied', added: 1, removed: 0,
+        files: [{ path: 'b', added: 1, removed: 0, patch: 'ONLY AFTER' }] } }]);
+    const files = diffFiles(history.diffs);
+    const row = history.visible('Needs you')[0];
+    const pinned = resolveRevision(files, 'b', 't/item', history.diffs, row.requestSeq).revision;
+    assert.equal(pinned.patch, null, 'the approval shows only the counts it was asked about: ' + JSON.stringify(earlier));
+    assert.deepEqual([pinned.state, pinned.added, pinned.asRecorded], ['proposed', 1, true]);
+    assert.equal(resolveRevision(files, 'b', 't/item', history.diffs).revision.patch, 'ONLY AFTER', 'ordinary Diff shows the applied text');
+  }
 });

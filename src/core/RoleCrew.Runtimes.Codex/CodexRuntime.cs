@@ -217,9 +217,12 @@ internal sealed class CodexSession(CodexConnection rpc, string threadId) : IAgen
                     lock (gate) { if (!approvals.TryAdd(key, requestId.Clone())) throw new JsonException("Duplicate approval."); }
                     var file = method == "item/fileChange/requestApproval";
                     var paths = new List<string>();
-                    if (file && items.TryGetValue(p.GetProperty("itemId").GetString()!, out var item) && item.TryGetProperty("changes", out var changes))
+                    var itemId = file ? p.GetProperty("itemId").GetString()! : null;
+                    if (itemId != null && items.TryGetValue(itemId, out var item) && item.TryGetProperty("changes", out var changes))
                         paths.AddRange(changes.EnumerateArray().Select(c => c.GetProperty("path").GetString()!));
-                    output.TryWrite(new PermissionRequested(key, file ? PermissionKind.Write : PermissionKind.Command, p.GetRawText(), paths));
+                    // A file-change approval names the fileChange item whose patch CodexPatch records under the same id.
+                    output.TryWrite(new PermissionRequested(key, file ? PermissionKind.Write : PermissionKind.Command, p.GetRawText(), paths)
+                        { ProposalId = itemId });
                     continue;
                 }
                 switch (method)

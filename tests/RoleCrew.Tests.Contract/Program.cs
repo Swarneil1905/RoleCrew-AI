@@ -58,6 +58,28 @@ try
     RuntimeContract.Check(false, "an unknown patch state is rejected");
 }
 catch (FormatException) { }
+// A permission may cite an earlier patch in its turn, as Codex file approvals cite their fileChange item.
+var cited = new FakeRuntime(new Dictionary<string, string> {
+    ["cites"] = "turns: [[{patch: {id: fix, path: a.cs, added: 1, removed: 0}}, {permission: {kind: write, detail: Apply, paths: [a.cs], proposal: fix}}]]"
+}, new FakeTimeProvider(), () => "cite-" + Guid.NewGuid());
+await using (var session = await cited.StartSessionAsync(new("cites"), ct))
+{
+    string? proposal = null, asked = null;
+    await foreach (var item in session.SendAsync(new("t", "Patch"), ct))
+    {
+        if (item is FilePatch patch) proposal = patch.ProposalId;
+        if (item is PermissionRequested request) { asked = request.ProposalId; await session.RespondAsync(request.RequestId, ApprovalDecision.Approve, ct); }
+    }
+    RuntimeContract.Check(proposal != null && asked == proposal, "a scripted permission cites the patch it asks about");
+}
+foreach (var bad in new[] { "turns: [[{permission: {kind: write, detail: Apply, proposal: later}}, {patch: {id: later, path: a.cs, added: 1, removed: 0}}]]",
+    "turns: [[{patch: {id: x, path: a.cs, added: 1, removed: 0}}, {patch: {id: x, path: b.cs, added: 1, removed: 0}}]]" })
+    try
+    {
+        _ = new FakeRuntime(new Dictionary<string, string> { ["bad"] = bad }, new FakeTimeProvider(), () => "x");
+        RuntimeContract.Check(false, "an unresolved or repeated patch citation is rejected");
+    }
+    catch (FormatException) { }
 static async Task<string> Transcript(IAgentRuntime runtime)
 {
     var result = new List<string>();

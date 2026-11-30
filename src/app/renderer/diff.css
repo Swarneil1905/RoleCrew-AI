@@ -18,6 +18,10 @@
 .diff-modes { margin-left: auto; display: inline-flex; }
 .diff-modes button { border-color: var(--border-control); background: transparent; color: var(--text-secondary); font-size: var(--type-label-size); }
 .diff-modes button[aria-pressed=true] { color: var(--text-primary); background: var(--bg-selected); }
+.diff-revisions { display: inline-flex; flex-wrap: wrap; }
+.diff-revisions button { border-color: var(--border-control); background: transparent; color: var(--text-secondary); font-size: var(--type-label-size); }
+.diff-revisions button[aria-pressed=true] { color: var(--text-primary); background: var(--bg-selected); }
+.diff-unavailable { color: var(--text-secondary); }
 .diff-note { margin: 0; padding: var(--space-8) var(--space-12); border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); }
 .diff-empty { padding: var(--space-12); color: var(--text-muted); }
 .diff-count-add { color: var(--diff-add-text); font-weight: inherit; } .diff-count-del { color: var(--diff-del-text); font-weight: inherit; }

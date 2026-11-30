@@ -13,6 +13,7 @@ const timeout = setTimeout(() => {
 }, 25000);
 const requests = [];
 const runs = [];
+const journals = {}; // runId -> recorded events a fresh subscription replays after afterSeq.
 let listError = '';
 const transport = new EventEmitter();
 const preview = { previewId: 'preview-1', agentId: 'Analyst', provider: 'ollama', model: 'test-model',
@@ -46,6 +47,8 @@ transport.request = async (method, params) => {
   }
   if (method === 'events.subscribe') {
     if (params.runId === 'test-run') emitEvents([event(1, 'rolecrew.dispatch.previewed', preview)]);
+    const replay = (journals[params.runId] ?? []).filter(item => item.seq > params.afterSeq);
+    if (replay.length) setTimeout(() => transport.emit('batch', { params: { runId: params.runId, events: replay } }));
     return { subscriptionId: params.runId };
   }
   if (method === 'events.unsubscribe') return {};
@@ -205,6 +208,9 @@ app.once('browser-window-created', (_event, window) => {
       await require('./sidebar-walkthrough.cjs')({ js, until, key, requests, runs, emit: events => transport.emit('batch', { params: events }) });
       await require('./run-tabs-walkthrough.cjs')({ js, until, key, emit: events => transport.emit('batch', { params: events }) });
       await require('./diff-walkthrough.cjs')({ js, until, emit: events => transport.emit('batch', { params: events }) });
+      await require('./approval-review-walkthrough.cjs')({ js, until, key, runs, journals, requests,
+        emit: events => transport.emit('batch', { params: events }),
+        shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await click('Pause');
       await until(`document.querySelector('.run-toolbar').textContent.includes('Paused')`);
       assert.deepEqual(requests.filter(request => request.method === 'runs.pause').at(-1).params, { runId: 'second-run' });

@@ -169,6 +169,7 @@ export interface ApprovalRequested {
   turnId?: string | null;
   agentId?: string | null;
   previewId?: string | null;
+  proposalId?: string | null;
   files?: Array<string> | null;
   estUsd?: string | null;
   savableRuleId?: string | null;

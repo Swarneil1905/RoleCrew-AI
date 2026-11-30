@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using RoleCrew.Domain;
 using RoleCrew.Engine;
 using RoleCrew.EventStore;
@@ -17,6 +18,19 @@ internal sealed class PatchHistory : IAgentRuntime, IAgentSession
             var run = engine.Start("ollama:test", "workspace", "Review the patch");
             var preview = engine.Preview(run.RunId);
             engine.Approve(preview.PreviewId, preview.ConsentScope);
+            using (var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+            {
+                JsonElement ask;
+                while ((ask = engine.PendingApprovals(run.RunId).SingleOrDefault(r => r.GetProperty("kind").GetString() == "write")).ValueKind
+                    == JsonValueKind.Undefined) await Task.Delay(10, limit.Token);
+                var diff = new SqliteEventStore(Path.Combine(folder.FullName, "events.db")).Read(run.RunId, 0)
+                    .Single(e => e.Data.Type == "rolecrew.workspace.diff_updated").Data.Payload;
+                // The approval cites the recorded proposal, in the same turn namespace, so the UI can open that exact revision.
+                if (ask.GetProperty("proposalId").GetString() is not { } cited || cited != diff.GetProperty("proposalId").GetString() ||
+                    !cited.EndsWith("/edit-1", StringComparison.Ordinal))
+                    throw new Exception("The write approval does not cite the proposal it asks about.");
+                engine.Decide(ask.GetProperty("approvalId").GetString()!, "approve", null, null, null);
+            }
             await engine.WaitAsync(run.RunId);
             var store = new SqliteEventStore(Path.Combine(folder.FullName, "events.db"));
             var events = store.Read(run.RunId, 0).Where(e => e.Data.Type == "rolecrew.workspace.diff_updated").ToList();
@@ -36,10 +50,12 @@ internal sealed class PatchHistory : IAgentRuntime, IAgentSession
         await Task.Yield();
         var patch = new FilePatch("report.md", 1, 0, "proposed") { ProposalId = "edit-1", Patch = "@@ -0,0 +1 @@\n+fixture-token" };
         yield return patch;
+        yield return new PermissionRequested("ask-1", PermissionKind.Write, "Write report.md", ["report.md"]) { ProposalId = "edit-1" };
         yield return patch with { State = "applied" };
         yield return new TurnEnded(StopReason.Completed);
     }
-    public Task RespondAsync(string id, ApprovalDecision decision, CancellationToken ct) => throw new NotSupportedException();
+    public Task RespondAsync(string id, ApprovalDecision decision, CancellationToken ct) =>
+        id == "ask-1" ? Task.CompletedTask : throw new NotSupportedException();
     public Task CancelAsync(CancellationToken ct) => Task.CompletedTask;
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

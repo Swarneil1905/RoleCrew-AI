@@ -38,8 +38,8 @@ internal static class UiFixture
                 turns:
                 - - text: Include refunded units once per receipt.
                   - patch: {path: tests/ReturnsTests.cs, added: 3, removed: 0, state: applied, unified: "@@ -20,0 +21,3 @@\n+[Fact]\n+public void SubtractsReturnedUnits() =>\n+    Assert.Equal(7, Returns.Net(10, 3));"}
-                  - patch: {path: src/Returns.cs, added: 1, removed: 1, unified: "@@ -8 +8 @@\n-return shipped;\n+return shipped - returned;"}
-                  - permission: {kind: Write, detail: Apply the returns calculation fix, paths: [src/Returns.cs]}
+                  - patch: {id: fix, path: src/Returns.cs, added: 1, removed: 1, unified: "@@ -8 +8 @@\n-return shipped;\n+return shipped - returned;"}
+                  - permission: {kind: Write, detail: Apply the returns calculation fix, paths: [src/Returns.cs], proposal: fix}
                 """,
             ["patch-reviewer"] = "turns: [[{text: Review completed.}]]",
             ["debate-analyst"] = "turns: [[{text: 'North has twelve returns in two hundred orders (North!B2).'}]]",
