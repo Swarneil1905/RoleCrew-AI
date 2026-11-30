@@ -74,6 +74,9 @@ export function CrewSetup({ client, connected, target }) {
       if (!dirty) open(target.crewId); else if (target.crewId !== file?.crewId) setPending(target.crewId);
       return;
     }
+    // A newer palette choice of an agent supersedes a crew still loading: drop that load and its pending focus.
+    if (busy) { latestLoad.current++; setBusy(false); }
+    focusSaved.current = false;
     setHighlight(target.agentId);
     if (members.some(member => member.agent === target.agentId)) select(target.agentId);
     if (!document.querySelector('dialog[open]')) document.querySelector(`[data-agent-id="${CSS.escape(target.agentId)}"]`)?.focus();

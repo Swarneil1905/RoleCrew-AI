@@ -35,6 +35,13 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
   assert.equal(await js(savedCrew), 'sales', 'a slower earlier load does not replace the latest selection');
   assert.equal(await js(`document.querySelector('input[aria-label="Crew name"]').value`), 'sales');
   assert.equal(await js(`document.activeElement.getAttribute('aria-label')`), 'Saved crew');
+  // A newer agent choice supersedes a crew that is still loading.
+  await choose('support', 'palette-crew_support');
+  await choose('analyst', 'palette-agent_analyst');
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.equal(await js(savedCrew), 'sales', 'the slow crew load was dropped');
+  assert.equal(await js(`document.querySelector('[aria-label="Edit analyst"]')?.getAttribute('aria-pressed')`), 'true');
+  assert.equal(await js(`document.activeElement.dataset.agentId`), 'analyst', 'focus stays on the newer choice');
   for (const crew of ['support', 'sales']) delete crewDelays[crew];
   // writer is not in the sales roster: the library shows it. analyst is the main agent: it is also selected for editing.
   await choose('writer', 'palette-agent_writer');
@@ -50,10 +57,24 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
   Object.assign(second, { agents: [
     { agentId: 'reviewer', name: 'Reviewer', runtime: 'codex', kind: 'cli', state: 'idle', writes: false }] });
   await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
-  await choose('reviewer', 'palette-agent_reviewer');
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'
-    && document.querySelector('.crew-row[aria-current=true]')?.dataset.agentId === 'reviewer'`);
-  await until(`document.activeElement.matches('.crew-row[data-agent-id="reviewer"]')`);
+  const card = `document.querySelector('.run-participant[aria-label="Participant · Reviewer"]')`;
+  for (const layout of ['workbench', 'native']) {
+    if (layout === 'native') {
+      await choose('>native', 'palette-command_layout_native');
+      await until(`!!document.querySelector('nav[aria-label="Navigation pane"]')`);
+    }
+    await choose('reviewer', 'palette-agent_reviewer');
+    await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run' && document.activeElement === ${card}`);
+    assert.match(await js(`${card}.textContent`), /Reviewer[\s\S]*Took part in this run · codex · cli\. Not a saved agent\.[\s\S]*Idle/, layout);
+    if (layout === 'workbench')
+      assert.equal(await js(`document.querySelector('.crew-row[aria-current=true]')?.dataset.agentId`), 'reviewer');
+    await new Promise(resolve => setTimeout(resolve, 300)); // Let the closed palette leave the composited frame.
+    await shot('palette-participant-' + layout + '.png');
+  }
+  await js(`${card}.querySelector('button').click()`);
+  await until(`!document.querySelector('.run-participant')`);
+  await choose('>workbench', 'palette-command_layout_workbench');
+  await until(`!!document.querySelector('.run-subtabs')`);
   delete second.agents;
   await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
 

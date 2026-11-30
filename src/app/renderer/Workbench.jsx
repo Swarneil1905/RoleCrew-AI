@@ -162,10 +162,9 @@ export function Workbench({ renderThread, renderRunControls }) {
     const participant = item.agentId && !catalog.agentIds.includes(item.agentId) && runs.find(run => run.runId === item.runId);
     if (item.run) open(item.run);
     else if (participant) {
-      // Not a saved agent: show that participant in the run it came from, in the sidebar's crew section.
+      // Not a saved agent: show that participant by name in the run it came from (both layouts).
       open(participant);
       setAgentTarget({ runId: participant.runId, agentId: item.agentId });
-      if (!native) updateLayout({ sidebarOpen: true });
     } else if (item.crewId || item.agentId) {
       // A new object each time, so choosing the same crew or agent again still opens and focuses it.
       setCrewTarget(item.crewId ? { crewId: item.crewId } : { agentId: item.agentId });
@@ -173,7 +172,8 @@ export function Workbench({ renderThread, renderRunControls }) {
     }
     closePalette(target => {
       if (item.command) runCommand(item.command, target);
-      else if (item.agentId) document.querySelector(`${participant ? '.crew-row' : '.crew-library-row'}[data-agent-id="${CSS.escape(item.agentId)}"]`)?.focus();
+      else if (participant) document.querySelector('.run-participant')?.focus();
+      else if (item.agentId) document.querySelector(`.crew-library-row[data-agent-id="${CSS.escape(item.agentId)}"]`)?.focus();
       else if (item.crewId) document.querySelector('.crew-setup select[aria-label="Saved crew"]:not(:disabled)')?.focus();
     });
   }
@@ -223,7 +223,7 @@ export function Workbench({ renderThread, renderRunControls }) {
         <EditorArea regions={regions} section={section} active={active} run={run} client={client}
           refresh={refresh} renderThread={renderThread} renderRunControls={renderRunControls} outputHost={outputHost}
           crewOpened={crewOpened} crewTarget={crewTarget} appearance={appearance} connected={connected} loading={loading} error={error}
-          creating={creating} onCreated={onCreated}
+          creating={creating} onCreated={onCreated} agentTarget={agentTarget} clearAgentTarget={() => setAgentTarget(null)}
           runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch}
           ledgerBeside={ledgerBeside(layout, width)} setLedgerBeside={value => updateLayout({ ledgerBeside: value })} />
         <BottomPanel panel={panelTab} setPanel={setPanel} layout={layout} updateLayout={updateLayout} height={height}

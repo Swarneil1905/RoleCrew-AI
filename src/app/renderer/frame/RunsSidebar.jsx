@@ -45,18 +45,13 @@ function RunRow({ run, selected, open, openMenu }) {
 }
 
 function Crew({ run, target }) {
-  const list = useRef(null);
+  // The run's participant card takes focus; the sidebar marks the same agent as current.
   const current = run && target?.runId === run.runId ? target.agentId : null;
-  // Focus the participant chosen from the palette once its row renders and the palette has closed.
-  useEffect(() => {
-    if (current && !document.querySelector('dialog[open]'))
-      list.current?.querySelector(`[data-agent-id="${CSS.escape(current)}"]`)?.focus();
-  }, [current, target, run?.agents?.length]);
   if (!run) return null;
   const name = run.crewName || run.crewId;
   return <section className="sidebar-crew" aria-label={'Crew · ' + name}>
     <h2 className="sidebar-section"><span>Crew · {name}</span><span>{run.agents?.length || 0}</span></h2>
-    {!run.agents?.length ? <p className="sidebar-note">No agents recorded yet.</p> : <ul ref={list}>{run.agents.map(agent => {
+    {!run.agents?.length ? <p className="sidebar-note">No agents recorded yet.</p> : <ul>{run.agents.map(agent => {
       const state = agentState(agent.state);
       return <li key={agent.agentId} className="crew-row" data-agent-id={agent.agentId} tabIndex={-1}
         aria-current={current === agent.agentId || undefined}>
