@@ -24,7 +24,7 @@ function Lines({ file, mode }) {
   const rows = useMemo(() => mode === 'split' ? splitLines(lines) : lines, [lines, mode]);
   // Fixed-height rows keep a 2,000-line patch at a few dozen DOM nodes while scrolling.
   const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => viewport.current, estimateSize: () => rowHeight, overscan: 20 });
-  useEffect(() => { if (viewport.current) viewport.current.scrollTop = 0; }, [file.path, file.proposalId]);
+  useEffect(() => { if (viewport.current) viewport.current.scrollTop = 0; }, [file.path, file.proposalId, file.seq]);
   if (file.patch == null) return <p className="diff-empty">Only the change counts were recorded for this file.</p>;
   if (!lines.length) return <p className="diff-empty">No changed lines.</p>;
   const width = `calc(${longestLine(lines) * (mode === 'split' ? 2 : 1)}ch + ${mode === 'split' ? 22 : 16}ch)`;
@@ -72,10 +72,18 @@ export function DiffReview({ proposals, revision, focusPath, focusProposal, focu
   const show = (path, proposalId) => { setTarget({ path, proposalId }); onPath?.(path, proposalId); };
   function step(offset) {
     if (!files.length) return;
+    // Focus in the patch must not fall to the page when the next file has no viewport (counts only, or unavailable).
+    keepFocus.current = !!document.activeElement?.closest?.('.diff-main');
     const index = Math.max(0, Math.min(files.length - 1, files.indexOf(listed) + offset));
     show(files[index].path);
     list.current?.querySelector(`[data-path="${CSS.escape(files[index].path)}"]`)?.scrollIntoView({ block: 'nearest' });
   }
+  const keepFocus = useRef(false);
+  useEffect(() => {
+    if (!keepFocus.current) return;
+    keepFocus.current = false;
+    if (!document.activeElement?.closest?.('.diff-review')) list.current?.focus();
+  });
   const latestStep = useRef(step);
   latestStep.current = step;
   useEffect(() => {
@@ -128,7 +136,8 @@ export function DiffReview({ proposals, revision, focusPath, focusProposal, focu
         afterwards; choose the file in the list to see its latest version.</p>}
       {finished.has(runState) && <p className="diff-note">
         {branch ? <>Changes stay on branch <code>{branch}</code>.</> : 'Changes stay on their worktree branch.'}</p>}
-      <Lines key={shown.proposalId + ':' + shown.path + ':' + shown.seq} file={shown} mode={mode} />
+      {/* One Lines for every file: the patch viewport stays mounted, so keyboard focus survives Alt+Down and Alt+Up. */}
+      <Lines file={shown} mode={mode} />
     </div>}
   </section>;
 }
