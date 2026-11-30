@@ -59,7 +59,11 @@ export function resolveRevision(files, path, proposalId, proposals, beforeSeq) {
   if (!Number.isSafeInteger(beforeSeq)) return { file, revision };
   const recorded = proposals?.get(proposalId)?.history?.get(path)?.filter(entry => entry.seq < beforeSeq).at(-1);
   if (!recorded) return { missing: 'revision' };
-  return { file, revision: { ...revision, ...recorded, asRecorded: recorded.seq !== revision.seq } };
+  // Identity (proposal, author, branch) from the proposal; content only from the recorded event, so a field that event
+  // omitted (a counts-only update has no patch) never inherits a later update's value.
+  const { proposalId: id, actor, branch } = revision;
+  return { file, revision: { proposalId: id, actor, branch, path: recorded.path, added: recorded.added, removed: recorded.removed,
+    patch: recorded.patch ?? null, state: recorded.state, seq: recorded.seq, asRecorded: recorded.seq !== revision.seq } };
 }
 
 // Width for the scrolling area, so virtual rows can scroll sideways without measuring each one.

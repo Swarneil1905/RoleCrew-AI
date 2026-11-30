@@ -93,3 +93,22 @@ test('an approval link shows its proposal as recorded before the request, even a
       'a patch recorded only after the request is not evidence for it');
   }
 });
+
+test('a counts-only or null patch recorded for an approval never inherits a later update of the same proposal', () => {
+  const at = '2026-11-27T00:00:00Z', actor = { kind: 'agent', id: 'lead' };
+  for (const earlier of [{ path: 'b', added: 1, removed: 0 }, { path: 'b', added: 1, removed: 0, patch: null }]) {
+    const history = new ThreadHistory();
+    history.append([
+      { seq: 1, at, actor, type: 'rolecrew.workspace.diff_updated', payload: { proposalId: 't/item', state: 'proposed', added: 1, removed: 0, files: [earlier] } },
+      { seq: 2, at, actor, type: 'rolecrew.approval.requested',
+        payload: { approvalId: 'w', turnId: 't', proposalId: 't/item', kind: 'write', detail: 'w', files: ['b'], rule: 'r' } },
+      { seq: 3, at, actor, type: 'rolecrew.workspace.diff_updated', payload: { proposalId: 't/item', state: 'applied', added: 1, removed: 0,
+        files: [{ path: 'b', added: 1, removed: 0, patch: 'ONLY AFTER' }] } }]);
+    const files = diffFiles(history.diffs);
+    const row = history.visible('Needs you')[0];
+    const pinned = resolveRevision(files, 'b', 't/item', history.diffs, row.requestSeq).revision;
+    assert.equal(pinned.patch, null, 'the approval shows only the counts it was asked about: ' + JSON.stringify(earlier));
+    assert.deepEqual([pinned.state, pinned.added, pinned.asRecorded], ['proposed', 1, true]);
+    assert.equal(resolveRevision(files, 'b', 't/item', history.diffs).revision.patch, 'ONLY AFTER', 'ordinary Diff shows the applied text');
+  }
+});
