@@ -97,9 +97,12 @@ export function searchPalette(text, { runs = [], crews = [], agents = [], comman
   const commandsOnly = text.startsWith('>');
   const query = commandsOnly ? text.slice(1) : text;
   const agentItems = new Map();
-  for (const run of runs) for (const agent of run.agents || [])
+  // A recorded participant keeps the most recently updated run it took part in, so it can be shown even when it is
+  // not a saved agent.
+  const time = run => Date.parse(run.updatedAt) || 0;
+  for (const run of [...runs].sort((a, b) => time(b) - time(a))) for (const agent of run.agents || [])
     if (!agentItems.has(agent.agentId))
-      agentItems.set(agent.agentId, { label: agent.name || agent.agentId, detail: agent.runtime || '', agentId: agent.agentId });
+      agentItems.set(agent.agentId, { label: agent.name || agent.agentId, detail: agent.runtime || '', agentId: agent.agentId, runId: run.runId });
   for (const agentId of agents) if (!agentItems.has(agentId)) agentItems.set(agentId, { label: agentId, detail: 'Saved agent', agentId });
   const groups = commandsOnly ? [] : [
     ['Runs', runs.map(run => ({ id: 'run:' + run.runId, label: run.goal.split('\n')[0], detail: stateLabels[run.state] || run.state,

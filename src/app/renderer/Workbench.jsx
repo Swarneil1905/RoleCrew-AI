@@ -42,6 +42,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [notice, setNotice] = useState('');
   const [catalog, setCatalog] = useState({ crewIds: [], agentIds: [] });
   const [crewTarget, setCrewTarget] = useState(null); // The crew or agent last chosen from the palette.
+  const [agentTarget, setAgentTarget] = useState(null); // A run participant chosen from the palette: { runId, agentId }.
   useEffect(() => {
     try { localStorage.setItem(navigationKey, JSON.stringify(navigation)); } catch { /* Storage may be unavailable in this profile. */ }
   }, [navigation]);
@@ -158,15 +159,21 @@ export function Workbench({ renderThread, renderRunControls }) {
     next?.();
   }
   function choose(item) {
+    const participant = item.agentId && !catalog.agentIds.includes(item.agentId) && runs.find(run => run.runId === item.runId);
     if (item.run) open(item.run);
-    else if (item.crewId || item.agentId) {
+    else if (participant) {
+      // Not a saved agent: show that participant in the run it came from, in the sidebar's crew section.
+      open(participant);
+      setAgentTarget({ runId: participant.runId, agentId: item.agentId });
+      if (!native) updateLayout({ sidebarOpen: true });
+    } else if (item.crewId || item.agentId) {
       // A new object each time, so choosing the same crew or agent again still opens and focuses it.
       setCrewTarget(item.crewId ? { crewId: item.crewId } : { agentId: item.agentId });
       setSection('crews');
     }
     closePalette(target => {
       if (item.command) runCommand(item.command, target);
-      else if (item.agentId) document.querySelector(`[data-agent-id="${CSS.escape(item.agentId)}"]`)?.focus();
+      else if (item.agentId) document.querySelector(`${participant ? '.crew-row' : '.crew-library-row'}[data-agent-id="${CSS.escape(item.agentId)}"]`)?.focus();
       else if (item.crewId) document.querySelector('.crew-setup select[aria-label="Saved crew"]:not(:disabled)')?.focus();
     });
   }
@@ -195,7 +202,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const native = layout.layout === 'native';
   const compose = native ? nativeLayout : workbenchLayout;
   const regions = compose({ layout, updateLayout, active, navigation, section, visibleRuns, runs, open, newRun,
-    refresh, loading, error, query, setQuery, close, runAction, notice,
+    refresh, loading, error, query, setQuery, close, runAction, notice, agentTarget,
     selectEditor: runId => dispatch(runId === 'welcome' ? { type: 'welcome' } : { type: 'openRun', runId }) });
   function onCreated(created) {
     setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]);

@@ -105,3 +105,11 @@ test('crew and agent results carry the identity the palette opens', () => {
   assert.deepEqual(items.filter(item => item.group === 'Crews').map(item => item.crewId), ['sales', 'support']);
   assert.deepEqual(items.filter(item => item.group === 'Agents').map(item => item.agentId), ['analyst', 'writer']);
 });
+
+test('an agent known only from runs keeps the most recent run it took part in', () => {
+  const agent = { agentId: 'reviewer', name: 'Reviewer', runtime: 'codex' };
+  const runs = [{ runId: 'old', goal: 'Old', state: 'completed', updatedAt: '2026-11-01T00:00:00Z', agents: [agent] },
+    { runId: 'new', goal: 'New', state: 'running', updatedAt: '2026-11-20T00:00:00Z', agents: [agent] }];
+  const [item] = searchPalette('reviewer', { runs, agents: ['analyst'] }).filter(result => result.group === 'Agents');
+  assert.deepEqual([item.agentId, item.runId], ['reviewer', 'new']);
+});

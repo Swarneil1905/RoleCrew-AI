@@ -13,17 +13,18 @@ const timeout = setTimeout(() => {
 }, 25000);
 const requests = [];
 const runs = [];
-let catalog = { crewIds: ['sales'], agentIds: [] };
-const crewFiles = {
-  sales: 'name: sales\nmode: delegation\nmain: {agent: analyst, access: write}\nsubagents: []\n',
-  support: 'name: support\nmode: delegation\nmain: {agent: writer, access: write}\nsubagents: [{agent: analyst}]\n'
-};
 let listError = '';
 const transport = new EventEmitter();
 const preview = { previewId: 'preview-1', agentId: 'Analyst', provider: 'ollama', model: 'test-model',
   endpoint: 'http://localhost:11434', packet: '  owner-entered test prompt\nsecond line <&>',
   consentScope: 'exact-test-consent', estTokensIn: 6, estTokensOut: 10, estUsd: null };
 const event = (seq, type, payload) => ({ seq, type, payload, actor: { kind: 'system' }, at: '2026-11-27T14:00:00Z' });
+let catalog = { crewIds: ['sales'], agentIds: [] };
+const crewFiles = {
+  sales: 'name: sales\nmode: delegation\nmain: {agent: analyst, access: write}\nsubagents: []\n',
+  support: 'name: support\nmode: delegation\nmain: {agent: writer, access: write}\nsubagents: [{agent: analyst}]\n'
+};
+const crewDelays = {}; // crewId -> milliseconds before crews.get answers.
 function emitEvents(events) {
   transport.emit('batch', { method: 'events.batch', params: { runId: 'test-run', events } });
 }
@@ -45,7 +46,10 @@ transport.request = async (method, params) => {
     return { runs };
   }
   if (method === 'crews.catalog') return catalog;
-  if (method === 'crews.get') return { crewId: params.crewId, yaml: crewFiles[params.crewId] };
+  if (method === 'crews.get') {
+    await new Promise(resolve => setTimeout(resolve, crewDelays[params.crewId] ?? 0));
+    return { crewId: params.crewId, yaml: crewFiles[params.crewId] };
+  }
   if (method === 'runs.start') {
     const run = { runId: 'test-run', crewId: params.crewId, goal: params.goal, state: 'awaiting_approval', lastSeq: 2 };
     runs.push(run); return run;
@@ -208,7 +212,7 @@ app.once('browser-window-created', (_event, window) => {
         ['Welcome', 'owner-entered test prompt', 'Second independent run']);
       assert.equal(await js("document.querySelector('.bottom-panel [role=tab][aria-selected=true]').textContent.trim()"), 'Output');
       await require('./palette-walkthrough.cjs')({ contents, js, until, key, requests });
-      await require('./palette-identity-walkthrough.cjs')({ js, until, key, requests, setCatalog: next => { catalog = next; },
+      await require('./palette-identity-walkthrough.cjs')({ js, until, key, requests, runs, crewDelays, setCatalog: next => { catalog = next; },
         emit: events => transport.emit('batch', { params: events }),
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./sidebar-walkthrough.cjs')({ js, until, key, requests, runs, emit: events => transport.emit('batch', { params: events }) });

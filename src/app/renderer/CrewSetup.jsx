@@ -42,7 +42,8 @@ export function CrewSetup({ client, connected, target }) {
   const [agentName, setAgentName] = useState('');
   const [creating, setCreating] = useState(false);
   const [highlight, setHighlight] = useState(null);
-  const savedSelect = useRef(null), focusSaved = useRef(false);
+  const savedSelect = useRef(null), focusSaved = useRef(false), latestLoad = useRef(0);
+  const [opened, setOpened] = useState(0); // Counts completed latest loads, so focus follows the crew that won.
   useEffect(() => {
     let active = true;
     setLoaded(false);
@@ -69,31 +70,36 @@ export function CrewSetup({ client, connected, target }) {
     if (target.crewId) {
       setHighlight(null);
       focusSaved.current = true;
-      if (target.crewId !== file?.crewId) { if (dirty) setPending(target.crewId); else open(target.crewId); }
+      // Always load when clean: an earlier, slower selection may still be loading even if this crew is the one on screen.
+      if (!dirty) open(target.crewId); else if (target.crewId !== file?.crewId) setPending(target.crewId);
       return;
     }
     setHighlight(target.agentId);
     if (members.some(member => member.agent === target.agentId)) select(target.agentId);
     if (!document.querySelector('dialog[open]')) document.querySelector(`[data-agent-id="${CSS.escape(target.agentId)}"]`)?.focus();
   }, [target, loaded]);
-  // The select is disabled while a crew loads; focus it once it can take focus and the palette has closed.
+  // The select is disabled while a crew loads; focus it once the latest load completes, if the palette has closed
+  // (otherwise the palette focuses it as it closes).
   useEffect(() => {
-    if (busy || !focusSaved.current || document.querySelector('dialog[open]')) return;
+    if (!opened || busy || !focusSaved.current || document.querySelector('dialog[open]')) return;
     focusSaved.current = false;
     savedSelect.current?.focus();
-  }, [busy, target]);
+  }, [opened, busy]);
   function setValue(path, value) {
     change(next => { if (value === '') next.deleteIn(path); else next.setIn(path, value); });
   }
   async function open(id) {
+    // Only the latest selection may apply its result or end the loading state; earlier loads can finish later.
+    const load = ++latestLoad.current;
     setBusy(true);
     try {
       const saved = id ? await client.request('crews.get', { crewId: id }) : null;
+      if (load !== latestLoad.current) return;
       const next = saved ? loadCrew(saved) : newCrew();
       setDoc(next); setFile(saved); select(next.getIn(['main', 'agent']));
-      setDirty(false); setPending(null); setNotice(''); setError(''); setResult(null);
-    } catch (reason) { setError('Could not open ' + id + '. ' + reason.message); setPending(null); }
-    finally { setBusy(false); }
+      setDirty(false); setPending(null); setNotice(''); setError(''); setResult(null); setOpened(count => count + 1);
+    } catch (reason) { if (load === latestLoad.current) { setError('Could not open ' + id + '. ' + reason.message); setPending(null); } }
+    finally { if (load === latestLoad.current) setBusy(false); }
   }
   function assign(id, main) {
     change(next => {
