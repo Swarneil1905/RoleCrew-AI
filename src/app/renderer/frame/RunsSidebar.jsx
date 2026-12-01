@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../design/Icon.js';
 import { ResizeHandle } from './controls.jsx';
 import { runState } from '../workbench-state.js';
-import { agentState, groupRuns, runMenuItems, runMeta } from '../sidebar-model.mjs';
+import { agentState, groupId, groupRuns, runMenuItems, runMeta } from '../sidebar-model.mjs';
 import '../sidebar.css';
 
 // Right-click, Shift+F10 or the Menu key on a run row. Escape or an action returns focus to the row.
@@ -44,16 +44,20 @@ function RunRow({ run, selected, open, openMenu }) {
   </button>;
 }
 
-function Crew({ run }) {
+function Crew({ run, target }) {
+  // The run's participant card takes focus; the sidebar marks the same agent as current.
+  const current = run && target?.runId === run.runId ? target.agentId : null;
   if (!run) return null;
   const name = run.crewName || run.crewId;
   return <section className="sidebar-crew" aria-label={'Crew · ' + name}>
     <h2 className="sidebar-section"><span>Crew · {name}</span><span>{run.agents?.length || 0}</span></h2>
     {!run.agents?.length ? <p className="sidebar-note">No agents recorded yet.</p> : <ul>{run.agents.map(agent => {
       const state = agentState(agent.state);
-      return <li key={agent.agentId} className="crew-row">
+      return <li key={agent.agentId} className="crew-row" data-agent-id={agent.agentId} tabIndex={-1}
+        aria-current={current === agent.agentId || undefined}>
         <span className="provider-mark" aria-hidden="true">{(agent.runtime || '?').slice(0, 2).toUpperCase()}</span>
-        <span className="crew-name"><strong>{agent.name}</strong><small>{agent.runtime === 'unknown' ? 'Runtime not recorded' : agent.runtime}</small></span>
+        <span className="crew-name"><strong>{agent.name}</strong><small>{agent.model || 'Model not recorded'}</small>
+          <span className="sr-only">, {agent.runtime === 'unknown' ? 'runtime not recorded' : agent.runtime}</span></span>
         <span className="crew-badges"><span className="kind-badge">{agent.kind}</span>{agent.writes && <span className="kind-badge writer">Writer</span>}</span>
         <span className={'crew-state state-' + state.icon}><Icon name={state.icon} />{state.label}</span>
       </li>;
@@ -62,7 +66,7 @@ function Crew({ run }) {
 }
 
 export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, error, refresh, query, setQuery, newRun, active, section, open,
-  runAction, notice }) {
+  runAction, notice, agentTarget }) {
   const [menu, setMenu] = useState(null);
   function openMenu(run, row, x, y) {
     const bounds = row.getBoundingClientRect();
@@ -82,8 +86,8 @@ export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, 
   else if (!runs.length) content = <div className="sidebar-note"><p>No runs yet. Start one from a crew template.</p>
     <button onClick={newRun}>New run</button></div>;
   else if (!groups.length) content = <p className="sidebar-note">No matching runs.</p>;
-  else content = groups.map(group => <section key={group.name} className="run-group" aria-labelledby={'run-group-' + group.name}>
-    <h3 className="sidebar-section" id={'run-group-' + group.name}>
+  else content = groups.map(group => <section key={group.name} className="run-group" aria-labelledby={groupId(group.name)}>
+    <h3 className="sidebar-section" id={groupId(group.name)}>
       <span>{group.name}</span><span aria-label={group.runs.length + ' runs'}>{group.runs.length}</span></h3>
     {group.runs.map(run => <RunRow key={run.runId} run={run} selected={section === 'runs' && run.runId === active} open={open} openMenu={openMenu} />)}
   </section>);
@@ -97,7 +101,7 @@ export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, 
     <div className="run-list" aria-label="Recorded runs">{content}</div>
     <span className="sr-only" role="status">{notice}</span>
     {notice && <p className="sidebar-note sidebar-notice" aria-hidden="true">{notice}</p>}
-    <Crew run={activeRun} />
+    <Crew run={activeRun} target={agentTarget} />
     {menu && <RunMenu menu={menu} close={closeMenu} onAction={runAction} />}
   </aside><ResizeHandle direction="vertical" value={layout.sidebarWidth} min={200} max={420} onChange={sidebarWidth => updateLayout({ sidebarWidth })} /></>;
 }

@@ -7,15 +7,22 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   await until(`${groups} === 'Running 2: owner-entered test prompt | Second independent run'`);
   const [owner, second] = runs;
   Object.assign(second, { state: 'awaiting_approval', pendingApprovals: 1, crewName: 'Sales crew', agents: [
-    { agentId: 'lead', name: 'Lead', runtime: 'ollama', kind: 'model', state: 'awaiting_approval', writes: true },
+    { agentId: 'lead', name: 'Lead', runtime: 'ollama', model: 'llama3.2:3b', kind: 'model', state: 'awaiting_approval', writes: true },
+    { agentId: 'analyst', name: 'Analyst', runtime: 'ollama', model: 'qwen2.5:7b', kind: 'model', state: 'uncertain', writes: true },
     { agentId: 'reviewer', name: 'Reviewer', runtime: 'codex', kind: 'cli', state: 'idle', writes: false }] });
   emit({ runId: 'second-run', events: [{ seq: 5, type: 'run.state_changed', payload: { from: 'running', to: 'awaiting_approval', reason: 'Approval needed' },
     actor: { kind: 'system' }, at: new Date().toISOString() }] });
   await until(`${groups} === 'Needs you 1: Second independent run / Running 1: owner-entered test prompt'`);
   const crew = await js(`document.querySelector('.sidebar-crew').textContent`);
   assert.match(crew, /Crew · Sales crew/);
-  assert.match(crew, /Lead[\s\S]*ollama[\s\S]*model[\s\S]*Writer[\s\S]*Waiting for you/);
-  assert.match(crew, /Reviewer[\s\S]*codex[\s\S]*cli[\s\S]*Idle/);
+  // Two agents on one provider show their own models; an interrupted write awaits reconciliation instead of reading Idle.
+  assert.match(crew, /Lead[\s\S]*llama3\.2:3b[\s\S]*ollama[\s\S]*model[\s\S]*Writer[\s\S]*Waiting for you/);
+  assert.match(crew, /Analyst[\s\S]*qwen2\.5:7b[\s\S]*ollama[\s\S]*Writer[\s\S]*Needs reconciliation/);
+  assert.match(crew, /Reviewer[\s\S]*Model not recorded[\s\S]*codex[\s\S]*cli[\s\S]*Idle/);
+  // Multiword groups have whitespace-free ids, so each section's accessible name resolves.
+  assert.deepEqual(await js(`[...document.querySelectorAll('.run-group')].map(section => {
+    const ids = section.getAttribute('aria-labelledby');
+    return /\\s/.test(ids) ? 'bad id: ' + ids : document.getElementById(ids)?.textContent; })`), ['Needs you1', 'Running1']);
   assert.match(await js(`document.querySelector('[data-run-id="second-run"]').textContent`), /Second independent run, Waiting for you/);
 
   const row = id => `document.querySelector('[data-run-id="${id}"]')`;

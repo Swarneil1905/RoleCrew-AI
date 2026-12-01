@@ -94,7 +94,7 @@ public sealed partial class RunService
                 var snapshot = svc.store.Snapshot(s.RunId);
                 if (snapshot.State != "running" || snapshot.Turns.All(t => t.LeaseId != s.LeaseId || t.Status != "active" || t.Expires <= svc.clock.GetUtcNow()))
                     throw new InvalidOperationException("This crew tool session is no longer active.");
-                try { svc.Ledger.ApplyUpdate(s.RunId, section, op, value); }
+                try { svc.Ledger.ApplyUpdate(s.RunId, section, op, value, Lease(s), s.AgentId); }
                 catch (LedgerValidationException error) { throw new FormatException(error.Message); }
             }
         }

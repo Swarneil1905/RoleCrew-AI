@@ -584,7 +584,8 @@
       "properties": {
         "agentId": {"type": "string"}, "name": {"type": "string"},
         "runtime": {"type": "string"}, "kind": {"type": "string"}, "state": {"type": "string"},
-        "writes": {"type": "boolean"}
+        "writes": {"type": "boolean"},
+        "model": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
       },
       "required": ["agentId", "name", "runtime", "kind", "state", "writes"],
       "additionalProperties": false

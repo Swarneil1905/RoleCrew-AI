@@ -55,7 +55,7 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         SpentUsd = run.SpentUsd, BudgetUsd = run.BudgetUsd, StepLabel = run.StepLabel,
         PendingApprovals = run.PendingApprovals, WorktreeBranch = run.WorktreeBranch,
         Agents = run.Agents.Select(a => new RunAgentSummary { AgentId = a.AgentId, Name = a.Name, Runtime = a.Runtime,
-            Kind = a.Kind, State = a.State, Writes = a.Writes }).ToArray(),
+            Kind = a.Kind, State = a.State, Writes = a.Writes, Model = a.Model }).ToArray(),
         State = JsonSerializer.Deserialize<RunState>(JsonSerializer.Serialize(run.State), ProtocolWire.Options), LastSeq = run.LastSeq };
     public override Task<RunSummary> RunsStartAsync(StartRun p, CancellationToken ct)
     {

@@ -7,6 +7,7 @@ internal static partial class Program
     {
         CheckUnpricedAttempts();
         CheckLegacyInbox();
+        CheckModelsAndInterruptedTurns();
         using var temp = new TemporaryFolder();
         var store = Open(temp.Path);
         var created = Event("c", "run.created", new {
@@ -70,6 +71,29 @@ internal static partial class Program
             }
             Check(store.RunSummary(Run).SpentUsd == null, $"missing receipt on {outcome} attempt keeps spend unknown");
         }
+    }
+
+    // Two agents on one provider keep their own assigned models; an agent outside the roster shows its latest dispatch model.
+    // A write turn interrupted by a restart stays "uncertain" until the owner reconciles it.
+    private static void CheckModelsAndInterruptedTurns()
+    {
+        using var temp = new TemporaryFolder();
+        var store = Open(temp.Path);
+        store.Append(Run, 0, Event("c", "run.created", new {
+            crewId = "crew:pair", crewSnapshotHash = "h", goal = "Inspect", workspace = "repo", budgetUsd = "1",
+            lead = new { agentId = "analyst", model = "llama3.2:3b", writes = true },
+            workers = new[] { new { agentId = "reviewer", model = "qwen2.5:7b", writes = false } }
+        }), Creation()[1]);
+        store.Append(Run, store.LastSequence(Run), Event("preview", "rolecrew.dispatch.previewed", new { previewId = "p", agentId = "scribe",
+            provider = "ollama", model = "phi4:14b", packetHash = "h", estTokensIn = 1, estTokensOut = 2, estUsd = "0", consent = "review", rule = (string?)null }));
+        store.Acquire(Run, "write", "analyst", "p", TimeSpan.FromHours(1), AttemptEffect.MayWrite);
+        store.RecoverAfterTakingOwnership();
+        var summary = store.RunSummary(Run);
+        var agents = summary.Agents.ToDictionary(a => a.AgentId);
+        Check(agents["analyst"].Model == "llama3.2:3b" && agents["reviewer"].Model == "qwen2.5:7b" && agents["scribe"].Model == "phi4:14b" &&
+            agents.Values.All(a => a.Runtime == "ollama"), "each agent keeps its own model on a shared provider");
+        Check(summary.State == "needs_reconciliation" && agents["analyst"].State == "uncertain",
+            "an interrupted write turn reads as awaiting reconciliation, not idle");
     }
 
     private static void CheckLegacyInbox()

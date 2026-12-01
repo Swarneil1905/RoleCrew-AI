@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentState, groupRuns, runMeta, runMenuItems } from '../../src/app/renderer/sidebar-model.mjs';
+import { agentState, groupId, groupRuns, runMeta, runMenuItems } from '../../src/app/renderer/sidebar-model.mjs';
 
 const now = new Date('2026-12-03T15:00:00');
 const at = text => new Date(text).toISOString();
@@ -44,7 +44,13 @@ test('agent states use the spec words and the context menu follows the run state
   assert.deepEqual(agentState('running'), { label: 'Working', icon: 'working' });
   assert.deepEqual(agentState('completed'), { label: 'Done', icon: 'done' });
   assert.deepEqual(agentState('failed'), { label: 'Failed', icon: 'failed' });
-  assert.deepEqual(agentState('something-new'), { label: 'Idle', icon: 'idle' });
+  assert.deepEqual(agentState('idle'), { label: 'Idle', icon: 'idle' });
+  assert.deepEqual(agentState('uncertain'), { label: 'Needs reconciliation', icon: 'waiting' }, 'an interrupted write is not idle');
+  assert.deepEqual(agentState('retryable'), { label: 'Interrupted', icon: 'blocked' });
+  assert.deepEqual(agentState('stopped'), { label: 'Stopped', icon: 'blocked' });
+  assert.deepEqual(agentState('something-new'), { label: 'State not recorded', icon: 'idle' });
+  for (const name of ['Needs you', 'Running', 'Paused', 'Done today', 'Earlier']) assert.match(groupId(name), /^run-group-[a-z0-9-]+$/, name);
+  assert.equal(groupId('Needs you'), 'run-group-needs-you');
   const items = state => runMenuItems({ state }).map(item => item.label + (item.disabled ? ' (disabled)' : ''));
   assert.deepEqual(items('running'), ['Pause', 'Stop run…', 'Open Inspector', 'Export transcript']);
   assert.deepEqual(items('paused'), ['Resume', 'Stop run…', 'Open Inspector', 'Export transcript']);

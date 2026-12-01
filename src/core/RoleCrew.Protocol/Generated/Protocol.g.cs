@@ -806,6 +806,8 @@ public sealed record RunAgentSummary
     public required string State { get; init; }
     [JsonPropertyName("writes")]
     public required bool Writes { get; init; }
+    [JsonPropertyName("model")]
+    public string? Model { get; init; }
 }
 
 public sealed record RunSummaryV11

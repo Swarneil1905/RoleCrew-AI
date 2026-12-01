@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Document, isMap, isSeq, parseDocument } from 'yaml';
 import { Icon } from '../design/Icon.js';
 import './crew-setup.css';
@@ -25,7 +25,7 @@ function loadCrew(file) {
   return doc;
 }
 
-export function CrewSetup({ client, connected }) {
+export function CrewSetup({ client, connected, target }) {
   const [agents, setAgents] = useState([]);
   const [files, setFiles] = useState([]);
   const [attempt, setAttempt] = useState(0);
@@ -41,6 +41,10 @@ export function CrewSetup({ client, connected }) {
   const [result, setResult] = useState(null);
   const [agentName, setAgentName] = useState('');
   const [creating, setCreating] = useState(false);
+  const [highlight, setHighlight] = useState(null);
+  const savedSelect = useRef(null), focusSaved = useRef(false), latestLoad = useRef(0);
+  const loadingCrew = useRef(false), handled = useRef(null);
+  const [opened, setOpened] = useState(0); // Counts completed latest loads, so focus follows the crew that won.
   useEffect(() => {
     let active = true;
     setLoaded(false);
@@ -61,18 +65,49 @@ export function CrewSetup({ client, connected }) {
     edit(next);
     setDoc(next); setDirty(true); setError(''); setNotice(''); setResult(null);
   }
+  // The palette names a saved crew (open it, or ask first when there are unsaved edits) or a library agent (show it).
+  // A save, test or create in flight owns the form until it settles; a palette choice waits for it (the form stays locked),
+  // while a crew that is only loading is superseded.
+  useEffect(() => {
+    if (!target || !loaded || handled.current === target || (busy && !loadingCrew.current)) return;
+    handled.current = target;
+    if (target.crewId) {
+      setHighlight(null);
+      focusSaved.current = true;
+      // Always load when clean: an earlier, slower selection may still be loading even if this crew is the one on screen.
+      if (!dirty) open(target.crewId); else if (target.crewId !== file?.crewId) setPending(target.crewId);
+      return;
+    }
+    // A newer palette choice of an agent supersedes a crew still loading: drop that load and its pending focus.
+    if (loadingCrew.current) { latestLoad.current++; loadingCrew.current = false; setBusy(false); }
+    focusSaved.current = false;
+    setHighlight(target.agentId);
+    if (members.some(member => member.agent === target.agentId)) select(target.agentId);
+    if (!document.querySelector('dialog[open]')) document.querySelector(`[data-agent-id="${CSS.escape(target.agentId)}"]`)?.focus();
+  }, [target, loaded, busy]);
+  // The select is disabled while a crew loads; focus it once the latest load completes, if the palette has closed
+  // (otherwise the palette focuses it as it closes).
+  useEffect(() => {
+    if (!opened || busy || !focusSaved.current || document.querySelector('dialog[open]')) return;
+    focusSaved.current = false;
+    savedSelect.current?.focus();
+  }, [opened, busy]);
   function setValue(path, value) {
     change(next => { if (value === '') next.deleteIn(path); else next.setIn(path, value); });
   }
   async function open(id) {
+    // Only the latest selection may apply its result or end the loading state; earlier loads can finish later.
+    const load = ++latestLoad.current;
+    loadingCrew.current = true;
     setBusy(true);
     try {
       const saved = id ? await client.request('crews.get', { crewId: id }) : null;
+      if (load !== latestLoad.current) return;
       const next = saved ? loadCrew(saved) : newCrew();
       setDoc(next); setFile(saved); select(next.getIn(['main', 'agent']));
-      setDirty(false); setPending(null); setNotice(''); setError(''); setResult(null);
-    } catch (reason) { setError('Could not open ' + id + '. ' + reason.message); setPending(null); }
-    finally { setBusy(false); }
+      setDirty(false); setPending(null); setNotice(''); setError(''); setResult(null); setOpened(count => count + 1);
+    } catch (reason) { if (load === latestLoad.current) { setError('Could not open ' + id + '. ' + reason.message); setPending(null); } }
+    finally { if (load === latestLoad.current) { loadingCrew.current = false; setBusy(false); } }
   }
   function assign(id, main) {
     change(next => {
@@ -125,7 +160,7 @@ export function CrewSetup({ client, connected }) {
   </div> : <p className="muted">Choose a main agent from the library.</p>;
   return <div className="crew-setup">
     <header><h1>Crew setup</h1>
-      <label>Saved crew<select aria-label="Saved crew" disabled={busy || !loaded}
+      <label>Saved crew<select ref={savedSelect} aria-label="Saved crew" disabled={busy || !loaded}
         value={file?.crewId || ''} onChange={e => dirty ? setPending(e.target.value) : open(e.target.value)}>
       <option value="">New crew</option>{files.map(id => <option key={id} value={id}>{id}</option>)}</select></label></header>
     {dirty && pending === null && <button disabled={busy} onClick={() => setPending(file?.crewId || '')}>Reset draft</button>}
@@ -139,7 +174,8 @@ export function CrewSetup({ client, connected }) {
       <div className="crew-layout">
         <section className="crew-library"><h2>Agent library</h2>
           {agents.length === 0 && <p className="muted">Create an agent to start your crew.</p>}
-          {agents.map(id => <div className="crew-library-row" key={id}><strong>{id}</strong>
+          {agents.map(id => <div className="crew-library-row" key={id} data-agent-id={id} tabIndex={-1}
+            aria-current={highlight === id || undefined}><strong>{id}</strong>
             {members.some(x => x.agent === id) ? <small>In this crew</small> : <div className="crew-actions">
               <button aria-label={'Set ' + id + ' as main agent'} onClick={() => assign(id, true)}>Set main</button>
               <button aria-label={'Add ' + id + ' as subagent'} onClick={() => assign(id, false)}>Add subagent</button></div>}</div>)}

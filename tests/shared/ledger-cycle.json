@@ -1,0 +1,170 @@
+[
+  {
+    "seq": 4,
+    "type": "rolecrew.ledger.updated",
+    "actor": {
+      "kind": "agent",
+      "id": "lead"
+    },
+    "at": "2026-11-28T09:01:00+00:00",
+    "payload": {
+      "section": "goal",
+      "op": "set",
+      "value": "Draft and verify the Q3 report"
+    }
+  },
+  {
+    "seq": 5,
+    "type": "rolecrew.ledger.updated",
+    "actor": {
+      "kind": "agent",
+      "id": "lead"
+    },
+    "at": "2026-11-28T09:02:00+00:00",
+    "payload": {
+      "section": "plan",
+      "op": "set",
+      "value": "{\u0022id\u0022:\u0022collect\u0022,\u0022text\u0022:\u0022Collect data\u0022,\u0022owner\u0022:\u0022lead\u0022}"
+    }
+  },
+  {
+    "seq": 6,
+    "type": "rolecrew.ledger.updated",
+    "actor": {
+      "kind": "agent",
+      "id": "lead"
+    },
+    "at": "2026-11-28T09:03:00+00:00",
+    "payload": {
+      "section": "decisions",
+      "op": "append",
+      "value": "Use the March export"
+    }
+  },
+  {
+    "seq": 8,
+    "type": "rolecrew.ledger.updated",
+    "actor": {
+      "kind": "system",
+      "id": "ledger"
+    },
+    "at": "2026-11-28T09:30:00+00:00",
+    "payload": {
+      "section": "decisions",
+      "op": "append",
+      "value": "Keep totals in USD"
+    }
+  },
+  {
+    "seq": 9,
+    "type": "rolecrew.ledger.updated",
+    "actor": {
+      "kind": "system",
+      "id": "rolecrew"
+    },
+    "at": "2026-11-28T09:05:00+00:00",
+    "payload": {
+      "section": "progress",
+      "op": "set",
+      "value": "{\u0022steps\u0022:[],\u0022stallCount\u0022:1,\u0022replans\u0022:0,\u0022nextSpeaker\u0022:null,\u0022mark\u0022:\u0022d5f26c32749ec2d7\u0022}"
+    }
+  },
+  {
+    "seq": 10,
+    "type": "rolecrew.ledger.updated",
+    "actor": {
+      "kind": "system",
+      "id": "rolecrew"
+    },
+    "at": "2026-11-28T09:06:00+00:00",
+    "payload": {
+      "section": "progress",
+      "op": "set",
+      "value": "{\u0022steps\u0022:[],\u0022stallCount\u0022:2,\u0022replans\u0022:0,\u0022nextSpeaker\u0022:null,\u0022mark\u0022:\u0022d5f26c32749ec2d7\u0022}"
+    }
+  },
+  {
+    "seq": 11,
+    "type": "rolecrew.ledger.updated",
+    "actor": {
+      "kind": "system",
+      "id": "rolecrew"
+    },
+    "at": "2026-11-28T09:07:00+00:00",
+    "payload": {
+      "section": "progress",
+      "op": "set",
+      "value": "{\u0022steps\u0022:[],\u0022stallCount\u0022:0,\u0022replans\u0022:1,\u0022nextSpeaker\u0022:null,\u0022mark\u0022:\u0022d5f26c32749ec2d7\u0022}"
+    }
+  },
+  {
+    "seq": 12,
+    "type": "rolecrew.ledger.updated",
+    "actor": {
+      "kind": "system",
+      "id": "rolecrew"
+    },
+    "at": "2026-11-28T09:08:00+00:00",
+    "payload": {
+      "section": "decisions",
+      "op": "append",
+      "value": "Stalled 3 rounds in a row; re-plan before the next step."
+    }
+  },
+  {
+    "seq": 13,
+    "type": "rolecrew.ledger.updated",
+    "actor": {
+      "kind": "system",
+      "id": "rolecrew"
+    },
+    "at": "2026-11-28T09:09:00+00:00",
+    "payload": {
+      "section": "progress",
+      "op": "set",
+      "value": "{\u0022steps\u0022:[],\u0022stallCount\u0022:1,\u0022replans\u0022:1,\u0022nextSpeaker\u0022:null,\u0022mark\u0022:\u0022d5f26c32749ec2d7\u0022}"
+    }
+  },
+  {
+    "seq": 14,
+    "type": "rolecrew.ledger.updated",
+    "actor": {
+      "kind": "system",
+      "id": "rolecrew"
+    },
+    "at": "2026-11-28T09:10:00+00:00",
+    "payload": {
+      "section": "progress",
+      "op": "set",
+      "value": "{\u0022steps\u0022:[],\u0022stallCount\u0022:2,\u0022replans\u0022:1,\u0022nextSpeaker\u0022:null,\u0022mark\u0022:\u0022d5f26c32749ec2d7\u0022}"
+    }
+  },
+  {
+    "seq": 15,
+    "type": "rolecrew.ledger.updated",
+    "actor": {
+      "kind": "system",
+      "id": "rolecrew"
+    },
+    "at": "2026-11-28T09:11:00+00:00",
+    "payload": {
+      "section": "progress",
+      "op": "set",
+      "value": "{\u0022steps\u0022:[],\u0022stallCount\u0022:0,\u0022replans\u0022:0,\u0022nextSpeaker\u0022:null,\u0022mark\u0022:\u0022d5f26c32749ec2d7\u0022}"
+    }
+  },
+  {
+    "seq": 16,
+    "type": "rolecrew.ledger.updated",
+    "actor": {
+      "kind": "system",
+      "id": "rolecrew"
+    },
+    "at": "2026-11-28T09:12:00+00:00",
+    "payload": {
+      "section": "decisions",
+      "op": "append",
+      "value": "Still stalled after re-planning; asked the owner."
+    }
+  }
+]

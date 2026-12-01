@@ -64,3 +64,30 @@ test('the compact ledger beside the thread follows the window width until the ow
   assert.equal(ledgerBeside(clampLayout({ ledgerBeside: false }), 1920), false);
   assert.equal(clampLayout({ ledgerBeside: 'yes' }).ledgerBeside, null);
 });
+
+test('the ledger follows goal revisions, names authors honestly and tracks the core stall cycle from its write path', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { nextStallAction } = await import('../../src/app/renderer/ledger-model.mjs');
+  // Written by tests/RoleCrew.Tests.Golden/LedgerCycle.cs through LedgerService and SqliteEventStore.
+  const events = JSON.parse(await readFile(new URL('../shared/ledger-cycle.json', import.meta.url), 'utf8'));
+  const history = new ThreadHistory();
+  const cycle = [];
+  for (const event of events) {
+    history.append([event]);
+    if (event.payload.section === 'progress') cycle.push([history.ledger.stalls, nextStallAction(history.ledger.replans)]);
+  }
+  const ledger = history.ledger;
+  assert.equal(ledger.goal, 'Draft and verify the Q3 report', 'the recorded goal revision replaces the run goal');
+  assert.deepEqual(ledger.goals.map(goal => goal.actor), ['lead']);
+  assert.deepEqual(ledger.decisionRecords.map(decision => [decision.text, decision.actor]), [
+    ['Use the March export', 'lead'],
+    ['Keep totals in USD', null],
+    ['Stalled 3 rounds in a row; re-plan before the next step.', 'RoleCrew'],
+    ['Still stalled after re-planning; asked the owner.', 'RoleCrew']]);
+  assert.equal(history.visible('Decisions').find(row => row.text === 'Keep totals in USD').actor, 'Author not recorded');
+  // Three stalls re-plan and reset the count; the next three ask the owner and reset the alternation.
+  assert.deepEqual(cycle, [[1, 'replan'], [2, 'replan'], [0, 'ask'], [1, 'ask'], [2, 'ask'], [0, 'replan']]);
+  const replay = new ThreadHistory();
+  replay.append(events);
+  assert.deepEqual([replay.ledger.goal, replay.ledger.stalls, replay.ledger.replans], [ledger.goal, 0, 0], 'replay matches live');
+});

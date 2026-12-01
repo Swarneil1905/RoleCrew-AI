@@ -32,6 +32,8 @@ export const commands = [
   { id: 'thread.next', title: 'Next thread row', keys: { key: 'j' }, scope: 'view', ...viewCommand('thread.next', thread) },
   { id: 'thread.previous', title: 'Previous thread row', keys: { key: 'k' }, scope: 'view', ...viewCommand('thread.previous', thread) },
   { id: 'thread.filter', title: 'Filter thread', keys: { key: 'f' }, scope: 'view', ...viewCommand('thread.filter', thread) },
+  { id: 'thread.expand', title: 'Expand or collapse focused thread row', keys: { key: 'enter' }, scope: 'view',
+    run: ctx => ctx.view('thread.expand'), when: ctx => ctx.existsIn('.thread-content > button[aria-expanded]') },
   { id: 'diff.next', title: 'Next diff file', keys: { alt: true, key: 'arrowdown' }, scope: 'view', ...viewCommand('diff.next', diff) },
   { id: 'diff.previous', title: 'Previous diff file', keys: { alt: true, key: 'arrowup' }, scope: 'view', ...viewCommand('diff.previous', diff) },
   { id: 'subtab.next', title: 'Next run view', keys: { ctrl: true, key: 'tab' }, menu: 'View', ...runView(ctx => ({ type: 'cycleTab', delta: 1 })) },
@@ -95,9 +97,12 @@ export function searchPalette(text, { runs = [], crews = [], agents = [], comman
   const commandsOnly = text.startsWith('>');
   const query = commandsOnly ? text.slice(1) : text;
   const agentItems = new Map();
-  for (const run of runs) for (const agent of run.agents || [])
+  // A recorded participant keeps the most recently updated run it took part in, so it can be shown even when it is
+  // not a saved agent.
+  const time = run => Date.parse(run.updatedAt) || 0;
+  for (const run of [...runs].sort((a, b) => time(b) - time(a))) for (const agent of run.agents || [])
     if (!agentItems.has(agent.agentId))
-      agentItems.set(agent.agentId, { label: agent.name || agent.agentId, detail: agent.runtime || '', agentId: agent.agentId });
+      agentItems.set(agent.agentId, { label: agent.name || agent.agentId, detail: agent.runtime || '', agentId: agent.agentId, runId: run.runId });
   for (const agentId of agents) if (!agentItems.has(agentId)) agentItems.set(agentId, { label: agentId, detail: 'Saved agent', agentId });
   const groups = commandsOnly ? [] : [
     ['Runs', runs.map(run => ({ id: 'run:' + run.runId, label: run.goal.split('\n')[0], detail: stateLabels[run.state] || run.state,

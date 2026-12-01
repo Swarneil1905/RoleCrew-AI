@@ -22,8 +22,19 @@ export function spendLabel(total) {
   return total.unpriced ? label + ' + unpriced usage' : label;
 }
 
-// Mirrors LedgerService.StallLimit in the core: the run stops for the owner at the third stall in a row.
+// Mirrors LedgerService.StallLimit and RecordRound in the core. The third stall in a row makes the lead re-plan and resets
+// the count; the third stall after that re-plan asks the owner. `replans` (0 or 1) in the progress record says which is next.
 export const stallLimit = 3;
+export const nextStallAction = replans => replans > 0 ? 'ask' : 'replan';
+
+// Who wrote a ledger entry, from its event actor. Agents' writes carry the authenticated agent; RoleCrew's own entries
+// (stall decisions) carry system/rolecrew. Older journals stamped both as system/ledger, so those name no author.
+export function ledgerAuthor(actor) {
+  if (actor?.kind === 'agent' && actor.id) return actor.id;
+  if (actor?.kind === 'user') return 'You';
+  if (actor?.kind === 'system' && actor.id === 'rolecrew') return 'RoleCrew';
+  return null;
+}
 export const stallLabel = stalls => stalls + ' of ' + stallLimit;
 
 export function summarySpendLabel(usd) {
@@ -35,6 +46,8 @@ export class LedgerModel {
   plan = [];
   statuses = new Map();
   stalls = 0;
+  replans = 0;
+  goals = []; // Recorded goal revisions, oldest first: {text, actor, at}.
   spend = new Map();
   revision = 0;
 
@@ -42,9 +55,15 @@ export class LedgerModel {
 
   get facts() { return this.sections.get('facts') || []; }
   get decisions() { return this.sections.get('decisions') || []; }
+  get goal() { return this.goals.at(-1)?.text; }
 
   update({section, op, value}, {actor, at} = {}) {
-    if (!['plan', 'progress', 'facts', 'decisions'].includes(section)) return;
+    if (!['goal', 'plan', 'progress', 'facts', 'decisions'].includes(section)) return;
+    if (section === 'goal') {
+      if (op === 'set' && value) this.goals = [...this.goals, {text: value, actor, at}];
+      this.revision++;
+      return;
+    }
     if (section === 'decisions') {
       // Who recorded a decision and when come from its event; the text alone is what the journal stores.
       if (op === 'set') this.decisionRecords = [{text: value, actor, at}];
@@ -63,6 +82,7 @@ export class LedgerModel {
       const current = values.map(record).findLast(validProgress);
       this.statuses = new Map((current?.steps || []).map(step => [step.id, step.status]));
       this.stalls = current?.stallCount || 0;
+      this.replans = current?.replans || 0;
     }
     this.revision++;
   }
