@@ -211,6 +211,10 @@ export function Workbench({ renderThread, renderRunControls }) {
   const regions = compose({ layout, updateLayout, active, navigation, section, visibleRuns, runs, open, newRun,
     refresh, loading, error, query, setQuery, close, runAction, notice, agentTarget,
     selectEditor: runId => dispatch(runId === 'welcome' ? { type: 'welcome' } : { type: 'openRun', runId }) });
+  // Review badge and inbox follow the run summaries, which refresh on every approval event.
+  const waiting = runs.reduce((sum, item) => sum + (item.pendingApprovals || 0), 0);
+  const inboxVersion = runs.map(item => item.runId + ':' + item.pendingApprovals + ':' + item.lastSeq).join();
+  const openRunAt = (runId, target) => { dispatch({ type: 'openRun', runId }); dispatch({ type: 'selectTab', ...target }); };
   function onCreated(created) {
     setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]);
     open(created);
@@ -224,7 +228,7 @@ export function Workbench({ renderThread, renderRunControls }) {
       available={command => canRun(command, commandContext(api, palette.target))}
       data={{ runs, crews: catalog.crewIds, agents: catalog.agentIds, commands }} />}
     <div className="workspace-grid">
-      <ActivityBar native={native} expanded={layout.sidebarOpen} section={section} setSection={setSection} />
+      <ActivityBar native={native} expanded={layout.sidebarOpen} section={section} setSection={setSection} waiting={waiting} />
       {regions.sidebar}
       <div className="editor-column">
         <EditorArea regions={regions} section={section} active={active} run={run} client={client}
@@ -232,6 +236,7 @@ export function Workbench({ renderThread, renderRunControls }) {
           outputHost={outputHost && { host: outputHost, panel: panelTab, connected }}
           crewOpened={crewOpened} crewTarget={crewTarget} appearance={appearance} connected={connected} loading={loading} error={error}
           creating={creating} onCreated={onCreated} agentTarget={agentTarget} clearAgentTarget={() => setAgentTarget(null)}
+          runs={runs} inboxVersion={inboxVersion} openRunAt={openRunAt}
           runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch}
           ledgerBeside={ledgerBeside(layout, width)} setLedgerBeside={value => updateLayout({ ledgerBeside: value })} />
         <BottomPanel panel={panelTab} setPanel={setPanel} layout={layout} updateLayout={updateLayout} height={height}

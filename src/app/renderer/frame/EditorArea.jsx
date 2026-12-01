@@ -3,6 +3,8 @@ import { Icon } from '../../design/Icon.js';
 import { NewRun, RunControls, RunPreview, Connections } from '../run-forms.jsx';
 import { OutputHost } from '../AgentOutput.jsx';
 import { CrewSetup } from '../CrewSetup.jsx';
+import { ReviewInbox } from '../ReviewInbox.jsx';
+import { AgentsView } from '../AgentsView.jsx';
 import { AppearanceSettings } from '../AppearanceSettings.jsx';
 import { Status } from './controls.jsx';
 import { agentState } from '../sidebar-model.mjs';
@@ -69,6 +71,9 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
             data-focus-region={native || undefined} tabIndex={native ? -1 : undefined}>
           {section === 'settings' && <AppearanceSettings {...appearance} />}
           {section === 'connections' && <Connections client={client} />}
+          {section === 'review' && <ReviewInbox client={client} runs={props.runs || []} version={props.inboxVersion} openRun={props.openRunAt}
+            refresh={refresh} />}
+          {section === 'agents' && <AgentsView client={client} />}
           {section === 'runs' && !showDraft && <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh} />}
           {showDraft && <div hidden={section !== 'runs'}><NewRun client={client} connected={props.connected} onCreated={props.onCreated} /></div>}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget} /></div>}

@@ -57,12 +57,12 @@ public sealed partial class RunService
             approved.Contains(e.Data.Payload.GetProperty("approvalId").GetString()));
     }
 
-    public IReadOnlyList<(string RunId, JsonElement Request)> PendingInbox(string? run)
+    public IReadOnlyList<(string RunId, JsonElement Request, long Seq, DateTimeOffset At)> PendingInbox(string? run)
     {
         lock (gate)
         {
             return store.PendingInbox(run).Select(entry => (entry.RunId, entry.Request ??
-                DispatchApproval(policy.GetPreview(entry.LegacyPreviewId!), Workspace(entry.RunId)))).ToArray();
+                DispatchApproval(policy.GetPreview(entry.LegacyPreviewId!), Workspace(entry.RunId)), entry.Seq, entry.At)).ToArray();
         }
     }
 

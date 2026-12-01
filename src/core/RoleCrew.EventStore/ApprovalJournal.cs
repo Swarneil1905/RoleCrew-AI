@@ -9,7 +9,12 @@ public sealed partial class SqliteEventStore
         JsonSerializer.Deserialize<JsonElement>((string?)db.Scalar("SELECT payload FROM events WHERE run_id=$p0 AND seq=1", run)
             ?? throw new InvalidOperationException("Unknown run.")));
 
-    public sealed record InboxEntry(string RunId, JsonElement? Request, string? LegacyPreviewId, string? AgentId);
+    public sealed record InboxEntry(string RunId, JsonElement? Request, string? LegacyPreviewId, string? AgentId)
+    {
+        // Journal position and time of the request, so the inbox can sort and link to what was recorded then.
+        public long Seq { get; init; }
+        public DateTimeOffset At { get; init; }
+    }
 
     // Both the scoped inbox and the summary count use this snapshot, including old
     // databases that recorded their dispatch before approval request events existed.
@@ -30,7 +35,7 @@ public sealed partial class SqliteEventStore
               AND e.seq=(SELECT MAX(last.seq) FROM events last WHERE last.run_id=r.run_id AND last.type=e.type)
             ORDER BY {order}
             """, r => new InboxEntry(r.GetString(0), r.IsDBNull(1) ? null : JsonSerializer.Deserialize<JsonElement>(r.GetString(1)),
-                    DbSession.Optional(r,2),DbSession.Optional(r,5)), run == null ? [] : [run]);
+                    DbSession.Optional(r,2),DbSession.Optional(r,5)) { At = r.GetDateTimeOffset(3), Seq = r.GetInt64(4) }, run == null ? [] : [run]);
     }
 
     public IReadOnlyList<InboxEntry> PendingInbox(string? run) => Transaction(false, db => {
