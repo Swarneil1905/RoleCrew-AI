@@ -1,0 +1,18 @@
+.review-list { list-style: none; margin: var(--space-16) 0 0; padding: 0; display: grid; gap: var(--space-16); }
+.review-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-12); margin-bottom: var(--space-8); color: var(--text-secondary); }
+.activity-bar button { position: relative; }
+.activity-badge { position: absolute; top: var(--space-2); right: var(--space-2); min-width: 16px; padding: 0 var(--space-4); border-radius: 8px;
+  background: var(--state-waiting); color: var(--bg-app); font: 600 10px/16px var(--type-mono-font-family); text-align: center; }
+.agents-layout { display: grid; gap: var(--space-16); margin-top: var(--space-16); }
+.agents-table { width: 100%; border-collapse: collapse; font-size: var(--type-label-size); }
+.agents-table th, .agents-table td { text-align: left; padding: var(--space-4) var(--space-8); vertical-align: top;
+  border-bottom: 1px solid var(--border-subtle); }
+.agents-table thead th { color: var(--text-muted); font-weight: inherit; }
+.agents-table tbody th small { display: block; color: var(--text-muted); }
+.agents-table tr[aria-current=true] { background: var(--bg-selected); }
+.agents-table .mono { font-family: var(--type-mono-font-family); }
+.agent-provider { display: inline-flex; align-items: center; gap: var(--space-8); }
+.agent-provider .provider-mark { width: 20px; height: 20px; display: inline-grid; place-items: center; border: 1px solid var(--border-control);
+  font: 10px var(--type-mono-font-family); color: var(--text-secondary); }
+.agent-editor textarea { width: 100%; font-family: var(--type-mono-font-family); }
+.agent-issues { margin: var(--space-8) 0 0; padding-left: var(--space-16); }

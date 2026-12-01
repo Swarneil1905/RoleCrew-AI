@@ -9,7 +9,8 @@ export function workbenchLayout(props) {
     ...navigation.openRuns.map(({ runId }) => ({
       id: runId, label: runs.find(run => run.runId === runId)?.goal || runId, icon: 'runs', closable: true
     }))
-  ] : [{ id: section, label: { settings: 'Settings', connections: 'Connections', crews: 'Crew setup' }[section], icon: section }];
+  ] : [{ id: section, icon: section,
+    label: { settings: 'Settings', connections: 'Models', crews: 'Crew setup', review: 'Review', agents: 'Agents' }[section] }];
   return {
     sidebar: props.layout.sidebarOpen && <RunsSidebar {...props} />,
     editorTabs: <div className="editor-tabs" data-focus-region>

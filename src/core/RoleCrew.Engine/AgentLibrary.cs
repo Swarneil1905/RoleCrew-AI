@@ -2,13 +2,13 @@ using RoleCrew.Registry;
 
 namespace RoleCrew.Engine;
 
-public sealed record LibraryAgent(string AgentId, string Markdown);
+public sealed record LibraryAgent(string AgentId, string Markdown, string Scope = "user");
 public sealed record LibraryDiagnostic(string Path, long? Line, string Message, string Fix);
 public sealed class AgentLibrary(string userHome, string repositoryRoot)
 {
     private readonly AgentRegistry registry = new(userHome, repositoryRoot);
-    public IReadOnlyList<LibraryAgent> List(CancellationToken ct) => registry.List(ct).Select(x => new LibraryAgent(x.AgentId, x.Markdown)).ToArray();
-    public LibraryAgent Get(string id, CancellationToken ct) { var agent = registry.Get(id, ct); return new(agent.AgentId, agent.Markdown); }
+    public IReadOnlyList<LibraryAgent> List(CancellationToken ct) => registry.List(ct).Select(x => new LibraryAgent(x.AgentId, x.Markdown, x.Scope)).ToArray();
+    public LibraryAgent Get(string id, CancellationToken ct) { var agent = registry.Get(id, ct); return new(agent.AgentId, agent.Markdown, agent.Scope); }
     public void Save(string id, string markdown, CancellationToken ct, bool createOnly = false)
     {
         lock (registry)

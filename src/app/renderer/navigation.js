@@ -1,4 +1,4 @@
-const sections = ['runs', 'crews', 'connections', 'settings'];
+const sections = ['runs', 'review', 'crews', 'agents', 'connections', 'settings'];
 const panels = ['Trace', 'Checks', 'Events', 'Output'];
 export const runTabs = ['thread', 'diff', 'ledger', 'inspector'];
 const pairs = ['diff', 'ledger'];

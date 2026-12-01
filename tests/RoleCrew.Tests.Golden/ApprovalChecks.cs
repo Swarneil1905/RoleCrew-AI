@@ -34,6 +34,9 @@ internal static partial class Program
             var earlier = await Start("First inbox item");
             var later = await Start("Second inbox item");
             var inbox = (await host.ApprovalsListAsync(new(), default)).Approvals;
+            // The Review inbox sorts and links by the request's journal position and time.
+            if (inbox.Any(p => p.Seq is not > 0 || p.RequestedAt == null) || inbox[0].RequestedAt < inbox[1].RequestedAt)
+                throw new Exception("Cross-run approvals lost their request position or newest-first order.");
             if (!inbox.Select(p => p.RunId).SequenceEqual([later.RunId, earlier.RunId]) ||
                 later.PendingApprovals != 1 || later.BudgetUsd != "0" || later.SpentUsd != null)
                 throw new Exception("The cross-run inbox or its summary lost the order, scope or unknown price.");

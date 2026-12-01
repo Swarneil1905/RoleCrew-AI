@@ -868,6 +868,8 @@ public sealed record AgentFile
     public required string AgentId { get; init; }
     [JsonPropertyName("markdown")]
     public required string Markdown { get; init; }
+    [JsonPropertyName("scope")]
+    public string? Scope { get; init; }
     [JsonPropertyName("createOnly")]
     public bool? CreateOnly { get; init; }
 }
@@ -962,6 +964,12 @@ public sealed record PendingApproval
     public string? SavableRuleId { get; init; }
     [JsonPropertyName("kind")]
     public required ApprovalKind Kind { get; init; }
+    [JsonPropertyName("proposalId")]
+    public string? ProposalId { get; init; }
+    [JsonPropertyName("seq")]
+    public long? Seq { get; init; }
+    [JsonPropertyName("requestedAt")]
+    public DateTimeOffset? RequestedAt { get; init; }
     [JsonPropertyName("detail")]
     public required string Detail { get; init; }
 }

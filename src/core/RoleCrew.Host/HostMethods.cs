@@ -9,11 +9,11 @@ namespace RoleCrew.Host;
 public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials credentials, RunService runs) : RpcServerStub
 {
     public AgentLibrary Agents { get; init; } = new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.CurrentDirectory);
-    public override Task<AgentList> AgentsListAsync(Empty p, CancellationToken ct) => Task.FromResult(new AgentList { Agents = Agents.List(ct).Select(x => new AgentFile { AgentId = x.AgentId, Markdown = x.Markdown }).ToArray() });
+    public override Task<AgentList> AgentsListAsync(Empty p, CancellationToken ct) => Task.FromResult(new AgentList { Agents = Agents.List(ct).Select(x => new AgentFile { AgentId = x.AgentId, Markdown = x.Markdown, Scope = x.Scope }).ToArray() });
     public override Task<AgentFile> AgentsGetAsync(AgentKey p, CancellationToken ct)
     {
         var agent = Agents.Get(p.AgentId, ct);
-        return Task.FromResult(new AgentFile { AgentId = agent.AgentId, Markdown = agent.Markdown });
+        return Task.FromResult(new AgentFile { AgentId = agent.AgentId, Markdown = agent.Markdown, Scope = agent.Scope });
     }
     public override Task<AgentKey> AgentsSaveAsync(AgentFile p, CancellationToken ct)
     {
@@ -111,7 +111,7 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public override Task<ApprovalList> ApprovalsListAsync(ApprovalFilter p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var approvals = runs.PendingInbox(p.RunId).Select(entry => ToApproval(entry.RunId, entry.Request)).ToArray();
+        var approvals = runs.PendingInbox(p.RunId).Select(entry => ToApproval(entry.RunId, entry.Request) with { Seq = entry.Seq, RequestedAt = entry.At }).ToArray();
         return Task.FromResult(new ApprovalList { Approvals = approvals });
     }
     private static PendingApproval ToApproval(string run, JsonElement row) => new() {
@@ -120,7 +120,7 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         Kind = row.GetProperty("kind").Deserialize<ApprovalKind>(ProtocolWire.Options),
         Detail = row.GetProperty("detail").GetString()!, Rule = Field(row, "rule"), EstUsd = Field(row, "estUsd"),
         Files = row.TryGetProperty("files", out var files) ? files.Deserialize<string[]>() : null,
-        SavableRuleId = Field(row, "savableRuleId")
+        SavableRuleId = Field(row, "savableRuleId"), ProposalId = Field(row, "proposalId")
     };
 
     public override Task<Empty> ApprovalsDecideAsync(DecideApproval p, CancellationToken ct)
