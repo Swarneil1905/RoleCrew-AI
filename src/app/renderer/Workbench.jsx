@@ -207,10 +207,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   // Review badge and inbox follow the run summaries, which refresh on every approval event.
   const waiting = runs.reduce((sum, item) => sum + (item.pendingApprovals || 0), 0);
   const inboxVersion = runs.map(item => item.runId + ':' + item.pendingApprovals + ':' + item.lastSeq).join();
-  function openRunAt(runId, target) {
-    dispatch({ type: 'openRun', runId });
-    dispatch({ type: 'selectTab', ...target });
-  }
+  const openRunAt = (runId, target) => { dispatch({ type: 'openRun', runId }); dispatch({ type: 'selectTab', ...target }); };
   function onCreated(created) {
     setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]);
     open(created);
