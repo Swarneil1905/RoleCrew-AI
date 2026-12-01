@@ -76,3 +76,52 @@ export function traceRefresh(client, runId, publish, reportError) {
   }
   return {request, stop: () => controller.abort()};
 }
+
+// Rows to show when some spans are collapsed: traceRows order, skipping every descendant of a collapsed span.
+export function visibleRows(rows, collapsed) {
+  const result = [];
+  let hideBelow = Infinity;
+  for (const row of rows) {
+    if (row.depth > hideBelow) continue;
+    hideBelow = collapsed.has(row.span.spanId) ? row.depth : Infinity;
+    result.push(row);
+  }
+  return result;
+}
+
+export function parentsOf(rows) {
+  const children = new Set(), parent = new Map(), stack = [];
+  for (const row of rows) {
+    stack.length = row.depth;
+    if (row.depth) { parent.set(row.span.spanId, stack[row.depth - 1]); children.add(stack[row.depth - 1]); }
+    stack[row.depth] = row.span.spanId;
+  }
+  return { children, parent };
+}
+
+const attrs = span => Object.fromEntries((span.attributes || []).map(({ key, value }) => [key, value]));
+const scale = 1_000_000_000n;
+const units = amount => {
+  const [whole, fraction = ''] = String(amount).split('.');
+  return BigInt(whole) * scale + BigInt(fraction.padEnd(9, '0').slice(0, 9));
+};
+
+// The six header stats. Usage and cost come from model calls (chat spans) so a turn's totals are not counted twice.
+export function traceStats(spans, run) {
+  const [first, last] = traceRange(spans);
+  const turns = spans.filter(span => span.name === 'invoke_agent');
+  const agents = new Set(turns.map(span => attrs(span)['gen_ai.agent.name'] || attrs(span)['gen_ai.agent.id']).filter(Boolean));
+  const metered = spans.filter(span => span.name === 'chat');
+  const usage = metered.length ? metered : spans;
+  const tokens = usage.reduce((sum, span) => sum + (Number(attrs(span)['gen_ai.usage.input_tokens']) || 0)
+    + (Number(attrs(span)['gen_ai.usage.output_tokens']) || 0), 0);
+  const priced = usage.map(span => attrs(span)['rolecrew.cost.usd']).filter(value => value != null);
+  let cost = null;
+  if (priced.length) {
+    const total = priced.reduce((sum, value) => sum + units(value), 0n);
+    const fraction = String(total % scale).padStart(9, '0').replace(/0+$/, '').padEnd(2, '0');
+    cost = '$' + (total / scale) + '.' + fraction + (priced.length < usage.length ? ' + unpriced' : '');
+  }
+  return { duration: Number.isFinite(first) && spans.length ? last - first : null, turns: turns.length, agents: agents.size, tokens,
+    cost, approvals: run?.pendingApprovals ?? 0 };
+}

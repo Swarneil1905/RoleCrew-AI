@@ -52,3 +52,24 @@ test('live updates finish the pending page and coalesce subsequent refreshes', a
   await refresh.request();
   assert.equal(calls,3);
 });
+
+test('collapsing a span hides its descendants, and parents and stats come from the same rows', async () => {
+  const { visibleRows, parentsOf, traceStats } = await import('../../src/app/renderer/inspector-model.mjs');
+  const at = ms => new Date(ms).toISOString();
+  const span = (spanId, parentSpanId, name, start, end, extra = []) => ({ spanId, parentSpanId, name, startedAt: at(start), endedAt: at(end), attributes: extra });
+  const spans = [span('turn', null, 'invoke_agent', 0, 300000, [{ key: 'gen_ai.agent.name', value: 'Lead' }]),
+    span('chat1', 'turn', 'chat', 1000, 2000, [{ key: 'gen_ai.usage.input_tokens', value: '7412' }, { key: 'gen_ai.usage.output_tokens', value: '1688' },
+      { key: 'rolecrew.cost.usd', value: '0.11' }]),
+    span('handoff', 'turn', 'handoff', 3000, 9000),
+    span('worker', 'handoff', 'invoke_agent', 3100, 8000, [{ key: 'gen_ai.agent.name', value: 'Researcher' }]),
+    span('chat2', 'worker', 'chat', 3200, 4000, [{ key: 'gen_ai.usage.input_tokens', value: '100' }])];
+  const rows = traceRows(spans);
+  assert.deepEqual(visibleRows(rows, new Set(['handoff'])).map(row => row.span.spanId), ['turn', 'chat1', 'handoff']);
+  assert.deepEqual(visibleRows(rows, new Set(['turn'])).map(row => row.span.spanId), ['turn']);
+  const { children, parent } = parentsOf(rows);
+  assert.deepEqual([...children].sort(), ['handoff', 'turn', 'worker']);
+  assert.equal(parent.get('chat2'), 'worker');
+  assert.deepEqual(traceStats(spans, { pendingApprovals: 1 }),
+    { duration: 300000, turns: 2, agents: 2, tokens: 9200, cost: '$0.11 + unpriced', approvals: 1 });
+  assert.equal(traceStats([], null).duration, null);
+});

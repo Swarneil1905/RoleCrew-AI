@@ -26,6 +26,7 @@ const crewFiles = {
   support: 'name: support\nmode: delegation\nmain: {agent: writer, access: write}\nsubagents: [{agent: analyst}]\n'
 };
 const crewDelays = {}; // crewId -> milliseconds before crews.get answers.
+const bigSpans = []; // inspector.spans for big-run.
 const faults = {}; // runId -> { subscribe, spans }: 'slow', 'fail' or 'empty', for panel states.
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 function emitEvents(events) {
@@ -39,6 +40,7 @@ transport.request = async (method, params) => {
     if (fault === 'fail') throw new Error('Trace unavailable');
     if (fault === 'empty') return { spans: [] };
   }
+  if (method === 'inspector.spans' && params.runId === 'big-run' && !params.writeLocalFile) return { spans: bigSpans };
   if (method === 'inspector.spans') {
     if (params.writeLocalFile) return {spans:[],localFile:'local-trace.json'};
     const span = {spanId:'turn',parentSpanId:null,name:'invoke_agent',startedAt:'2026-11-27T14:00:00Z',endedAt:'2026-11-27T14:00:01Z',attributes:[],events:[]};
@@ -250,6 +252,8 @@ app.once('browser-window-created', (_event, window) => {
       await require('./run-tabs-walkthrough.cjs')({ js, until, key, emit: events => transport.emit('batch', { params: events }) });
       await require('./diff-walkthrough.cjs')({ js, until, contents, emit: events => transport.emit('batch', { params: events }) });
       await require('./panel-walkthrough.cjs')({ js, until, runs, journals, faults, requests, emit: events => transport.emit('batch', { params: events }),
+        shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
+      await require('./inspector-walkthrough.cjs')({ js, until, runs, bigSpans, contents,
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./approval-review-walkthrough.cjs')({ js, until, key, runs, journals, requests,
         emit: events => transport.emit('batch', { params: events }),

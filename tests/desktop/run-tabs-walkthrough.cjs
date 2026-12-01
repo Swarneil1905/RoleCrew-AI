@@ -22,7 +22,7 @@ module.exports = async function runTabsWalkthrough({ js, until, emit }) {
   await js(`[...document.querySelectorAll('.row-link')].find(b => b.textContent === 'Open in Inspector').click()`);
   await until(`${selected} === 'Inspector'`);
   await until(`document.querySelectorAll('.span-list button').length === 3`);
-  await until(`document.activeElement.dataset.spanId === 'handoff-span' && document.activeElement.getAttribute('aria-pressed') === 'true' && document.activeElement.textContent.startsWith('Handoff')`);
+  await until(`document.activeElement.dataset.spanId === 'handoff-span' && document.activeElement.getAttribute('aria-selected') === 'true' && document.activeElement.textContent.includes('Handoff')`);
   assert.equal(await js(`document.querySelector('.split-toggle').disabled`), true, 'Inspector is always a full view');
   await js(`document.querySelector('#Run-thread').click()`);
   await until(`${selected} === 'Thread'`);

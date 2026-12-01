@@ -16,8 +16,10 @@ const reasonText = message => String(message || '').replace(/^Error invoking rem
 const attributes = span => Object.fromEntries((span.attributes || []).map(({ key, value }) => [key, value]));
 export function durationText(ms) {
   if (ms == null) return 'Open';
-  return ms < 1000 ? ms + ' ms' : ms < 60000 ? number.format(Math.round(ms / 100) / 10) + ' s'
-    : Math.floor(ms / 60000) + 'm ' + Math.round((ms % 60000) / 1000) + 's';
+  if (ms < 1000) return ms + ' ms';
+  if (ms < 59950) return number.format(Math.round(ms / 100) / 10) + ' s';
+  const seconds = Math.round(ms / 1000); // Round once, so 119.6 s reads 2m 0s, never 1m 60s.
+  return Math.floor(seconds / 60) + 'm ' + (seconds % 60) + 's';
 }
 export function spanSummary(span) {
   const attrs = attributes(span);

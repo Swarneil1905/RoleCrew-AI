@@ -48,3 +48,4 @@ test('an Inspector link names an exact span, survives a restart and replaces a l
   state = navigate(state, { type: 'selectTab', tab: 'inspector', spanSeq: 21 });
   assert.deepEqual([state.openRuns[0].spanSeq, 'spanId' in state.openRuns[0]], [21, false]);
 });
+

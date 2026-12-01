@@ -21,7 +21,7 @@ module.exports = async function panelWalkthrough({ js, until, runs, journals, fa
   assert.match(await js(`document.querySelector('.panel-trace tr[data-span-id="call"]').textContent`), /chat[\s\S]*1 s[\s\S]*8[\s\S]*\$0\.002/);
   await js(`document.querySelector('.panel-trace tr[data-span-id="call"] button').click()`);
   await until(`${runTab} === 'Inspector' && document.activeElement?.dataset.spanId === 'call'
-    && document.activeElement.getAttribute('aria-pressed') === 'true'`);
+    && document.activeElement.getAttribute('aria-selected') === 'true'`);
   await js(`document.querySelector('#Run-thread').click()`);
   await until(`${runTab} === 'Thread'`);
 
