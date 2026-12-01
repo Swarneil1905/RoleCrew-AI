@@ -124,9 +124,20 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflo
 .panel-header > button { border: 0; background: transparent; }
 .panel-body { padding: var(--space-16) var(--space-24); overflow: auto; flex: 1; }
 .panel-body p { margin-bottom: var(--space-8); }
-.status-bar { min-height: 24px; flex: none; display: flex; align-items: stretch; border-top: 1px solid var(--border-subtle); overflow-x: auto; }
+.status-bar { min-height: 24px; flex: none; display: flex; flex-wrap: nowrap; align-items: stretch; border-top: 1px solid var(--border-subtle);
+  position: relative; z-index: 1; background: var(--bg-app); overflow-x: clip; }
 .status-bar button { border: 0; border-radius: 0; background: transparent; white-space: nowrap; display: flex; align-items: center; gap: var(--space-8);
   min-height: 24px; font-size: var(--type-label-size); padding: var(--space-2) var(--space-12); }
+.status-bar > button { flex: none; }
+.status-measure { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; display: flex; pointer-events: none; }
+.status-measure button { flex: none; }
+.health-item { display: inline-flex; align-items: center; gap: var(--space-4); }
+.budget-meter { display: inline-flex; align-items: center; gap: var(--space-8); font-family: var(--type-mono-font-family); }
+.budget-meter meter { width: 48px; height: var(--space-8); }
+.budget-warning { color: var(--state-waiting); }
+.budget-danger { color: var(--state-danger); }
+.status-more { position: relative; display: flex; }
+.status-menu { top: auto; bottom: calc(100% + var(--space-2)); left: auto; right: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 1050px) { .welcome-content { padding: var(--space-24); } .field-grid { grid-template-columns: 1fr; } .run-heading { flex-wrap: wrap; } }
 

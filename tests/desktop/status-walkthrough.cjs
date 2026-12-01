@@ -1,0 +1,73 @@
+const assert = require('node:assert/strict');
+
+// Status bar: branch, run state, agents and writers, budget meter (warning at 50%, danger at 90%) and per-connection
+// health, each opening its detail; keyboard use; and right-to-left collapse into a More menu instead of wrapping.
+module.exports = async function statusWalkthrough({ js, until, runs, win, contents, shot }) {
+  const ids = `[...document.querySelectorAll('.status-bar > [data-status]')].map(b => b.dataset.status).join()`;
+  const status = id => `document.querySelector('.status-bar > [data-status=${id}]')`;
+  const runTab = `document.querySelector('.run-subtabs [role=tab][aria-selected=true]')?.textContent`;
+  const second = runs.find(run => run.runId === 'second-run');
+  const refresh = () => js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  const press = keyCode => { for (const type of ['keyDown', 'char', 'keyUp']) contents.sendInputEvent({ type, keyCode }); };
+  const before = win.getSize();
+  win.setSize(1280, 800);
+  await until(`innerWidth <= 1280 && innerWidth > 1200`);
+  Object.assign(second, { worktreeBranch: 'rolecrew/second-run/lead', budgetUsd: '5.00', spentUsd: '0.84', agents: [
+    { agentId: 'lead', name: 'Lead', runtime: 'ollama', kind: 'model', state: 'running', writes: true },
+    { agentId: 'reviewer', name: 'Reviewer', runtime: 'codex', kind: 'cli', state: 'idle', writes: false },
+    { agentId: 'analyst', name: 'Analyst', runtime: 'ollama', kind: 'model', state: 'idle', writes: false }] });
+  await refresh();
+  await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run' && ${status('budget')}?.textContent.includes('$0.84 / $5.00')`);
+  await until(`${status('health')}?.dataset.health === 'ready'`);
+  assert.equal(await js(ids), 'branch,state,crew,budget,health', 'every item fits at 1280 px, in order');
+  assert.ok(await js(`document.querySelector('.status-bar').offsetHeight <= 32`), 'the status bar stays one line');
+  assert.match(await js(`document.querySelector('.status-bar').innerText`),
+    /rolecrew\/second-run\/lead[\s\S]*Running[\s\S]*3 agents · 1 writer[\s\S]*\$0\.84 \/ \$5\.00[\s\S]*Core[\s\S]*Ollama[\s\S]*Anthropic[\s\S]*Codex/);
+  assert.equal(await js(`${status('health')}.textContent`), 'Core connectedOllama reachableAnthropic reachableCodex unreachable');
+  await shot('status-bar-1280.png');
+
+  // Budget thresholds.
+  for (const [spent, level] of [['0.84', 'ok'], ['2.50', 'warning'], ['4.49', 'warning'], ['4.50', 'danger'], ['5.00', 'danger']]) {
+    second.spentUsd = spent;
+    await refresh();
+    await until(`${status('budget')}?.querySelector('.budget-meter').classList.contains('budget-${level}')`);
+  }
+
+  // Each item opens its detail.
+  await js(`${status('branch')}.click()`);
+  await until(`${runTab}?.startsWith('Diff')`);
+  await js(`${status('state')}.click()`);
+  await until(`${runTab} === 'Thread'`);
+  // Keyboard: the budget item takes focus and Enter opens the Ledger at its spend section.
+  await js(`${status('budget')}.focus()`);
+  press('Enter');
+  await until(`${runTab} === 'Ledger' && document.activeElement?.id === 'ledger-spend-by-agent'`);
+  assert.equal(await js(`[...document.querySelectorAll('.status-bar > button')].every(b => b.tabIndex === 0 && (b.getAttribute('aria-label') || b.textContent))`), true);
+  await js(`${status('crew')}.click()`);
+  await until(`${runTab} === 'Inspector'`);
+  await js(`${status('health')}.click()`);
+  await until(`document.querySelector('main h1')?.textContent === 'Connections'`);
+  await js(`document.querySelector('[aria-label="Runs"]').click()`);
+  await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);
+  await js(`document.querySelector('#Run-thread').click()`);
+
+  // Narrow (200% zoom at 1280 px): items collapse from the right into More, and the bar still does not wrap.
+  contents.setZoomFactor(2);
+  await until(`innerWidth < 700 && !!document.querySelector('.status-more')`);
+  const shown = (await js(ids)).split(',');
+  assert.ok(shown.length < 5 && shown.join() === 'branch,state,crew,budget,health'.split(',').slice(0, shown.length).join(), 'right items go first: ' + shown);
+  assert.ok(await js(`document.querySelector('.status-bar').offsetHeight <= 64`), 'one line at 200%');
+  await js(`document.querySelector('.status-more > button').click()`);
+  await until(`document.activeElement?.getAttribute('role') === 'menuitem'`);
+  const hidden = await js(`[...document.querySelectorAll('.status-menu [data-status]')].map(b => b.dataset.status)`);
+  assert.equal(hidden.at(-1), 'health', 'health is in the overflow menu');
+  await new Promise(resolve => setTimeout(resolve, 300)); // Let the open menu reach the composited frame.
+  await shot('status-bar-overflow.png');
+  await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))`);
+  assert.equal(await js(`document.activeElement.dataset.status`), 'health');
+  await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await until(`!document.querySelector('.status-menu') && document.activeElement === document.querySelector('.status-more > button')`);
+  contents.setZoomFactor(1);
+  await until(`innerWidth > 1200 && !document.querySelector('.status-more')`);
+  win.setSize(...before);
+};

@@ -6,7 +6,7 @@ import { TitleBar } from './frame/TitleBar.jsx';
 import { ActivityBar } from './frame/ActivityBar.jsx';
 import { EditorArea } from './frame/EditorArea.jsx';
 import { BottomPanel } from './frame/BottomPanel.jsx';
-import { StatusBar } from './frame/StatusBar.jsx';
+import { StatusBar, useConnectionHealth } from './frame/StatusBar.jsx';
 import { workbenchLayout } from './layouts/WorkbenchLayout.jsx';
 import { CommandPalette } from './frame/CommandPalette.jsx';
 import { commandForKey, commands } from './commands.js';
@@ -32,6 +32,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [connected, setConnected] = useState(false);
+  const health = useConnectionHealth(client, connected);
   const [creating, setCreating] = useState(false);
   const [crewOpened, setCrewOpened] = useState(section === 'crews');
   const [outputHost, setOutputHost] = useState(null);
@@ -95,6 +96,12 @@ export function Workbench({ renderThread, renderRunControls }) {
   function open(run) {
     setCreating(false);
     dispatch({ type: 'openRun', runId: run.runId });
+  }
+  function openStatus(target) {
+    if (target === 'connections') return setSection('connections');
+    if (!run) return;
+    open(run);
+    dispatch({ type: 'selectTab', tab: target, ...(target === 'ledger' ? { ledgerSection: 'spend-by-agent' } : {}) });
   }
   function openInspector(target) {
     open(target);
@@ -231,7 +238,6 @@ export function Workbench({ renderThread, renderRunControls }) {
           section={section} run={run} refresh={refresh} setOutputHost={setOutputHost} connected={connected} loading={loading} error={error} />
       </div>
     </div>
-    <StatusBar run={run} newRun={newRun} setSection={setSection} connected={connected} loading={loading}
-      openChecks={() => { setPanel('Checks'); updateLayout({ panelOpen: true }); }} />
+    <StatusBar run={run} connected={connected} loading={loading} health={health} open={openStatus} />
   </div>;
 }
