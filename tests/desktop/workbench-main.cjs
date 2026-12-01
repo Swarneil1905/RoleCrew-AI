@@ -253,14 +253,14 @@ app.once('browser-window-created', (_event, window) => {
       await require('./diff-walkthrough.cjs')({ js, until, contents, emit: events => transport.emit('batch', { params: events }) });
       await require('./panel-walkthrough.cjs')({ js, until, runs, journals, faults, requests, emit: events => transport.emit('batch', { params: events }),
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
-      await require('./inspector-walkthrough.cjs')({ js, until, runs, bigSpans, contents,
-        shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./approval-review-walkthrough.cjs')({ js, until, key, runs, journals, requests,
         emit: events => transport.emit('batch', { params: events }),
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await click('Pause');
       await until(`document.querySelector('.run-toolbar').textContent.includes('Paused')`);
       assert.deepEqual(requests.filter(request => request.method === 'runs.pause').at(-1).params, { runId: 'second-run' });
+      await require('./inspector-walkthrough.cjs')({ js, until, runs, bigSpans, contents,
+        shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await js(`document.querySelector('.run-row').click()`);
       await until(`document.querySelector('.run-heading').textContent.includes('owner-entered test prompt')`);
       assert.equal(await js(`!!document.querySelector('.stop-confirm')`), false);
