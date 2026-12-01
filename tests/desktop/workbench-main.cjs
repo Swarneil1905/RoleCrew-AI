@@ -26,6 +26,8 @@ const crewFiles = {
   support: 'name: support\nmode: delegation\nmain: {agent: writer, access: write}\nsubagents: [{agent: analyst}]\n'
 };
 const crewDelays = {}; // crewId -> milliseconds before crews.get answers.
+const faults = {}; // runId -> { subscribe, spans }: 'slow', 'fail' or 'empty', for panel states.
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const inbox = []; // Pending approvals across runs for approvals.list.
 const library = []; // Agent files for agents.list.
 function emitEvents(events) {
@@ -33,6 +35,12 @@ function emitEvents(events) {
 }
 transport.request = async (method, params) => {
   requests.push({ method, params });
+  if (method === 'inspector.spans' && faults[params.runId]) {
+    const fault = faults[params.runId].spans;
+    if (fault === 'slow') await pause(1500);
+    if (fault === 'fail') throw new Error('Trace unavailable');
+    if (fault === 'empty') return { spans: [] };
+  }
   if (method === 'inspector.spans') {
     if (params.writeLocalFile) return {spans:[],localFile:'local-trace.json'};
     const span = {spanId:'turn',parentSpanId:null,name:'invoke_agent',startedAt:'2026-11-27T14:00:00Z',endedAt:'2026-11-27T14:00:01Z',attributes:[],events:[]};
@@ -63,6 +71,8 @@ transport.request = async (method, params) => {
     const run = { runId: 'test-run', crewId: params.crewId, goal: params.goal, state: 'awaiting_approval', lastSeq: 2 };
     runs.push(run); return run;
   }
+  if (method === 'events.subscribe' && faults[params.runId]?.subscribe === 'fail') throw new Error('Journal unavailable');
+  if (method === 'events.subscribe' && faults[params.runId]?.subscribe === 'slow') await pause(1500);
   if (method === 'events.subscribe') {
     if (params.runId === 'test-run') emitEvents([event(1, 'rolecrew.dispatch.previewed', preview)]);
     const replay = (journals[params.runId] ?? []).filter(item => item.seq > params.afterSeq);
@@ -253,6 +263,8 @@ app.once('browser-window-created', (_event, window) => {
       await require('./sidebar-walkthrough.cjs')({ js, until, key, requests, runs, emit: events => transport.emit('batch', { params: events }) });
       await require('./run-tabs-walkthrough.cjs')({ js, until, key, emit: events => transport.emit('batch', { params: events }) });
       await require('./diff-walkthrough.cjs')({ js, until, contents, emit: events => transport.emit('batch', { params: events }) });
+      await require('./panel-walkthrough.cjs')({ js, until, runs, journals, faults, requests, emit: events => transport.emit('batch', { params: events }),
+        shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./review-agents-walkthrough.cjs')({ js, until, runs, inbox, library, crewFiles, requests,
         emit: events => transport.emit('batch', { params: events }),
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });

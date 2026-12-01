@@ -51,7 +51,7 @@ function SpanDetails({span, client}) {
   </section>;
 }
 
-export function RunInspector({run, client, focusSeq}) {
+export function RunInspector({run, client, focusSeq, focusSpan}) {
   const [spans, setSpans] = useState(null);
   const [error, setError] = useState('');
   const refresh = useRef(null);
@@ -72,17 +72,19 @@ export function RunInspector({run, client, focusSeq}) {
   const rows = useMemo(() => traceRows(spans || []), [spans]);
   // A thread handoff links here by the sequence of its start event; select that span once and focus it.
   const focused = useRef(null), list = useRef(null), pendingFocus = useRef(null);
+  // The bottom panel links to an exact span by id.
   useEffect(() => {
-    if (!focusSeq || focused.current === focusSeq || !rows.length) return;
+    const link = focusSpan ? 'span:' + focusSpan : focusSeq;
+    if (!link || focused.current === link || !rows.length) return;
     const has = row => row.span.events?.some(event => event.seq === focusSeq);
-    const handoff = rows.findIndex(row => row.span.name === 'handoff' && has(row));
-    const index = handoff >= 0 ? handoff : rows.findIndex(has);
+    const handoff = focusSpan ? -1 : rows.findIndex(row => row.span.name === 'handoff' && has(row));
+    const index = focusSpan ? rows.findIndex(row => row.span.spanId === focusSpan) : handoff >= 0 ? handoff : rows.findIndex(has);
     if (index < 0) return;
-    focused.current = focusSeq;
+    focused.current = link;
     setSelected(rows[index].span.spanId);
     setSpanPage(Math.floor(index / pageSize));
     pendingFocus.current = rows[index].span.spanId;
-  }, [focusSeq, rows]);
+  }, [focusSeq, focusSpan, rows]);
   useEffect(() => {
     const target = pendingFocus.current && list.current?.querySelector(`[data-span-id="${CSS.escape(pendingFocus.current)}"]`);
     if (target) { pendingFocus.current = null; target.focus(); }
