@@ -47,6 +47,12 @@ transport.request = async (method, params) => {
     return { runs };
   }
   if (method === 'crews.catalog') return catalog;
+  if (method === 'connections.list') return { connections: [
+    { connectionId: 'ollama', provider: 'ollama', endpoint: 'http://localhost:11434', credentialStored: false },
+    { connectionId: 'anthropic', provider: 'anthropic', endpoint: 'https://api.anthropic.com', credentialStored: true },
+    { connectionId: 'codex', provider: 'codex', endpoint: '', credentialStored: false }] };
+  if (method === 'connections.test') return params.connectionId === 'codex'
+    ? { reachable: false, message: 'Codex is not signed in.' } : { reachable: true, message: 'Reachable.' };
   if (method === 'crews.validate') return { errors: [] };
   if (method === 'crews.save') {
     await new Promise(resolve => setTimeout(resolve, crewDelays.save ?? 0));
@@ -239,6 +245,8 @@ app.once('browser-window-created', (_event, window) => {
       await require('./sidebar-walkthrough.cjs')({ js, until, key, requests, runs, emit: events => transport.emit('batch', { params: events }) });
       await require('./run-tabs-walkthrough.cjs')({ js, until, key, emit: events => transport.emit('batch', { params: events }) });
       await require('./diff-walkthrough.cjs')({ js, until, contents, emit: events => transport.emit('batch', { params: events }) });
+      await require('./status-walkthrough.cjs')({ js, until, runs, win: window, contents,
+        shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./approval-review-walkthrough.cjs')({ js, until, key, runs, journals, requests,
         emit: events => transport.emit('batch', { params: events }),
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
@@ -331,7 +339,7 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false, 'Compact window must not overflow');
       contents.setZoomFactor(2);
       await until(`innerWidth<600`);
-      assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false, '200% zoom must not overflow');
+      assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false, '200% zoom must not overflow: ' + await js(`[...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 4).map(e => e.className + ':' + Math.round(e.getBoundingClientRect().right)).join(' ') + ' w=' + innerWidth`));
       contents.setZoomFactor(1);
       await until(`innerWidth>900`);
       await js(`document.querySelector('[aria-label="Settings"]').click()`);

@@ -105,7 +105,8 @@ for (const fixture of fixtures) {
             await capture('offline');
             continue;
           }
-          await page.getByRole('button',{name:'Core connected',exact:true}).waitFor();
+          // The status bar has the core connected and its connection health settled.
+          await page.locator('.status-bar > [data-status=health]:not([data-health=loading])', {hasText:'Core connected'}).waitFor();
           if (fixture === 'empty-profile') {
             await page.getByText(/No runs yet/).first().waitFor();
             await capture('runs');

@@ -71,6 +71,8 @@ export function navigate(state, action) {
           else delete next.diffSeq;
         }
         if (Number.isSafeInteger(action.spanSeq)) next.spanSeq = action.spanSeq;
+        // Only the link that names a Ledger section scrolls to it; opening the tab any other way does not.
+        if (typeof action.ledgerSection === 'string') next.ledgerSection = action.ledgerSection; else delete next.ledgerSection;
         return next;
       });
     case 'cycleTab':

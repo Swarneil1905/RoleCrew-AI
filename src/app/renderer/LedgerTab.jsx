@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 import { Icon } from '../design/Icon.js';
 import { nextStallAction, spendLabel, stallLabel, stallLimit } from './ledger-model.mjs';
 import './ledger-tab.css';
@@ -8,8 +8,10 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-d
 const time = at => { const value = Date.parse(at); return Number.isFinite(value) ? clock.format(value) : ''; };
 
 function Section({ title, count, children }) {
-  return <section className="ledger-section" aria-labelledby={'ledger-' + title}>
-    <h2 id={'ledger-' + title}>{title}{count != null && <span className="ledger-count">{count}</span>}</h2>{children}</section>;
+  // Ids without spaces, so aria-labelledby resolves ("Spend by agent" would otherwise name three missing ids).
+  const id = 'ledger-' + title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return <section className="ledger-section" aria-labelledby={id}>
+    <h2 id={id} tabIndex={-1}>{title}{count != null && <span className="ledger-count">{count}</span>}</h2>{children}</section>;
 }
 
 function Goal({ model, goal }) {
@@ -23,10 +25,13 @@ function Goal({ model, goal }) {
 }
 
 // Full-width, read-only ledger for one run. The owner changes it only through the thread composer.
-export const LedgerTab = memo(function LedgerTab({ model, goal }) {
+export const LedgerTab = memo(function LedgerTab({ model, goal, focusSection }) {
+  const tab = useRef(null);
+  // The status bar's budget opens the Ledger at its spend section.
+  useEffect(() => { if (focusSection) tab.current?.querySelector('#ledger-' + focusSection)?.focus(); }, [focusSection]);
   const stalled = model.stalls >= stallLimit - 1;
   const asks = nextStallAction(model.replans) === 'ask';
-  return <article className="ledger-tab" aria-label="Ledger">
+  return <article className="ledger-tab" aria-label="Ledger" ref={tab}>
     <Section title="Goal"><Goal model={model} goal={goal} /></Section>
     <Section title="Plan" count={model.plan.length}>{model.plan.length ? <ol className="ledger-steps">{model.plan.map((step, index) => {
       const [label, icon] = states[model.statuses.get(step.id)] || states.pending;
