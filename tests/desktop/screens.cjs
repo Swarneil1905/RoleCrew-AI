@@ -192,8 +192,10 @@ for (const fixture of fixtures) {
           await capture('inspector');
           await page.locator('#Run-thread').click();
           await page.locator('.approval-card.awaiting').waitFor();
+          const panelReady = { Checks: '.run-checks li', Events: '.panel-event', Output: '.panel-host', Trace: '.panel-trace tbody tr' };
           for (const name of ['Checks','Events','Output','Trace']) {
             await page.getByRole('tab',{name,exact:true}).click();
+            await page.locator('.bottom-panel ' + panelReady[name]).first().waitFor();
             await capture('panel-'+name.toLowerCase());
           }
         }

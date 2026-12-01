@@ -16,6 +16,7 @@ function restoreRun(item) {
     if (typeof item.diffProposal === 'string' && Number.isSafeInteger(item.diffSeq) && item.diffSeq > 0) run.diffSeq = item.diffSeq;
   }
   if (Number.isSafeInteger(item.spanSeq) && item.spanSeq > 0) run.spanSeq = item.spanSeq;
+  if (typeof item.spanId === 'string' && item.spanId) run.spanId = item.spanId;
   return run;
 }
 
@@ -70,7 +71,9 @@ export function navigate(state, action) {
           if (typeof action.diffProposal === 'string' && Number.isSafeInteger(action.diffSeq) && action.diffSeq > 0) next.diffSeq = action.diffSeq;
           else delete next.diffSeq;
         }
-        if (Number.isSafeInteger(action.spanSeq)) next.spanSeq = action.spanSeq;
+        // A link names a span by its id (bottom panel) or by an event in it (thread handoff); the newer link wins.
+        if (Number.isSafeInteger(action.spanSeq)) { next.spanSeq = action.spanSeq; delete next.spanId; }
+        if (typeof action.spanId === 'string' && action.spanId) { next.spanId = action.spanId; delete next.spanSeq; }
         return next;
       });
     case 'cycleTab':
