@@ -113,3 +113,11 @@ test('an agent known only from runs keeps the most recent run it took part in', 
   const [item] = searchPalette('reviewer', { runs, agents: ['analyst'] }).filter(result => result.group === 'Agents');
   assert.deepEqual([item.agentId, item.runId], ['reviewer', 'new']);
 });
+
+test('no registered shortcut fires from an editable field; only the field itself handles Enter, Shift+Enter, Esc and Ctrl+Enter', () => {
+  for (const command of commands.filter(item => item.keys)) {
+    const { ctrl = false, shift = false, alt = false, key, code } = command.keys;
+    const event = { key: key.length === 1 ? key : key[0].toUpperCase() + key.slice(1), code, ctrlKey: ctrl, shiftKey: shift, altKey: alt, metaKey: false };
+    assert.equal(commandForKey(event, { typing: true }), undefined, command.id + ' fired while typing');
+  }
+});

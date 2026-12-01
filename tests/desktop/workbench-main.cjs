@@ -77,6 +77,14 @@ transport.request = async (method, params) => {
     const run = { runId: 'test-run', crewId: params.crewId, goal: params.goal, state: 'awaiting_approval', lastSeq: 2 };
     runs.push(run); return run;
   }
+  if (method === 'approvals.decide' && params.approvalId.startsWith('keys-')) {
+    const journal = journals['keys-run'];
+    const decided = { seq: journal.length + 1, at: '2026-11-28T09:05:00Z', type: 'rolecrew.approval.decided', actor: { kind: 'user', id: 'owner' },
+      payload: { approvalId: params.approvalId, decision: params.decision, ...(params.note ? { note: params.note } : {}) } };
+    journal.push(decided);
+    setTimeout(() => transport.emit('batch', { params: { runId: 'keys-run', events: [decided] } }));
+    return {};
+  }
   if (method === 'events.subscribe' && faults[params.runId]?.subscribe === 'fail') throw new Error('Journal unavailable');
   if (method === 'events.subscribe' && faults[params.runId]?.subscribe === 'slow') await pause(1500);
   if (method === 'events.subscribe') {
@@ -268,6 +276,8 @@ app.once('browser-window-created', (_event, window) => {
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./sidebar-walkthrough.cjs')({ js, until, key, requests, runs, emit: events => transport.emit('batch', { params: events }) });
       await require('./run-tabs-walkthrough.cjs')({ js, until, key, emit: events => transport.emit('batch', { params: events }) });
+      await require('./keyboard-walkthrough.cjs')({ js, until, runs, journals, requests, contents,
+        shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./diff-walkthrough.cjs')({ js, until, contents, emit: events => transport.emit('batch', { params: events }) });
       await require('./panel-walkthrough.cjs')({ js, until, runs, journals, faults, requests, emit: events => transport.emit('batch', { params: events }),
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
