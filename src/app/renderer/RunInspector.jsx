@@ -1,26 +1,25 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {traceRefresh, traceRange, spanTiming, traceRows} from './inspector-model.mjs';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { parentsOf, spanTiming, traceRange, traceRefresh, traceRows, traceStats, visibleRows } from './inspector-model.mjs';
+import { ChecksList, durationText, spanSummary } from './RunPanel.jsx';
+import { runChecks } from './run-checks.mjs';
+import { Status } from './frame/controls.jsx';
 import './run-inspector.css';
 
-const spanNames = {invoke_agent:'Agent turn', chat:'Model call', execute_tool:'Tool call', handoff:'Handoff', approval:'Approval'};
-const clock = new Intl.DateTimeFormat(undefined, {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+const spanNames = { invoke_agent: 'Agent turn', chat: 'Model call', execute_tool: 'Tool call', handoff: 'Handoff', approval: 'Approval' };
+const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const number = new Intl.NumberFormat();
-const pageSize = 32;
-function durationText(ms) {
-  if (ms === null) return 'Open';
-  return ms < 1000 ? ms + ' ms' : number.format(ms / 1000) + ' s';
-}
+const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+const pageSize = 32, rowHeight = 32;
 
-function Payload({client, field, id, label}) {
+function Payload({ client, field, id, label }) {
   const [value, setValue] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   async function read() {
     setLoading(true); setError('');
-    try {
-      const result = await client.request('inspector.blob', {[field]:id});
-      setValue(result.content);
-    } catch (reason) { setError(reason.message); }
+    try { setValue((await client.request('inspector.blob', { [field]: id })).content); }
+    catch (reason) { setError(reason.message); }
     finally { setLoading(false); }
   }
   return <div><button type="button" disabled={loading} aria-expanded={value !== null} onClick={() => value !== null ? setValue(null) : read()}>
@@ -28,51 +27,70 @@ function Payload({client, field, id, label}) {
     {value !== null && <pre aria-label={label}>{value}</pre>}{error && <p role="alert">{error}</p>}</div>;
 }
 
-function SpanDetails({span, client}) {
-  const attrs = Object.fromEntries((span.attributes || []).map(({key,value}) => [key,value]));
+function SpanDetails({ span, client, pane }) {
+  const { attrs } = spanSummary(span);
   const events = span.events || [];
   const [eventPage, setEventPage] = useState(0);
-  const start = Math.min(eventPage, Math.max(0,Math.ceil(events.length / pageSize)-1))*pageSize;
-  return <section className="span-details" aria-label="Span details">
-    <h3>{spanNames[span.name] || span.name}</h3>
-    <p className="muted">{clock.format(Date.parse(span.startedAt))} · {span.endedAt
-      ? durationText(Date.parse(span.endedAt)-Date.parse(span.startedAt)) : 'Open'}</p>
-    {Object.keys(attrs).length > 0 && <dl>{Object.entries(attrs).map(([key,value]) =>
-      <React.Fragment key={key}><dt>{key}</dt><dd>{String(value)}</dd></React.Fragment>)}</dl>}
-    {attrs['rolecrew.preview.id'] && <Payload client={client} field="previewId" id={attrs['rolecrew.preview.id']} label="packet" />}
-    {attrs['rolecrew.artifact.hash'] && <Payload client={client} field="hash" id={attrs['rolecrew.artifact.hash']} label="returned artifact" />}
-    <h4>Recorded events</h4>
-    {events.length ? <ol>{events.slice(start,start+pageSize).map(event =>
-      <li key={event.seq}>
-        <code>#{event.seq}</code> {event.type} <time dateTime={event.at}>{clock.format(Date.parse(event.at))}</time></li>)}</ol> : <p>No events recorded.</p>}
-    {events.length > pageSize && <nav aria-label="Event pages"><button disabled={!start} onClick={() => setEventPage(start/pageSize-1)}>Previous</button>
-      <span>{start+1}–{Math.min(start+pageSize,events.length)} of {events.length}</span>
-      <button disabled={start+pageSize >= events.length} onClick={() => setEventPage(start/pageSize+1)}>Next</button></nav>}
+  const start = Math.min(eventPage, Math.max(0, Math.ceil(events.length / pageSize) - 1)) * pageSize;
+  const began = Date.parse(span.startedAt);
+  return <section className="span-details" aria-label="Span details" tabIndex={-1} ref={pane}>
+    <div className="eyebrow">SELECTED SPAN</div>
+    <h3>{spanNames[span.name] || span.name}{attrs['gen_ai.agent.name'] ? ' · ' + attrs['gen_ai.agent.name'] : ''}</h3>
+    <p className="muted">{clock.format(began)}{span.endedAt ? ' → ' + clock.format(Date.parse(span.endedAt)) : ''} · {span.endedAt
+      ? durationText(Date.parse(span.endedAt) - began) : 'Open'}</p>
+    <h4>Attributes</h4>
+    {Object.keys(attrs).length ? <dl className="span-attributes">{Object.entries(attrs).map(([key, value]) =>
+      <React.Fragment key={key}><dt>{key}</dt><dd>{String(value)}</dd></React.Fragment>)}</dl> : <p className="muted">No attributes recorded.</p>}
+    {attrs['rolecrew.preview.id'] && <><h4>Packet sent</h4><Payload client={client} field="previewId" id={attrs['rolecrew.preview.id']} label="packet" /></>}
+    {attrs['rolecrew.artifact.hash'] && <><h4>Returned artifact</h4>
+      <Payload client={client} field="hash" id={attrs['rolecrew.artifact.hash']} label="returned artifact" /></>}
+    <h4>Events</h4>
+    {events.length ? <ol>{events.slice(start, start + pageSize).map(event => <li key={event.seq}>
+      <time dateTime={event.at}>{clock.format(Date.parse(event.at))}</time> <code>#{event.seq}</code> {event.type}</li>)}</ol>
+      : <p className="muted">No events recorded.</p>}
+    {events.length > pageSize && <nav aria-label="Event pages"><button disabled={!start} onClick={() => setEventPage(start / pageSize - 1)}>Previous</button>
+      <span>{start + 1}–{Math.min(start + pageSize, events.length)} of {events.length}</span>
+      <button disabled={start + pageSize >= events.length} onClick={() => setEventPage(start / pageSize + 1)}>Next</button></nav>}
   </section>;
 }
 
-export function RunInspector({run, client, focusSeq, focusSpan}) {
+function Stats({ stats }) {
+  const items = [['Duration', stats.duration == null ? '·' : durationText(stats.duration)], ['Turns', stats.turns], ['Agents', stats.agents],
+    ['Tokens', stats.tokens ? compact.format(stats.tokens) : '·'], ['Cost', stats.cost ?? 'Price unknown'], ['Approvals', stats.approvals + ' open']];
+  return <dl className="inspector-stats" aria-label="Run summary">{items.map(([label, value]) =>
+    <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
+}
+
+// The run step by step: header stats, a virtualized span tree with a timeline, the selected span's details and the run checks.
+export function RunInspector({ run, client, focusSeq, focusSpan, history, connected = true }) {
   const [spans, setSpans] = useState(null);
   const [error, setError] = useState('');
   const refresh = useRef(null);
   const [selected, setSelected] = useState(null);
-  const [spanPage, setSpanPage] = useState(0);
+  const [collapsed, setCollapsed] = useState(new Set());
   const [busy, setBusy] = useState('');
   const [result, setResult] = useState('');
-  const inFlight = useRef(false);
+  const inFlight = useRef(false), viewport = useRef(null), pane = useRef(null), pendingFocus = useRef(null), focused = useRef(null);
   useEffect(() => {
-    const subscription = traceRefresh(client, run.runId, data => {
-      setSpans(data);
-      setError('');
-    }, reason => setError(reason.message));
+    const subscription = traceRefresh(client, run.runId, data => { setSpans(data); setError(''); }, reason => setError(reason.message));
     refresh.current = subscription;
     return () => subscription.stop();
   }, [client, run.runId]);
   useEffect(() => { refresh.current.request(); }, [client, run.runId, run.lastSeq]);
   const rows = useMemo(() => traceRows(spans || []), [spans]);
-  // A thread handoff links here by the sequence of its start event; select that span once and focus it.
-  const focused = useRef(null), list = useRef(null), pendingFocus = useRef(null);
-  // The bottom panel links to an exact span by id.
+  const tree = useMemo(() => parentsOf(rows), [rows]);
+  const shown = useMemo(() => visibleRows(rows, collapsed), [rows, collapsed]);
+  const range = useMemo(() => traceRange(spans || []), [spans]);
+  const stats = useMemo(() => traceStats(spans || [], run), [spans, run]);
+  const virtual = useVirtualizer({ count: shown.length, getScrollElement: () => viewport.current, estimateSize: () => rowHeight, overscan: 12 });
+  const selectedSpan = rows.find(row => row.span.spanId === selected)?.span || rows[0]?.span;
+  function select(spanId, focus = true) {
+    setSelected(spanId);
+    const index = shown.findIndex(row => row.span.spanId === spanId);
+    if (index >= 0) virtual.scrollToIndex(index, { align: 'auto' });
+    if (focus) pendingFocus.current = spanId;
+  }
+  // Links name a span by id (bottom panel) or by an event in it (thread handoff). Open its ancestors, select it and focus it.
   useEffect(() => {
     const link = focusSpan ? 'span:' + focusSpan : focusSeq;
     if (!link || focused.current === link || !rows.length) return;
@@ -81,60 +99,97 @@ export function RunInspector({run, client, focusSeq, focusSpan}) {
     const index = focusSpan ? rows.findIndex(row => row.span.spanId === focusSpan) : handoff >= 0 ? handoff : rows.findIndex(has);
     if (index < 0) return;
     focused.current = link;
-    setSelected(rows[index].span.spanId);
-    setSpanPage(Math.floor(index / pageSize));
-    pendingFocus.current = rows[index].span.spanId;
-  }, [focusSeq, focusSpan, rows]);
+    const target = rows[index].span.spanId;
+    setCollapsed(current => {
+      const next = new Set(current);
+      for (let up = tree.parent.get(target); up; up = tree.parent.get(up)) next.delete(up);
+      return next;
+    });
+    setSelected(target);
+    pendingFocus.current = target;
+  }, [focusSeq, focusSpan, rows, tree]);
   useEffect(() => {
-    const target = pendingFocus.current && list.current?.querySelector(`[data-span-id="${CSS.escape(pendingFocus.current)}"]`);
-    if (target) { pendingFocus.current = null; target.focus(); }
+    if (!pendingFocus.current) return;
+    const index = shown.findIndex(row => row.span.spanId === pendingFocus.current);
+    if (index < 0) return;
+    const element = viewport.current?.querySelector(`[data-span-id="${CSS.escape(pendingFocus.current)}"]`);
+    if (!element) { virtual.scrollToIndex(index, { align: 'auto' }); return; }
+    pendingFocus.current = null;
+    element.focus({ preventScroll: true });
   });
-  const selectedSpan = rows.find(row => row.span.spanId === selected)?.span || rows[0]?.span;
-  const range = useMemo(() => traceRange(spans || []), [spans]);
+  function toggle(spanId, open) {
+    setCollapsed(current => { const next = new Set(current); if (open) next.delete(spanId); else next.add(spanId); return next; });
+  }
+  function keyDown(event) {
+    const index = shown.findIndex(row => row.span === selectedSpan);
+    const id = selectedSpan?.spanId;
+    const move = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: shown.length - 1 }[event.key];
+    if (move != null) { event.preventDefault(); const row = shown[Math.max(0, Math.min(shown.length - 1, move))]; if (row) select(row.span.spanId); return; }
+    if (event.key === 'ArrowRight' && tree.children.has(id)) {
+      event.preventDefault();
+      if (collapsed.has(id)) toggle(id, true); else select(shown[index + 1].span.spanId);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      if (tree.children.has(id) && !collapsed.has(id)) toggle(id, false);
+      else if (tree.parent.get(id)) select(tree.parent.get(id));
+    } else if (event.key === 'Enter') { event.preventDefault(); pane.current?.focus(); }
+  }
   async function action(kind) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(kind); setResult('');
     try {
-      if (kind === 'telemetry') {
-        const saved = await client.request('inspector.spans', {runId:run.runId,writeLocalFile:true});
-        setResult('Trace saved to ' + saved.localFile);
-      } else {
+      if (kind === 'telemetry') setResult('Trace saved to ' + (await client.request('inspector.spans', { runId: run.runId, writeLocalFile: true })).localFile);
+      else {
         const replay = kind === 'replay';
-        const saved = await client.request('runs.export', replay ? {runId:run.runId,replay:true} : {runId:run.runId});
+        const saved = await client.request('runs.export', replay ? { runId: run.runId, replay: true } : { runId: run.runId });
         setResult((replay ? 'Replayed ' + saved.replayedTurns + ' turns locally. Saved to ' : 'Transcript saved to ') + saved.artifactId);
       }
     } catch (reason) { setResult(reason.message); }
     finally { inFlight.current = false; setBusy(''); }
   }
-  const page = Math.min(spanPage,Math.max(0,Math.ceil(rows.length/pageSize)-1));
-  const start = page*pageSize;
+  const total = Math.max(1, range[1] - range[0]);
+  // Short ruler labels, as in the mockup: 0s … 5m.
+  const tick = ms => total >= 120000 ? Math.round(ms / 60000) + 'm' : total >= 10000 ? Math.round(ms / 1000) + 's'
+    : Math.round(ms / 100) / 10 + 's';
+  const ticks = Array.from({ length: 6 }, (_, i) => tick(total * i / 5));
   return <section className="run-inspector" aria-label="Run Inspector">
-    <header><h2>Run Inspector</h2><div className="inspector-actions">
-      <button data-command="run.export" disabled={!!busy} onClick={() => action('export')}>Export transcript</button>
-      <button disabled={!!busy} onClick={() => action('replay')}>Replay with fake agents</button>
-      <button disabled={!!busy} onClick={() => action('telemetry')}>Save trace</button></div></header>
+    <header><div className="inspector-title"><span className="muted">Runs /</span> <strong>{run.goal.split('\n')[0]}</strong>
+      <code>{run.runId}</code><Status state={run.state} /></div>
+      <div className="inspector-actions">
+        <button disabled={!!busy} onClick={() => action('replay')}>Replay with fake agents</button>
+        <button data-command="run.export" disabled={!!busy} onClick={() => action('export')}>Export transcript</button>
+        <button disabled={!!busy} onClick={() => action('telemetry')}>Save trace</button></div></header>
     {(busy || result) && <output>{busy ? 'Working…' : result}</output>}
+    <Stats stats={stats} />
     {error && <p role="alert">{error} <button onClick={() => refresh.current.request()}>Retry</button></p>}
     {!error && !rows.length && <p className="muted">{spans === null ? 'Loading trace…' : 'No spans recorded.'}</p>}
-    {!!rows.length && <div className="inspector-columns"><section aria-label="Span timeline"><div className="inspector-ruler"><span>Timeline</span>
-      <span>{durationText(range[1]-range[0])}</span></div><ol className="span-list" ref={list}>
-      {rows.slice(start,start+pageSize).map(({span,depth}) => {
-        const timing = spanTiming(span,...range);
-        const attrs = Object.fromEntries((span.attributes || []).map(a=>[a.key,a.value]));
-        const actor = attrs['gen_ai.tool.name'] || attrs['gen_ai.agent.id'] || attrs['gen_ai.request.model'];
-        const usage = ['gen_ai.usage.input_tokens','gen_ai.usage.output_tokens'].filter(key=>attrs[key]!=null);
-        return <li key={span.spanId}><button data-span-id={span.spanId} aria-pressed={span === selectedSpan} onClick={() => setSelected(span.spanId)}
-          style={{'--span-depth':Math.min(depth,6)}}>
-          <span className="span-caption">{spanNames[span.name] || span.name}{actor && <small>{actor}</small>}</span>
-          <span className="span-track" aria-hidden="true"><i style={{left:timing.offset+'%',width:timing.width+'%'}}/></span>
-          <span className="span-measures">{durationText(timing.duration)}{usage.length>0
-            && <small>{usage.map(key=>number.format(Number(attrs[key]))).join(' / ')} tokens</small>}
-          {attrs['rolecrew.cost.usd'] != null && <small>${attrs['rolecrew.cost.usd']}</small>}</span></button></li>;
-      })}</ol>
-      {rows.length > pageSize && <nav aria-label="Span pages"><button disabled={!page} onClick={()=>setSpanPage(page-1)}>Previous</button>
-        <span>{start+1}–{Math.min(start+pageSize,rows.length)} of {rows.length}</span>
-          <button disabled={start+pageSize>=rows.length} onClick={()=>setSpanPage(page+1)}>Next</button></nav>}
-      </section><SpanDetails key={selectedSpan.spanId} span={selectedSpan} client={client}/></div>}
+    {!!rows.length && <div className="inspector-columns">
+      <div className="span-table">
+        <div className="span-head" aria-hidden="true"><span>Span</span><span className="span-ticks">{ticks.map((tick, i) => <i key={i}>{tick}</i>)}</span>
+          <span>Tokens</span><span>Cost</span></div>
+        <div className="span-list" role="tree" aria-label="Spans" ref={viewport} onKeyDown={keyDown}>
+          <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>{virtual.getVirtualItems().map(item => {
+            const { span, depth } = shown[item.index];
+            const summary = spanSummary(span);
+            const timing = spanTiming(span, ...range);
+            const parent = tree.children.has(span.spanId);
+            return <button key={span.spanId} role="treeitem" data-span-id={span.spanId} aria-level={depth + 1} aria-selected={span === selectedSpan}
+              aria-expanded={parent ? !collapsed.has(span.spanId) : undefined} tabIndex={span === selectedSpan ? 0 : -1}
+              style={{ transform: `translateY(${item.start}px)`, '--span-depth': Math.min(depth, 8) }}
+              onClick={() => select(span.spanId)} onDoubleClick={() => parent && toggle(span.spanId, collapsed.has(span.spanId))}>
+              <span className="span-caption">{parent ? <span className="span-twisty" aria-hidden="true">{collapsed.has(span.spanId) ? '▸' : '▾'}</span>
+                : <span className="span-twisty" />}<span className={'span-kind kind-' + summary.kind}>{summary.kind}</span>
+                <span className="span-label">{spanNames[span.name] || span.name}{summary.agent && <small> · {summary.agent}</small>}</span></span>
+              <span className="span-track" aria-label={'Starts at ' + durationText(Math.round(timing.offset * total / 100)) + ', '
+                + durationText(timing.duration)}><i style={{ left: timing.offset + '%', width: timing.width + '%' }} /></span>
+              <span className="span-measure">{summary.tokens == null ? '·' : compact.format(summary.tokens)}</span>
+              <span className="span-measure">{summary.cost == null ? '·' : '$' + summary.cost}</span></button>;
+          })}</div></div>
+      </div>
+      <SpanDetails key={selectedSpan.spanId} span={selectedSpan} client={client} pane={pane} /></div>}
+    {/* The bottom panel's Checks tab reads the same function, so both views always report the same checks. */}
+    {history && <footer className="inspector-checks"><h3>Checks on this run</h3>
+      <ChecksList checks={runChecks({ run, history, connected })} /></footer>}
   </section>;
 }
