@@ -51,6 +51,8 @@ module.exports = async function diffWalkthrough({ js, until, emit, contents }) {
   await js(`document.querySelector('.diff-file[data-path="tests/HeaderTests.cs"]').click()`);
   await until(`document.querySelector('.diff-viewport')?.getAttribute('aria-label') === 'Unified patch for tests/HeaderTests.cs'`);
   await js(`document.querySelector('.diff-viewport').focus()`);
+  // Native scrolling (PageDown) needs the window to have focus; synthetic input alone does not give it.
+  contents.focus();
   const press = (keyCode, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode, modifiers }); };
   for (const path of ['src/Generated.cs', 'src/Parser.cs']) {
     press('Down', ['alt']);

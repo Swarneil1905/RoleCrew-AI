@@ -221,14 +221,14 @@ export function Workbench({ renderThread, renderRunControls }) {
       {regions.sidebar}
       <div className="editor-column">
         <EditorArea regions={regions} section={section} active={active} run={run} client={client}
-          refresh={refresh} renderThread={renderThread} renderRunControls={renderRunControls} outputHost={outputHost}
+          refresh={refresh} renderThread={renderThread} renderRunControls={renderRunControls}
+          outputHost={outputHost && { host: outputHost, panel: panelTab, connected }}
           crewOpened={crewOpened} crewTarget={crewTarget} appearance={appearance} connected={connected} loading={loading} error={error}
           creating={creating} onCreated={onCreated} agentTarget={agentTarget} clearAgentTarget={() => setAgentTarget(null)}
           runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch}
           ledgerBeside={ledgerBeside(layout, width)} setLedgerBeside={value => updateLayout({ ledgerBeside: value })} />
         <BottomPanel panel={panelTab} setPanel={setPanel} layout={layout} updateLayout={updateLayout} height={height}
-          section={section} run={run} refresh={refresh} setOutputHost={setOutputHost} connected={connected} loading={loading} error={error}
-          openInspector={() => openInspector(run)} />
+          section={section} run={run} refresh={refresh} setOutputHost={setOutputHost} connected={connected} loading={loading} error={error} />
       </div>
     </div>
     <StatusBar run={run} newRun={newRun} setSection={setSection} connected={connected} loading={loading}
