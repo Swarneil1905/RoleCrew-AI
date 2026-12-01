@@ -5,7 +5,7 @@ import { LedgerTab } from './LedgerTab.jsx';
 import { DiffReview } from './DiffReview.jsx';
 import { RunInspector } from './RunInspector.jsx';
 import { ThreadLog } from './Thread.jsx';
-import { OutputPortal } from './AgentOutput.jsx';
+import { RunPanel } from './RunPanel.jsx';
 import { ThreadHistory } from './thread-model.mjs';
 import { Tabs } from './frame/controls.jsx';
 import './run-tabs.css';
@@ -69,7 +69,7 @@ function Workspace({ run, client, refresh, view = { tab: 'thread', split: false,
       runState={run.state} runBranch={run.worktreeBranch} />;
     if (tab === 'ledger') return <LedgerTab model={history.ledger} revision={history.ledger.revision} goal={run.goal}
       focusSection={view.ledgerSection} />;
-    if (tab === 'inspector') return <RunInspector run={run} client={client} focusSeq={view.spanSeq} />;
+    if (tab === 'inspector') return <RunInspector run={run} client={client} focusSeq={view.spanSeq} focusSpan={view.spanId} />;
     if (briefing ?? (run.state === 'completed' && run.crewId === 'crew:analyst-debate')) return <Briefing history={history} revision={revision}
       runId={run.runId} ready={!error && run.state === 'completed' && history.lastSeq >= run.lastSeq} close={() => setBriefing(false)} />;
     const log = <ThreadLog runId={run.runId} openBriefing={() => setBriefing(true)} history={history} revision={revision} error={error} retry={retry}
@@ -81,7 +81,8 @@ function Workspace({ run, client, refresh, view = { tab: 'thread', split: false,
   }
   // Command output belongs to the run, so the bottom panel keeps it whichever sub-tab is showing.
   return <div className="run-workspace">
-    <OutputPortal output={history.output} />
+    <RunPanel run={run} client={client} history={history} revision={revision} error={error} retry={retry}
+      openSpan={spanId => select('inspector', { spanId })} />
     <div className="run-subtabs">
       <Tabs label="Run" items={items} active={view.tab} onSelect={tab => select(tab)} />
       {view.tab === 'thread' && !split && setLedgerBeside && <button className="ledger-toggle" aria-pressed={ledgerBeside}

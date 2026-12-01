@@ -4,23 +4,19 @@ import { ResizeHandle, Tabs } from './controls.jsx';
 
 const panels = ['Trace', 'Checks', 'Events', 'Output'].map(id => ({ id, label: id }));
 
-function PanelContent({ panel, connected, loading, error, section, run, refresh, setOutputHost, openInspector }) {
-  if (panel === 'Output') return <div ref={setOutputHost}>{!run || section !== 'runs' ? <p>Open a run to see its command output.</p> : null}</div>;
-  if (panel === 'Events') return <>
-    <p>{run ? `${run.lastSeq} recorded events for this run.` : 'Select a run to inspect its recorded activity.'}</p>
-    <p className="muted">Messages and approvals appear in the run Thread.</p>
-  </>;
-  if (panel === 'Checks') return <>
-    <span className={connected ? 'state-done' : 'state-waiting'}><Icon name={connected ? 'done' : 'waiting'} />
-      {' '}{connected ? 'Core connected' : loading ? 'Connecting to core…' : 'Core needs attention'}</span>
-    <p className="muted">{connected ? 'Run history is available from the local core.' : error || 'Waiting for the local core.'}</p>
-    {!connected && <button onClick={refresh}>Retry connection</button>}
-  </>;
-  // The full Inspector is a run sub-tab; this strip only points to it.
-  return run && section === 'runs' ? <>
-    <p>Spans, timings, tokens and cost for this run are in its Inspector tab.</p>
-    <button onClick={openInspector}>Open Inspector</button>
-  </> : <p>Select a run to inspect its trace.</p>;
+const empty = { Trace: 'Select a run to see its latest spans.', Events: 'Select a run to list its recorded events.',
+  Output: 'Open a run to see its command output.' };
+
+// With a run open, the run renders each tab into this host from its own recorded history (RunPanel).
+function PanelContent({ panel, connected, loading, error, section, run, refresh, setOutputHost }) {
+  const open = run && section === 'runs';
+  return <><div ref={setOutputHost} className="panel-host" hidden={!open} />
+    {!open && (panel === 'Checks' ? <>
+      <span className={connected ? 'state-done' : 'state-waiting'}><Icon name={connected ? 'done' : 'waiting'} />
+        {' '}{connected ? 'Core connected' : loading ? 'Connecting to core…' : 'Core needs attention'}</span>
+      <p className="muted">{connected ? 'Open a run to see its checks.' : error || 'Waiting for the local core.'}</p>
+      {!connected && <button onClick={refresh}>Retry connection</button>}
+    </> : <p className="muted">{empty[panel]}</p>)}</>;
 }
 
 export function BottomPanel({ panel, setPanel, layout, updateLayout, height, ...props }) {

@@ -9,6 +9,7 @@ export class ThreadHistory {
   output = new AgentOutput();
   ledger = new LedgerModel();
   rows = [];
+  events = []; // Compact journal index for the Events panel: { seq, at, type, actor }.
   diffs = new Map();
   artifacts = new Map();
   branches = new Map();
@@ -41,6 +42,7 @@ export class ThreadHistory {
     for (const event of events) {
       if (event.seq <= this.lastSeq) continue;
       this.lastSeq = event.seq;
+      this.events.push({ seq: event.seq, at: event.at, type: event.type, actor: event.actor.id || event.actor.kind });
       const p = event.payload;
       // Overlapping handoffs share the same committed envelopes. Outside a handoff
       // the thread keeps only its ordinary row projections.
