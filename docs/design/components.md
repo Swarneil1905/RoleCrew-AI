@@ -146,7 +146,7 @@ This contract covers the reusable controls in `src/app/design/components/`. The 
 
 | Contract | Requirement |
 |---|---|
-| Anatomy and size | `ProviderMark` from `src/app/design/ProviderMark.js`: a square tile at 16, 20 or 24px with a two letter monogram on `bg.raised`, `text.secondary`, `border.subtle`, `radius.control`. It is not interactive. Until a company's brand guideline allows its official mark, the tile stays a monogram; `src/app/brand/providers/NOTICE.md` records the status of each. Never draw a look-alike. |
+| Anatomy and size | `ProviderMark` from `src/app/design/ProviderMark.js`: a square slot at 16, 20 or 24px. OpenAI and OpenRouter show their own published mark, unmodified, with the variant for the current theme (no tile, border or recolor). Every other provider is a two letter monogram tile on `bg.raised`, `text.secondary`, `border.subtle`, `radius.control`. It is not interactive. `src/app/brand/providers/NOTICE.md` records the source, date, guideline, terms and file hash of each official mark and why the others are monograms. Never draw a look-alike, and add an official mark only after reading its terms. |
 | Names | The mark is an image with the provider's name by default. Pass `decorative` when the provider name is written beside it, so a screen reader does not read it twice. A mark never carries meaning alone. |
 | OpenRouter | Use `markFor(connectionId, modelId)` for a model row. OpenRouter models show the vendor's mark with a small "via OpenRouter" label. A vendor without a mark shows the OpenRouter tile and no label. |
 | Check | Render the set at each size in both themes (`docs/design/previews/provider-marks-*.png`). Every provider id has a NOTICE entry. |

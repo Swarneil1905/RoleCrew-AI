@@ -1,13 +1,14 @@
 import React from 'react';
 
-// Neutral monogram tiles. No company's mark is bundled until its brand guideline allows this use;
-// the status of each is recorded in src/app/brand/providers/NOTICE.md.
+// A provider with `official: true` shows the company's own published file, unmodified (see styles.css).
+// Every other provider is a neutral monogram tile; none draws a look-alike. Each one's status is in
+// src/app/brand/providers/NOTICE.md.
 export const providerMarks = {
   ollama: { name: 'Ollama', monogram: 'Ol' },
-  openai: { name: 'OpenAI', monogram: 'OA' },
+  openai: { name: 'OpenAI', monogram: 'OA', official: true },
   anthropic: { name: 'Anthropic', monogram: 'An' },
   gemini: { name: 'Google Gemini', monogram: 'Ge' },
-  openrouter: { name: 'OpenRouter', monogram: 'OR' },
+  openrouter: { name: 'OpenRouter', monogram: 'OR', official: true },
   deepseek: { name: 'DeepSeek', monogram: 'DS' },
   kimi: { name: 'Kimi', monogram: 'Ki' },
   'claude-code': { name: 'Claude Code', monogram: 'CC' },
@@ -35,10 +36,11 @@ export function ProviderMark({ provider, size = 20, via, decorative = false }) {
     className: 'provider-mark',
     'data-provider': provider,
     'data-size': size,
+    'data-official': mark.official ? 'true' : undefined,
     role: decorative ? undefined : 'img',
     'aria-label': decorative ? undefined : via ? `${mark.name} via ${via}` : mark.name,
     'aria-hidden': decorative ? 'true' : undefined,
-  }, mark.monogram);
+  }, mark.official ? undefined : mark.monogram);
   return via
     ? React.createElement('span', { className: 'provider-mark-row' }, tile, React.createElement('span', { className: 'provider-mark-via', 'aria-hidden': 'true' }, `via ${via}`))
     : tile;
