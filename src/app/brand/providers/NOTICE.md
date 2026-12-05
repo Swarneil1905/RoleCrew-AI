@@ -1,8 +1,8 @@
 # Provider marks
 
-`ProviderMark` in `src/app/design/ProviderMark.js` shows a company's own published mark when its brand guideline allows this use, and a neutral two letter monogram tile otherwise. It never draws anything that resembles a company's logo.
+`ProviderMark` in `src/app/design/ProviderMark.js` shows each company's own logo file, unmodified. It never draws anything that resembles a company's logo.
 
-Official marks are used nominatively, to identify that company's models next to their names. They are never recolored, stretched, cropped, combined or placed on a busy background, and they never imply endorsement. Each file is kept byte for byte as downloaded: the sha256 below is checked by `tests/design/provider-marks.test.mjs`, and `.gitattributes` stops line ending conversion on these files.
+Marks are used nominatively, to identify that company's models next to their names. They are never recolored, stretched, cropped, combined or placed on a busy background, and they never imply endorsement. Each file is kept byte for byte as downloaded: the sha256 below is checked by `tests/design/provider-marks.test.mjs`, and `.gitattributes` stops line ending conversion on these files.
 
 To add an official mark, take it from the company's own brand or press kit, read its terms, and fill in all four fields: Source, Retrieved, Guideline and Terms. Where the terms need the company's permission, ask first and record the answer.
 
@@ -10,7 +10,13 @@ Moonshot's product is shown as Kimi, the name the connection list uses.
 
 ## Ollama (ollama)
 
-Status: monogram tile only. No Ollama brand or press kit was found on ollama.com on 2026-12-05, so no mark is bundled.
+Status: company icon bundled, the Ollama llama.
+
+Source: https://ollama.com/public/apple-touch-icon.png (the apple-touch-icon linked from https://ollama.com), saved as `ollama/apple-touch-icon.png`.
+Retrieved: 2026-12-05
+Guideline: none published; no Ollama brand or press kit was found.
+Terms: Owner decision 2026-12-05: show the company's own logo next to its models. The file is the icon the company serves from its own site, not a file from a brand kit, and the company has not been asked for permission. Remove it if the company asks.
+sha256 ollama/apple-touch-icon.png: 8a5d4f0444d756d1d64c6615eb163ecd71fba180bd07c4199e88461c921778d1
 
 ## OpenAI (openai)
 
@@ -27,15 +33,23 @@ sha256 openai/blossom-white.svg: 01d158767c4eec0e47bd617e67759c33da0accd1438be1a
 
 ## Anthropic (anthropic)
 
-Status: monogram tile only. Anthropic's trademark guidelines allow its marks only as specifically permitted by Anthropic and in materials it approves beforehand, so no mark is bundled without that approval.
+Status: company icon bundled, the Anthropic mark.
 
-Source reviewed: https://www.anthropic.com/press-kit (Anthropic symbol, retrieved 2026-12-05).
-Guideline: https://www.anthropic.com/legal/trademark-guidelines. Permission requests go to marketing@anthropic.com.
-To add the symbol: get written approval, then bundle the symbol file from the press kit unmodified and fill in the fields above.
+Source: https://www.anthropic.com/images/icons/apple-touch-icon.png (linked from https://www.anthropic.com), saved as `anthropic/apple-touch-icon.png`.
+Retrieved: 2026-12-05
+Guideline: https://www.anthropic.com/legal/trademark-guidelines. Anthropic allows its marks only as it specifically permits; permission requests go to marketing@anthropic.com.
+Terms: Owner decision 2026-12-05: show the company's own logo next to its models. The file is the icon the company serves from its own site, not a file from a brand kit, and the company has not been asked for permission. Remove it if the company asks. Anthropic's guidelines make this a risk until it approves the use.
+sha256 anthropic/apple-touch-icon.png: 40e3900fcb3ad237af6869dbd40e77efc8eb23549c478125b40e563ac74423cb
 
 ## Google Gemini (gemini)
 
-Status: monogram tile only. Google publishes Gemini brand files through its Partner Marketing Hub, which requires an application (https://partnermarketinghub.withgoogle.com/brands/google/overview/, checked 2026-12-05). No mark is bundled until that is approved.
+Status: company icon bundled, the Gemini sparkle.
+
+Source: https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png (the icon linked from https://gemini.google.com), saved as `gemini/gemini-sparkle-512.png`.
+Retrieved: 2026-12-05
+Guideline: https://partnermarketinghub.withgoogle.com/brands/google/overview/ (Google's brand files need an application there).
+Terms: Owner decision 2026-12-05: show the company's own logo next to its models. The file is the icon the company serves from its own site, not a file from a brand kit, and the company has not been asked for permission. Remove it if the company asks.
+sha256 gemini/gemini-sparkle-512.png: 5e7cfecaa53f4f65a313fe89b0f389548126544a78fad8489510c70ae641a4a1
 
 ## OpenRouter (openrouter)
 
@@ -51,20 +65,32 @@ sha256 openrouter/glyph-volt.svg: 0d22462e4f2835a5a5b9000af0a55fc9238e39996100f5
 
 ## DeepSeek (deepseek)
 
-Status: monogram tile only. No brand or press kit was found on deepseek.com or its API docs on 2026-12-05, so no mark is bundled.
+Status: company icon bundled, the DeepSeek whale.
+
+Source: https://www.deepseek.com/favicon.ico (linked from https://www.deepseek.com), saved as `deepseek/favicon.ico`.
+Retrieved: 2026-12-05
+Guideline: none published; no brand or press kit was found.
+Terms: Owner decision 2026-12-05: show the company's own logo next to its models. The file is the icon the company serves from its own site, not a file from a brand kit, and the company has not been asked for permission. Remove it if the company asks.
+sha256 deepseek/favicon.ico: 30a4420e6e4dcb17fd7de560c5004346c2bc8cd971d2d5f5ee15326603e51321
 
 ## Kimi (kimi)
 
-Status: monogram tile only. No brand or press kit was found for Moonshot AI or Kimi on 2026-12-05, so no mark is bundled.
+Status: company icon bundled, the Kimi mark.
+
+Source: https://www.kimi.com/pwa-192.png (the app icon linked from https://www.kimi.com), saved as `kimi/pwa-192.png`.
+Retrieved: 2026-12-05
+Guideline: none published; no brand or press kit was found for Moonshot AI or Kimi.
+Terms: Owner decision 2026-12-05: show the company's own logo next to its models. The file is the icon the company serves from its own site, not a file from a brand kit, and the company has not been asked for permission. Remove it if the company asks.
+sha256 kimi/pwa-192.png: 6c14f9c3062e953b3ed57ae3e19db931c1c1bba38d4d8d55550544f31d55e469
 
 ## Claude Code (claude-code)
 
-Status: monogram tile only. The Claude Code logo in Anthropic's press kit is a wide lockup that does not read at 16 to 24px, and Anthropic's trademark guidelines need its approval first (see Anthropic above).
+Status: shows the Anthropic mark above, as Claude Code is Anthropic's product. Same terms and risk.
 
 ## Codex (codex)
 
-Status: monogram tile only. OpenAI's logo kit has the OpenAI Blossom and wordmark but no Codex mark, so no mark is bundled.
+Status: shows the OpenAI Blossom above, as Codex is OpenAI's product. Same terms as OpenAI.
 
 ## Gemini CLI (gemini-cli)
 
-Status: monogram tile only. It follows Google Gemini above.
+Status: shows the Gemini sparkle above, as Gemini CLI is Google's product. Same terms and risk.

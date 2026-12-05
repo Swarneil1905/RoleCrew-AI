@@ -1,19 +1,18 @@
 import React from 'react';
 
-// A provider with `official: true` shows the company's own published file, unmodified (see styles.css).
-// Every other provider is a neutral monogram tile; none draws a look-alike. Each one's status is in
-// src/app/brand/providers/NOTICE.md.
+// Every provider shows its company's own published logo file, unmodified (see styles.css). The monogram is
+// only the text alternative if a file is ever removed. Sources and terms are in src/app/brand/providers/NOTICE.md.
 export const providerMarks = {
-  ollama: { name: 'Ollama', monogram: 'Ol' },
+  ollama: { name: 'Ollama', monogram: 'Ol', official: true },
   openai: { name: 'OpenAI', monogram: 'OA', official: true },
-  anthropic: { name: 'Anthropic', monogram: 'An' },
-  gemini: { name: 'Google Gemini', monogram: 'Ge' },
+  anthropic: { name: 'Anthropic', monogram: 'An', official: true },
+  gemini: { name: 'Google Gemini', monogram: 'Ge', official: true },
   openrouter: { name: 'OpenRouter', monogram: 'OR', official: true },
-  deepseek: { name: 'DeepSeek', monogram: 'DS' },
-  kimi: { name: 'Kimi', monogram: 'Ki' },
-  'claude-code': { name: 'Claude Code', monogram: 'CC' },
-  codex: { name: 'Codex', monogram: 'Cx' },
-  'gemini-cli': { name: 'Gemini CLI', monogram: 'GC' },
+  deepseek: { name: 'DeepSeek', monogram: 'DS', official: true },
+  kimi: { name: 'Kimi', monogram: 'Ki', official: true },
+  'claude-code': { name: 'Claude Code', monogram: 'CC', official: true },
+  codex: { name: 'Codex', monogram: 'Cx', official: true },
+  'gemini-cli': { name: 'Gemini CLI', monogram: 'GC', official: true },
 };
 
 // OpenRouter ids are vendor/model. Vendors with a mark show it; anything else shows OpenRouter's own tile.

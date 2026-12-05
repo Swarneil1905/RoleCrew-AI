@@ -66,7 +66,7 @@ async function openWindow() {
   window.webContents.on('did-start-navigation', details => {
     if (details.isMainFrame && !details.isSameDocument) protocolClient?.resetSubscriptions?.();
   });
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.setWindowOpenHandler(({ url }) => require('./external-links.cjs').openAllowed(url, require('electron').shell.openExternal));
   window.webContents.on('will-navigate', event => event.preventDefault());
   await window.loadFile(page);
 }

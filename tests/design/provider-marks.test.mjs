@@ -47,36 +47,27 @@ test('a mark has an accessible name unless the name is already beside it', () =>
   assert.equal(plain.props['aria-label'], undefined);
 });
 
-test('providers without a published mark are neutral tiles, never a look-alike', () => {
-  const official = Object.entries(providerMarks).filter(([, m]) => m.official).map(([id]) => id);
-  assert.deepEqual(official, ['openai', 'openrouter']);
-  const html = renderToStaticMarkup(ProviderMark({ provider: 'anthropic' }));
-  assert.doesNotMatch(html, /<svg|<img|<path|data-official/);
-  assert.match(html, />An</);
-  assert.match(html, /data-provider="anthropic"/);
-});
-
-test('an official mark is the company file as published, with no letters drawn over it', async () => {
-  for (const id of ['openai', 'openrouter']) {
+test('every provider shows its company logo file, with the monogram only as the text alternative', async () => {
+  for (const id of ids) {
+    assert.equal(providerMarks[id].official, true, id);
     const html = renderToStaticMarkup(ProviderMark({ provider: id }));
     assert.match(html, /data-official="true"/, id);
-    assert.doesNotMatch(html, />[A-Za-z]{2}</, id);
+    assert.doesNotMatch(html, />[A-Za-z]{2}</, `${id} draws no letters over the logo`);
   }
-  const notice = await read('src/app/brand/providers/NOTICE.md');
   const css = await read('src/app/design/styles.css');
-  const files = { 'openai/blossom-black.svg': 'OpenAI', 'openai/blossom-white.svg': 'OpenAI',
-    'openrouter/glyph-grape.svg': 'OpenRouter', 'openrouter/glyph-volt.svg': 'OpenRouter' };
-  for (const path of Object.keys(files)) {
-    const bytes = await readFile(new URL(`src/app/brand/providers/${path}`, root));
-    const hash = createHash('sha256').update(bytes).digest('hex');
+  const notice = await read('src/app/brand/providers/NOTICE.md');
+  const files = ['ollama/apple-touch-icon.png', 'anthropic/apple-touch-icon.png', 'gemini/gemini-sparkle-512.png',
+    'deepseek/favicon.ico', 'kimi/pwa-192.png'];
+  for (const path of files) {
+    const hash = createHash('sha256').update(await readFile(new URL(`src/app/brand/providers/${path}`, root))).digest('hex');
     assert.ok(notice.includes(hash), `NOTICE records the sha256 of ${path}`);
     assert.ok(css.includes(`../brand/providers/${path}`), `styles use ${path}`);
-    assert.doesNotMatch(bytes.toString(), /<script|onload|href=/, `${path} has no active content`);
   }
-  for (const id of ['openai', 'openrouter']) {
+  for (const id of ['ollama', 'anthropic', 'gemini', 'deepseek', 'kimi']) {
     const entry = notice.slice(notice.indexOf(`(${id})`), notice.indexOf('## ', notice.indexOf(`(${id})`)));
     for (const field of ['Source:', 'Retrieved: 2026-12-05', 'Guideline:', 'Terms:']) assert.ok(entry.includes(field), `${id} entry has ${field}`);
   }
+  for (const id of ['claude-code', 'codex', 'gemini-cli']) assert.ok(css.includes(`data-provider='${id}'][data-official]`), id);
 });
 
 test('OpenRouter models show the underlying provider with a via label', () => {

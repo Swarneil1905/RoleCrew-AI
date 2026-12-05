@@ -71,9 +71,27 @@ code, pre, kbd {
 .provider-mark[data-provider='openrouter'][data-official] { background-image: url('../brand/providers/openrouter/glyph-volt.svg'); }
 [data-theme='light'] .provider-mark[data-provider='openai'][data-official] { background-image: url('../brand/providers/openai/blossom-black.svg'); }
 [data-theme='light'] .provider-mark[data-provider='openrouter'][data-official] { background-image: url('../brand/providers/openrouter/glyph-grape.svg'); }
+/* The Blossom file has wide margins, so it is scaled up evenly inside its slot to match the other marks. */
+.provider-mark[data-provider='openai'][data-official], .provider-mark[data-provider='codex'][data-official] { background-size: 165%; }
+/* App icons the companies publish on their own sites. They carry their own background, so they get the control radius. */
+.provider-mark[data-provider='ollama'][data-official] { background-image: url('../brand/providers/ollama/apple-touch-icon.png'); }
+.provider-mark[data-provider='anthropic'][data-official],
+.provider-mark[data-provider='claude-code'][data-official] { background-image: url('../brand/providers/anthropic/apple-touch-icon.png'); }
+.provider-mark[data-provider='gemini'][data-official],
+.provider-mark[data-provider='gemini-cli'][data-official] { background-image: url('../brand/providers/gemini/gemini-sparkle-512.png'); }
+.provider-mark[data-provider='deepseek'][data-official] { background-image: url('../brand/providers/deepseek/favicon.ico'); }
+.provider-mark[data-provider='kimi'][data-official] { background-image: url('../brand/providers/kimi/pwa-192.png'); }
+.provider-mark[data-provider='codex'][data-official] { background-image: url('../brand/providers/openai/blossom-white.svg'); }
+[data-theme='light'] .provider-mark[data-provider='codex'][data-official] { background-image: url('../brand/providers/openai/blossom-black.svg'); }
+.provider-mark[data-provider='ollama'][data-official], .provider-mark[data-provider='anthropic'][data-official],
+.provider-mark[data-provider='claude-code'][data-official], .provider-mark[data-provider='deepseek'][data-official],
+.provider-mark[data-provider='kimi'][data-official] { border-radius: var(--radius-control); }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) .provider-mark[data-provider='openai'][data-official],
-  :root[data-theme='system'] .provider-mark[data-provider='openai'][data-official] { background-image: url('../brand/providers/openai/blossom-black.svg'); }
+  :root:not([data-theme]) .provider-mark[data-provider='codex'][data-official],
+  :root[data-theme='system'] .provider-mark[data-provider='codex'][data-official],
+  :root[data-theme='system'] .provider-mark[data-provider='openai'][data-official] {
+    background-image: url('../brand/providers/openai/blossom-black.svg'); }
   :root:not([data-theme]) .provider-mark[data-provider='openrouter'][data-official],
   :root[data-theme='system'] .provider-mark[data-provider='openrouter'][data-official] { background-image: url('../brand/providers/openrouter/glyph-grape.svg'); }
 }
