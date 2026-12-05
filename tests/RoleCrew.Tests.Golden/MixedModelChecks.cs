@@ -44,7 +44,7 @@ internal static partial class Program
             // Registry: the missing connection is named with its fix; old crew files with runtime: ollama still load.
             var missing = crews.Validate("mixed", MixedYaml.Replace("connection: openai", "connection: deepseek"), default);
             Expect(missing.Any(e => e.Message == "Connection 'deepseek' is not set up." && e.Fix.Contains("Add deepseek in Models")), "a missing connection is named with the fix");
-            var legacy = MixedYaml.Replace("  connection: openai\n  model: gpt-4o-mini\n", "").Replace("runtime: model", "runtime: ollama");
+            var legacy = MixedYaml.ReplaceLineEndings("\n").Replace("  connection: openai\n  model: gpt-4o-mini\n", "").Replace("runtime: model", "runtime: ollama");
             var legacyErrors = crews.Validate("mixed", legacy, default);
             Expect(legacyErrors.Count == 0, "a crew file with runtime: ollama still validates: " + string.Join("; ", legacyErrors.Select(e => e.Path + " " + e.Message)));
             crews.Save("mixed", MixedYaml, default);
