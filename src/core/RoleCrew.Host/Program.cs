@@ -59,16 +59,19 @@ try
         runtimeFactory = _ => scripted;
     }
 #endif
-    var crews = new CrewLibrary(user, repo);
+    var profile = new ProfileConnections(bootstrap.profilePath, credentials.Scrub, clock, nextId);
+    var directory = new ProfileConnectionDirectory(profile);
+    var crews = new CrewLibrary(user, repo) { KnownConnections = () => directory.Ids.ToHashSet(StringComparer.Ordinal) };
     var agents = new AgentLibrary(user, repo);
-    using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews, clock: clock, nextId: nextId);
+    using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews, clock: clock, nextId: nextId, connections: directory);
 #if ROLECREW_DEV_FIXTURES
     if (fixture != null) await UiFixture.SeedAsync(fixture, runs, crews);
 #endif
     var crewServing = runs.ServeCrewTools(CrewMcpCheck.LocalEndpoint(), stop.Token);
+    var catalog = new ModelCatalog(profile, credentials.Read);
     var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken,
         new HostMethods(stop, credentials, runs) { Crews = crews, Agents = agents,
-            Connections = new ConnectionService(new ProfileConnections(bootstrap.profilePath, credentials.Scrub, clock, nextId), credentials) }, Read, journal.LastSequence);
+            Connections = new ConnectionService(profile, credentials, catalog: catalog), Profile = profile, Catalog = catalog }, Read, journal.LastSequence);
     var serving = server.RunAsync(stop.Token, () => Console.WriteLine("READY"));
     var eof = Task.Run(async () => { while (await Console.In.ReadLineAsync() != null) { } await stop.CancelAsync(); });
     try { await await Task.WhenAny(serving, crewServing); }

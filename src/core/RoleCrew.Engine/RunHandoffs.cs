@@ -35,6 +35,7 @@ public sealed partial class RunService
             throw new InvalidOperationException("Only the project's lead can delegate work.");
         var workers = CrewWorkers(run);
         string model;
+        var target = Target(null);
         if (workers.Count != 0)
         {
             if (!workers.TryGetValue(agentId, out var memberModel))
@@ -42,12 +43,13 @@ public sealed partial class RunService
             model = memberModel;
             var worker = store.Read(run)[0].Data.Payload.GetProperty("workers").EnumerateArray()
                 .First(w => w.GetProperty("agentId").GetString() == agentId);
+            if (worker.TryGetProperty("connection", out var workerConnection)) target = Target(workerConnection.GetString());
             if (worker.TryGetProperty("instructions", out var instructions)) task = CrewLaunchMember.Packet(task, instructions.GetString());
         }
         else if (agentId.StartsWith("ollama:", StringComparison.Ordinal) && ModelName.IsMatch(agentId[7..]))
             model = agentId[7..];
         else throw new ArgumentException("Choose a local worker using ollama:<model>.");
-        var selection = new ModelSelection("ollama", model, "http://localhost:11434", 4096);
+        var selection = new ModelSelection(target.Provider, model, target.Endpoint, 4096);
         var destination = lead with { AgentId = agentId, Provider = selection.Provider, Model = selection.Model, Endpoint = selection.Endpoint,
             Packet = "", ToolSchemaBytes = 0, MaxOutputTokens = selection.MaxOutputTokens, InputUsdPerMillion = 0, OutputUsdPerMillion = 0 };
         var slot = new HandoffSlot();

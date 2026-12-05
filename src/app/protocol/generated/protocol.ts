@@ -42,6 +42,7 @@ export interface CrewRunMember {
   model: string;
   instructions?: string | null;
   writes?: boolean | null;
+  connection?: string | null;
 }
 
 export interface RunCreated {
@@ -63,6 +64,61 @@ export interface HuddleSpeakerSelected {
   agentId: string;
   strategy: "round-robin" | "rule-based" | "model-selected";
   reason: string;
+}
+
+export type ModelLocation = "local" | "cloud";
+
+export type PriceSource = "provider_api" | "bundled" | "user" | "local" | "unknown";
+
+export interface ModelInfo {
+  modelId: string;
+  name: string;
+  connectionId: string;
+  provider: string;
+  location: ModelLocation;
+  contextWindow: number | null;
+  supportsTools: boolean | null;
+  supportsVision: boolean | null;
+  inputPerMillion: Usd | null;
+  outputPerMillion: Usd | null;
+  priceSource: PriceSource;
+  priceAsOf: string | null;
+  enabled: boolean;
+}
+
+export interface ModelList {
+  models: Array<ModelInfo>;
+}
+
+export interface ModelsQuery {
+  connectionId?: string | null;
+  refresh?: boolean | null;
+}
+
+export interface SetModelEnabled {
+  connectionId: string;
+  modelId: string;
+  enabled: boolean;
+}
+
+export interface SetPrice {
+  connectionId: string;
+  modelId: string;
+  inputPerMillion: Usd;
+  outputPerMillion: Usd;
+}
+
+export interface ModelEnabledChanged {
+  connectionId: string;
+  modelId: string;
+  enabled: boolean;
+}
+
+export interface PriceSet {
+  connectionId: string;
+  modelId: string;
+  inputPerMillion: Usd;
+  outputPerMillion: Usd;
 }
 
 export interface ConnectionAdded {
@@ -235,6 +291,8 @@ export interface DispatchPreviewed {
   estUsd: Usd | null;
   consent: string;
   rule: string | null;
+  location?: ModelLocation | null;
+  priceSource?: PriceSource | null;
 }
 
 export interface BudgetReserved {
@@ -305,6 +363,16 @@ export interface RunCreatedEvent extends WireEventFields {
 export interface ConnectionAddedEvent extends WireEventFields {
   type: "connection.added";
   payload: ConnectionAdded;
+}
+
+export interface ModelEnabledChangedEvent extends WireEventFields {
+  type: "model.enabled_changed";
+  payload: ModelEnabledChanged;
+}
+
+export interface PriceSetEvent extends WireEventFields {
+  type: "price.set";
+  payload: PriceSet;
 }
 
 export interface ConnectionRemovedEvent extends WireEventFields {
@@ -465,6 +533,8 @@ export interface ErrorRecordedEvent extends WireEventFields {
 export type WireEvent =
   | RunCreatedEvent
   | ConnectionAddedEvent
+  | ModelEnabledChangedEvent
+  | PriceSetEvent
   | ConnectionRemovedEvent
   | ConnectionTestedEvent
   | HuddleSpeakerSelectedEvent
@@ -695,12 +765,21 @@ export interface OpenWorkspace {
   path: string;
 }
 
+export interface RunOverride {
+  agentId: string;
+  connectionId: string;
+  model: string;
+}
+
 export interface StartRun {
   crewId: string;
   workspaceId: string;
   goal: string;
   budget?: Budget | null;
   crewFile?: string | null;
+  connectionId?: string | null;
+  model?: string | null;
+  overrides?: Array<RunOverride> | null;
 }
 
 export interface RunList {
@@ -853,6 +932,21 @@ export interface ConnectionsTestRequest extends RpcRequestFields {
 export interface ConnectionsRemoveRequest extends RpcRequestFields {
   method: "connections.remove";
   params: ConnectionKey;
+}
+
+export interface ModelsListRequest extends RpcRequestFields {
+  method: "models.list";
+  params: ModelsQuery;
+}
+
+export interface ModelsSetEnabledRequest extends RpcRequestFields {
+  method: "models.setEnabled";
+  params: SetModelEnabled;
+}
+
+export interface PricesSetRequest extends RpcRequestFields {
+  method: "prices.set";
+  params: SetPrice;
 }
 
 export interface ConnectionsSetKeyRequest extends RpcRequestFields {
@@ -1010,6 +1104,9 @@ export type RpcRequest =
   | ConnectionsAddRequest
   | ConnectionsTestRequest
   | ConnectionsRemoveRequest
+  | ModelsListRequest
+  | ModelsSetEnabledRequest
+  | PricesSetRequest
   | ConnectionsSetKeyRequest
   | AgentsListRequest
   | AgentsGetRequest
@@ -1051,6 +1148,9 @@ export const resultSchemas = {
   "connections.add": "#/$defs/ConnectionSummary",
   "connections.test": "#/$defs/ConnectionTest",
   "connections.remove": "#/$defs/Empty",
+  "models.list": "#/$defs/ModelList",
+  "models.setEnabled": "#/$defs/Empty",
+  "prices.set": "#/$defs/Empty",
   "connections.setKey": "#/$defs/Empty",
   "agents.list": "#/$defs/AgentList",
   "agents.get": "#/$defs/AgentFile",
@@ -1092,6 +1192,9 @@ export interface MethodResults {
   "connections.add": ConnectionSummary;
   "connections.test": ConnectionTest;
   "connections.remove": Empty;
+  "models.list": ModelList;
+  "models.setEnabled": Empty;
+  "prices.set": Empty;
   "connections.setKey": Empty;
   "agents.list": AgentList;
   "agents.get": AgentFile;

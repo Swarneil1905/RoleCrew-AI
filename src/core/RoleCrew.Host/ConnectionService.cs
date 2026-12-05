@@ -8,7 +8,7 @@ using RoleCrew.Runtimes.Model;
 namespace RoleCrew.Host;
 
 /// <summary>Provider connections: list, add, test and remove. Keys stay in the credential vault and never leave this class.</summary>
-public sealed class ConnectionService(ProfileConnections connections, ProfileCredentials credentials, HttpMessageHandler? handler = null)
+public sealed class ConnectionService(ProfileConnections connections, ProfileCredentials credentials, HttpMessageHandler? handler = null, ModelCatalog? catalog = null)
 {
     private static readonly Dictionary<string, string> Names = new() {
         ["ollama"] = "Ollama", ["openrouter"] = "OpenRouter", ["openai"] = "OpenAI", ["anthropic"] = "Anthropic",
@@ -17,7 +17,7 @@ public sealed class ConnectionService(ProfileConnections connections, ProfileCre
     private readonly HttpClient http = new(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(5) })
         { Timeout = Timeout.InfiniteTimeSpan };
 
-    public ConnectionList List() => new() { Connections = connections.List(ModelProviders.All[0].Endpoint)
+    public ConnectionList List() => new() { Connections = connections.List()
         .Select(c => new ConnectionSummary { ConnectionId = c.ConnectionId, Provider = c.Provider, Endpoint = c.Endpoint,
             CredentialStored = credentials.Read(c.ConnectionId) != null }).ToArray() };
 
@@ -37,6 +37,7 @@ public sealed class ConnectionService(ProfileConnections connections, ProfileCre
     {
         connections.Remove(connectionId);
         credentials.Delete(connectionId);
+        catalog?.Forget(connectionId);
     }
 
     public async Task<ConnectionTest> TestAsync(string connectionId, CancellationToken ct)
@@ -46,6 +47,7 @@ public sealed class ConnectionService(ProfileConnections connections, ProfileCre
         var result = await Probe(connection, name, ct);
         // The recorded message is the same fix text the owner sees; it never contains the key.
         connections.RecordTest(connectionId, result.Reachable, result.ModelCount, result.Message);
+        if (catalog != null && result.Reachable) await catalog.RefreshAsync(connectionId, ct);
         return result;
     }
 

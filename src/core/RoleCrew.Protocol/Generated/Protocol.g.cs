@@ -87,6 +87,8 @@ public sealed record CrewRunMember
     public string? Instructions { get; init; }
     [JsonPropertyName("writes")]
     public bool? Writes { get; init; }
+    [JsonPropertyName("connection")]
+    public string? Connection { get; init; }
 }
 
 public sealed record RunCreated
@@ -125,6 +127,111 @@ public sealed record HuddleSpeakerSelected
     public required string Strategy { get; init; }
     [JsonPropertyName("reason")]
     public required string Reason { get; init; }
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<ModelLocation>))]
+public enum ModelLocation
+{
+    [JsonStringEnumMemberName("local")] Local,
+    [JsonStringEnumMemberName("cloud")] Cloud,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<PriceSource>))]
+public enum PriceSource
+{
+    [JsonStringEnumMemberName("provider_api")] ProviderApi,
+    [JsonStringEnumMemberName("bundled")] Bundled,
+    [JsonStringEnumMemberName("user")] User,
+    [JsonStringEnumMemberName("local")] Local,
+    [JsonStringEnumMemberName("unknown")] Unknown,
+}
+
+public sealed record ModelInfo
+{
+    [JsonPropertyName("modelId")]
+    public required string ModelId { get; init; }
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("provider")]
+    public required string Provider { get; init; }
+    [JsonPropertyName("location")]
+    public required ModelLocation Location { get; init; }
+    [JsonPropertyName("contextWindow")]
+    public required long? ContextWindow { get; init; }
+    [JsonPropertyName("supportsTools")]
+    public required bool? SupportsTools { get; init; }
+    [JsonPropertyName("supportsVision")]
+    public required bool? SupportsVision { get; init; }
+    [JsonPropertyName("inputPerMillion")]
+    public required string? InputPerMillion { get; init; }
+    [JsonPropertyName("outputPerMillion")]
+    public required string? OutputPerMillion { get; init; }
+    [JsonPropertyName("priceSource")]
+    public required PriceSource PriceSource { get; init; }
+    [JsonPropertyName("priceAsOf")]
+    public required string? PriceAsOf { get; init; }
+    [JsonPropertyName("enabled")]
+    public required bool Enabled { get; init; }
+}
+
+public sealed record ModelList
+{
+    [JsonPropertyName("models")]
+    public required IReadOnlyList<ModelInfo> Models { get; init; }
+}
+
+public sealed record ModelsQuery
+{
+    [JsonPropertyName("connectionId")]
+    public string? ConnectionId { get; init; }
+    [JsonPropertyName("refresh")]
+    public bool? Refresh { get; init; }
+}
+
+public sealed record SetModelEnabled
+{
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("modelId")]
+    public required string ModelId { get; init; }
+    [JsonPropertyName("enabled")]
+    public required bool Enabled { get; init; }
+}
+
+public sealed record SetPrice
+{
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("modelId")]
+    public required string ModelId { get; init; }
+    [JsonPropertyName("inputPerMillion")]
+    public required string InputPerMillion { get; init; }
+    [JsonPropertyName("outputPerMillion")]
+    public required string OutputPerMillion { get; init; }
+}
+
+public sealed record ModelEnabledChanged
+{
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("modelId")]
+    public required string ModelId { get; init; }
+    [JsonPropertyName("enabled")]
+    public required bool Enabled { get; init; }
+}
+
+public sealed record PriceSet
+{
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("modelId")]
+    public required string ModelId { get; init; }
+    [JsonPropertyName("inputPerMillion")]
+    public required string InputPerMillion { get; init; }
+    [JsonPropertyName("outputPerMillion")]
+    public required string OutputPerMillion { get; init; }
 }
 
 public sealed record ConnectionAdded
@@ -445,6 +552,10 @@ public sealed record DispatchPreviewed
     public required string Consent { get; init; }
     [JsonPropertyName("rule")]
     public required string? Rule { get; init; }
+    [JsonPropertyName("location")]
+    public ModelLocation? Location { get; init; }
+    [JsonPropertyName("priceSource")]
+    public PriceSource? PriceSource { get; init; }
 }
 
 public sealed record BudgetReserved
@@ -540,6 +651,8 @@ public sealed record ErrorRecorded
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(RunCreatedEvent), "run.created")]
 [JsonDerivedType(typeof(ConnectionAddedEvent), "connection.added")]
+[JsonDerivedType(typeof(ModelEnabledChangedEvent), "model.enabled_changed")]
+[JsonDerivedType(typeof(PriceSetEvent), "price.set")]
 [JsonDerivedType(typeof(ConnectionRemovedEvent), "connection.removed")]
 [JsonDerivedType(typeof(ConnectionTestedEvent), "connection.tested")]
 [JsonDerivedType(typeof(HuddleSpeakerSelectedEvent), "rolecrew.huddle.speaker_selected")]
@@ -601,6 +714,18 @@ public sealed record ConnectionAddedEvent : WireEvent
 {
     [JsonPropertyName("payload")]
     public required ConnectionAdded Payload { get; init; }
+}
+
+public sealed record ModelEnabledChangedEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required ModelEnabledChanged Payload { get; init; }
+}
+
+public sealed record PriceSetEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required PriceSet Payload { get; init; }
 }
 
 public sealed record ConnectionRemovedEvent : WireEvent
@@ -1125,6 +1250,16 @@ public sealed record OpenWorkspace
     public required string Path { get; init; }
 }
 
+public sealed record RunOverride
+{
+    [JsonPropertyName("agentId")]
+    public required string AgentId { get; init; }
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("model")]
+    public required string Model { get; init; }
+}
+
 public sealed record StartRun
 {
     [JsonPropertyName("crewId")]
@@ -1137,6 +1272,12 @@ public sealed record StartRun
     public Budget? Budget { get; init; }
     [JsonPropertyName("crewFile")]
     public string? CrewFile { get; init; }
+    [JsonPropertyName("connectionId")]
+    public string? ConnectionId { get; init; }
+    [JsonPropertyName("model")]
+    public string? Model { get; init; }
+    [JsonPropertyName("overrides")]
+    public IReadOnlyList<RunOverride>? Overrides { get; init; }
 }
 
 public sealed record RunList
@@ -1319,6 +1460,9 @@ public sealed record CancelRequest
 [JsonDerivedType(typeof(ConnectionsAddRequest), "connections.add")]
 [JsonDerivedType(typeof(ConnectionsTestRequest), "connections.test")]
 [JsonDerivedType(typeof(ConnectionsRemoveRequest), "connections.remove")]
+[JsonDerivedType(typeof(ModelsListRequest), "models.list")]
+[JsonDerivedType(typeof(ModelsSetEnabledRequest), "models.setEnabled")]
+[JsonDerivedType(typeof(PricesSetRequest), "prices.set")]
 [JsonDerivedType(typeof(ConnectionsSetKeyRequest), "connections.setKey")]
 [JsonDerivedType(typeof(AgentsListRequest), "agents.list")]
 [JsonDerivedType(typeof(AgentsGetRequest), "agents.get")]
@@ -1408,6 +1552,24 @@ public sealed record ConnectionsRemoveRequest : RpcRequest
 {
     [JsonPropertyName("params")]
     public required ConnectionKey Params { get; init; }
+}
+
+public sealed record ModelsListRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required ModelsQuery Params { get; init; }
+}
+
+public sealed record ModelsSetEnabledRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required SetModelEnabled Params { get; init; }
+}
+
+public sealed record PricesSetRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required SetPrice Params { get; init; }
 }
 
 public sealed record ConnectionsSetKeyRequest : RpcRequest
@@ -1597,6 +1759,9 @@ public static class RpcMethods
         ConnectionsAddRequest => ("#/$defs/ConnectionSummary", typeof(ConnectionSummary)),
         ConnectionsTestRequest => ("#/$defs/ConnectionTest", typeof(ConnectionTest)),
         ConnectionsRemoveRequest => ("#/$defs/Empty", typeof(Empty)),
+        ModelsListRequest => ("#/$defs/ModelList", typeof(ModelList)),
+        ModelsSetEnabledRequest => ("#/$defs/Empty", typeof(Empty)),
+        PricesSetRequest => ("#/$defs/Empty", typeof(Empty)),
         ConnectionsSetKeyRequest => ("#/$defs/Empty", typeof(Empty)),
         AgentsListRequest => ("#/$defs/AgentList", typeof(AgentList)),
         AgentsGetRequest => ("#/$defs/AgentFile", typeof(AgentFile)),

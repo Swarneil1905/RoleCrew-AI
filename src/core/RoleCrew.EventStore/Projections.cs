@@ -29,6 +29,16 @@ public sealed partial class SqliteEventStore
                 break;
             case "connection.removed":
                 Changed(db.Execute("DELETE FROM connections WHERE connection_id=$p0", Field("connectionId")));
+                db.Execute("DELETE FROM model_prefs WHERE connection_id=$p0", Field("connectionId"));
+                db.Execute("DELETE FROM model_prices WHERE connection_id=$p0", Field("connectionId"));
+                break;
+            case "model.enabled_changed":
+                db.Execute("INSERT INTO model_prefs VALUES($p0,$p1,$p2) ON CONFLICT(connection_id,model_id) DO UPDATE SET enabled=excluded.enabled",
+                    Field("connectionId"), Field("modelId"), p.GetProperty("enabled").GetBoolean() ? 1 : 0);
+                break;
+            case "price.set":
+                db.Execute("INSERT INTO model_prices VALUES($p0,$p1,$p2,$p3) ON CONFLICT(connection_id,model_id) DO UPDATE SET input_per_million=excluded.input_per_million, output_per_million=excluded.output_per_million",
+                    Field("connectionId"), Field("modelId"), Field("inputPerMillion"), Field("outputPerMillion"));
                 break;
             case "connection.tested":
                 Changed(db.Execute("UPDATE connections SET reachable=$p1,model_count=$p2,message=$p3 WHERE connection_id=$p0",
@@ -130,11 +140,21 @@ public sealed partial class SqliteEventStore
             r => new Approval(r.GetString(0),r.GetString(1),r.GetString(2),r.GetString(3),Optional(r,4),r.GetString(5),
                 Optional(r,6),Optional(r,7)), run)));
 
+    public ModelPreferences Preferences() => Transaction(false, db => new ModelPreferences(
+        db.Query("SELECT connection_id,model_id,enabled FROM model_prefs", r => (r.GetString(0), r.GetString(1), r.GetBoolean(2)))
+            .ToDictionary(x => (x.Item1, x.Item2), x => x.Item3),
+        db.Query("SELECT connection_id,model_id,input_per_million,output_per_million FROM model_prices",
+            r => (r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3)))
+            .ToDictionary(x => (x.Item1, x.Item2), x => (x.Item3, x.Item4))));
+
     public IReadOnlyList<ConnectionRecord> Connections() => Transaction(false, db =>
         db.Query("SELECT connection_id,provider,endpoint,label,reachable,model_count,message FROM connections ORDER BY rowid",
             r => new ConnectionRecord(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3),
                 r.IsDBNull(4) ? null : r.GetBoolean(4), r.IsDBNull(5) ? null : r.GetInt64(5), Optional(r, 6))));
 }
+
+public sealed record ModelPreferences(IReadOnlyDictionary<(string Connection, string Model), bool> Enabled,
+    IReadOnlyDictionary<(string Connection, string Model), (string Input, string Output)> Prices);
 
 public sealed record ConnectionRecord(string ConnectionId, string Provider, string Endpoint, string Label,
     bool? Reachable, long? ModelCount, string? Message);

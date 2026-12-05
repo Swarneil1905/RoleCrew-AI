@@ -73,7 +73,7 @@ internal static partial class Program
         using var sql = new SqliteConnection(new SqliteConnectionStringBuilder {DataSource = path}.ToString());
         sql.Open();
         using var migrate = sql.CreateCommand();
-        migrate.CommandText = "PRAGMA user_version=3";
+        migrate.CommandText = "PRAGMA user_version=4";
         migrate.ExecuteNonQuery();
         Refuses(() => new SqliteEventStore(path));
         Check(true, "newer database migrations are refused");

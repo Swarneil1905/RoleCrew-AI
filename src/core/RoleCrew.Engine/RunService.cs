@@ -21,6 +21,7 @@ public sealed partial class RunService : IDisposable
     private readonly DispatchPolicy policy;
     private CrewLibrary? budgetLibrary;
     private readonly Func<ModelSelection, IAgentRuntime> runtimeFactory;
+    private readonly IConnectionDirectory directory;
     private readonly CancellationTokenSource lifetime = new();
     private readonly ConcurrentDictionary<string, Task> tasks = new();
     private readonly object gate = new();
@@ -33,7 +34,8 @@ public sealed partial class RunService : IDisposable
     public static readonly TimeSpan InterruptDeadline = TimeSpan.FromSeconds(2);
 
     public RunService(string profilePath, Func<ModelSelection, IAgentRuntime> runtimeFactory, Func<string,string>? redact = null,
-        TimeSpan? attemptTtl = null, CrewLibrary? crewLibrary = null, TimeProvider? clock = null, Func<string>? nextId = null)
+        TimeSpan? attemptTtl = null, CrewLibrary? crewLibrary = null, TimeProvider? clock = null, Func<string>? nextId = null,
+        IConnectionDirectory? connections = null)
     {
         this.clock = clock ?? TimeProvider.System;
         this.nextId = nextId ?? (() => Guid.NewGuid().ToString("N"));
@@ -43,6 +45,7 @@ public sealed partial class RunService : IDisposable
         Artifacts = new(Path.Combine(profilePath, "artifacts"), store);
         Ledger = new(store, this.clock, this.nextId);
         this.runtimeFactory = runtimeFactory;
+        directory = connections ?? new LocalConnections();
         budgetLibrary = crewLibrary;
         store.ReadCrewTokenLimit = scope => Volatile.Read(ref budgetLibrary)?.TokenLimit(scope[5..]);
         this.attemptTtl = attemptTtl ?? TimeSpan.FromMinutes(10);
@@ -53,29 +56,34 @@ public sealed partial class RunService : IDisposable
         Start(crewId, workspace, goal, maxTokens, maxUsd, AutonomyLevel.ApproveKeySteps);
 
     // Production launch: a crew file name supplies the level. No crew file keeps approve-key-steps.
-    public RunView Start(string crewId, string workspace, string goal, long? maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, CancellationToken ct = default)
+    public RunView Start(string crewId, string workspace, string goal, long? maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, CancellationToken ct = default) =>
+        Start(crewId, workspace, goal, maxTokens, maxUsd, crews, crewFile, null, ct);
+
+    public RunView Start(string crewId, string workspace, string goal, long? maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, RunModels? models, CancellationToken ct = default)
     {
-        var model = LocalModel(crewId);
-        var crew = crewFile == null ? null : crews?.Load(crewFile, model, ct) ?? throw new InvalidOperationException("Crew files are not available.");
+        var (connection, model) = DefaultModel(crewId, models);
+        var crew = crewFile == null ? null : crews?.Load(crewFile, connection, model, models?.Overrides, directory, ct) ?? throw new InvalidOperationException("Crew files are not available.");
         if (crew != null) Volatile.Write(ref budgetLibrary, crews);
-        return Start(crewId, workspace, goal, Math.Min(maxTokens ?? crew?.MaxTokens ?? 16000, crew?.MaxTokens ?? long.MaxValue), maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew);
+        else if (models?.Overrides is { Count: > 0 }) throw new ArgumentException("Overrides need a crew file.");
+        return Start(crewId, workspace, goal, Math.Min(maxTokens ?? crew?.MaxTokens ?? 16000, crew?.MaxTokens ?? long.MaxValue), maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew, connection, model);
     }
 
     public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy) =>
-        Start(crewId, workspace, goal, maxTokens, maxUsd, autonomy, null);
+        Start(crewId, workspace, goal, maxTokens, maxUsd, autonomy, null, null, null);
 
-    private RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy, CrewLaunch? crew)
+    private RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy, CrewLaunch? crew, string? defaultConnection = null, string? defaultModel = null)
     {
-        var fallbackModel = LocalModel(crewId);
+        var (fallbackConnection, fallbackModel) = defaultModel == null ? DefaultModel(crewId, null) : (defaultConnection!, defaultModel);
         if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
         var run = nextId();
-        var lead = crew?.Lead ?? new CrewLaunchMember("assistant", fallbackModel);
-        var workers = crew?.Workers.Select(w => new { agentId = w.AgentId, model = w.Model, instructions = w.Instructions, writes = w.Writes }).ToArray();
+        var lead = crew?.Lead ?? new CrewLaunchMember("assistant", fallbackModel) { Connection = fallbackConnection == "ollama" ? null : fallbackConnection };
+        var target = Target(lead.Connection);
+        var workers = crew?.Workers.Select(MemberRecord).ToArray();
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
         var crewScope = crew == null ? crewId : "crew:" + crew.Name;
         Write(run, "run.created", new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
-            budgetUsd = maxUsd.ToString(CultureInfo.InvariantCulture), crewFile = crew?.Name, maxRounds = crew?.MaxRounds, completionAgent = crew?.CompletionAgent, speakerSelection = crew?.SpeakerSelection, lead = new { agentId = lead.AgentId, model = lead.Model, instructions = lead.Instructions, writes = lead.Writes }, workers });
+            budgetUsd = maxUsd.ToString(CultureInfo.InvariantCulture), crewFile = crew?.Name, maxRounds = crew?.MaxRounds, completionAgent = crew?.CompletionAgent, speakerSelection = crew?.SpeakerSelection, lead = MemberRecord(lead), workers });
         var recorded = store.Read(run)[0].Data.Payload;
         var instructions = recorded.GetProperty("lead").GetProperty("instructions").GetString();
         goal = recorded.GetProperty("goal").GetString()!; // Use the committed, redacted text for both preview and dispatch.
@@ -84,7 +92,7 @@ public sealed partial class RunService : IDisposable
         if (huddle != null) goal = HuddlePacket(lead.AgentId, goal, huddle, crew!.Workers.Select(w => w.AgentId), crew.CompletionAgent);
         try
         {
-            var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, "ollama", lead.Model, "http://localhost:11434", CrewLaunchMember.Packet(goal, instructions),
+            var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, target.Provider, lead.Model, target.Endpoint, CrewLaunchMember.Packet(goal, instructions),
                 4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, crew == null ? maxTokens : crew.MaxTokens ?? Math.Max(16000, maxTokens)))
                 { ToolSchemaBytes = crew != null && UsesCrewTools(run) ? CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) : 0 });
             lock (gate)
@@ -109,12 +117,30 @@ public sealed partial class RunService : IDisposable
         return Get(run);
     }
 
-    private static string LocalModel(string selection)
+    // A member's record omits connection for the seeded Ollama connection, so existing run records and hashes stay byte for byte the same.
+    private static Dictionary<string, object?> MemberRecord(CrewLaunchMember m)
     {
-        var parts = selection.Split(':', 2);
-        if (parts.Length != 2 || parts[0] != "ollama" || !ModelName.IsMatch(parts[1]))
-            throw new ArgumentException("Choose ollama:<model> for a budgeted dispatch.");
-        return parts[1];
+        var record = new Dictionary<string, object?> { ["agentId"] = m.AgentId, ["model"] = m.Model, ["instructions"] = m.Instructions, ["writes"] = m.Writes };
+        if (m.Connection != null) record["connection"] = m.Connection;
+        return record;
+    }
+
+    private ConnectionTarget Target(string? connection) => directory.Find(connection ?? "ollama")
+        ?? throw new ArgumentException($"Connection '{connection}' is not set up. Add it in Models, or choose another connection.");
+
+    // The run's default model: explicit connectionId and model, else the one-release shim crewId = "<connection>:<model>".
+    private (string Connection, string Model) DefaultModel(string crewId, RunModels? models)
+    {
+        var (connection, model) = (models?.ConnectionId, models?.Model);
+        if (connection == null && model == null)
+        {
+            var cut = crewId.IndexOf(':');
+            if (cut > 0 && directory.Ids.Contains(crewId[..cut])) (connection, model) = (crewId[..cut], crewId[(cut + 1)..]);
+        }
+        if (connection == null || model == null || !ModelName.IsMatch(model))
+            throw new ArgumentException("Choose a connection and model for a budgeted dispatch, for example connection ollama with model llama3.2.");
+        Target(connection);
+        return (connection, model);
     }
 
     public IReadOnlyDictionary<string, string> CrewWorkers(string run)

@@ -13,6 +13,9 @@ public sealed record CrewMember(string AgentId, bool Writer, string Worktree)
 {
     public string? Runtime { get; init; }
     public string? Instructions { get; init; }
+    /// <summary>Provider connection for a <c>model</c> member; <c>ollama</c> members use the seeded Ollama connection.</summary>
+    public string? Connection { get; init; }
+    public string? Model { get; init; }
 }
 public sealed record CrewDefinition(string Name, string Mode, AutonomyLevel Autonomy, CrewMember Main, IReadOnlyList<CrewMember> Subagents)
 {
@@ -30,7 +33,9 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
     private const string Member = """
         {"type":"object","required":["agent"],"additionalProperties":false,"properties":{
           "agent":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
-          "runtime":{"enum":["ollama","acp","codex"]},
+          "runtime":{"enum":["ollama","model","acp","codex"]},
+          "connection":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
+          "model":{"type":"string","minLength":1,"maxLength":128},
           "instructions":{"type":"string","maxLength":16000},
           "access":{"enum":["read","write"]},
           "worktree":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"}}}
@@ -51,7 +56,7 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
     private readonly string home = Path.GetFullPath(userHome);
     private readonly string repo = Path.GetFullPath(repositoryRoot);
 
-    public IReadOnlyList<AgentDiagnostic> Validate(string id, string yaml, IReadOnlySet<string>? knownAgents = null)
+    public IReadOnlyList<AgentDiagnostic> Validate(string id, string yaml, IReadOnlySet<string>? knownAgents = null, IReadOnlySet<string>? knownConnections = null)
     {
         var errors = new List<AgentDiagnostic>();
         if (!Identifier.IsMatch(id)) errors.Add(new("/crewId", null, "Invalid crew identifier.", "Use 1–64 lowercase letters, digits or hyphens, beginning with a letter or digit."));
@@ -74,6 +79,17 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
         if (knownAgents != null)
             foreach (var missing in members.Select(x => x.AgentId).Where(x => !knownAgents.Contains(x)).Distinct())
                 errors.Add(new("/agent/" + missing, null, $"Agent '{missing}' is not in the agent library.", "Create the agent first or pick an existing one."));
+        foreach (var member in members)
+        {
+            if (member.Runtime is "acp" or "codex" && (member.Connection != null || member.Model != null))
+                errors.Add(new("/agent/" + member.AgentId, null, $"'{member.AgentId}' names a connection or model but uses {member.Runtime}.", "Set runtime: model, or remove connection and model."));
+            if (member.Runtime == "ollama" && member.Connection is not (null or "ollama"))
+                errors.Add(new("/agent/" + member.AgentId, null, $"'{member.AgentId}' uses runtime ollama with connection '{member.Connection}'.", "Set runtime: model to use another connection."));
+        }
+        // A missing connection is named with the place to fix it, so the owner is never told only that a crew is invalid.
+        if (knownConnections != null)
+            foreach (var missing in members.Select(x => x.Connection ?? (x.Runtime is "ollama" ? "ollama" : null)).OfType<string>().Where(x => !knownConnections.Contains(x)).Distinct())
+                errors.Add(new("/connection/" + missing, null, $"Connection '{missing}' is not set up.", $"Add {missing} in Models, or choose a connection that is set up."));
         return errors;
     }
 
@@ -129,7 +145,9 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
             static CrewMember ToMember(JsonNode? node) => new(node!["agent"]!.GetValue<string>(), node["access"]?.GetValue<string>() == "write", node["worktree"]?.GetValue<string>() ?? "main")
             {
                 Runtime = node["runtime"]?.GetValue<string>(),
-                Instructions = node["instructions"]?.GetValue<string>()
+                Instructions = node["instructions"]?.GetValue<string>(),
+                Connection = node["connection"]?.GetValue<string>(),
+                Model = node["model"]?.GetValue<string>()
             };
             var strategy = obj["speakerSelection"]?.GetValue<string>();
             var mode = obj["mode"]!.GetValue<string>();
@@ -189,12 +207,12 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
     public IReadOnlyList<(string CrewId, string Yaml)> List(CancellationToken ct) => Load(ct).OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => (x.Key, x.Value.Yaml)).ToArray();
     public string Get(string id, CancellationToken ct) => Load(ct).TryGetValue(id, out var entry) ? entry.Yaml : throw new KeyNotFoundException("Crew not found: " + id);
 
-    public void Save(string id, string yaml, IReadOnlySet<string>? knownAgents, CancellationToken ct) => TrySave(id, yaml, knownAgents, ct);
+    public void Save(string id, string yaml, IReadOnlySet<string>? knownAgents, CancellationToken ct, IReadOnlySet<string>? knownConnections = null) => TrySave(id, yaml, knownAgents, ct, knownConnections: knownConnections);
 
-    public bool TrySave(string id, string yaml, IReadOnlySet<string>? knownAgents, CancellationToken ct, bool createOnly = false, string? expectedYaml = null)
+    public bool TrySave(string id, string yaml, IReadOnlySet<string>? knownAgents, CancellationToken ct, bool createOnly = false, string? expectedYaml = null, IReadOnlySet<string>? knownConnections = null)
     {
         ct.ThrowIfCancellationRequested();
-        var errors = Validate(id, yaml, knownAgents);
+        var errors = Validate(id, yaml, knownAgents, knownConnections);
         if (errors.Count != 0) throw new ArgumentException(string.Join("; ", errors.Select(x => x.Path + ": " + x.Message)));
         var exists = Load(ct).TryGetValue(id, out var entry);
         if (createOnly && exists) return false;

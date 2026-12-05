@@ -15,6 +15,9 @@ public abstract class RpcServerStub
         ConnectionsAddRequest r => await ConnectionsAddAsync(r.Params, ct),
         ConnectionsTestRequest r => await ConnectionsTestAsync(r.Params, ct),
         ConnectionsRemoveRequest r => await ConnectionsRemoveAsync(r.Params, ct),
+        ModelsListRequest r => await ModelsListAsync(r.Params, ct),
+        ModelsSetEnabledRequest r => await ModelsSetEnabledAsync(r.Params, ct),
+        PricesSetRequest r => await PricesSetAsync(r.Params, ct),
         ConnectionsSetKeyRequest r => await ConnectionsSetKeyAsync(r.Params, ct),
         AgentsListRequest r => await AgentsListAsync(r.Params, ct),
         AgentsGetRequest r => await AgentsGetAsync(r.Params, ct),
@@ -55,6 +58,9 @@ public abstract class RpcServerStub
     public virtual Task<ConnectionSummary> ConnectionsAddAsync(AddConnection parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<ConnectionTest> ConnectionsTestAsync(ConnectionKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<Empty> ConnectionsRemoveAsync(ConnectionKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
+    public virtual Task<ModelList> ModelsListAsync(ModelsQuery parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
+    public virtual Task<Empty> ModelsSetEnabledAsync(SetModelEnabled parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
+    public virtual Task<Empty> PricesSetAsync(SetPrice parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<Empty> ConnectionsSetKeyAsync(SetConnectionKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<AgentList> AgentsListAsync(Empty parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<AgentFile> AgentsGetAsync(AgentKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
