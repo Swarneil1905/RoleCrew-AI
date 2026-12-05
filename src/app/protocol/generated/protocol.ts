@@ -65,6 +65,24 @@ export interface HuddleSpeakerSelected {
   reason: string;
 }
 
+export interface ConnectionAdded {
+  connectionId: string;
+  provider: string;
+  endpoint: string;
+  label: string;
+}
+
+export interface ConnectionRemoved {
+  connectionId: string;
+}
+
+export interface ConnectionTested {
+  connectionId: string;
+  reachable: boolean;
+  modelCount: number;
+  message: string;
+}
+
 export interface RunStateChanged {
   from: RunState;
   to: RunState;
@@ -284,6 +302,21 @@ export interface RunCreatedEvent extends WireEventFields {
   payload: RunCreated;
 }
 
+export interface ConnectionAddedEvent extends WireEventFields {
+  type: "connection.added";
+  payload: ConnectionAdded;
+}
+
+export interface ConnectionRemovedEvent extends WireEventFields {
+  type: "connection.removed";
+  payload: ConnectionRemoved;
+}
+
+export interface ConnectionTestedEvent extends WireEventFields {
+  type: "connection.tested";
+  payload: ConnectionTested;
+}
+
 export interface HuddleSpeakerSelectedEvent extends WireEventFields {
   type: "rolecrew.huddle.speaker_selected";
   payload: HuddleSpeakerSelected;
@@ -431,6 +464,9 @@ export interface ErrorRecordedEvent extends WireEventFields {
 
 export type WireEvent =
   | RunCreatedEvent
+  | ConnectionAddedEvent
+  | ConnectionRemovedEvent
+  | ConnectionTestedEvent
   | HuddleSpeakerSelectedEvent
   | RunStateChangedEvent
   | TurnStartedEvent
@@ -611,10 +647,14 @@ export interface HelloResult {
   capabilities: Array<string>;
 }
 
+export type SetupStatus = "found" | "missing" | "needs_sign_in";
+
 export interface SetupCheck {
   name: string;
   available: boolean;
   detail: string;
+  status: SetupStatus;
+  fix: string;
 }
 
 export interface SetupChecks {
@@ -634,6 +674,8 @@ export interface AddConnection {
 export interface ConnectionTest {
   reachable: boolean;
   message: string;
+  modelCount: number;
+  code?: string | null;
 }
 
 export interface SetConnectionKey {

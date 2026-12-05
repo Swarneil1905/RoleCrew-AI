@@ -157,6 +157,18 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         };
         return Task.FromResult(new RedactedBlob { Content = content });
     }
+    // Left null by embedders that do not serve connections (most contract tests); the stub then reports the method as unsupported.
+    public ConnectionService? Connections { get; init; }
+    public WorkspaceService Workspaces { get; init; } = new();
+    public HttpClient SetupHttp { get; init; } = new(new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(3) });
+    private ConnectionService Service => Connections ?? throw new NotSupportedException();
+    public override Task<ConnectionList> ConnectionsListAsync(Empty p, CancellationToken ct) { ct.ThrowIfCancellationRequested(); return Task.FromResult(Service.List()); }
+    public override Task<ConnectionSummary> ConnectionsAddAsync(AddConnection p, CancellationToken ct) { ct.ThrowIfCancellationRequested(); return Task.FromResult(Service.Add(p)); }
+    public override Task<ConnectionTest> ConnectionsTestAsync(ConnectionKey p, CancellationToken ct) => Service.TestAsync(p.ConnectionId, ct);
+    public override Task<Empty> ConnectionsRemoveAsync(ConnectionKey p, CancellationToken ct) { ct.ThrowIfCancellationRequested(); Service.Remove(p.ConnectionId); return Task.FromResult(new Empty()); }
+    public override Task<SetupChecks> SystemChecksAsync(Empty p, CancellationToken ct) => SetupProbe.RunAsync(RoleCrew.Runtimes.Model.ModelProviders.All[0].Endpoint, SetupHttp, ct);
+    public override Task<WorkspaceStatus> WorkspacesOpenAsync(OpenWorkspace p, CancellationToken ct) => Workspaces.OpenAsync(p.Path, ct);
+    public override Task<WorkspaceStatus> WorkspacesStatusAsync(WorkspaceKey p, CancellationToken ct) => Workspaces.StatusAsync(p.WorkspaceId, ct);
     public override Task<Empty> ConnectionsSetKeyAsync(SetConnectionKey p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

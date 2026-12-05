@@ -6,6 +6,14 @@ namespace RoleCrew.EventStore;
 
 public sealed partial class SqliteEventStore
 {
+    /// <summary>Reserved stream for profile-level events (provider connections); never a run.</summary>
+    public const string ProfileStream = "profile";
+    private const string ConnectionsTable = """
+        CREATE TABLE IF NOT EXISTS connections (
+            connection_id TEXT PRIMARY KEY, provider TEXT NOT NULL, endpoint TEXT NOT NULL, label TEXT NOT NULL,
+            reachable INTEGER, model_count INTEGER, message TEXT
+        )
+        """;
     private readonly string connectionString;
     private readonly TimeProvider clock;
     private readonly EventContract contract;
@@ -32,9 +40,14 @@ public sealed partial class SqliteEventStore
                 case 0:
                     db.Execute(EventContract.Resource("001.sql"));
                     db.Execute(EventContract.Resource("projections.sql"));
-                    db.Execute("PRAGMA user_version=1");
+                    db.Execute(ConnectionsTable);
+                    db.Execute("PRAGMA user_version=2");
                     break;
-                case 1: break;
+                case 1:
+                    db.Execute(ConnectionsTable);
+                    db.Execute("PRAGMA user_version=2");
+                    break;
+                case 2: break;
                 default: throw new InvalidOperationException("Unsupported event store version.");
             }
             db.Execute("CREATE INDEX IF NOT EXISTS events_run_type_seq ON events(run_id,type,seq)");
@@ -117,6 +130,8 @@ public sealed partial class SqliteEventStore
         }
         foreach (var item in batch)
         {
+            if ((run == ProfileStream) != item.Type.StartsWith("connection.", StringComparison.Ordinal))
+                throw new InvalidOperationException("Connection events belong to the profile stream only.");
             if ((item.Actor.Kind == "agent" && (lease == null || item.Actor.Id != leaseAgent))
                 || (lease != null && item.Actor.Kind == "user"))
                 throw new InvalidOperationException("Actor does not match the attempt lease.");
@@ -163,8 +178,10 @@ public sealed partial class SqliteEventStore
         db.Execute("""
             DROP TABLE IF EXISTS approvals; DROP TABLE IF EXISTS costs; DROP TABLE IF EXISTS ledger;
             DROP TABLE IF EXISTS thread; DROP TABLE IF EXISTS turns; DROP TABLE IF EXISTS runs;
+            DROP TABLE IF EXISTS connections;
             """);
         db.Execute(EventContract.Resource("projections.sql"));
+        db.Execute(ConnectionsTable);
         var runs = db.Query("SELECT DISTINCT run_id FROM events ORDER BY run_id", r => r.GetString(0));
         foreach (var run in runs)
         {

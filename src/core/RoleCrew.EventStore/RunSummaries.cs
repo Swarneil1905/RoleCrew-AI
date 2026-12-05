@@ -18,7 +18,7 @@ public sealed partial class SqliteEventStore
         SELECT r.run_id,r.state,r.last_seq,e.payload,e.ts,tail.ts,
           (SELECT json_extract(w.payload,'$.branch') FROM events w WHERE w.run_id=r.run_id
              AND w.type='rolecrew.workspace.lease_granted' ORDER BY w.seq DESC LIMIT 1)
-        FROM runs r JOIN events e ON e.run_id=r.run_id AND e.seq=1
+        FROM runs r JOIN events e ON e.run_id=r.run_id AND e.seq=1 AND r.run_id<>'profile'
         JOIN events tail ON tail.run_id=r.run_id AND tail.seq=r.last_seq
         """;
 
