@@ -146,7 +146,7 @@ public sealed partial class SqliteEventStore
         foreach (var item in batch)
         {
             if ((run == ProfileStream) != (item.Type.StartsWith("connection.", StringComparison.Ordinal) ||
-                    item.Type is "model.enabled_changed" or "price.set"))
+                    item.Type.StartsWith("model.", StringComparison.Ordinal) || item.Type == "price.set"))
                 throw new InvalidOperationException("Connection and model-preference events belong to the profile stream only.");
             if ((item.Actor.Kind == "agent" && (lease == null || item.Actor.Id != leaseAgent))
                 || (lease != null && item.Actor.Kind == "user"))
