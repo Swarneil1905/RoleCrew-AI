@@ -61,7 +61,8 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     {
         ct.ThrowIfCancellationRequested();
         var maxUsd = p.Budget?.MaxUsd is { } value ? decimal.Parse(value, CultureInfo.InvariantCulture) : 0;
-        return Task.FromResult(Summary(runs.Start(p.CrewId, p.WorkspaceId, p.Goal, p.Budget?.MaxTokens, maxUsd, Crews, p.CrewFile, ct)));
+        var models = new RunModels(p.ConnectionId, p.Model, p.Overrides?.Select(o => new ModelOverride(o.AgentId, o.ConnectionId, o.Model)).ToArray());
+        return Task.FromResult(Summary(runs.Start(p.CrewId, p.WorkspaceId, p.Goal, p.Budget?.MaxTokens, maxUsd, Crews, p.CrewFile, models, ct)));
     }
     public override async Task<RunSummary> RunsPauseAsync(RunKey p, CancellationToken ct)
     {
@@ -104,7 +105,10 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public override Task<DispatchPreviewed> PreviewGetAsync(PreviewKey p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult(runs.PreviewJson(p.PreviewId).Deserialize<DispatchPreviewed>(ProtocolWire.Options)!);
+        var preview = runs.PreviewJson(p.PreviewId).Deserialize<DispatchPreviewed>(ProtocolWire.Options)!;
+        // Where the model runs and where its price came from are looked up now, not stored in the event, so the record of past previews never changes.
+        var facts = Catalog?.Describe(preview.Provider, preview.Model);
+        return Task.FromResult(facts is { } f ? preview with { Location = f.Location, PriceSource = f.PriceSource } : preview);
     }
     private static string? Field(JsonElement row, string name) =>
         row.TryGetProperty(name, out var field) ? field.GetString() : null;
