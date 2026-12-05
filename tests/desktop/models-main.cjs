@@ -1,0 +1,105 @@
+const { app, BrowserWindow } = require('electron');
+const assert = require('node:assert/strict');
+const { mkdirSync, writeFileSync } = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+app.whenReady().then(async () => {
+  const shots = process.argv.at(-1), page = process.argv.at(-2);
+  mkdirSync(shots, { recursive: true });
+  const win = new BrowserWindow({ show:false, width:1280, height:800, useContentSize:true, webPreferences:{backgroundThrottling:false} });
+  const js = script => win.webContents.executeJavaScript(script).catch(error => { throw new Error(error.message + ' <- ' + script.slice(0, 120)); });
+  async function until(script) {
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) { if (await js('!!(' + script + ')')) return; await new Promise(resolve => setTimeout(resolve, 30)); }
+    throw new Error('Timed out: ' + script + ' | ' + await js('document.body.innerText.slice(0, 600)'));
+  }
+  const click = label => js(`[...document.querySelectorAll('button, input[role=switch]')].find(b => b.textContent.trim() === ${JSON.stringify(label)} || b.getAttribute('aria-label') === ${JSON.stringify(label)}).click()`);
+  const type = (selector, value) => js(`(() => { const el = document.querySelector(${JSON.stringify(selector)});
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  async function shot(name) {
+    for (const [width, height] of [[1280, 800], [1920, 1080]]) {
+      win.setContentSize(width, height);
+      await new Promise(resolve => setTimeout(resolve, 150));
+      writeFileSync(path.join(shots, `models-${name}-${width}x${height}.png`), (await win.webContents.capturePage()).toPNG());
+    }
+    win.setContentSize(1280, 800);
+  }
+  const log = method => js(`window.fixture.log.filter(e => e.method === ${JSON.stringify(method)})`);
+  const secret = 'sk-proj-' + 'K'.repeat(32);
+  try {
+    // Loading: the provider list is held until released.
+    await win.loadURL(pathToFileURL(page).href + '?hold');
+    await until("document.body.innerText.includes('Loading providers')");
+    await shot('loading');
+    await js('window.release()');
+    // Unreachable Ollama, every cloud provider not set up.
+    await until("document.querySelector('[data-provider-row=ollama] .provider-status').textContent.includes('Unreachable')");
+    assert.equal(await js(`[...document.querySelectorAll('[data-provider-row]')].filter(r => r.textContent.includes('Not set up')).length`), 6);
+    await shot('unreachable');
+
+    // Set up OpenAI: the sheet says calls leave the computer, the key field is a password field.
+    await click('Set up OpenAI');
+    await until("document.querySelector('dialog[open]')");
+    assert.match(await js("document.querySelector('dialog').innerText"), /Calls to OpenAI leave this computer and are billed to your key\./);
+    assert.equal(await js("document.querySelector('dialog input[type=password]').autocomplete"), 'off');
+    await type('dialog input[type=password]', secret);
+    await click('Save and test');
+    await until("document.querySelector('dialog [role=status]')?.textContent.includes('rejected the key')");
+    assert.equal((await log('connections.add')).length, 1);
+    const sent = await log('connections.setKey');
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].params.key, secret);
+    // After submit the key is gone from the field and the page, and no later response carried it.
+    assert.equal(await js("document.querySelector('dialog input[type=password]')?.value ?? ''"), '');
+    assert.equal(await js(`document.documentElement.outerHTML.includes(${JSON.stringify(secret)})`), false);
+    assert.match(await js("document.querySelector('dialog').innerText"), /Saved in Windows Credential Manager, changed 5 Dec 2026/);
+    await shot('key-rejected');
+
+    // Replace the key; this time the provider accepts it.
+    await js('window.fixture.acceptKey = true');
+    await click('Replace key');
+    await type('dialog input[type=password]', secret + '2');
+    await click('Save key');
+    await until("document.querySelector('dialog [role=status]')?.textContent.includes('reachable with 2 models')");
+    assert.equal((await log('connections.setKey')).length, 2);
+    assert.equal(await js(`document.documentElement.outerHTML.includes(${JSON.stringify(secret)})`), false);
+    await click('Close');
+    await until("!document.querySelector('dialog[open]')");
+    await until("document.querySelector('[data-provider-row=openai]').textContent.includes('Connected')");
+    assert.match(await js("document.querySelector('[data-provider-row=openai]').innerText"), /2/);
+
+    // Models table: a known price with its source, an unknown price that can be set, enable and filters.
+    await js("document.querySelector('[data-provider-row=openai] .provider-name').click()");
+    await until("document.querySelector('.models-table table')");
+    const table = await js("document.querySelector('.models-table').innerText");
+    assert.match(table, /Bundled table, as of 2026-11-01/);
+    assert.match(table, /Price unknown/);
+    await shot('models-table');
+    await click('Set price');
+    await type('.price-form input[aria-label^=Input]', '1.5');
+    await type('.price-form input[aria-label^=Output]', '6');
+    await click('Save price');
+    await until("document.querySelector('.models-table').innerText.includes('Set by you')");
+    assert.deepEqual((await log('prices.set'))[0].params, { connectionId: 'openai', modelId: 'gpt-5-preview', inputPerMillion: '1.5', outputPerMillion: '6' });
+    await click('Enable gpt-4o-mini');
+    await until("!document.querySelector('[aria-label=\"Enable gpt-4o-mini\"]').checked");
+    assert.equal((await log('models.setEnabled')).at(-1).params.enabled, false);
+    await click('Vision');
+    await until("document.querySelectorAll('.models-table tbody tr').length === 1");
+    await click('Vision');
+    await type('.models-table input[type=search]', 'zzz');
+    await until("document.querySelector('.models-table [role=status]')?.textContent.includes('No models match')");
+    await shot('models-empty-filter');
+
+    // Remove the provider and its key.
+    await click('Manage OpenAI');
+    await until("document.querySelector('dialog[open]')");
+    await click('Remove');
+    await click('Confirm remove');
+    await until("!document.querySelector('dialog[open]') && document.querySelector('[data-provider-row=openai]').textContent.includes('Not set up')");
+    assert.equal((await log('connections.remove')).length, 1);
+    console.log('Models screen verified');
+    app.exit(0);
+  } catch (error) { console.error(error); app.exit(1); }
+});

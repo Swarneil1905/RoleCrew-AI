@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Icon } from '../../design/Icon.js';
-import { NewRun, RunControls, RunPreview, Connections } from '../run-forms.jsx';
+import { NewRun, RunControls, RunPreview } from '../run-forms.jsx';
+import { Models } from '../models/Models.jsx';
 import { OutputHost } from '../AgentOutput.jsx';
 import { CrewSetup } from '../CrewSetup.jsx';
 import { ReviewInbox } from '../ReviewInbox.jsx';
@@ -70,7 +71,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
           aria-labelledby={native ? undefined : `Editor-${section === 'runs' ? active : section}`}
             data-focus-region={native || undefined} tabIndex={native ? -1 : undefined}>
           {section === 'settings' && <Settings {...appearance} />}
-          {section === 'connections' && <Connections client={client} />}
+          {section === 'connections' && <Models client={client} connected={props.connected} />}
           {section === 'review' && <ReviewInbox client={client} runs={props.runs || []} version={props.inboxVersion} openRun={props.openRunAt}
             refresh={refresh} />}
           {section === 'agents' && <AgentsView client={client} />}

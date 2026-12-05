@@ -15,7 +15,7 @@ module.exports = async function reviewAgentsWalkthrough({ js, until, runs, inbox
   // Six destinations, in spec order, each reaching its own screen.
   assert.deepEqual(await js(`[...document.querySelectorAll('.activity-bar [data-section]')].map(b => b.dataset.section + ':' + b.getAttribute('aria-label'))`),
     ['runs:Runs', 'review:Review', 'crews:Crews', 'agents:Agents', 'connections:Models', 'settings:Settings']);
-  for (const [section, title] of [['review', 'Review'], ['crews', 'Crew setup'], ['agents', 'Agents'], ['connections', 'Connections'], ['settings', 'Settings']]) {
+  for (const [section, title] of [['review', 'Review'], ['crews', 'Crew setup'], ['agents', 'Agents'], ['connections', 'Models'], ['settings', 'Settings']]) {
     await go(section);
     await until(`${heading} === ${JSON.stringify(title)} && document.querySelector('[data-section="${section}"]').getAttribute('aria-pressed') === 'true'`);
   }

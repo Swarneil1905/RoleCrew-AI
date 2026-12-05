@@ -132,6 +132,39 @@ export interface ConnectionRemoved {
   connectionId: string;
 }
 
+export interface OllamaModel {
+  model: string;
+}
+
+export interface ModelPullProgress {
+  connectionId: string;
+  modelId: string;
+  status: string;
+  completed: number | null;
+  total: number | null;
+}
+
+export interface ModelPullCompleted {
+  connectionId: string;
+  modelId: string;
+}
+
+export interface ModelPullFailed {
+  connectionId: string;
+  modelId: string;
+  code: string;
+  message: string;
+}
+
+export interface ModelRemoved {
+  connectionId: string;
+  modelId: string;
+}
+
+export interface ConnectionKeySet {
+  connectionId: string;
+}
+
 export interface ConnectionTested {
   connectionId: string;
   reachable: boolean;
@@ -380,6 +413,31 @@ export interface ConnectionRemovedEvent extends WireEventFields {
   payload: ConnectionRemoved;
 }
 
+export interface ModelPullProgressEvent extends WireEventFields {
+  type: "model.pull_progress";
+  payload: ModelPullProgress;
+}
+
+export interface ModelPullCompletedEvent extends WireEventFields {
+  type: "model.pull_completed";
+  payload: ModelPullCompleted;
+}
+
+export interface ModelPullFailedEvent extends WireEventFields {
+  type: "model.pull_failed";
+  payload: ModelPullFailed;
+}
+
+export interface ModelRemovedEvent extends WireEventFields {
+  type: "model.removed";
+  payload: ModelRemoved;
+}
+
+export interface ConnectionKeySetEvent extends WireEventFields {
+  type: "connection.key_set";
+  payload: ConnectionKeySet;
+}
+
 export interface ConnectionTestedEvent extends WireEventFields {
   type: "connection.tested";
   payload: ConnectionTested;
@@ -536,6 +594,11 @@ export type WireEvent =
   | ModelEnabledChangedEvent
   | PriceSetEvent
   | ConnectionRemovedEvent
+  | ModelPullProgressEvent
+  | ModelPullCompletedEvent
+  | ModelPullFailedEvent
+  | ModelRemovedEvent
+  | ConnectionKeySetEvent
   | ConnectionTestedEvent
   | HuddleSpeakerSelectedEvent
   | RunStateChangedEvent
@@ -681,6 +744,7 @@ export interface ConnectionSummary {
   provider: string;
   endpoint: string;
   credentialStored: boolean;
+  credentialChangedAt: string | null;
 }
 
 export interface WorkspaceStatus {
@@ -954,6 +1018,16 @@ export interface ConnectionsSetKeyRequest extends RpcRequestFields {
   params: SetConnectionKey;
 }
 
+export interface OllamaPullRequest extends RpcRequestFields {
+  method: "ollama.pull";
+  params: OllamaModel;
+}
+
+export interface OllamaRemoveRequest extends RpcRequestFields {
+  method: "ollama.remove";
+  params: OllamaModel;
+}
+
 export interface AgentsListRequest extends RpcRequestFields {
   method: "agents.list";
   params: Empty;
@@ -1108,6 +1182,8 @@ export type RpcRequest =
   | ModelsSetEnabledRequest
   | PricesSetRequest
   | ConnectionsSetKeyRequest
+  | OllamaPullRequest
+  | OllamaRemoveRequest
   | AgentsListRequest
   | AgentsGetRequest
   | AgentsSaveRequest
@@ -1152,6 +1228,8 @@ export const resultSchemas = {
   "models.setEnabled": "#/$defs/Empty",
   "prices.set": "#/$defs/Empty",
   "connections.setKey": "#/$defs/Empty",
+  "ollama.pull": "#/$defs/Empty",
+  "ollama.remove": "#/$defs/Empty",
   "agents.list": "#/$defs/AgentList",
   "agents.get": "#/$defs/AgentFile",
   "agents.save": "#/$defs/AgentKey",
@@ -1196,6 +1274,8 @@ export interface MethodResults {
   "models.setEnabled": Empty;
   "prices.set": Empty;
   "connections.setKey": Empty;
+  "ollama.pull": Empty;
+  "ollama.remove": Empty;
   "agents.list": AgentList;
   "agents.get": AgentFile;
   "agents.save": AgentKey;

@@ -17,9 +17,12 @@ public sealed class ConnectionService(ProfileConnections connections, ProfileCre
     private readonly HttpClient http = new(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(5) })
         { Timeout = Timeout.InfiniteTimeSpan };
 
+    private string? Changed(string connectionId) => credentials.Read(connectionId) == null ? null
+        : connections.KeyChangedAt(connectionId)?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+
     public ConnectionList List() => new() { Connections = connections.List()
         .Select(c => new ConnectionSummary { ConnectionId = c.ConnectionId, Provider = c.Provider, Endpoint = c.Endpoint,
-            CredentialStored = credentials.Read(c.ConnectionId) != null }).ToArray() };
+            CredentialStored = credentials.Read(c.ConnectionId) != null, CredentialChangedAt = Changed(c.ConnectionId) }).ToArray() };
 
     public ConnectionSummary Add(AddConnection p)
     {
@@ -30,7 +33,14 @@ public sealed class ConnectionService(ProfileConnections connections, ProfileCre
             throw new ArgumentException("Use HTTPS for cloud providers and an endpoint without credentials, query or fragment.");
         var label = string.IsNullOrWhiteSpace(p.Label) ? Name(provider.Id) : p.Label.Trim();
         var added = connections.Add(provider.Id, endpoint, label);
-        return new() { ConnectionId = added.ConnectionId, Provider = added.Provider, Endpoint = added.Endpoint, CredentialStored = credentials.Read(added.ConnectionId) != null };
+        return new() { ConnectionId = added.ConnectionId, Provider = added.Provider, Endpoint = added.Endpoint, CredentialStored = credentials.Read(added.ConnectionId) != null, CredentialChangedAt = Changed(added.ConnectionId) };
+    }
+
+    public void SetKey(string connectionId, string key)
+    {
+        if (connections.Find(connectionId) == null) throw new KeyNotFoundException("Unknown connection.");
+        credentials.Write(connectionId, key);
+        connections.RecordKeySet(connectionId);
     }
 
     public void Remove(string connectionId)

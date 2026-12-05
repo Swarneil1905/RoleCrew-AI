@@ -89,6 +89,10 @@ internal static partial class Program
             Expect(!offline.Reachable && offline.Code == "provider.unreachable" && offline.Message.Contains("Start Ollama"), "an offline Ollama names the fix");
             await ExpectThrows<KeyNotFoundException>(() => host.ConnectionsTestAsync(new() { ConnectionId = "ghost" }, default), "unknown connection tested");
             Expect((await host.ConnectionsListAsync(new(), default)).Connections.Single(c => c.ConnectionId == "openai").CredentialStored, "stored key is reported without its value");
+            var listed = (await host.ConnectionsListAsync(new(), default)).Connections.Single(c => c.ConnectionId == "openai");
+            Expect(listed.CredentialChangedAt is { Length: > 10 } && listed.CredentialChangedAt.EndsWith('Z'), "the key change time is reported");
+            Expect((await host.ConnectionsListAsync(new(), default)).Connections.Single(c => c.ConnectionId == "ollama").CredentialChangedAt == null, "no key, no change time");
+            await ExpectThrows<KeyNotFoundException>(() => host.ConnectionsSetKeyAsync(new() { ConnectionId = "ghost", Key = key }, default), "key for an unknown connection");
 
             var store = new SqliteEventStore(Path.Combine(folder, "events.db"));
             var types = store.Read("profile").Select(e => e.Data.Type).ToArray();

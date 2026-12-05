@@ -39,6 +39,7 @@ internal static partial class Program
         await ConnectionChecks();
         await ModelCatalogChecks();
         await MixedModelChecks();
+        await OllamaPullChecks();
         await CrewMcpChecks();
         await PatchHistory.Verify();
         var files = Path.Combine(AppContext.BaseDirectory, "fixtures");

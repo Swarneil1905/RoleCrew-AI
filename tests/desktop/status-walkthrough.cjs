@@ -46,7 +46,7 @@ module.exports = async function statusWalkthrough({ js, until, runs, win, conten
   await js(`${status('crew')}.click()`);
   await until(`${runTab} === 'Inspector'`);
   await js(`${status('health')}.click()`);
-  await until(`document.querySelector('main h1')?.textContent === 'Connections'`);
+  await until(`document.querySelector('main h1')?.textContent === 'Models'`);
   await js(`document.querySelector('[aria-label="Runs"]').click()`);
   await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);
   await js(`document.querySelector('#Run-thread').click()`);

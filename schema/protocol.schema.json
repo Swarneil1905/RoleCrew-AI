@@ -188,6 +188,53 @@
       "required": ["connectionId"],
       "additionalProperties": false
     },
+    "OllamaModel": {
+      "type": "object",
+      "properties": {"model": {"type": "string", "minLength": 1, "maxLength": 128}},
+      "required": ["model"],
+      "additionalProperties": false
+    },
+    "ModelPullProgress": {
+      "type": "object",
+      "properties": {
+        "connectionId": {"type": "string", "minLength": 1},
+        "modelId": {"type": "string", "minLength": 1},
+        "status": {"type": "string", "minLength": 1, "maxLength": 200},
+        "completed": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}]},
+        "total": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}]}
+      },
+      "required": ["connectionId", "modelId", "status", "completed", "total"],
+      "additionalProperties": false
+    },
+    "ModelPullCompleted": {
+      "type": "object",
+      "properties": {"connectionId": {"type": "string", "minLength": 1}, "modelId": {"type": "string", "minLength": 1}},
+      "required": ["connectionId", "modelId"],
+      "additionalProperties": false
+    },
+    "ModelPullFailed": {
+      "type": "object",
+      "properties": {
+        "connectionId": {"type": "string", "minLength": 1},
+        "modelId": {"type": "string", "minLength": 1},
+        "code": {"type": "string", "minLength": 1},
+        "message": {"type": "string", "minLength": 1}
+      },
+      "required": ["connectionId", "modelId", "code", "message"],
+      "additionalProperties": false
+    },
+    "ModelRemoved": {
+      "type": "object",
+      "properties": {"connectionId": {"type": "string", "minLength": 1}, "modelId": {"type": "string", "minLength": 1}},
+      "required": ["connectionId", "modelId"],
+      "additionalProperties": false
+    },
+    "ConnectionKeySet": {
+      "type": "object",
+      "properties": {"connectionId": {"type": "string", "minLength": 1}},
+      "required": ["connectionId"],
+      "additionalProperties": false
+    },
     "ConnectionTested": {
       "type": "object",
       "properties": {
@@ -516,6 +563,11 @@
         {"properties": {"type": {"const": "model.enabled_changed"}, "payload": {"$ref": "#/$defs/ModelEnabledChanged"}}},
         {"properties": {"type": {"const": "price.set"}, "payload": {"$ref": "#/$defs/PriceSet"}}},
         {"properties": {"type": {"const": "connection.removed"}, "payload": {"$ref": "#/$defs/ConnectionRemoved"}}},
+        {"properties": {"type": {"const": "model.pull_progress"}, "payload": {"$ref": "#/$defs/ModelPullProgress"}}},
+        {"properties": {"type": {"const": "model.pull_completed"}, "payload": {"$ref": "#/$defs/ModelPullCompleted"}}},
+        {"properties": {"type": {"const": "model.pull_failed"}, "payload": {"$ref": "#/$defs/ModelPullFailed"}}},
+        {"properties": {"type": {"const": "model.removed"}, "payload": {"$ref": "#/$defs/ModelRemoved"}}},
+        {"properties": {"type": {"const": "connection.key_set"}, "payload": {"$ref": "#/$defs/ConnectionKeySet"}}},
         {"properties": {"type": {"const": "connection.tested"}, "payload": {"$ref": "#/$defs/ConnectionTested"}}},
         {"properties": {"type": {"const": "rolecrew.huddle.speaker_selected"}, "payload": {"$ref": "#/$defs/HuddleSpeakerSelected"}}},
         {
@@ -779,9 +831,10 @@
         "connectionId": {"type": "string", "minLength": 1},
         "provider": {"type": "string", "minLength": 1},
         "endpoint": {"type": "string"},
-        "credentialStored": {"type": "boolean"}
+        "credentialStored": {"type": "boolean"},
+        "credentialChangedAt": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
       },
-      "required": ["connectionId", "provider", "endpoint", "credentialStored"],
+      "required": ["connectionId", "provider", "endpoint", "credentialStored", "credentialChangedAt"],
       "additionalProperties": false
     },
     "WorkspaceStatus": {
@@ -1136,6 +1189,14 @@
         },
         {
           "properties": {"method": {"const": "connections.setKey"}, "params": {"$ref": "#/$defs/SetConnectionKey"}},
+          "x-result": {"$ref": "#/$defs/Empty"}
+        },
+        {
+          "properties": {"method": {"const": "ollama.pull"}, "params": {"$ref": "#/$defs/OllamaModel"}},
+          "x-result": {"$ref": "#/$defs/Empty"}
+        },
+        {
+          "properties": {"method": {"const": "ollama.remove"}, "params": {"$ref": "#/$defs/OllamaModel"}},
           "x-result": {"$ref": "#/$defs/Empty"}
         },
         {

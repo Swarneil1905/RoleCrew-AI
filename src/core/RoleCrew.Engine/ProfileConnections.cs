@@ -47,7 +47,7 @@ public sealed class ProfileConnections(string profilePath, Func<string, string>?
         }
     }
 
-    public ProviderConnection? Find(string connectionId) { lock (gate) return Read().SingleOrDefault(c => c.ConnectionId == connectionId); }
+    public ProviderConnection? Find(string connectionId) { lock (gate) { Seed(); return Read().SingleOrDefault(c => c.ConnectionId == connectionId); } }
 
     public void Remove(string connectionId)
     {
@@ -67,6 +67,34 @@ public sealed class ProfileConnections(string profilePath, Func<string, string>?
         }
     }
 
+    /// <summary>Records that a key was saved for the connection. The event holds the connection id and the time, never the key.</summary>
+    public void RecordKeySet(string connectionId)
+    {
+        lock (gate)
+        {
+            if (Read().All(c => c.ConnectionId != connectionId)) throw new KeyNotFoundException("Unknown connection.");
+            Append(Event("connection.key_set", new { connectionId }));
+        }
+    }
+
+    /// <summary>When the key was last saved, or null if it was saved before this was recorded or the connection was re-added since.</summary>
+    public DateTimeOffset? KeyChangedAt(string connectionId)
+    {
+        lock (gate)
+        {
+            DateTimeOffset? at = null;
+            foreach (var item in store.Read(Stream))
+            {
+                var d = item.Data;
+                var same = d.Payload.ValueKind == JsonValueKind.Object && d.Payload.TryGetProperty("connectionId", out var id) && id.GetString() == connectionId;
+                if (!same) continue;
+                if (d.Type == "connection.key_set") at = d.At;
+                else if (d.Type is "connection.added" or "connection.removed") at = null;
+            }
+            return at;
+        }
+    }
+
     public ModelPrefs Preferences()
     {
         lock (gate) { var p = store.Preferences(); return new(p.Enabled, p.Prices); }
@@ -79,6 +107,14 @@ public sealed class ProfileConnections(string profilePath, Func<string, string>?
             if (Read().All(c => c.ConnectionId != connectionId)) throw new KeyNotFoundException("Unknown connection.");
             Append(Event("model.enabled_changed", new { connectionId, modelId, enabled }));
         }
+    }
+
+    /// <summary>Records a model download or removal on the profile stream. Only the model.pull_* and model.removed types are accepted.</summary>
+    public void RecordModelEvent(string type, object payload)
+    {
+        if (type is not ("model.pull_progress" or "model.pull_completed" or "model.pull_failed" or "model.removed"))
+            throw new ArgumentException("Unknown model event.");
+        lock (gate) Append(Event(type, payload));
     }
 
     public void SetPrice(string connectionId, string modelId, string inputPerMillion, string outputPerMillion)
