@@ -171,8 +171,8 @@ app.once('browser-window-created', (_event, window) => {
       await click('Native');
       await until("document.querySelector('.analyst .new-run textarea')?.value === 'owner-entered test prompt'");
       await js('document.querySelector("nav button[aria-label=Settings]").click()');
-      await js(`const layoutSelect = [...document.querySelectorAll('label')].find(label => label.firstChild.textContent === 'Layout').querySelector('select');
-        layoutSelect.value = 'workbench'; layoutSelect.dispatchEvent(new Event('change', { bubbles: true }));`);
+      await click('Appearance');
+      await js(`document.querySelector('[data-choice="workbench"]').click()`);
       await js('document.querySelector("nav button[aria-label=Crews]").click()');
       await until("document.querySelector('[aria-label=\"Saved crew\"]:not(:disabled)')");
       await js("document.querySelector('.editor-tabs [aria-selected=true]').focus()");
@@ -386,6 +386,7 @@ app.once('browser-window-created', (_event, window) => {
       contents.setZoomFactor(1);
       await until(`innerWidth>900`);
       await js(`document.querySelector('[aria-label="Settings"]').click()`);
+      await click('Appearance');
       await click('Reset layout');
       await until(scheme + " === 'dark' && document.documentElement.dataset.theme === 'system'");
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='260'`);

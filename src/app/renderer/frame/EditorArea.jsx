@@ -5,7 +5,7 @@ import { OutputHost } from '../AgentOutput.jsx';
 import { CrewSetup } from '../CrewSetup.jsx';
 import { ReviewInbox } from '../ReviewInbox.jsx';
 import { AgentsView } from '../AgentsView.jsx';
-import { AppearanceSettings } from '../AppearanceSettings.jsx';
+import { Settings } from '../settings/Settings.jsx';
 import { Status } from './controls.jsx';
 import { agentState } from '../sidebar-model.mjs';
 
@@ -57,8 +57,8 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
       {commands}
       <span className="run-toolbar-context">{run ? <><span className="run-toolbar-goal" title={run.goal}>{run.goal}</span><Status state={run.state} /></>
         : 'Select a run to control it'}</span>
-      <div key={run?.runId || 'no-run'}>{run && renderRunControls ? renderRunControls({ run, client, refresh })
-        : <RunControls run={run} client={client} refresh={refresh} />}</div>
+      <div key={run?.runId || 'no-run'}>{run && renderRunControls ? renderRunControls({ run, client, refresh, confirmStop: appearance.settings.confirmStop })
+        : <RunControls run={run} client={client} refresh={refresh} confirmStop={appearance.settings.confirmStop} />}</div>
     </div>
     {native && props.error && <div className="analyst-message" role="alert"><Icon name="failed" />
       <span>Couldn’t refresh runs. {props.error}</span><button onClick={refresh}>Retry</button></div>}
@@ -69,13 +69,14 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
         <section id="Editor-body" role={native ? 'region' : 'tabpanel'} aria-label={native ? (section === 'runs' ? 'Run detail' : section) : undefined}
           aria-labelledby={native ? undefined : `Editor-${section === 'runs' ? active : section}`}
             data-focus-region={native || undefined} tabIndex={native ? -1 : undefined}>
-          {section === 'settings' && <AppearanceSettings {...appearance} />}
+          {section === 'settings' && <Settings {...appearance} />}
           {section === 'connections' && <Connections client={client} />}
           {section === 'review' && <ReviewInbox client={client} runs={props.runs || []} version={props.inboxVersion} openRun={props.openRunAt}
             refresh={refresh} />}
           {section === 'agents' && <AgentsView client={client} />}
           {section === 'runs' && !showDraft && <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh} />}
-          {showDraft && <div hidden={section !== 'runs'}><NewRun client={client} connected={props.connected} onCreated={props.onCreated} /></div>}
+          {showDraft && <div hidden={section !== 'runs'}><NewRun client={client} connected={props.connected} onCreated={props.onCreated}
+            defaultWorkspace={appearance.settings.defaultWorkspace} /></div>}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget} /></div>}
         </section>
       </main>

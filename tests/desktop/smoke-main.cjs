@@ -92,6 +92,8 @@ app.once('browser-window-created', (_event, window) => {
       const until = predicate => contents.executeJavaScript(`new Promise(resolve=>{
         function check(){ if (${predicate}) resolve(true); else requestAnimationFrame(check); } check();
       })`);
+      await until('document.querySelector(".settings-nav")');
+      await contents.executeJavaScript(`[...document.querySelectorAll('.settings-nav button')].find(b => b.textContent === 'Privacy and data').click()`);
       const toggle = 'document.querySelector("section[aria-labelledby=diagnostics-heading] input")';
       await until(toggle+' && !'+toggle+'.disabled');
       assert.equal(await contents.executeJavaScript(toggle+'.checked'),false);
