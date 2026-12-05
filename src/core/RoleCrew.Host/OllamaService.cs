@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using RoleCrew.Engine;
+using RoleCrew.Protocol;
 
 namespace RoleCrew.Host;
 
@@ -12,7 +13,7 @@ public sealed partial class OllamaService(ProfileConnections connections, ModelC
 {
     private const string Connection = "ollama";
     private static readonly TimeSpan ProgressEvery = TimeSpan.FromMilliseconds(250);
-    private readonly ConcurrentDictionary<string, byte> active = new();
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> active = new();
     private readonly HttpClient http = new(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(5) })
         { Timeout = Timeout.InfiniteTimeSpan };
 
@@ -21,7 +22,9 @@ public sealed partial class OllamaService(ProfileConnections connections, ModelC
     public async Task PullAsync(string model, CancellationToken ct)
     {
         var target = Target(model);
-        if (!active.TryAdd(model, 0)) throw new InvalidOperationException($"{model} is already downloading.");
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        if (!active.TryAdd(model, stop)) throw new InvalidOperationException($"{model} is already downloading.");
+        ct = stop.Token;
         try
         {
             using var request = Send(HttpMethod.Post, target, "/api/pull", new { model, stream = true });
@@ -66,6 +69,53 @@ public sealed partial class OllamaService(ProfileConnections connections, ModelC
         }
         finally { active.TryRemove(model, out _); }
     }
+
+    /// <summary>Stops a running download. The pull call then ends as cancelled and records why.</summary>
+    public void CancelPull(string model)
+    {
+        Target(model);
+        if (!active.TryGetValue(model, out var source)) throw new InvalidOperationException($"{model} is not downloading.");
+        source.Cancel();
+    }
+
+    /// <summary>Ollama's state for the Local models screen. A stopped Ollama is a result with the fix, not an error.</summary>
+    public async Task<OllamaStatus> ListAsync(CancellationToken ct)
+    {
+        var target = connections.Find(Connection) ?? throw new KeyNotFoundException("Unknown connection.");
+        var endpoint = target.Endpoint.TrimEnd('/');
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            string? version = null;
+            using (var response = await http.GetAsync(endpoint + "/api/version", timeout.Token))
+                if (response.IsSuccessStatusCode)
+                {
+                    using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
+                    version = json.RootElement.TryGetProperty("version", out var v) ? v.GetString() : null;
+                }
+            using var tags = await http.GetAsync(endpoint + "/api/tags", timeout.Token);
+            if (!tags.IsSuccessStatusCode) return Stopped(endpoint, "Ollama answered with an error. Restart Ollama, then retry.");
+            using var body = JsonDocument.Parse(await tags.Content.ReadAsStringAsync(timeout.Token));
+            string? Text(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+            var models = body.RootElement.TryGetProperty("models", out var list) && list.ValueKind == JsonValueKind.Array
+                ? list.EnumerateArray().Select(m =>
+                {
+                    var details = m.TryGetProperty("details", out var d) ? d : default;
+                    return new OllamaInstalledModel { Model = Text(m, "name") ?? Text(m, "model") ?? "", Family = Text(details, "family"),
+                        ParameterSize = Text(details, "parameter_size"), Quantization = Text(details, "quantization_level"),
+                        SizeBytes = m.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var n) ? n : 0, ModifiedAt = Text(m, "modified_at") };
+                }).Where(m => m.Model.Length > 0).OrderBy(m => m.Model, StringComparer.Ordinal).ToArray()
+                : [];
+            return new() { Running = true, Version = version, Endpoint = endpoint, Message = "Ollama is running.", Models = models };
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException || (e is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            return Stopped(endpoint, $"Ollama is not running at {endpoint}. Start Ollama, then retry.");
+        }
+    }
+
+    private static OllamaStatus Stopped(string endpoint, string message) => new() { Running = false, Version = null, Endpoint = endpoint, Message = message, Models = [] };
 
     public async Task RemoveAsync(string model, CancellationToken ct)
     {

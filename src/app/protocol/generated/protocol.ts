@@ -136,6 +136,23 @@ export interface OllamaModel {
   model: string;
 }
 
+export interface OllamaInstalledModel {
+  model: string;
+  family: string | null;
+  parameterSize: string | null;
+  quantization: string | null;
+  sizeBytes: number;
+  modifiedAt: string | null;
+}
+
+export interface OllamaStatus {
+  running: boolean;
+  version: string | null;
+  endpoint: string;
+  message: string;
+  models: Array<OllamaInstalledModel>;
+}
+
 export interface ModelPullProgress {
   connectionId: string;
   modelId: string;
@@ -1028,6 +1045,16 @@ export interface OllamaRemoveRequest extends RpcRequestFields {
   params: OllamaModel;
 }
 
+export interface OllamaCancelPullRequest extends RpcRequestFields {
+  method: "ollama.cancelPull";
+  params: OllamaModel;
+}
+
+export interface OllamaListRequest extends RpcRequestFields {
+  method: "ollama.list";
+  params: Empty;
+}
+
 export interface AgentsListRequest extends RpcRequestFields {
   method: "agents.list";
   params: Empty;
@@ -1184,6 +1211,8 @@ export type RpcRequest =
   | ConnectionsSetKeyRequest
   | OllamaPullRequest
   | OllamaRemoveRequest
+  | OllamaCancelPullRequest
+  | OllamaListRequest
   | AgentsListRequest
   | AgentsGetRequest
   | AgentsSaveRequest
@@ -1230,6 +1259,8 @@ export const resultSchemas = {
   "connections.setKey": "#/$defs/Empty",
   "ollama.pull": "#/$defs/Empty",
   "ollama.remove": "#/$defs/Empty",
+  "ollama.cancelPull": "#/$defs/Empty",
+  "ollama.list": "#/$defs/OllamaStatus",
   "agents.list": "#/$defs/AgentList",
   "agents.get": "#/$defs/AgentFile",
   "agents.save": "#/$defs/AgentKey",
@@ -1276,6 +1307,8 @@ export interface MethodResults {
   "connections.setKey": Empty;
   "ollama.pull": Empty;
   "ollama.remove": Empty;
+  "ollama.cancelPull": Empty;
+  "ollama.list": OllamaStatus;
   "agents.list": AgentList;
   "agents.get": AgentFile;
   "agents.save": AgentKey;
