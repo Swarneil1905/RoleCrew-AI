@@ -67,6 +67,34 @@ public sealed class ProfileConnections(string profilePath, Func<string, string>?
         }
     }
 
+    /// <summary>Records that a key was saved for the connection. The event holds the connection id and the time, never the key.</summary>
+    public void RecordKeySet(string connectionId)
+    {
+        lock (gate)
+        {
+            if (Read().All(c => c.ConnectionId != connectionId)) throw new KeyNotFoundException("Unknown connection.");
+            Append(Event("connection.key_set", new { connectionId }));
+        }
+    }
+
+    /// <summary>When the key was last saved, or null if it was saved before this was recorded or the connection was re-added since.</summary>
+    public DateTimeOffset? KeyChangedAt(string connectionId)
+    {
+        lock (gate)
+        {
+            DateTimeOffset? at = null;
+            foreach (var item in store.Read(Stream))
+            {
+                var d = item.Data;
+                var same = d.Payload.ValueKind == JsonValueKind.Object && d.Payload.TryGetProperty("connectionId", out var id) && id.GetString() == connectionId;
+                if (!same) continue;
+                if (d.Type == "connection.key_set") at = d.At;
+                else if (d.Type is "connection.added" or "connection.removed") at = null;
+            }
+            return at;
+        }
+    }
+
     public ModelPrefs Preferences()
     {
         lock (gate) { var p = store.Preferences(); return new(p.Enabled, p.Prices); }

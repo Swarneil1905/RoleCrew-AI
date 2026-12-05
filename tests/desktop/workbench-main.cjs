@@ -119,6 +119,10 @@ transport.request = async (method, params) => {
     return run;
   }
   if (method === 'system.ping') return {};
+  if (method === 'connections.list') return { connections: [{ connectionId: 'ollama', provider: 'ollama', endpoint: 'http://localhost:11434',
+    credentialStored: false, credentialChangedAt: null }] };
+  if (method === 'models.list') return { models: [] };
+  if (method === 'connections.test') return { connectionId: params.connectionId, reachable: true, modelCount: 0, message: 'Ollama is reachable with 0 models.' };
   throw new Error(`Unexpected test request: ${method}`);
 };
 const { startShell, setProtocolClient } = require('../../src/app/main/index.cjs');
@@ -301,7 +305,7 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js(`!!document.querySelector('.stop-confirm')`), false);
       await js(`const filler=document.createElement('div');filler.style.height='2000px';document.querySelector('.run-detail').append(filler);document.querySelector('.editor-main').scrollTop=2000`);
       assert.equal(await js(`(()=>{const b=[...document.querySelectorAll('.run-toolbar button')].find(b=>b.textContent==='Stop run');const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b})()`), true, 'Stop remains visible and usable while run content scrolls');
-      for (const [section, view] of [['settings', 'Settings'], ['connections', 'Connections']]) {
+      for (const [section, view] of [['settings', 'Settings'], ['connections', 'Models']]) {
         await js(`document.querySelector('[data-section="${section}"]').click()`);
         await until(`document.querySelector('main h1')?.textContent==='${view}'`);
         assert.equal(await js(`document.querySelector('.run-toolbar').textContent.includes('owner-entered test prompt')`), true);
@@ -391,8 +395,7 @@ app.once('browser-window-created', (_event, window) => {
       await until(scheme + " === 'dark' && document.documentElement.dataset.theme === 'system'");
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='260'`);
       await js(`document.querySelector('[data-section="connections"]').click()`);
-      await click('Test core connection');
-      await until(`document.querySelector('.connection-row[role=status]')?.textContent.includes('Core connected')`);
+      await until(`document.querySelector('main h1')?.textContent==='Models' && document.querySelector('[data-provider-row=ollama]')`);
       assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false);
       console.log('Workbench interactions verified'); clearTimeout(timeout); app.exit(0);
     } catch (error) { console.error(error); app.exit(1); }

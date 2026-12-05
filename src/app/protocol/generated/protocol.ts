@@ -161,6 +161,10 @@ export interface ModelRemoved {
   modelId: string;
 }
 
+export interface ConnectionKeySet {
+  connectionId: string;
+}
+
 export interface ConnectionTested {
   connectionId: string;
   reachable: boolean;
@@ -429,6 +433,11 @@ export interface ModelRemovedEvent extends WireEventFields {
   payload: ModelRemoved;
 }
 
+export interface ConnectionKeySetEvent extends WireEventFields {
+  type: "connection.key_set";
+  payload: ConnectionKeySet;
+}
+
 export interface ConnectionTestedEvent extends WireEventFields {
   type: "connection.tested";
   payload: ConnectionTested;
@@ -589,6 +598,7 @@ export type WireEvent =
   | ModelPullCompletedEvent
   | ModelPullFailedEvent
   | ModelRemovedEvent
+  | ConnectionKeySetEvent
   | ConnectionTestedEvent
   | HuddleSpeakerSelectedEvent
   | RunStateChangedEvent
@@ -734,6 +744,7 @@ export interface ConnectionSummary {
   provider: string;
   endpoint: string;
   credentialStored: boolean;
+  credentialChangedAt: string | null;
 }
 
 export interface WorkspaceStatus {

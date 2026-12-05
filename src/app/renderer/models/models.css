@@ -1,0 +1,25 @@
+.models-page { padding: var(--space-32); max-width: 1100px; }
+.models-page table { width: 100%; border-collapse: collapse; }
+.models-page th { text-align: left; color: var(--text-muted); font-size: var(--type-label-size); font-weight: var(--type-caps-weight);
+  padding: var(--space-8); border-bottom: 1px solid var(--border-subtle); }
+.models-page td { padding: var(--space-8); border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
+.provider-name { display: inline-flex; align-items: center; gap: var(--space-8); border-color: transparent; background: transparent; }
+.provider-name[aria-pressed='true'] { background: var(--bg-selected); }
+.provider-status { display: inline-flex; align-items: center; gap: var(--space-8); }
+.status-connected svg { color: var(--state-success); }
+.status-rejected svg, .status-unreachable svg { color: var(--state-danger); }
+.models-heading { margin: var(--space-24) 0 var(--space-8); }
+.model-filters { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-bottom: var(--space-12); }
+.model-filters input { max-width: 260px; }
+.model-filters button[aria-pressed='true'] { background: var(--bg-selected); border-color: var(--accent-solid); }
+.model-name { display: inline-flex; align-items: center; gap: var(--space-8); }
+.price-form { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-4); }
+.price-form input { width: 110px; }
+.provider-sheet { width: min(520px, 92vw); color: var(--text-primary); background: var(--bg-raised); border: 1px solid var(--border-control);
+  border-radius: var(--radius-popover); padding: var(--space-24); }
+.provider-sheet::backdrop { background: var(--bg-app); opacity: .55; }
+.provider-sheet h2 { display: flex; align-items: center; gap: var(--space-8); margin-bottom: var(--space-12); font-size: 18px; }
+.provider-sheet label { margin-bottom: var(--space-12); }
+.sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin-top: var(--space-16); }
+.key-note, .test-ok { color: var(--text-secondary); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

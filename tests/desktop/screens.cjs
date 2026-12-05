@@ -122,7 +122,8 @@ for (const fixture of fixtures) {
             await page.locator('.agents-table tbody tr').first().waitFor();
             await capture('agents');
             await nav('Models');
-            await heading('Connections').waitFor();
+            await heading('Models').waitFor();
+            await page.locator('[data-provider-row=ollama] .provider-status').waitFor();
             await capture('connections');
             await nav('Settings');
             await heading('Settings').waitFor();

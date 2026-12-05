@@ -124,23 +124,3 @@ export function RunControls({ run, client, refresh, confirmStop: askFirst = true
           <button disabled={busy} onClick={() => setConfirmStop(false)}>Keep running</button></div>}
     {error && <p role="alert" className="error">{error}</p>}</div>;
 }
-export function Connections({ client }) {
-  const [connected, setConnected] = useState(false);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function test() {
-    setBusy(true); setError('');
-    try { await client.request('system.ping', {}); setConnected(true); }
-    catch (error) { setConnected(false); setError(errorText(error)); }
-    finally { setBusy(false); }
-  }
-  return <div className="detail-content"><div className="eyebrow">ENVIRONMENT</div><h1>Connections</h1>
-    <p>Check the connection between this desktop and the local core.</p><button onClick={test} disabled={busy} aria-busy={busy}>Test core connection</button>
-    {error && <p role="alert" className="error">{error}</p>}
-    {connected && <div className="connection-row" role="status"><Icon name="done" /><strong>Core connected</strong><span>The local core responded.</span></div>}
-    <div className="connection-row"><Icon name="idle" /><strong>Ollama · Not checked</strong>
-      <span>Ollama reachability is checked when an approved run is dispatched.</span></div>
-  </div>;
-}
-
-

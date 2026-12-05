@@ -300,6 +300,12 @@ public sealed record ModelRemoved
     public required string ModelId { get; init; }
 }
 
+public sealed record ConnectionKeySet
+{
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+}
+
 public sealed record ConnectionTested
 {
     [JsonPropertyName("connectionId")]
@@ -706,6 +712,7 @@ public sealed record ErrorRecorded
 [JsonDerivedType(typeof(ModelPullCompletedEvent), "model.pull_completed")]
 [JsonDerivedType(typeof(ModelPullFailedEvent), "model.pull_failed")]
 [JsonDerivedType(typeof(ModelRemovedEvent), "model.removed")]
+[JsonDerivedType(typeof(ConnectionKeySetEvent), "connection.key_set")]
 [JsonDerivedType(typeof(ConnectionTestedEvent), "connection.tested")]
 [JsonDerivedType(typeof(HuddleSpeakerSelectedEvent), "rolecrew.huddle.speaker_selected")]
 [JsonDerivedType(typeof(RunStateChangedEvent), "run.state_changed")]
@@ -808,6 +815,12 @@ public sealed record ModelRemovedEvent : WireEvent
 {
     [JsonPropertyName("payload")]
     public required ModelRemoved Payload { get; init; }
+}
+
+public sealed record ConnectionKeySetEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required ConnectionKeySet Payload { get; init; }
 }
 
 public sealed record ConnectionTestedEvent : WireEvent
@@ -1180,6 +1193,8 @@ public sealed record ConnectionSummary
     public required string Endpoint { get; init; }
     [JsonPropertyName("credentialStored")]
     public required bool CredentialStored { get; init; }
+    [JsonPropertyName("credentialChangedAt")]
+    public required string? CredentialChangedAt { get; init; }
 }
 
 public sealed record WorkspaceStatus

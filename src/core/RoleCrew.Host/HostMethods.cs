@@ -203,7 +203,7 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public override Task<Empty> ConnectionsSetKeyAsync(SetConnectionKey p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        credentials.Write(p.ConnectionId, p.Key);
+        Service.SetKey(p.ConnectionId, p.Key);
         return Task.FromResult(new Empty());
     }
     public override Task<Empty> SystemShutdownAsync(Empty p, CancellationToken ct)

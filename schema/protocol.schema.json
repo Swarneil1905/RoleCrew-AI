@@ -229,6 +229,12 @@
       "required": ["connectionId", "modelId"],
       "additionalProperties": false
     },
+    "ConnectionKeySet": {
+      "type": "object",
+      "properties": {"connectionId": {"type": "string", "minLength": 1}},
+      "required": ["connectionId"],
+      "additionalProperties": false
+    },
     "ConnectionTested": {
       "type": "object",
       "properties": {
@@ -561,6 +567,7 @@
         {"properties": {"type": {"const": "model.pull_completed"}, "payload": {"$ref": "#/$defs/ModelPullCompleted"}}},
         {"properties": {"type": {"const": "model.pull_failed"}, "payload": {"$ref": "#/$defs/ModelPullFailed"}}},
         {"properties": {"type": {"const": "model.removed"}, "payload": {"$ref": "#/$defs/ModelRemoved"}}},
+        {"properties": {"type": {"const": "connection.key_set"}, "payload": {"$ref": "#/$defs/ConnectionKeySet"}}},
         {"properties": {"type": {"const": "connection.tested"}, "payload": {"$ref": "#/$defs/ConnectionTested"}}},
         {"properties": {"type": {"const": "rolecrew.huddle.speaker_selected"}, "payload": {"$ref": "#/$defs/HuddleSpeakerSelected"}}},
         {
@@ -824,9 +831,10 @@
         "connectionId": {"type": "string", "minLength": 1},
         "provider": {"type": "string", "minLength": 1},
         "endpoint": {"type": "string"},
-        "credentialStored": {"type": "boolean"}
+        "credentialStored": {"type": "boolean"},
+        "credentialChangedAt": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
       },
-      "required": ["connectionId", "provider", "endpoint", "credentialStored"],
+      "required": ["connectionId", "provider", "endpoint", "credentialStored", "credentialChangedAt"],
       "additionalProperties": false
     },
     "WorkspaceStatus": {
