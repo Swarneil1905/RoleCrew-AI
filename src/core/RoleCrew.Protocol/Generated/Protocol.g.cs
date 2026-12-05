@@ -258,6 +258,36 @@ public sealed record OllamaModel
     public required string Model { get; init; }
 }
 
+public sealed record OllamaInstalledModel
+{
+    [JsonPropertyName("model")]
+    public required string Model { get; init; }
+    [JsonPropertyName("family")]
+    public required string? Family { get; init; }
+    [JsonPropertyName("parameterSize")]
+    public required string? ParameterSize { get; init; }
+    [JsonPropertyName("quantization")]
+    public required string? Quantization { get; init; }
+    [JsonPropertyName("sizeBytes")]
+    public required long SizeBytes { get; init; }
+    [JsonPropertyName("modifiedAt")]
+    public required string? ModifiedAt { get; init; }
+}
+
+public sealed record OllamaStatus
+{
+    [JsonPropertyName("running")]
+    public required bool Running { get; init; }
+    [JsonPropertyName("version")]
+    public required string? Version { get; init; }
+    [JsonPropertyName("endpoint")]
+    public required string Endpoint { get; init; }
+    [JsonPropertyName("message")]
+    public required string Message { get; init; }
+    [JsonPropertyName("models")]
+    public required IReadOnlyList<OllamaInstalledModel> Models { get; init; }
+}
+
 public sealed record ModelPullProgress
 {
     [JsonPropertyName("connectionId")]
@@ -1557,6 +1587,8 @@ public sealed record CancelRequest
 [JsonDerivedType(typeof(ConnectionsSetKeyRequest), "connections.setKey")]
 [JsonDerivedType(typeof(OllamaPullRequest), "ollama.pull")]
 [JsonDerivedType(typeof(OllamaRemoveRequest), "ollama.remove")]
+[JsonDerivedType(typeof(OllamaCancelPullRequest), "ollama.cancelPull")]
+[JsonDerivedType(typeof(OllamaListRequest), "ollama.list")]
 [JsonDerivedType(typeof(AgentsListRequest), "agents.list")]
 [JsonDerivedType(typeof(AgentsGetRequest), "agents.get")]
 [JsonDerivedType(typeof(AgentsSaveRequest), "agents.save")]
@@ -1681,6 +1713,18 @@ public sealed record OllamaRemoveRequest : RpcRequest
 {
     [JsonPropertyName("params")]
     public required OllamaModel Params { get; init; }
+}
+
+public sealed record OllamaCancelPullRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required OllamaModel Params { get; init; }
+}
+
+public sealed record OllamaListRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required Empty Params { get; init; }
 }
 
 public sealed record AgentsListRequest : RpcRequest
@@ -1870,6 +1914,8 @@ public static class RpcMethods
         ConnectionsSetKeyRequest => ("#/$defs/Empty", typeof(Empty)),
         OllamaPullRequest => ("#/$defs/Empty", typeof(Empty)),
         OllamaRemoveRequest => ("#/$defs/Empty", typeof(Empty)),
+        OllamaCancelPullRequest => ("#/$defs/Empty", typeof(Empty)),
+        OllamaListRequest => ("#/$defs/OllamaStatus", typeof(OllamaStatus)),
         AgentsListRequest => ("#/$defs/AgentList", typeof(AgentList)),
         AgentsGetRequest => ("#/$defs/AgentFile", typeof(AgentFile)),
         AgentsSaveRequest => ("#/$defs/AgentKey", typeof(AgentKey)),

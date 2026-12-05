@@ -40,12 +40,14 @@ class PipeClient extends EventEmitter {
     if (!allowlist.has(method)) return Promise.reject(new Error('RPC method is not allowed.'));
     if (signal?.aborted) return Promise.reject(new Error('Request cancelled.'));
     if (this.socket.destroyed) return Promise.reject(new Error('Core connection closed.'));
+    // A model download legitimately runs for hours; every other request must answer within 30 seconds.
+    const limit = method === 'ollama.pull' ? 12 * 60 * 60 * 1000 : 30000;
     const id = randomUUID();
     const body = Buffer.from(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
     if (body.length > MAX_BYTES) return Promise.reject(new Error('RPC frame too large.'));
     return new Promise((resolve, reject) => {
       const abort = () => { this.request('rpc.cancel', { requestId: id }).catch(() => {}); };
-      const timeout = setTimeout(() => { this.pending.delete(id); cleanup(); reject(new Error('RPC request timed out.')); this.close(); }, 30000);
+      const timeout = setTimeout(() => { this.pending.delete(id); cleanup(); reject(new Error('RPC request timed out.')); this.close(); }, limit);
       const cleanup = () => { clearTimeout(timeout); signal?.removeEventListener('abort', abort); };
       this.pending.set(id, { resolve, reject, cleanup, method, params });
       signal?.addEventListener('abort', abort, { once: true });

@@ -99,6 +99,52 @@ app.whenReady().then(async () => {
     await click('Confirm remove');
     await until("!document.querySelector('dialog[open]') && document.querySelector('[data-provider-row=openai]').textContent.includes('Not set up')");
     assert.equal((await log('connections.remove')).length, 1);
+    // Local models: Ollama stopped, then running with installed models; a recorded pull stream, cancel, failure and remove.
+    await click('Local models');
+    await until("document.querySelector('.ollama-status.stopped')");
+    assert.match(await js("document.querySelector('.ollama-status').innerText"), /Start Ollama, then retry\./);
+    assert.equal(await js("document.querySelector('.download-form button').disabled"), true);
+    await shot('ollama-not-running');
+    await js(`window.fixture.ollama = { running: true, version: '0.5.7', endpoint: 'http://localhost:11434', message: 'Ollama is running.',
+      models: [window.installed('llama3.2:1b', { sizeBytes: 1321098329, parameterSize: '1.2B' }), window.installed('qwen2.5-coder:1.5b', { family: 'qwen2', parameterSize: '1.5B', sizeBytes: 986061892 })] }`);
+    await click('Retry');
+    await until("document.querySelectorAll('[data-installed]').length === 2");
+    assert.match(await js("document.querySelector('[data-installed=\"llama3.2:1b\"]').innerText"), /1\.3 GB.*Q4_K_M.*1 Dec 2026/s);
+    await shot('ollama-installed');
+    // A pull from the recommended list streams progress; the bar follows the recorded layer progress.
+    await click('Download llama3.2:3b');
+    await until("document.querySelector('.download[data-model=\"llama3.2:3b\"] progress')");
+    await js(`window.emit(['model.pull_progress', { modelId: 'llama3.2:3b', status: 'pulling manifest', completed: null, total: null }],
+      ['model.pull_progress', { modelId: 'llama3.2:3b', status: 'pulling dde5aa3fc5ff', completed: 804000000, total: 2019393189 }])`);
+    await until("document.querySelector('.download progress')?.value === 39");
+    assert.match(await js("document.querySelector('.download').innerText"), /pulling dde5aa3fc5ff · 39%/);
+    assert.equal(await js("document.querySelector('[aria-label=\"Download llama3.2:3b\"]').disabled"), true);
+    await shot('ollama-downloading');
+    await click('Cancel');
+    await until("document.querySelector('.download')?.innerText.includes('Download cancelled.')");
+    assert.equal((await log('ollama.cancelPull')).length, 1);
+    // A disk-full failure names the fix and offers a retry.
+    await click('Download llama3.2:3b');
+    await js(`window.emit(['model.pull_failed', { modelId: 'llama3.2:3b', code: 'pull.disk_full', message: 'There is not enough disk space for llama3.2:3b. Free up space or remove a model you no longer use, then try again.' }])`);
+    await until("document.querySelector('.download [class=error]')");
+    assert.equal(await js("document.querySelector('.download').getAttribute('role')"), 'alert');
+    await shot('ollama-download-failed');
+    // Completion: the model appears in the installed list and in the catalog reload.
+    await js(`window.fixture.pulling.resolve({}); window.fixture.ollama.models.push(window.installed('llama3.2:3b'));
+      window.emit(['model.pull_completed', { modelId: 'llama3.2:3b' }])`);
+    await until("document.querySelector('[data-installed=\"llama3.2:3b\"]')");
+    await until("document.querySelector('[aria-label=\"Download llama3.2:3b\"]').textContent === 'Installed'");
+    assert.ok((await log('models.list')).length >= 3, 'the model list reloads when a download finishes');
+    // Remove with confirmation.
+    await click('Remove qwen2.5-coder:1.5b');
+    await click('Confirm remove');
+    await until("!document.querySelector('[data-installed=\"qwen2.5-coder:1.5b\"]')");
+    assert.equal((await log('ollama.remove'))[0].params.model, 'qwen2.5-coder:1.5b');
+    // A bad name is refused before anything is sent.
+    await type('.download-form input', 'bad name');
+    await click('Download');
+    await until("document.querySelector('.local-models [role=alert]')?.textContent.includes('Use a model name')");
+    assert.equal((await log('ollama.pull')).length, 2);
     console.log('Models screen verified');
     app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }

@@ -194,6 +194,31 @@
       "required": ["model"],
       "additionalProperties": false
     },
+    "OllamaInstalledModel": {
+      "type": "object",
+      "properties": {
+        "model": {"type": "string", "minLength": 1},
+        "family": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "parameterSize": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "quantization": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "sizeBytes": {"type": "integer", "minimum": 0},
+        "modifiedAt": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+      },
+      "required": ["model", "family", "parameterSize", "quantization", "sizeBytes", "modifiedAt"],
+      "additionalProperties": false
+    },
+    "OllamaStatus": {
+      "type": "object",
+      "properties": {
+        "running": {"type": "boolean"},
+        "version": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "endpoint": {"type": "string"},
+        "message": {"type": "string"},
+        "models": {"type": "array", "items": {"$ref": "#/$defs/OllamaInstalledModel"}}
+      },
+      "required": ["running", "version", "endpoint", "message", "models"],
+      "additionalProperties": false
+    },
     "ModelPullProgress": {
       "type": "object",
       "properties": {
@@ -1198,6 +1223,14 @@
         {
           "properties": {"method": {"const": "ollama.remove"}, "params": {"$ref": "#/$defs/OllamaModel"}},
           "x-result": {"$ref": "#/$defs/Empty"}
+        },
+        {
+          "properties": {"method": {"const": "ollama.cancelPull"}, "params": {"$ref": "#/$defs/OllamaModel"}},
+          "x-result": {"$ref": "#/$defs/Empty"}
+        },
+        {
+          "properties": {"method": {"const": "ollama.list"}, "params": {"$ref": "#/$defs/Empty"}},
+          "x-result": {"$ref": "#/$defs/OllamaStatus"}
         },
         {
           "properties": {"method": {"const": "agents.list"}, "params": {"$ref": "#/$defs/Empty"}},

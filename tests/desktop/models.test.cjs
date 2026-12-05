@@ -23,6 +23,13 @@ test('Electron Models screen: add, test, replace and remove a key; unreachable, 
         supportsVision:false,inputPerMillion:'0.15',outputPerMillion:'0.60',priceSource:'bundled',priceAsOf:'2026-11-01',enabled:true,...over});
       const state = window.fixture = { connections:[ollama], models:[], log:[], secret:null, hold:null, acceptKey:false };
       if (location.search === '?hold') state.hold = new Promise(resolve => { window.release = resolve; });
+      const listeners = new Set();
+      window.rolecrew = { subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); } };
+      window.emit = (...events) => listeners.forEach(listener => listener({ params: { runId: 'profile',
+        events: events.map(([type, payload]) => ({ type, at: new Date().toISOString(), payload: { connectionId: 'ollama', ...payload } })) } }));
+      state.ollama = { running: false, version: null, endpoint: 'http://localhost:11434', message: 'Ollama is not running at http://localhost:11434. Start Ollama, then retry.', models: [] };
+      const installed = (model, over) => ({ model, family: 'llama', parameterSize: '3.2B', quantization: 'Q4_K_M', sizeBytes: 2019393189, modifiedAt: '2026-12-01T10:00:00Z', ...over });
+      window.installed = installed;
       const client = { async request(method, params) {
         state.log.push({method, params:JSON.parse(JSON.stringify(params))});
         if (state.hold && method === 'connections.list') await state.hold;
@@ -40,6 +47,12 @@ test('Electron Models screen: add, test, replace and remove a key; unreachable, 
             return {reachable:true,modelCount:2,message:'OpenAI is reachable with 2 models.'};
           case 'models.setEnabled': state.models.forEach(m => { if (m.modelId === params.modelId) m.enabled = params.enabled; }); return {};
           case 'prices.set': state.models.forEach(m => { if (m.modelId === params.modelId) Object.assign(m, {inputPerMillion:params.inputPerMillion,outputPerMillion:params.outputPerMillion,priceSource:'user'}); }); return {};
+          case 'ollama.list': return JSON.parse(JSON.stringify(state.ollama));
+          case 'events.subscribe': return { subscriptionId: 'profile-sub' };
+          case 'events.unsubscribe': return {};
+          case 'ollama.pull': return new Promise((resolve, reject) => { state.pulling = { resolve, reject, model: params.model }; });
+          case 'ollama.cancelPull': window.emit(['model.pull_failed', { modelId: params.model, code: 'pull.cancelled', message: 'Download cancelled.' }]); state.pulling.reject(new Error('cancelled')); return {};
+          case 'ollama.remove': state.ollama.models = state.ollama.models.filter(m => m.model !== params.model); return {};
           default: throw new Error('Unexpected ' + method);
         } } };
       createRoot(document.getElementById('root')).render(<Models client={client} connected={true}/>);

@@ -16,10 +16,14 @@ internal static partial class Program
     {
         public string? Removed;
         public int Pulls;
+        public bool Offline;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            if (request.RequestUri!.AbsolutePath == "/api/tags") return Json(HttpStatusCode.OK, """{"models":[{"name":"tiny:1b"}]}""");
+            if (Offline && request.Method == HttpMethod.Get) throw new HttpRequestException("connection refused");
+            if (request.RequestUri!.AbsolutePath == "/api/version") return Json(HttpStatusCode.OK, """{"version":"0.5.7"}""");
+            if (request.RequestUri.AbsolutePath == "/api/tags")
+                return Json(HttpStatusCode.OK, """{"models":[{"name":"tiny:1b","size":1234567,"modified_at":"2026-12-01T10:00:00Z","details":{"family":"llama","parameter_size":"1B","quantization_level":"Q4_0"}},{"name":"bare:1b"}]}""");
             using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
             var model = body.RootElement.GetProperty("model").GetString()!;
             if (request.RequestUri.AbsolutePath == "/api/delete")
@@ -134,6 +138,26 @@ internal static partial class Program
             again.Cancel();
             await ExpectThrows<OperationCanceledException>(() => retry, "second cancel did not stop the pull");
 
+            // The Local models screen: status, version and installed models with their details.
+            var status = await host.OllamaListAsync(new(), default);
+            Expect(status.Running && status.Version == "0.5.7" && status.Endpoint == "http://localhost:11434", "Ollama status reports the version and endpoint");
+            var tiny = status.Models.Single(m => m.Model == "tiny:1b");
+            Expect(tiny.Family == "llama" && tiny.ParameterSize == "1B" && tiny.Quantization == "Q4_0" && tiny.SizeBytes == 1234567 && tiny.ModifiedAt == "2026-12-01T10:00:00Z", "installed model details come through");
+            var bare = status.Models.Single(m => m.Model == "bare:1b");
+            Expect(bare.Family == null && bare.Quantization == null && bare.SizeBytes == 0, "a model without details is still listed");
+            fixture.Offline = true;
+            var stopped = await host.OllamaListAsync(new(), default);
+            Expect(!stopped.Running && stopped.Models.Count == 0 && stopped.Message.Contains("Start Ollama, then retry"), "a stopped Ollama is a result with the fix, not an error");
+            fixture.Offline = false;
+
+            // Cancel by name: the running pull ends as cancelled; cancelling something not running is refused.
+            var running = host.OllamaPullAsync(new() { Model = "slow:1b" }, default);
+            Expect(await Eventually(() => Events("model.pull_progress").Count(e => e.Data.Payload.GetProperty("modelId").GetString() == "slow:1b") >= 3), "third slow pull did not start");
+            await host.OllamaCancelPullAsync(new() { Model = "slow:1b" }, default);
+            await ExpectThrows<OperationCanceledException>(() => running, "cancel by name did not stop the pull");
+            Expect(Events("model.pull_failed").Last().Data.Payload.GetProperty("code").GetString() == "pull.cancelled", "cancel by name records why it stopped");
+            await ExpectThrows<InvalidOperationException>(() => host.OllamaCancelPullAsync(new() { Model = "slow:1b" }, default), "cancelling a pull that is not running succeeded");
+
             // Bad names never reach Ollama.
             var calls = fixture.Pulls;
             await ExpectThrows<ArgumentException>(() => host.OllamaPullAsync(new() { Model = "bad name; rm" }, default), "a model name with spaces was accepted");
@@ -147,7 +171,7 @@ internal static partial class Program
             // The log is the record: every pull event is on the profile stream and survives a rebuild.
             store.Rebuild();
             Expect(Events("model.").Count > 0 && store.Connections().Select(c => c.ConnectionId).SequenceEqual(["ollama"]), "pull events rebuild without touching connections");
-            Console.WriteLine("PASS ollama pull and remove: throttled progress events, error mapping, cancel, duplicate and bad-name refusal");
+            Console.WriteLine("PASS ollama pull, list and remove: throttled progress events, error mapping, cancel, status, duplicate and bad-name refusal");
         }
         finally
         {

@@ -1,0 +1,6 @@
+[
+  { "model": "llama3.2:3b", "label": "Small, general", "sizeBytes": 2000000000, "note": "Fast on most laptops. Good for short tasks." },
+  { "model": "llama3.1:8b", "label": "Medium, general", "sizeBytes": 4900000000, "note": "A solid default if you have 16 GB of memory." },
+  { "model": "qwen2.5:14b", "label": "Large, general", "sizeBytes": 9000000000, "note": "Better reasoning. Wants 24 GB of memory or a GPU." },
+  { "model": "qwen2.5-coder:7b", "label": "Coding", "sizeBytes": 4700000000, "note": "Tuned for reading and writing code." }
+]

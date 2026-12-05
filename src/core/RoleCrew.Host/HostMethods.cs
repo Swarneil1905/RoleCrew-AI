@@ -171,6 +171,12 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         await (Ollama ?? throw new NotSupportedException()).PullAsync(p.Model, ct);
         return new Empty();
     }
+    public override Task<Empty> OllamaCancelPullAsync(OllamaModel p, CancellationToken ct)
+    {
+        (Ollama ?? throw new NotSupportedException()).CancelPull(p.Model);
+        return Task.FromResult(new Empty());
+    }
+    public override Task<OllamaStatus> OllamaListAsync(Empty p, CancellationToken ct) => (Ollama ?? throw new NotSupportedException()).ListAsync(ct);
     public override async Task<Empty> OllamaRemoveAsync(OllamaModel p, CancellationToken ct)
     {
         await (Ollama ?? throw new NotSupportedException()).RemoveAsync(p.Model, ct);
