@@ -74,7 +74,7 @@
     },
     "CrewRunMember": {
       "type": "object",
-      "properties": {"agentId": {"type": "string", "minLength": 1}, "model": {"type": "string", "minLength": 1}, "instructions": {"anyOf": [{"type": "string"},{"type": "null"}]}, "writes": {"anyOf": [{"type": "boolean"},{"type": "null"}]}},
+      "properties": {"agentId": {"type": "string", "minLength": 1}, "model": {"type": "string", "minLength": 1}, "instructions": {"anyOf": [{"type": "string"},{"type": "null"}]}, "writes": {"anyOf": [{"type": "boolean"},{"type": "null"}]}, "connection": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}},
       "required": ["agentId", "model"],
       "additionalProperties": false
     },
@@ -408,7 +408,9 @@
         "estTokensOut": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
         "estUsd": {"anyOf": [{"$ref": "#/$defs/Usd"},{"type": "null"}]},
         "consent": {"type": "string"},
-        "rule": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
+        "rule": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "location": {"anyOf": [{"$ref": "#/$defs/ModelLocation"},{"type": "null"}]},
+        "priceSource": {"anyOf": [{"$ref": "#/$defs/PriceSource"},{"type": "null"}]}
       },
       "required": [
         "previewId",
@@ -905,6 +907,12 @@
       "required": ["path"],
       "additionalProperties": false
     },
+    "RunOverride": {
+      "type": "object",
+      "properties": {"agentId": {"type": "string", "minLength": 1}, "connectionId": {"type": "string", "minLength": 1}, "model": {"type": "string", "minLength": 1}},
+      "required": ["agentId", "connectionId", "model"],
+      "additionalProperties": false
+    },
     "StartRun": {
       "type": "object",
       "properties": {
@@ -912,7 +920,10 @@
         "workspaceId": {"type": "string", "minLength": 1},
         "goal": {"type": "string"},
         "budget": {"anyOf": [{"$ref": "#/$defs/Budget"},{"type": "null"}]},
-        "crewFile": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
+        "crewFile": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "connectionId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "model": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "overrides": {"anyOf": [{"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/RunOverride"}},{"type": "null"}]}
       },
       "required": ["crewId", "workspaceId", "goal"],
       "additionalProperties": false

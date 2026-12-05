@@ -87,6 +87,8 @@ public sealed record CrewRunMember
     public string? Instructions { get; init; }
     [JsonPropertyName("writes")]
     public bool? Writes { get; init; }
+    [JsonPropertyName("connection")]
+    public string? Connection { get; init; }
 }
 
 public sealed record RunCreated
@@ -550,6 +552,10 @@ public sealed record DispatchPreviewed
     public required string Consent { get; init; }
     [JsonPropertyName("rule")]
     public required string? Rule { get; init; }
+    [JsonPropertyName("location")]
+    public ModelLocation? Location { get; init; }
+    [JsonPropertyName("priceSource")]
+    public PriceSource? PriceSource { get; init; }
 }
 
 public sealed record BudgetReserved
@@ -1244,6 +1250,16 @@ public sealed record OpenWorkspace
     public required string Path { get; init; }
 }
 
+public sealed record RunOverride
+{
+    [JsonPropertyName("agentId")]
+    public required string AgentId { get; init; }
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("model")]
+    public required string Model { get; init; }
+}
+
 public sealed record StartRun
 {
     [JsonPropertyName("crewId")]
@@ -1256,6 +1272,12 @@ public sealed record StartRun
     public Budget? Budget { get; init; }
     [JsonPropertyName("crewFile")]
     public string? CrewFile { get; init; }
+    [JsonPropertyName("connectionId")]
+    public string? ConnectionId { get; init; }
+    [JsonPropertyName("model")]
+    public string? Model { get; init; }
+    [JsonPropertyName("overrides")]
+    public IReadOnlyList<RunOverride>? Overrides { get; init; }
 }
 
 public sealed record RunList

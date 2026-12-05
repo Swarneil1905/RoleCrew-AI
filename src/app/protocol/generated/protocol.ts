@@ -42,6 +42,7 @@ export interface CrewRunMember {
   model: string;
   instructions?: string | null;
   writes?: boolean | null;
+  connection?: string | null;
 }
 
 export interface RunCreated {
@@ -290,6 +291,8 @@ export interface DispatchPreviewed {
   estUsd: Usd | null;
   consent: string;
   rule: string | null;
+  location?: ModelLocation | null;
+  priceSource?: PriceSource | null;
 }
 
 export interface BudgetReserved {
@@ -762,12 +765,21 @@ export interface OpenWorkspace {
   path: string;
 }
 
+export interface RunOverride {
+  agentId: string;
+  connectionId: string;
+  model: string;
+}
+
 export interface StartRun {
   crewId: string;
   workspaceId: string;
   goal: string;
   budget?: Budget | null;
   crewFile?: string | null;
+  connectionId?: string | null;
+  model?: string | null;
+  overrides?: Array<RunOverride> | null;
 }
 
 export interface RunList {

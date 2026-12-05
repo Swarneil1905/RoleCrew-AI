@@ -95,7 +95,9 @@ public sealed partial class RunService
             store.CompleteHuddleTurn(lease, null, "This huddle exceeds the dispatch preview size limit. Start a new huddle with a shorter summary.", failed: true);
             return;
         }
-        var preview = policy.Prepare(current.Request with { AgentId = choice.AgentId, Model = member.GetProperty("model").GetString()!, Packet = packet });
+        var memberTarget = Target(member.TryGetProperty("connection", out var memberConnection) ? memberConnection.GetString() : null);
+        var preview = policy.Prepare(current.Request with { AgentId = choice.AgentId, Provider = memberTarget.Provider, Endpoint = memberTarget.Endpoint,
+            Model = member.GetProperty("model").GetString()!, Packet = packet });
         if (store.HuddleBudgetStop(preview) is { } stop)
         {
             store.CompleteHuddleTurn(lease, null, stop);

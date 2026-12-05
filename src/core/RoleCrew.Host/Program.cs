@@ -59,14 +59,15 @@ try
         runtimeFactory = _ => scripted;
     }
 #endif
-    var crews = new CrewLibrary(user, repo);
+    var profile = new ProfileConnections(bootstrap.profilePath, credentials.Scrub, clock, nextId);
+    var directory = new ProfileConnectionDirectory(profile);
+    var crews = new CrewLibrary(user, repo) { KnownConnections = () => directory.Ids.ToHashSet(StringComparer.Ordinal) };
     var agents = new AgentLibrary(user, repo);
-    using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews, clock: clock, nextId: nextId);
+    using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews, clock: clock, nextId: nextId, connections: directory);
 #if ROLECREW_DEV_FIXTURES
     if (fixture != null) await UiFixture.SeedAsync(fixture, runs, crews);
 #endif
     var crewServing = runs.ServeCrewTools(CrewMcpCheck.LocalEndpoint(), stop.Token);
-    var profile = new ProfileConnections(bootstrap.profilePath, credentials.Scrub, clock, nextId);
     var catalog = new ModelCatalog(profile, credentials.Read);
     var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken,
         new HostMethods(stop, credentials, runs) { Crews = crews, Agents = agents,

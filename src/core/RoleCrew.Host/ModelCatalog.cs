@@ -38,6 +38,16 @@ public sealed class ModelCatalog(ProfileConnections connections, Func<string, st
         if (connections.Find(connectionId) is { } connection) await RefreshAsync(connection, ct);
     }
 
+    /// <summary>Location and price source for a model, from the cached list. A model the list does not show is cloud-or-local by provider with an unknown price.</summary>
+    public (ModelLocation Location, PriceSource PriceSource)? Describe(string connectionId, string modelId)
+    {
+        if (connections.Find(connectionId) is not { } connection) return null;
+        var raw = cache.GetValueOrDefault(connectionId)?.FirstOrDefault(r => r.Id == modelId)
+            ?? new Raw(modelId, modelId, null, null, null, null, null, connection.Provider == "ollama" ? ModelLocation.Local : ModelLocation.Cloud);
+        var info = Describe(connection, raw, connections.Preferences());
+        return (info.Location, info.PriceSource);
+    }
+
     public void Forget(string connectionId) => cache.TryRemove(connectionId, out _);
 
     private async Task RefreshAsync(ProviderConnection connection, CancellationToken ct)
