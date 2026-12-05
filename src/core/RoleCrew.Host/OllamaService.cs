@@ -1,0 +1,132 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using RoleCrew.Engine;
+
+namespace RoleCrew.Host;
+
+/// <summary>Download and remove models on the local Ollama connection. The user starts every download; progress is recorded as profile events.</summary>
+public sealed partial class OllamaService(ProfileConnections connections, ModelCatalog? catalog = null, HttpMessageHandler? handler = null)
+{
+    private const string Connection = "ollama";
+    private static readonly TimeSpan ProgressEvery = TimeSpan.FromMilliseconds(250);
+    private readonly ConcurrentDictionary<string, byte> active = new();
+    private readonly HttpClient http = new(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(5) })
+        { Timeout = Timeout.InfiniteTimeSpan };
+
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\z")] private static partial Regex ModelName();
+
+    public async Task PullAsync(string model, CancellationToken ct)
+    {
+        var target = Target(model);
+        if (!active.TryAdd(model, 0)) throw new InvalidOperationException($"{model} is already downloading.");
+        try
+        {
+            using var request = Send(HttpMethod.Post, target, "/api/pull", new { model, stream = true });
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!response.IsSuccessStatusCode)
+                throw Fail(model, response.StatusCode == System.Net.HttpStatusCode.NotFound ? "file does not exist" : await ErrorText(response, ct));
+            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct), Encoding.UTF8);
+            var clock = Stopwatch.StartNew();
+            string? lastStatus = null;
+            var lastAt = TimeSpan.Zero;
+            while (await reader.ReadLineAsync(ct) is { } line)
+            {
+                if (line.Length == 0) continue;
+                using var json = JsonDocument.Parse(line);
+                var root = json.RootElement;
+                if (root.TryGetProperty("error", out var error)) throw Fail(model, error.GetString() ?? "");
+                var status = root.TryGetProperty("status", out var s) ? s.GetString() ?? "" : "";
+                if (status == "success")
+                {
+                    connections.RecordModelEvent("model.pull_completed", new { connectionId = Connection, modelId = model });
+                    if (catalog != null) await catalog.RefreshAsync(Connection, ct);
+                    return;
+                }
+                long? completed = root.TryGetProperty("completed", out var c) && c.TryGetInt64(out var cv) ? cv : null;
+                long? total = root.TryGetProperty("total", out var t) && t.TryGetInt64(out var tv) ? tv : null;
+                // Ollama reports many times a second. The log keeps a progress event on a status change, every 250ms, and at the end of each layer.
+                if (status.Length == 0 || (status == lastStatus && clock.Elapsed - lastAt < ProgressEvery && !(completed != null && completed == total))) continue;
+                (lastStatus, lastAt) = (status, clock.Elapsed);
+                connections.RecordModelEvent("model.pull_progress", new { connectionId = Connection, modelId = model,
+                    status = status.Length > 200 ? status[..200] : status, completed, total });
+            }
+            throw Fail(model, "EOF");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            connections.RecordModelEvent("model.pull_failed", new { connectionId = Connection, modelId = model, code = "pull.cancelled", message = "Download cancelled." });
+            throw;
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException)
+        {
+            throw Failed(model, "provider.unreachable", $"Ollama is not running at {target.Endpoint}. Start Ollama, then try again.");
+        }
+        finally { active.TryRemove(model, out _); }
+    }
+
+    public async Task RemoveAsync(string model, CancellationToken ct)
+    {
+        var target = Target(model);
+        if (active.ContainsKey(model)) throw new InvalidOperationException($"{model} is still downloading. Cancel the download first.");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            using var request = Send(HttpMethod.Delete, target, "/api/delete", new { model });
+            using var response = await http.SendAsync(request, timeout.Token);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound) throw new KeyNotFoundException($"{model} is not installed.");
+            if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"Ollama could not remove {model}. Try again in a moment.");
+        }
+        catch (HttpRequestException)
+        {
+            throw new InvalidOperationException($"Ollama is not running at {target.Endpoint}. Start Ollama, then try again.");
+        }
+        connections.RecordModelEvent("model.removed", new { connectionId = Connection, modelId = model });
+        if (catalog != null) await catalog.RefreshAsync(Connection, ct);
+    }
+
+    private ProviderConnection Target(string model)
+    {
+        if (!ModelName().IsMatch(model)) throw new ArgumentException("Use a model name such as llama3.2:3b.");
+        return connections.Find(Connection) ?? throw new KeyNotFoundException("Unknown connection.");
+    }
+
+    private static HttpRequestMessage Send(HttpMethod method, ProviderConnection target, string path, object body) =>
+        new(method, target.Endpoint.TrimEnd('/') + path) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
+
+    private static async Task<string> ErrorText(HttpResponseMessage response, CancellationToken ct)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            return json.RootElement.TryGetProperty("error", out var e) ? e.GetString() ?? "" : "";
+        }
+        catch (JsonException) { return ""; }
+    }
+
+    // Ollama's error text can carry file paths and registry URLs, so the event keeps only the fix.
+    private Exception Fail(string model, string error)
+    {
+        var text = error.ToLowerInvariant();
+        var (code, message) = text switch
+        {
+            _ when text.Contains("no space left") || text.Contains("not enough space") || text.Contains("disk full") =>
+                ("pull.disk_full", $"There is not enough disk space for {model}. Free up space or remove a model you no longer use, then try again."),
+            _ when text.Contains("file does not exist") || text.Contains("not found") || text.Contains("manifest unknown") =>
+                ("pull.not_found", $"Ollama has no model named {model}. Check the model name and try again."),
+            _ when text.Contains("no such host") || text.Contains("dial tcp") || text.Contains("timeout") || text.Contains("connection") || text.Contains("eof") || text.Contains("tls") =>
+                ("pull.network", "Ollama could not reach the model registry. Check your internet connection and try again."),
+            _ => ("pull.failed", $"Ollama could not download {model}. Try again, and check the Ollama log if it keeps failing.")
+        };
+        return Failed(model, code, message);
+    }
+
+    private Exception Failed(string model, string code, string message)
+    {
+        connections.RecordModelEvent("model.pull_failed", new { connectionId = Connection, modelId = model, code, message });
+        return new InvalidOperationException(message);
+    }
+}

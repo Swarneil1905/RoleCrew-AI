@@ -47,7 +47,7 @@ public sealed class ProfileConnections(string profilePath, Func<string, string>?
         }
     }
 
-    public ProviderConnection? Find(string connectionId) { lock (gate) return Read().SingleOrDefault(c => c.ConnectionId == connectionId); }
+    public ProviderConnection? Find(string connectionId) { lock (gate) { Seed(); return Read().SingleOrDefault(c => c.ConnectionId == connectionId); } }
 
     public void Remove(string connectionId)
     {
@@ -79,6 +79,14 @@ public sealed class ProfileConnections(string profilePath, Func<string, string>?
             if (Read().All(c => c.ConnectionId != connectionId)) throw new KeyNotFoundException("Unknown connection.");
             Append(Event("model.enabled_changed", new { connectionId, modelId, enabled }));
         }
+    }
+
+    /// <summary>Records a model download or removal on the profile stream. Only the model.pull_* and model.removed types are accepted.</summary>
+    public void RecordModelEvent(string type, object payload)
+    {
+        if (type is not ("model.pull_progress" or "model.pull_completed" or "model.pull_failed" or "model.removed"))
+            throw new ArgumentException("Unknown model event.");
+        lock (gate) Append(Event(type, payload));
     }
 
     public void SetPrice(string connectionId, string modelId, string inputPerMillion, string outputPerMillion)

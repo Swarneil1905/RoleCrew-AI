@@ -165,6 +165,17 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public ConnectionService? Connections { get; init; }
     public ModelCatalog? Catalog { get; init; }
     public ProfileConnections? Profile { get; init; }
+    public OllamaService? Ollama { get; init; }
+    public override async Task<Empty> OllamaPullAsync(OllamaModel p, CancellationToken ct)
+    {
+        await (Ollama ?? throw new NotSupportedException()).PullAsync(p.Model, ct);
+        return new Empty();
+    }
+    public override async Task<Empty> OllamaRemoveAsync(OllamaModel p, CancellationToken ct)
+    {
+        await (Ollama ?? throw new NotSupportedException()).RemoveAsync(p.Model, ct);
+        return new Empty();
+    }
     public override Task<ModelList> ModelsListAsync(ModelsQuery p, CancellationToken ct) =>
         (Catalog ?? throw new NotSupportedException()).ListAsync(p.ConnectionId, p.Refresh == true, ct);
     public override Task<Empty> ModelsSetEnabledAsync(SetModelEnabled p, CancellationToken ct)

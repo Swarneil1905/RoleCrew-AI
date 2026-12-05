@@ -252,6 +252,54 @@ public sealed record ConnectionRemoved
     public required string ConnectionId { get; init; }
 }
 
+public sealed record OllamaModel
+{
+    [JsonPropertyName("model")]
+    public required string Model { get; init; }
+}
+
+public sealed record ModelPullProgress
+{
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("modelId")]
+    public required string ModelId { get; init; }
+    [JsonPropertyName("status")]
+    public required string Status { get; init; }
+    [JsonPropertyName("completed")]
+    public required long? Completed { get; init; }
+    [JsonPropertyName("total")]
+    public required long? Total { get; init; }
+}
+
+public sealed record ModelPullCompleted
+{
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("modelId")]
+    public required string ModelId { get; init; }
+}
+
+public sealed record ModelPullFailed
+{
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("modelId")]
+    public required string ModelId { get; init; }
+    [JsonPropertyName("code")]
+    public required string Code { get; init; }
+    [JsonPropertyName("message")]
+    public required string Message { get; init; }
+}
+
+public sealed record ModelRemoved
+{
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("modelId")]
+    public required string ModelId { get; init; }
+}
+
 public sealed record ConnectionTested
 {
     [JsonPropertyName("connectionId")]
@@ -654,6 +702,10 @@ public sealed record ErrorRecorded
 [JsonDerivedType(typeof(ModelEnabledChangedEvent), "model.enabled_changed")]
 [JsonDerivedType(typeof(PriceSetEvent), "price.set")]
 [JsonDerivedType(typeof(ConnectionRemovedEvent), "connection.removed")]
+[JsonDerivedType(typeof(ModelPullProgressEvent), "model.pull_progress")]
+[JsonDerivedType(typeof(ModelPullCompletedEvent), "model.pull_completed")]
+[JsonDerivedType(typeof(ModelPullFailedEvent), "model.pull_failed")]
+[JsonDerivedType(typeof(ModelRemovedEvent), "model.removed")]
 [JsonDerivedType(typeof(ConnectionTestedEvent), "connection.tested")]
 [JsonDerivedType(typeof(HuddleSpeakerSelectedEvent), "rolecrew.huddle.speaker_selected")]
 [JsonDerivedType(typeof(RunStateChangedEvent), "run.state_changed")]
@@ -732,6 +784,30 @@ public sealed record ConnectionRemovedEvent : WireEvent
 {
     [JsonPropertyName("payload")]
     public required ConnectionRemoved Payload { get; init; }
+}
+
+public sealed record ModelPullProgressEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required ModelPullProgress Payload { get; init; }
+}
+
+public sealed record ModelPullCompletedEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required ModelPullCompleted Payload { get; init; }
+}
+
+public sealed record ModelPullFailedEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required ModelPullFailed Payload { get; init; }
+}
+
+public sealed record ModelRemovedEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required ModelRemoved Payload { get; init; }
 }
 
 public sealed record ConnectionTestedEvent : WireEvent
@@ -1464,6 +1540,8 @@ public sealed record CancelRequest
 [JsonDerivedType(typeof(ModelsSetEnabledRequest), "models.setEnabled")]
 [JsonDerivedType(typeof(PricesSetRequest), "prices.set")]
 [JsonDerivedType(typeof(ConnectionsSetKeyRequest), "connections.setKey")]
+[JsonDerivedType(typeof(OllamaPullRequest), "ollama.pull")]
+[JsonDerivedType(typeof(OllamaRemoveRequest), "ollama.remove")]
 [JsonDerivedType(typeof(AgentsListRequest), "agents.list")]
 [JsonDerivedType(typeof(AgentsGetRequest), "agents.get")]
 [JsonDerivedType(typeof(AgentsSaveRequest), "agents.save")]
@@ -1576,6 +1654,18 @@ public sealed record ConnectionsSetKeyRequest : RpcRequest
 {
     [JsonPropertyName("params")]
     public required SetConnectionKey Params { get; init; }
+}
+
+public sealed record OllamaPullRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required OllamaModel Params { get; init; }
+}
+
+public sealed record OllamaRemoveRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required OllamaModel Params { get; init; }
 }
 
 public sealed record AgentsListRequest : RpcRequest
@@ -1763,6 +1853,8 @@ public static class RpcMethods
         ModelsSetEnabledRequest => ("#/$defs/Empty", typeof(Empty)),
         PricesSetRequest => ("#/$defs/Empty", typeof(Empty)),
         ConnectionsSetKeyRequest => ("#/$defs/Empty", typeof(Empty)),
+        OllamaPullRequest => ("#/$defs/Empty", typeof(Empty)),
+        OllamaRemoveRequest => ("#/$defs/Empty", typeof(Empty)),
         AgentsListRequest => ("#/$defs/AgentList", typeof(AgentList)),
         AgentsGetRequest => ("#/$defs/AgentFile", typeof(AgentFile)),
         AgentsSaveRequest => ("#/$defs/AgentKey", typeof(AgentKey)),
