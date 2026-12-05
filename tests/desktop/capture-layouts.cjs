@@ -15,11 +15,8 @@ module.exports = async function captureLayouts({ contents, js, until, click }) {
         await click(layout);
         for (const theme of ['dark', 'light']) {
           await js('document.querySelector("nav button[aria-label=Settings]").click()');
-          await js(`(() => {
-            const select = [...document.querySelectorAll('label')].find(label => label.firstChild.textContent === 'Theme').querySelector('select');
-            select.value = '${theme}';
-            select.dispatchEvent(new Event('change', {bubbles:true}));
-          })()`);
+          await click('Appearance');
+          await js(`document.querySelector('[data-choice="${theme}"]').click()`);
           await until(`document.documentElement.dataset.theme === '${theme}'`);
           assert.equal(await js("document.querySelector('.layout-switch [aria-pressed=true]').textContent.trim()"), layout);
           await js('document.querySelector("nav button[aria-label=Runs]").click()');

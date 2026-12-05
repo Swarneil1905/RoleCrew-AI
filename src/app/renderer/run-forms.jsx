@@ -3,7 +3,7 @@ import { Icon } from '../design/Icon.js';
 
 const errorText = error => error?.message || 'The request could not be completed.';
 const crewNames = new Map([['analyst-debate', 'Analyst debate'], ['bug-fix', 'Bug fix'], ['writer-critic', 'Writer + critic']]);
-export function NewRun({ client, connected, onCreated }) {
+export function NewRun({ client, connected, onCreated, defaultWorkspace = '' }) {
   const [model, setModel] = useState('');
   const [crews, setCrews] = useState([]);
   const [crewFile, setCrewFile] = useState('');
@@ -18,7 +18,8 @@ export function NewRun({ client, connected, onCreated }) {
     return () => { active = false; };
   }, [client, connected]);
   const [goal, setGoal] = useState('');
-  const [workspace, setWorkspace] = useState('');
+  const [workspace, setWorkspace] = useState(defaultWorkspace);
+  useEffect(() => setWorkspace(current => current || defaultWorkspace), [defaultWorkspace]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function preview(event) {
@@ -99,7 +100,7 @@ export function RunPreview({ run, client, refresh }) {
           disabled={busy || !preview.packet || !preview.consentScope} aria-busy={busy}>Approve and start</button></>}
   </section>;
 }
-export function RunControls({ run, client, refresh }) {
+export function RunControls({ run, client, refresh, confirmStop: askFirst = true }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmStop, setConfirmStop] = useState(false);
@@ -116,7 +117,7 @@ export function RunControls({ run, client, refresh }) {
   return <div className="run-controls"><div className="control-buttons">
     <button data-command="run.pause" disabled={busy || !canPause} aria-busy={busy}
       onClick={() => act(paused ? 'runs.resume' : 'runs.pause')}>{paused ? 'Resume' : 'Pause'}</button>
-      <button data-command="run.stop" disabled={busy || !canStop} onClick={() => setConfirmStop(true)}>Stop run</button></div>
+      <button data-command="run.stop" disabled={busy || !canStop} onClick={() => askFirst ? setConfirmStop(true) : act('runs.stop')}>Stop run</button></div>
     {confirmStop && <div className="stop-confirm" role="group" aria-label="Confirm stop">
       <p>Stop this run? Work already completed will remain recorded.</p>
         <button className="danger" disabled={busy} onClick={() => act('runs.stop')}>Confirm stop</button>

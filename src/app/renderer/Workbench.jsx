@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useReducer, useRef, useState } from 'rea
 import { RpcClient } from '../protocol/generated/client.ts';
 import { clampLayout, ledgerBeside, readLayout, selectLayout } from './workbench-state.js';
 import { navigate, restoreNavigation } from './navigation.js';
+import { useSettings } from './settings/use-settings.js';
 import { TitleBar } from './frame/TitleBar.jsx';
 import { ActivityBar } from './frame/ActivityBar.jsx';
 import { EditorArea } from './frame/EditorArea.jsx';
@@ -25,7 +26,8 @@ function stored(key) {
 
 export function Workbench({ renderThread, renderRunControls }) {
   const [layout, setLayout] = useState(() => clampLayout(readLayout(stored(layoutKey)), innerHeight));
-  const [navigation, dispatch] = useReducer(navigate, null, () => restoreNavigation(stored(navigationKey)));
+  const [settings, updateSettings] = useSettings();
+  const [navigation, dispatch] = useReducer(navigate, null, () => restoreNavigation(stored(navigationKey), settings.startView));
   const { activeRunId, section, panelTab } = navigation;
   const active = activeRunId ?? 'welcome';
   const [runs, setRuns] = useState([]);
@@ -220,7 +222,7 @@ export function Workbench({ renderThread, renderRunControls }) {
     open(created);
     refresh();
   }
-  const appearance = { layout, updateLayout, changeLayout, resetLayout: () => setLayout(clampLayout({}, height)) };
+  const appearance = { layout, updateLayout, changeLayout, settings, updateSettings, resetLayout: () => setLayout(clampLayout({}, height)) };
   return <div className={native ? 'workbench analyst' : 'workbench'}>
     <TitleBar layout={layout} changeLayout={changeLayout} openPalette={openPalette} onCommand={command => runCommand(command)}
       available={command => canRun(command, commandContext(api, document.activeElement))} />

@@ -1,3 +1,4 @@
+import { startSection } from './settings-model.mjs';
 const sections = ['runs', 'review', 'crews', 'agents', 'connections', 'settings'];
 const panels = ['Trace', 'Checks', 'Events', 'Output'];
 export const runTabs = ['thread', 'diff', 'ledger', 'inspector'];
@@ -20,11 +21,12 @@ function restoreRun(item) {
   return run;
 }
 
-export function restoreNavigation(text) {
+// `startView` is the start-up setting: a section name opens that section, 'last' keeps the saved one.
+export function restoreNavigation(text, startView = 'last') {
   const initial = { version: 1, section: 'runs', openRuns: [], activeRunId: null, panelTab: 'Trace' };
   let saved;
-  try { saved = JSON.parse(text); } catch { return initial; }
-  if (saved?.version !== 1) return initial;
+  try { saved = JSON.parse(text); } catch { return { ...initial, section: startSection(startView, initial.section) }; }
+  if (saved?.version !== 1) return { ...initial, section: startSection(startView, initial.section) };
   const seen = new Set();
   const openRuns = [];
   for (const item of Array.isArray(saved.openRuns) ? saved.openRuns : []) {
@@ -34,7 +36,7 @@ export function restoreNavigation(text) {
   }
   return { ...initial, openRuns,
     activeRunId: seen.has(saved.activeRunId) ? saved.activeRunId : null,
-    section: sections.includes(saved.section) ? saved.section : initial.section,
+    section: startSection(startView, sections.includes(saved.section) ? saved.section : initial.section),
     panelTab: panels.includes(saved.panelTab) ? saved.panelTab : initial.panelTab };
 }
 
