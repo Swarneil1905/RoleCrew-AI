@@ -18,11 +18,22 @@ public sealed partial class SqliteEventStore
         var turn = Field("turnId");
         var message = Field("messageId");
         if (e.Version != 1) throw new InvalidOperationException("Unsupported stored event version.");
-        if (e.Type == "run.created")
+        if (e.Type == "run.created" || (run == ProfileStream && seq == 1))
             db.Execute("INSERT INTO runs VALUES($p0,'planned',0)", run);
         Changed(db.Execute("UPDATE runs SET last_seq=$p1 WHERE run_id=$p0 AND last_seq=$p2", run, seq, seq - 1));
         switch (e.Type)
         {
+            case "connection.added":
+                db.Execute("INSERT INTO connections(connection_id,provider,endpoint,label) VALUES($p0,$p1,$p2,$p3)",
+                    Field("connectionId"), Field("provider"), Field("endpoint"), Field("label"));
+                break;
+            case "connection.removed":
+                Changed(db.Execute("DELETE FROM connections WHERE connection_id=$p0", Field("connectionId")));
+                break;
+            case "connection.tested":
+                Changed(db.Execute("UPDATE connections SET reachable=$p1,model_count=$p2,message=$p3 WHERE connection_id=$p0",
+                    Field("connectionId"), p.GetProperty("reachable").GetBoolean() ? 1 : 0, p.GetProperty("modelCount").GetInt64(), Field("message")));
+                break;
             case "run.state_changed":
                 RunStateMachine.Require(Field("from")!, Field("to")!);
                 Changed(db.Execute("UPDATE runs SET state=$p1 WHERE run_id=$p0 AND state=$p2", run, Field("to"), Field("from")));
@@ -118,4 +129,12 @@ public sealed partial class SqliteEventStore
         db.Query("SELECT approval,turn,kind,detail,rule,status,note,allow_rule FROM approvals WHERE run_id=$p0 ORDER BY seq",
             r => new Approval(r.GetString(0),r.GetString(1),r.GetString(2),r.GetString(3),Optional(r,4),r.GetString(5),
                 Optional(r,6),Optional(r,7)), run)));
+
+    public IReadOnlyList<ConnectionRecord> Connections() => Transaction(false, db =>
+        db.Query("SELECT connection_id,provider,endpoint,label,reachable,model_count,message FROM connections ORDER BY rowid",
+            r => new ConnectionRecord(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3),
+                r.IsDBNull(4) ? null : r.GetBoolean(4), r.IsDBNull(5) ? null : r.GetInt64(5), Optional(r, 6))));
 }
+
+public sealed record ConnectionRecord(string ConnectionId, string Provider, string Endpoint, string Label,
+    bool? Reachable, long? ModelCount, string? Message);

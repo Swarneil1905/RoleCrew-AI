@@ -127,6 +127,36 @@ public sealed record HuddleSpeakerSelected
     public required string Reason { get; init; }
 }
 
+public sealed record ConnectionAdded
+{
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("provider")]
+    public required string Provider { get; init; }
+    [JsonPropertyName("endpoint")]
+    public required string Endpoint { get; init; }
+    [JsonPropertyName("label")]
+    public required string Label { get; init; }
+}
+
+public sealed record ConnectionRemoved
+{
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+}
+
+public sealed record ConnectionTested
+{
+    [JsonPropertyName("connectionId")]
+    public required string ConnectionId { get; init; }
+    [JsonPropertyName("reachable")]
+    public required bool Reachable { get; init; }
+    [JsonPropertyName("modelCount")]
+    public required long ModelCount { get; init; }
+    [JsonPropertyName("message")]
+    public required string Message { get; init; }
+}
+
 public sealed record RunStateChanged
 {
     [JsonPropertyName("from")]
@@ -509,6 +539,9 @@ public sealed record ErrorRecorded
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(RunCreatedEvent), "run.created")]
+[JsonDerivedType(typeof(ConnectionAddedEvent), "connection.added")]
+[JsonDerivedType(typeof(ConnectionRemovedEvent), "connection.removed")]
+[JsonDerivedType(typeof(ConnectionTestedEvent), "connection.tested")]
 [JsonDerivedType(typeof(HuddleSpeakerSelectedEvent), "rolecrew.huddle.speaker_selected")]
 [JsonDerivedType(typeof(RunStateChangedEvent), "run.state_changed")]
 [JsonDerivedType(typeof(TurnStartedEvent), "turn.started")]
@@ -562,6 +595,24 @@ public sealed record RunCreatedEvent : WireEvent
 {
     [JsonPropertyName("payload")]
     public required RunCreated Payload { get; init; }
+}
+
+public sealed record ConnectionAddedEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required ConnectionAdded Payload { get; init; }
+}
+
+public sealed record ConnectionRemovedEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required ConnectionRemoved Payload { get; init; }
+}
+
+public sealed record ConnectionTestedEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required ConnectionTested Payload { get; init; }
 }
 
 public sealed record HuddleSpeakerSelectedEvent : WireEvent
@@ -991,6 +1042,14 @@ public sealed record HelloResult
     public required IReadOnlyList<string> Capabilities { get; init; }
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<SetupStatus>))]
+public enum SetupStatus
+{
+    [JsonStringEnumMemberName("found")] Found,
+    [JsonStringEnumMemberName("missing")] Missing,
+    [JsonStringEnumMemberName("needs_sign_in")] NeedsSignIn,
+}
+
 public sealed record SetupCheck
 {
     [JsonPropertyName("name")]
@@ -999,6 +1058,10 @@ public sealed record SetupCheck
     public required bool Available { get; init; }
     [JsonPropertyName("detail")]
     public required string Detail { get; init; }
+    [JsonPropertyName("status")]
+    public required SetupStatus Status { get; init; }
+    [JsonPropertyName("fix")]
+    public required string Fix { get; init; }
 }
 
 public sealed record SetupChecks
@@ -1029,6 +1092,10 @@ public sealed record ConnectionTest
     public required bool Reachable { get; init; }
     [JsonPropertyName("message")]
     public required string Message { get; init; }
+    [JsonPropertyName("modelCount")]
+    public required long ModelCount { get; init; }
+    [JsonPropertyName("code")]
+    public string? Code { get; init; }
 }
 
 public sealed record SetConnectionKey
