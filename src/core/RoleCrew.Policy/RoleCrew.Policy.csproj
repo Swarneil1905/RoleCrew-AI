@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../RoleCrew.Domain/RoleCrew.Domain.csproj" />
+    <EmbeddedResource Include="prices.json" LogicalName="prices.json" />
   </ItemGroup>
 </Project>

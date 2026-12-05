@@ -65,6 +65,61 @@ export interface HuddleSpeakerSelected {
   reason: string;
 }
 
+export type ModelLocation = "local" | "cloud";
+
+export type PriceSource = "provider_api" | "bundled" | "user" | "local" | "unknown";
+
+export interface ModelInfo {
+  modelId: string;
+  name: string;
+  connectionId: string;
+  provider: string;
+  location: ModelLocation;
+  contextWindow: number | null;
+  supportsTools: boolean | null;
+  supportsVision: boolean | null;
+  inputPerMillion: Usd | null;
+  outputPerMillion: Usd | null;
+  priceSource: PriceSource;
+  priceAsOf: string | null;
+  enabled: boolean;
+}
+
+export interface ModelList {
+  models: Array<ModelInfo>;
+}
+
+export interface ModelsQuery {
+  connectionId?: string | null;
+  refresh?: boolean | null;
+}
+
+export interface SetModelEnabled {
+  connectionId: string;
+  modelId: string;
+  enabled: boolean;
+}
+
+export interface SetPrice {
+  connectionId: string;
+  modelId: string;
+  inputPerMillion: Usd;
+  outputPerMillion: Usd;
+}
+
+export interface ModelEnabledChanged {
+  connectionId: string;
+  modelId: string;
+  enabled: boolean;
+}
+
+export interface PriceSet {
+  connectionId: string;
+  modelId: string;
+  inputPerMillion: Usd;
+  outputPerMillion: Usd;
+}
+
 export interface ConnectionAdded {
   connectionId: string;
   provider: string;
@@ -307,6 +362,16 @@ export interface ConnectionAddedEvent extends WireEventFields {
   payload: ConnectionAdded;
 }
 
+export interface ModelEnabledChangedEvent extends WireEventFields {
+  type: "model.enabled_changed";
+  payload: ModelEnabledChanged;
+}
+
+export interface PriceSetEvent extends WireEventFields {
+  type: "price.set";
+  payload: PriceSet;
+}
+
 export interface ConnectionRemovedEvent extends WireEventFields {
   type: "connection.removed";
   payload: ConnectionRemoved;
@@ -465,6 +530,8 @@ export interface ErrorRecordedEvent extends WireEventFields {
 export type WireEvent =
   | RunCreatedEvent
   | ConnectionAddedEvent
+  | ModelEnabledChangedEvent
+  | PriceSetEvent
   | ConnectionRemovedEvent
   | ConnectionTestedEvent
   | HuddleSpeakerSelectedEvent
@@ -855,6 +922,21 @@ export interface ConnectionsRemoveRequest extends RpcRequestFields {
   params: ConnectionKey;
 }
 
+export interface ModelsListRequest extends RpcRequestFields {
+  method: "models.list";
+  params: ModelsQuery;
+}
+
+export interface ModelsSetEnabledRequest extends RpcRequestFields {
+  method: "models.setEnabled";
+  params: SetModelEnabled;
+}
+
+export interface PricesSetRequest extends RpcRequestFields {
+  method: "prices.set";
+  params: SetPrice;
+}
+
 export interface ConnectionsSetKeyRequest extends RpcRequestFields {
   method: "connections.setKey";
   params: SetConnectionKey;
@@ -1010,6 +1092,9 @@ export type RpcRequest =
   | ConnectionsAddRequest
   | ConnectionsTestRequest
   | ConnectionsRemoveRequest
+  | ModelsListRequest
+  | ModelsSetEnabledRequest
+  | PricesSetRequest
   | ConnectionsSetKeyRequest
   | AgentsListRequest
   | AgentsGetRequest
@@ -1051,6 +1136,9 @@ export const resultSchemas = {
   "connections.add": "#/$defs/ConnectionSummary",
   "connections.test": "#/$defs/ConnectionTest",
   "connections.remove": "#/$defs/Empty",
+  "models.list": "#/$defs/ModelList",
+  "models.setEnabled": "#/$defs/Empty",
+  "prices.set": "#/$defs/Empty",
   "connections.setKey": "#/$defs/Empty",
   "agents.list": "#/$defs/AgentList",
   "agents.get": "#/$defs/AgentFile",
@@ -1092,6 +1180,9 @@ export interface MethodResults {
   "connections.add": ConnectionSummary;
   "connections.test": ConnectionTest;
   "connections.remove": Empty;
+  "models.list": ModelList;
+  "models.setEnabled": Empty;
+  "prices.set": Empty;
   "connections.setKey": Empty;
   "agents.list": AgentList;
   "agents.get": AgentFile;

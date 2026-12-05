@@ -14,6 +14,15 @@ public sealed partial class SqliteEventStore
             reachable INTEGER, model_count INTEGER, message TEXT
         )
         """;
+    private const string ModelTables = """
+        CREATE TABLE IF NOT EXISTS model_prefs (
+            connection_id TEXT NOT NULL, model_id TEXT NOT NULL, enabled INTEGER NOT NULL, PRIMARY KEY(connection_id, model_id)
+        );
+        CREATE TABLE IF NOT EXISTS model_prices (
+            connection_id TEXT NOT NULL, model_id TEXT NOT NULL, input_per_million TEXT NOT NULL, output_per_million TEXT NOT NULL,
+            PRIMARY KEY(connection_id, model_id)
+        )
+        """;
     private readonly string connectionString;
     private readonly TimeProvider clock;
     private readonly EventContract contract;
@@ -41,13 +50,19 @@ public sealed partial class SqliteEventStore
                     db.Execute(EventContract.Resource("001.sql"));
                     db.Execute(EventContract.Resource("projections.sql"));
                     db.Execute(ConnectionsTable);
-                    db.Execute("PRAGMA user_version=2");
+                    db.Execute(ModelTables);
+                    db.Execute("PRAGMA user_version=3");
                     break;
                 case 1:
                     db.Execute(ConnectionsTable);
-                    db.Execute("PRAGMA user_version=2");
+                    db.Execute(ModelTables);
+                    db.Execute("PRAGMA user_version=3");
                     break;
-                case 2: break;
+                case 2:
+                    db.Execute(ModelTables);
+                    db.Execute("PRAGMA user_version=3");
+                    break;
+                case 3: break;
                 default: throw new InvalidOperationException("Unsupported event store version.");
             }
             db.Execute("CREATE INDEX IF NOT EXISTS events_run_type_seq ON events(run_id,type,seq)");
@@ -130,8 +145,9 @@ public sealed partial class SqliteEventStore
         }
         foreach (var item in batch)
         {
-            if ((run == ProfileStream) != item.Type.StartsWith("connection.", StringComparison.Ordinal))
-                throw new InvalidOperationException("Connection events belong to the profile stream only.");
+            if ((run == ProfileStream) != (item.Type.StartsWith("connection.", StringComparison.Ordinal) ||
+                    item.Type is "model.enabled_changed" or "price.set"))
+                throw new InvalidOperationException("Connection and model-preference events belong to the profile stream only.");
             if ((item.Actor.Kind == "agent" && (lease == null || item.Actor.Id != leaseAgent))
                 || (lease != null && item.Actor.Kind == "user"))
                 throw new InvalidOperationException("Actor does not match the attempt lease.");
@@ -178,10 +194,11 @@ public sealed partial class SqliteEventStore
         db.Execute("""
             DROP TABLE IF EXISTS approvals; DROP TABLE IF EXISTS costs; DROP TABLE IF EXISTS ledger;
             DROP TABLE IF EXISTS thread; DROP TABLE IF EXISTS turns; DROP TABLE IF EXISTS runs;
-            DROP TABLE IF EXISTS connections;
+            DROP TABLE IF EXISTS connections; DROP TABLE IF EXISTS model_prefs; DROP TABLE IF EXISTS model_prices;
             """);
         db.Execute(EventContract.Resource("projections.sql"));
         db.Execute(ConnectionsTable);
+        db.Execute(ModelTables);
         var runs = db.Query("SELECT DISTINCT run_id FROM events ORDER BY run_id", r => r.GetString(0));
         foreach (var run in runs)
         {

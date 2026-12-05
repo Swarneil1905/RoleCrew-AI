@@ -6,6 +6,18 @@ namespace RoleCrew.Engine;
 public sealed record ProviderConnection(string ConnectionId, string Provider, string Endpoint, string Label,
     bool? Reachable, long? ModelCount, string? Message);
 
+public sealed record ModelPrefs(IReadOnlyDictionary<(string Connection, string Model), bool> Enabled,
+    IReadOnlyDictionary<(string Connection, string Model), (string Input, string Output)> Prices);
+
+public sealed record ListedPrice(string Input, string Output, string AsOf);
+
+/// <summary>Host reaches the bundled price table through Engine, which owns the Policy dependency.</summary>
+public static class BundledPrices
+{
+    public static ListedPrice? Find(string provider, string modelId) =>
+        RoleCrew.Policy.PriceTable.Find(provider, modelId) is { } p ? new(p.Input, p.Output, p.AsOf) : null;
+}
+
 /// <summary>Provider connections live in the reserved profile event stream; the connections table is a projection of it.</summary>
 public sealed class ProfileConnections(string profilePath, Func<string, string>? redact = null, TimeProvider? clock = null, Func<string>? nextId = null)
 {
@@ -17,19 +29,18 @@ public sealed class ProfileConnections(string profilePath, Func<string, string>?
     private static readonly EventActor Owner = new("user", "owner");
 
     /// <summary>Lists connections; a brand-new profile first gets the local Ollama connection.</summary>
-    public IReadOnlyList<ProviderConnection> List(string seedEndpoint)
+    public IReadOnlyList<ProviderConnection> List() { lock (gate) { Seed(); return Read(); } }
+
+    private void Seed()
     {
-        lock (gate)
-        {
-            if (store.LastSequence(Stream) == 0) Append(Added("ollama", "ollama", seedEndpoint, "Ollama"));
-            return Read();
-        }
+        if (store.LastSequence(Stream) == 0) Append(Added("ollama", "ollama", "http://localhost:11434", "Ollama"));
     }
 
     public ProviderConnection Add(string provider, string endpoint, string label)
     {
         lock (gate)
         {
+            Seed();
             if (Read().Any(c => c.ConnectionId == provider)) throw new InvalidOperationException("This provider is already connected.");
             Append(Added(provider, provider, endpoint, label));
             return Read().Single(c => c.ConnectionId == provider);
@@ -53,6 +64,29 @@ public sealed class ProfileConnections(string profilePath, Func<string, string>?
         {
             if (Read().All(c => c.ConnectionId != connectionId)) throw new KeyNotFoundException("Unknown connection.");
             Append(Event("connection.tested", new { connectionId, reachable, modelCount, message }));
+        }
+    }
+
+    public ModelPrefs Preferences()
+    {
+        lock (gate) { var p = store.Preferences(); return new(p.Enabled, p.Prices); }
+    }
+
+    public void SetEnabled(string connectionId, string modelId, bool enabled)
+    {
+        lock (gate)
+        {
+            if (Read().All(c => c.ConnectionId != connectionId)) throw new KeyNotFoundException("Unknown connection.");
+            Append(Event("model.enabled_changed", new { connectionId, modelId, enabled }));
+        }
+    }
+
+    public void SetPrice(string connectionId, string modelId, string inputPerMillion, string outputPerMillion)
+    {
+        lock (gate)
+        {
+            if (Read().All(c => c.ConnectionId != connectionId)) throw new KeyNotFoundException("Unknown connection.");
+            Append(Event("price.set", new { connectionId, modelId, inputPerMillion, outputPerMillion }));
         }
     }
 

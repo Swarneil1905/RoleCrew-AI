@@ -1,0 +1,11 @@
+{
+  "asOf": "2025-01-15",
+  "note": "List prices in USD per million tokens, copied from each provider's public pricing page on the asOf date. Models not listed here have unknown prices. Refresh before each release.",
+  "models": [
+    {"provider": "openai", "prefix": "gpt-4o-mini", "input": "0.15", "output": "0.60"},
+    {"provider": "openai", "prefix": "gpt-4o", "input": "2.50", "output": "10"},
+    {"provider": "anthropic", "prefix": "claude-3-5-haiku", "input": "0.80", "output": "4"},
+    {"provider": "anthropic", "prefix": "claude-3-5-sonnet", "input": "3", "output": "15"},
+    {"provider": "anthropic", "prefix": "claude-3-opus", "input": "15", "output": "75"}
+  ]
+}
