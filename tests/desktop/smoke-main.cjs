@@ -89,6 +89,7 @@ app.once('browser-window-created', (_event, window) => {
       client.emit('batch', { sequence: 1 });
       assert.deepEqual(await contents.executeJavaScript('window.testBatch'), { sequence: 1 });
       await contents.executeJavaScript(`document.querySelector('button[aria-label=Settings]').click()`);
+      await contents.executeJavaScript(`[...document.querySelectorAll('.settings-nav button')].find(b => b.textContent === 'Privacy and data').click()`);
       const until = predicate => contents.executeJavaScript(`new Promise(resolve=>{
         function check(){ if (${predicate}) resolve(true); else requestAnimationFrame(check); } check();
       })`);

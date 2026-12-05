@@ -81,10 +81,10 @@ for (const fixture of fixtures) {
       await mkdir(output, {recursive:true});
       for (const layout of ['workbench', 'native']) {
         await nav('Settings');
-        const theme = page.getByRole('combobox', {name:/^(Theme|Appearance)/});
+        await page.getByRole('button', {name:'Appearance', exact:true}).click();
         const layoutSwitch = page.locator('.titlebar').getByRole('button', {name:layout === 'native' ? 'Native' : 'Workbench', exact:true});
         if (await layoutSwitch.count()) await layoutSwitch.click();
-        await theme.selectOption(layout === 'native' ? 'light' : 'dark');
+        await page.getByRole('radio', {name:layout === 'native' ? 'Light' : 'Dark', exact:true}).click();
         await page.locator(layout === 'native' ? '.workbench.analyst' : '.workbench:not(.analyst)').waitFor();
         for (const [width,height] of [[1280,800],[1920,1080]]) {
           await page.setViewportSize({width,height});
@@ -127,6 +127,10 @@ for (const fixture of fixtures) {
             await nav('Settings');
             await heading('Settings').waitFor();
             await capture('settings');
+            for (const category of ['Appearance', 'Runs and approvals', 'Privacy and data', 'Updates', 'Keyboard', 'About']) {
+              await page.getByRole('button', {name:category, exact:true}).click();
+              await capture('settings-' + category.toLowerCase().replace(/ /g, '-'));
+            }
             continue;
           }
           const row = layout === 'native' ? page.locator('.analyst-runs tbody button') : page.locator('.run-row');
