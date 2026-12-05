@@ -142,6 +142,15 @@ This contract covers the reusable controls in `src/app/design/components/`. The 
 | States | Empty query lists recent runs, crews, agents and every command. A command whose control is absent (no run open, no focused approval) is listed with "Unavailable" and `aria-disabled`; Enter does nothing. No matches shows "No matching runs, crews, agents or commands." |
 | Keyboard and check | Ctrl+K opens the palette with focus in the search field. Arrow keys, Page Up/Down, Home and End move the active option (`aria-activedescendant`); Enter runs it; Esc closes. Focus returns to the element that opened it. A polite status announces the result count and the active option ("3 results. Toggle panel, command, Ctrl+J."). Typing `>` limits results to commands; Help > Keyboard shortcuts opens it that way. In the menu bar Left/Right move between menus, Down opens one, Up/Down/Home/End move inside it and Esc returns to the menu button. |
 
+### 17. Provider mark
+
+| Contract | Requirement |
+|---|---|
+| Anatomy and size | `ProviderMark` from `src/app/design/ProviderMark.js`: a square tile at 16, 20 or 24px with a two letter monogram on `bg.raised`, `text.secondary`, `border.subtle`, `radius.control`. It is not interactive. Until a company's brand guideline allows its official mark, the tile stays a monogram; `src/app/brand/providers/NOTICE.md` records the status of each. Never draw a look-alike. |
+| Names | The mark is an image with the provider's name by default. Pass `decorative` when the provider name is written beside it, so a screen reader does not read it twice. A mark never carries meaning alone. |
+| OpenRouter | Use `markFor(connectionId, modelId)` for a model row. OpenRouter models show the vendor's mark with a small "via OpenRouter" label. A vendor without a mark shows the OpenRouter tile and no label. |
+| Check | Render the set at each size in both themes (`docs/design/previews/provider-marks-*.png`). Every provider id has a NOTICE entry. |
+
 ## Cross-control verification
 
 Review each component in both themes at 1280×800 and 1920×1080, with keyboard only, a screen reader, reduced motion and 200% Windows text scaling. Verify `accent` focus remains visible, control borders use `border.control`, state is announced by word, every action has a keyboard path, and the Thread’s live updates do not repeat more than one streaming summary per two seconds. Screen-level empty, loading, error and filled states are defined by the owning screen; components above specify what each control contributes to them.

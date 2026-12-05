@@ -46,3 +46,24 @@ code, pre, kbd {
     scroll-behavior: auto !important;
   }
 }
+
+.provider-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  user-select: none;
+}
+.provider-mark[data-size='16'] { width: 16px; height: 16px; font-size: 8px; }
+.provider-mark[data-size='20'] { width: 20px; height: 20px; font-size: 10px; }
+.provider-mark[data-size='24'] { width: 24px; height: 24px; font-size: 12px; }
+.provider-mark-row { display: inline-flex; align-items: center; gap: var(--space-4); }
+.provider-mark-via { color: var(--text-muted); font-size: 11px; }
