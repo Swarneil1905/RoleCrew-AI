@@ -107,6 +107,70 @@
       "required": ["agentId", "strategy", "reason"],
       "additionalProperties": false
     },
+    "ModelLocation": {"type": "string", "enum": ["local", "cloud"]},
+    "PriceSource": {"type": "string", "enum": ["provider_api", "bundled", "user", "local", "unknown"]},
+    "ModelInfo": {
+      "type": "object",
+      "properties": {
+        "modelId": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "connectionId": {"type": "string", "minLength": 1},
+        "provider": {"type": "string", "minLength": 1},
+        "location": {"$ref": "#/$defs/ModelLocation"},
+        "contextWindow": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 9007199254740991}, {"type": "null"}]},
+        "supportsTools": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+        "supportsVision": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+        "inputPerMillion": {"anyOf": [{"$ref": "#/$defs/Usd"}, {"type": "null"}]},
+        "outputPerMillion": {"anyOf": [{"$ref": "#/$defs/Usd"}, {"type": "null"}]},
+        "priceSource": {"$ref": "#/$defs/PriceSource"},
+        "priceAsOf": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "enabled": {"type": "boolean"}
+      },
+      "required": ["modelId", "name", "connectionId", "provider", "location", "contextWindow", "supportsTools", "supportsVision",
+        "inputPerMillion", "outputPerMillion", "priceSource", "priceAsOf", "enabled"],
+      "additionalProperties": false
+    },
+    "ModelList": {
+      "type": "object",
+      "properties": {"models": {"type": "array", "items": {"$ref": "#/$defs/ModelInfo"}}},
+      "required": ["models"],
+      "additionalProperties": false
+    },
+    "ModelsQuery": {
+      "type": "object",
+      "properties": {
+        "connectionId": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "refresh": {"anyOf": [{"type": "boolean"}, {"type": "null"}]}
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "SetModelEnabled": {
+      "type": "object",
+      "properties": {"connectionId": {"type": "string", "minLength": 1}, "modelId": {"type": "string", "minLength": 1}, "enabled": {"type": "boolean"}},
+      "required": ["connectionId", "modelId", "enabled"],
+      "additionalProperties": false
+    },
+    "SetPrice": {
+      "type": "object",
+      "properties": {"connectionId": {"type": "string", "minLength": 1}, "modelId": {"type": "string", "minLength": 1},
+        "inputPerMillion": {"$ref": "#/$defs/Usd"}, "outputPerMillion": {"$ref": "#/$defs/Usd"}},
+      "required": ["connectionId", "modelId", "inputPerMillion", "outputPerMillion"],
+      "additionalProperties": false
+    },
+    "ModelEnabledChanged": {
+      "type": "object",
+      "properties": {"connectionId": {"type": "string", "minLength": 1}, "modelId": {"type": "string", "minLength": 1}, "enabled": {"type": "boolean"}},
+      "required": ["connectionId", "modelId", "enabled"],
+      "additionalProperties": false
+    },
+    "PriceSet": {
+      "type": "object",
+      "properties": {"connectionId": {"type": "string", "minLength": 1}, "modelId": {"type": "string", "minLength": 1},
+        "inputPerMillion": {"$ref": "#/$defs/Usd"}, "outputPerMillion": {"$ref": "#/$defs/Usd"}},
+      "required": ["connectionId", "modelId", "inputPerMillion", "outputPerMillion"],
+      "additionalProperties": false
+    },
     "ConnectionAdded": {
       "type": "object",
       "properties": {
@@ -447,6 +511,8 @@
       "oneOf": [
         {"properties": {"type": {"const": "run.created"}, "payload": {"$ref": "#/$defs/RunCreated"}}},
         {"properties": {"type": {"const": "connection.added"}, "payload": {"$ref": "#/$defs/ConnectionAdded"}}},
+        {"properties": {"type": {"const": "model.enabled_changed"}, "payload": {"$ref": "#/$defs/ModelEnabledChanged"}}},
+        {"properties": {"type": {"const": "price.set"}, "payload": {"$ref": "#/$defs/PriceSet"}}},
         {"properties": {"type": {"const": "connection.removed"}, "payload": {"$ref": "#/$defs/ConnectionRemoved"}}},
         {"properties": {"type": {"const": "connection.tested"}, "payload": {"$ref": "#/$defs/ConnectionTested"}}},
         {"properties": {"type": {"const": "rolecrew.huddle.speaker_selected"}, "payload": {"$ref": "#/$defs/HuddleSpeakerSelected"}}},
@@ -1043,6 +1109,18 @@
         },
         {
           "properties": {"method": {"const": "connections.remove"}, "params": {"$ref": "#/$defs/ConnectionKey"}},
+          "x-result": {"$ref": "#/$defs/Empty"}
+        },
+        {
+          "properties": {"method": {"const": "models.list"}, "params": {"$ref": "#/$defs/ModelsQuery"}},
+          "x-result": {"$ref": "#/$defs/ModelList"}
+        },
+        {
+          "properties": {"method": {"const": "models.setEnabled"}, "params": {"$ref": "#/$defs/SetModelEnabled"}},
+          "x-result": {"$ref": "#/$defs/Empty"}
+        },
+        {
+          "properties": {"method": {"const": "prices.set"}, "params": {"$ref": "#/$defs/SetPrice"}},
           "x-result": {"$ref": "#/$defs/Empty"}
         },
         {
