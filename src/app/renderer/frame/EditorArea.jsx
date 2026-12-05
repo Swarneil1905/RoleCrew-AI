@@ -32,7 +32,7 @@ function Participant({ run, target, close }) {
 }
 
 function RunContent({ native, active, client, run, renderThread, refresh, loading, runView, navigateRun,
-  ledgerBeside, setLedgerBeside, agentTarget, clearAgentTarget }) {
+  ledgerBeside, setLedgerBeside, agentTarget, clearAgentTarget, connected }) {
   if (active === 'welcome') return <div className="detail-content"><h2>Run detail</h2><p>Select a run to see its thread and ledger.</p></div>;
   if (!run && loading) return <div className="detail-content" role="status">Loading run…</div>;
   if (!run) return <div className="detail-content"><h1>Run unavailable</h1><p>Refresh the run list to try again.</p>
@@ -43,7 +43,7 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
     {native && <RunNotice state={run.state} />}
     {!renderThread && <RunPreview key={run.runId} run={run} client={client} refresh={refresh} />}
     {renderThread ? renderThread({ run, client, refresh, view: runView, navigate: navigateRun,
-      ledgerBeside, setLedgerBeside }) : <div className="detail-content"><h2>Run details</h2>
+      ledgerBeside, setLedgerBeside, connected }) : <div className="detail-content"><h2>Run details</h2>
       <dl><dt>Crew</dt><dd>{run.crewId}</dd><dt>Recorded events</dt><dd>{run.lastSeq}</dd></dl></div>}
   </div>;
 }

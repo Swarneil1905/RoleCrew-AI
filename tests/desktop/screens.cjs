@@ -91,7 +91,7 @@ for (const fixture of fixtures) {
           async function capture(name) {
             await page.evaluate(() => document.fonts.ready);
             if (await page.locator('.run-inspector').isVisible())
-              await page.locator('.run-inspector .span-list li').first().waitFor();
+              await page.locator('.run-inspector .span-list [role=treeitem]').first().waitFor();
             if (await page.locator('.thread-viewport .approval-card.awaiting').isVisible()) await settleThread(page);
             const file = path.join(output, [fixture,layout,width+'x'+height,name].join('_')+'.png');
             const image = await page.screenshot({path:file,animations:'disabled',scale:'css'});
@@ -198,7 +198,7 @@ for (const fixture of fixtures) {
           await page.locator('.run-pane .ledger-tab').waitFor();
           await capture('ledger');
           await page.locator('#Run-inspector').click();
-          await page.locator('.run-inspector .span-list li').first().waitFor();
+          await page.locator('.run-inspector .span-list [role=treeitem]').first().waitFor();
           await capture('inspector');
           await page.locator('#Run-thread').click();
           await page.locator('.approval-card.awaiting').waitFor();
