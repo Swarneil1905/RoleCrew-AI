@@ -539,6 +539,7 @@ export interface RunSummary {
 export interface AgentFile {
   agentId: string;
   markdown: string;
+  scope?: "builtin" | "user" | "repo" | null;
   createOnly?: boolean | null;
 }
 
@@ -594,6 +595,9 @@ export interface PendingApproval {
   estUsd?: string | null;
   savableRuleId?: string | null;
   kind: ApprovalKind;
+  proposalId?: string | null;
+  seq?: number | null;
+  requestedAt?: UtcTimestamp | null;
   detail: string;
 }
 

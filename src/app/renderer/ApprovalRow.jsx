@@ -4,6 +4,13 @@ import { clearDraft, readDraft, saveDraft } from './approval-drafts.mjs';
 import './approval.css';
 
 const stateLabels = { approve: 'Approved', reject: 'Rejected', edit: 'Instruction revised' };
+// Ctrl+Enter is the one shortcut that acts while typing a note: it submits the note's form (spec section 7).
+const submitOnCtrlEnter = event => {
+  if (event.key !== 'Enter' || !event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.currentTarget.form?.requestSubmit();
+};
 
 function Paths({ files }) {
   return files?.length ? <ul>{files.map((path, index) => <li key={index}><code>{path}</code></li>)}</ul>
@@ -60,7 +67,8 @@ export function ApprovalRow({ row, runId, showPacket, showChanges, decide, submi
         event.preventDefault();
         if (!busy && note.trim()) decide(row, { approvalId: row.approvalId, decision: 'approve', note: note.trim() });
       }}>
-        <label>Your answer<textarea required value={note} onChange={event => setNote(event.target.value)} disabled={busy} /></label>
+        <label>Your answer<textarea required value={note} onChange={event => setNote(event.target.value)} disabled={busy}
+          onKeyDown={submitOnCtrlEnter} /></label>
         <button type="submit" disabled={busy || !note.trim()}>Send answer</button>
         <button type="button" disabled={busy}
           onClick={() => decide(row, { approvalId: row.approvalId, decision: 'reject', note: note.trim() || null })}>Decline</button>
@@ -112,6 +120,7 @@ export function ApprovalRow({ row, runId, showPacket, showChanges, decide, submi
     }}>
       {mode === 'allow' ? <p>Allow {row.actor} to repeat “{row.text}” for this crew under rule <code>{request.savableRuleId}</code>?</p>
         : needsNote ? <label>{mode === 'edit' ? 'Replacement instruction' : 'Rejection note'}<textarea autoFocus={chosen.current} required rows={2}
+          onKeyDown={submitOnCtrlEnter}
           value={note} disabled={busy} onChange={event => setNote(event.target.value)} /></label>
         : <p>Reject this dispatch?</p>}
       <button type="submit" disabled={busy || (needsNote && !note.trim())}>

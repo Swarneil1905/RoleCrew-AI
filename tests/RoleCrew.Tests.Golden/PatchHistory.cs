@@ -29,6 +29,11 @@ internal sealed class PatchHistory : IAgentRuntime, IAgentSession
                 if (ask.GetProperty("proposalId").GetString() is not { } cited || cited != diff.GetProperty("proposalId").GetString() ||
                     !cited.EndsWith("/edit-1", StringComparison.Ordinal))
                     throw new Exception("The write approval does not cite the proposal it asks about.");
+                // The cross-run inbox carries the same citation, so Review opens the patch the approval asks about.
+                using var stop = new CancellationTokenSource();
+                var listed = (await new RoleCrew.Host.HostMethods(stop, new RoleCrew.Runtimes.Model.ProfileCredentials(folder.FullName), engine)
+                    .ApprovalsListAsync(new(), default)).Approvals.Single(p => p.ApprovalId == ask.GetProperty("approvalId").GetString());
+                if (listed.ProposalId != cited || listed.Seq is not > 0) throw new Exception("The inbox lost the approval's proposal or position.");
                 engine.Decide(ask.GetProperty("approvalId").GetString()!, "approve", null, null, null);
             }
             await engine.WaitAsync(run.RunId);

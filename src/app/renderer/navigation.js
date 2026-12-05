@@ -1,4 +1,4 @@
-const sections = ['runs', 'crews', 'connections', 'settings'];
+const sections = ['runs', 'review', 'crews', 'agents', 'connections', 'settings'];
 const panels = ['Trace', 'Checks', 'Events', 'Output'];
 export const runTabs = ['thread', 'diff', 'ledger', 'inspector'];
 const pairs = ['diff', 'ledger'];
@@ -74,6 +74,8 @@ export function navigate(state, action) {
         // A link names a span by its id (bottom panel) or by an event in it (thread handoff); the newer link wins.
         if (Number.isSafeInteger(action.spanSeq)) { next.spanSeq = action.spanSeq; delete next.spanId; }
         if (typeof action.spanId === 'string' && action.spanId) { next.spanId = action.spanId; delete next.spanSeq; }
+        // Only the link that names a Ledger section scrolls to it; opening the tab any other way does not.
+        if (typeof action.ledgerSection === 'string') next.ledgerSection = action.ledgerSection; else delete next.ledgerSection;
         return next;
       });
     case 'cycleTab':

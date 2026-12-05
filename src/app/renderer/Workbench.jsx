@@ -6,7 +6,7 @@ import { TitleBar } from './frame/TitleBar.jsx';
 import { ActivityBar } from './frame/ActivityBar.jsx';
 import { EditorArea } from './frame/EditorArea.jsx';
 import { BottomPanel } from './frame/BottomPanel.jsx';
-import { StatusBar } from './frame/StatusBar.jsx';
+import { StatusBar, useConnectionHealth } from './frame/StatusBar.jsx';
 import { workbenchLayout } from './layouts/WorkbenchLayout.jsx';
 import { CommandPalette } from './frame/CommandPalette.jsx';
 import { commandForKey, commands } from './commands.js';
@@ -32,6 +32,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [connected, setConnected] = useState(false);
+  const health = useConnectionHealth(client, connected);
   const [creating, setCreating] = useState(false);
   const [crewOpened, setCrewOpened] = useState(section === 'crews');
   const [outputHost, setOutputHost] = useState(null);
@@ -95,6 +96,12 @@ export function Workbench({ renderThread, renderRunControls }) {
   function open(run) {
     setCreating(false);
     dispatch({ type: 'openRun', runId: run.runId });
+  }
+  function openStatus(target) {
+    if (target === 'connections') return setSection('connections');
+    if (!run) return;
+    open(run);
+    dispatch({ type: 'selectTab', tab: target, ...(target === 'ledger' ? { ledgerSection: 'spend-by-agent' } : {}) });
   }
   function openInspector(target) {
     open(target);
@@ -204,6 +211,10 @@ export function Workbench({ renderThread, renderRunControls }) {
   const regions = compose({ layout, updateLayout, active, navigation, section, visibleRuns, runs, open, newRun,
     refresh, loading, error, query, setQuery, close, runAction, notice, agentTarget,
     selectEditor: runId => dispatch(runId === 'welcome' ? { type: 'welcome' } : { type: 'openRun', runId }) });
+  // Review badge and inbox follow the run summaries, which refresh on every approval event.
+  const waiting = runs.reduce((sum, item) => sum + (item.pendingApprovals || 0), 0);
+  const inboxVersion = runs.map(item => item.runId + ':' + item.pendingApprovals + ':' + item.lastSeq).join();
+  const openRunAt = (runId, target) => { dispatch({ type: 'openRun', runId }); dispatch({ type: 'selectTab', ...target }); };
   function onCreated(created) {
     setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]);
     open(created);
@@ -217,7 +228,7 @@ export function Workbench({ renderThread, renderRunControls }) {
       available={command => canRun(command, commandContext(api, palette.target))}
       data={{ runs, crews: catalog.crewIds, agents: catalog.agentIds, commands }} />}
     <div className="workspace-grid">
-      <ActivityBar native={native} expanded={layout.sidebarOpen} section={section} setSection={setSection} />
+      <ActivityBar native={native} expanded={layout.sidebarOpen} section={section} setSection={setSection} waiting={waiting} />
       {regions.sidebar}
       <div className="editor-column">
         <EditorArea regions={regions} section={section} active={active} run={run} client={client}
@@ -225,13 +236,13 @@ export function Workbench({ renderThread, renderRunControls }) {
           outputHost={outputHost && { host: outputHost, panel: panelTab, connected }}
           crewOpened={crewOpened} crewTarget={crewTarget} appearance={appearance} connected={connected} loading={loading} error={error}
           creating={creating} onCreated={onCreated} agentTarget={agentTarget} clearAgentTarget={() => setAgentTarget(null)}
+          runs={runs} inboxVersion={inboxVersion} openRunAt={openRunAt}
           runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch}
           ledgerBeside={ledgerBeside(layout, width)} setLedgerBeside={value => updateLayout({ ledgerBeside: value })} />
         <BottomPanel panel={panelTab} setPanel={setPanel} layout={layout} updateLayout={updateLayout} height={height}
           section={section} run={run} refresh={refresh} setOutputHost={setOutputHost} connected={connected} loading={loading} error={error} />
       </div>
     </div>
-    <StatusBar run={run} newRun={newRun} setSection={setSection} connected={connected} loading={loading}
-      openChecks={() => { setPanel('Checks'); updateLayout({ panelOpen: true }); }} />
+    <StatusBar run={run} connected={connected} loading={loading} health={health} open={openStatus} />
   </div>;
 }

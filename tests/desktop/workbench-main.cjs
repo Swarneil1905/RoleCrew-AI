@@ -29,6 +29,8 @@ const crewDelays = {}; // crewId -> milliseconds before crews.get answers.
 const bigSpans = []; // inspector.spans for big-run.
 const faults = {}; // runId -> { subscribe, spans }: 'slow', 'fail' or 'empty', for panel states.
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const inbox = []; // Pending approvals across runs for approvals.list.
+const library = []; // Agent files for agents.list.
 function emitEvents(events) {
   transport.emit('batch', { method: 'events.batch', params: { runId: 'test-run', events } });
 }
@@ -57,6 +59,12 @@ transport.request = async (method, params) => {
     return { runs };
   }
   if (method === 'crews.catalog') return catalog;
+  if (method === 'connections.list') return { connections: [
+    { connectionId: 'ollama', provider: 'ollama', endpoint: 'http://localhost:11434', credentialStored: false },
+    { connectionId: 'anthropic', provider: 'anthropic', endpoint: 'https://api.anthropic.com', credentialStored: true },
+    { connectionId: 'codex', provider: 'codex', endpoint: '', credentialStored: false }] };
+  if (method === 'connections.test') return params.connectionId === 'codex'
+    ? { reachable: false, message: 'Codex is not signed in.' } : { reachable: true, message: 'Reachable.' };
   if (method === 'crews.validate') return { errors: [] };
   if (method === 'crews.save') {
     await new Promise(resolve => setTimeout(resolve, crewDelays.save ?? 0));
@@ -71,6 +79,14 @@ transport.request = async (method, params) => {
     const run = { runId: 'test-run', crewId: params.crewId, goal: params.goal, state: 'awaiting_approval', lastSeq: 2 };
     runs.push(run); return run;
   }
+  if (method === 'approvals.decide' && params.approvalId.startsWith('keys-')) {
+    const journal = journals['keys-run'];
+    const decided = { seq: journal.length + 1, at: '2026-11-28T09:05:00Z', type: 'rolecrew.approval.decided', actor: { kind: 'user', id: 'owner' },
+      payload: { approvalId: params.approvalId, decision: params.decision, ...(params.note ? { note: params.note } : {}) } };
+    journal.push(decided);
+    setTimeout(() => transport.emit('batch', { params: { runId: 'keys-run', events: [decided] } }));
+    return {};
+  }
   if (method === 'events.subscribe' && faults[params.runId]?.subscribe === 'fail') throw new Error('Journal unavailable');
   if (method === 'events.subscribe' && faults[params.runId]?.subscribe === 'slow') await pause(1500);
   if (method === 'events.subscribe') {
@@ -80,6 +96,18 @@ transport.request = async (method, params) => {
     return { subscriptionId: params.runId };
   }
   if (method === 'events.unsubscribe') return {};
+  if (method === 'approvals.list') return { approvals: inbox.filter(item => !params.runId || item.runId === params.runId) };
+  if (method === 'preview.get') return params.previewId === preview.previewId ? preview : { ...preview, previewId: params.previewId };
+  if (method === 'agents.list') return { agents: library };
+  if (method === 'crews.list') return { crews: Object.entries(crewFiles).map(([crewId, yaml]) => ({ crewId, yaml })) };
+  if (method === 'agents.validate') return { errors: /\ndescription: /.test(params.markdown) ? []
+    : [{ path: 'description', message: 'An agent needs a description.', fix: 'Add a description line to the header.' }] };
+  if (method === 'agents.save') return { agentId: params.agentId };
+  if (method === 'approvals.decide' && inbox.some(item => item.approvalId === params.approvalId)) {
+    const item = inbox.splice(inbox.findIndex(entry => entry.approvalId === params.approvalId), 1)[0];
+    runs.find(run => run.runId === item.runId).pendingApprovals--;
+    return {};
+  }
   if (method === 'approvals.decide') {
     runs[0].state = 'running';
     emitEvents([event(2, 'run.state_changed', { from: 'awaiting_approval', to: 'running', reason: 'Owner approved' })]);
@@ -250,11 +278,18 @@ app.once('browser-window-created', (_event, window) => {
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./sidebar-walkthrough.cjs')({ js, until, key, requests, runs, emit: events => transport.emit('batch', { params: events }) });
       await require('./run-tabs-walkthrough.cjs')({ js, until, key, emit: events => transport.emit('batch', { params: events }) });
+      await require('./keyboard-walkthrough.cjs')({ js, until, runs, journals, requests, contents,
+        shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./diff-walkthrough.cjs')({ js, until, contents, emit: events => transport.emit('batch', { params: events }) });
       await require('./panel-walkthrough.cjs')({ js, until, runs, journals, faults, requests, emit: events => transport.emit('batch', { params: events }),
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
+      await require('./review-agents-walkthrough.cjs')({ js, until, runs, inbox, library, crewFiles, requests,
+        emit: events => transport.emit('batch', { params: events }),
+        shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./approval-review-walkthrough.cjs')({ js, until, key, runs, journals, requests,
         emit: events => transport.emit('batch', { params: events }),
+        shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
+      await require('./status-walkthrough.cjs')({ js, until, runs, win: window, contents,
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await click('Pause');
       await until(`document.querySelector('.run-toolbar').textContent.includes('Paused')`);
@@ -266,8 +301,8 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js(`!!document.querySelector('.stop-confirm')`), false);
       await js(`const filler=document.createElement('div');filler.style.height='2000px';document.querySelector('.run-detail').append(filler);document.querySelector('.editor-main').scrollTop=2000`);
       assert.equal(await js(`(()=>{const b=[...document.querySelectorAll('.run-toolbar button')].find(b=>b.textContent==='Stop run');const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b})()`), true, 'Stop remains visible and usable while run content scrolls');
-      for (const view of ['Settings', 'Connections']) {
-        await js(`document.querySelector('[aria-label="${view}"]').click()`);
+      for (const [section, view] of [['settings', 'Settings'], ['connections', 'Connections']]) {
+        await js(`document.querySelector('[data-section="${section}"]').click()`);
         await until(`document.querySelector('main h1')?.textContent==='${view}'`);
         assert.equal(await js(`document.querySelector('.run-toolbar').textContent.includes('owner-entered test prompt')`), true);
         assert.equal(await js(`[...document.querySelectorAll('.run-toolbar button')].find(b=>b.textContent==='Stop run').disabled`), false, 'Run controls remain available in ' + view);
@@ -347,14 +382,14 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false, 'Compact window must not overflow');
       contents.setZoomFactor(2);
       await until(`innerWidth<600`);
-      assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false, '200% zoom must not overflow');
+      assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false, '200% zoom must not overflow: ' + await js(`[...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 4).map(e => e.className + ':' + Math.round(e.getBoundingClientRect().right)).join(' ') + ' w=' + innerWidth`));
       contents.setZoomFactor(1);
       await until(`innerWidth>900`);
       await js(`document.querySelector('[aria-label="Settings"]').click()`);
       await click('Reset layout');
       await until(scheme + " === 'dark' && document.documentElement.dataset.theme === 'system'");
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='260'`);
-      await js(`document.querySelector('[aria-label="Connections"]').click()`);
+      await js(`document.querySelector('[data-section="connections"]').click()`);
       await click('Test core connection');
       await until(`document.querySelector('.connection-row[role=status]')?.textContent.includes('Core connected')`);
       assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false);

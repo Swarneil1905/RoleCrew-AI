@@ -8,7 +8,11 @@ using YamlDotNet.RepresentationModel;
 
 namespace RoleCrew.Registry;
 
-public sealed record AgentDefinition(string AgentId, string Markdown);
+public sealed record AgentDefinition(string AgentId, string Markdown)
+{
+    // Where the winning file lives: builtin (shipped templates), user (home folder) or repo (the workspace).
+    public string Scope { get; init; } = "user";
+}
 public sealed record AgentDiagnostic(string Path, long? Line, string Message, string Fix);
 
 /// <summary>File-backed definitions only; imported metadata is never executed.</summary>
@@ -151,7 +155,9 @@ public sealed class AgentRegistry(string userHome, string repositoryRoot)
                 if (name == null || !Identifier.IsMatch(name)) name = Path.GetFileNameWithoutExtension(path);
                 if (!Identifier.IsMatch(name)) continue;
                 if (!names.Add(name)) continue; // First ordinal filename wins within a folder.
-                result[name] = (new(name, markdown), path);
+                var scope = folder.StartsWith(repo, StringComparison.OrdinalIgnoreCase) ? "repo"
+                    : folder == Path.Combine(AppContext.BaseDirectory, "Templates", "agents") ? "builtin" : "user";
+                result[name] = (new(name, markdown) { Scope = scope }, path);
             }
         }
         return result;

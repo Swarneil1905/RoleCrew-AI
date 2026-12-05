@@ -631,7 +631,8 @@
     },
     "AgentFile": {
       "type": "object",
-      "properties": {"agentId": {"type": "string", "minLength": 1}, "markdown": {"type": "string"}, "createOnly": {"anyOf": [{"type": "boolean"}, {"type": "null"}]}},
+      "properties": {"agentId": {"type": "string", "minLength": 1}, "markdown": {"type": "string"}, "scope": {"anyOf": [{"type": "string", "enum": ["builtin", "user", "repo"]},{"type": "null"}]},
+        "createOnly": {"anyOf": [{"type": "boolean"}, {"type": "null"}]}},
       "required": ["agentId", "markdown"],
       "additionalProperties": false
     },
@@ -708,6 +709,9 @@
         "estUsd": {"anyOf": [{"type": "string"},{"type": "null"}]},
         "savableRuleId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "kind": {"$ref": "#/$defs/ApprovalKind"},
+        "proposalId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "seq": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 9007199254740991},{"type": "null"}]},
+        "requestedAt": {"anyOf": [{"$ref": "#/$defs/UtcTimestamp"},{"type": "null"}]},
         "detail": {"type": "string"}
       },
       "required": ["approvalId", "runId", "kind", "detail"],

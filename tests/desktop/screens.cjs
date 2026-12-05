@@ -92,7 +92,7 @@ for (const fixture of fixtures) {
             await page.evaluate(() => document.fonts.ready);
             if (await page.locator('.run-inspector').isVisible())
               await page.locator('.run-inspector .span-list [role=treeitem]').first().waitFor();
-            if (await page.locator('.approval-card.awaiting').isVisible()) await settleThread(page);
+            if (await page.locator('.thread-viewport .approval-card.awaiting').isVisible()) await settleThread(page);
             const file = path.join(output, [fixture,layout,width+'x'+height,name].join('_')+'.png');
             const image = await page.screenshot({path:file,animations:'disabled',scale:'css'});
             assert.equal(image.readUInt32BE(16),width);
@@ -105,7 +105,8 @@ for (const fixture of fixtures) {
             await capture('offline');
             continue;
           }
-          await page.getByRole('button',{name:'Core connected',exact:true}).waitFor();
+          // The status bar has the core connected and its connection health settled.
+          await page.locator('.status-bar > [data-status=health]:not([data-health=loading])', {hasText:'Core connected'}).waitFor();
           if (fixture === 'empty-profile') {
             await page.getByText(/No runs yet/).first().waitFor();
             await capture('runs');
@@ -117,7 +118,10 @@ for (const fixture of fixtures) {
             await page.getByLabel('Saved crew').selectOption('analyst-debate');
             await page.waitForFunction(() => document.querySelector('[aria-label="Crew name"]').value === 'analyst-debate');
             await capture('crew-setup');
-            await nav('Connections');
+            await nav('Agents');
+            await page.locator('.agents-table tbody tr').first().waitFor();
+            await capture('agents');
+            await nav('Models');
             await heading('Connections').waitFor();
             await capture('connections');
             await nav('Settings');
@@ -133,6 +137,12 @@ for (const fixture of fixtures) {
             await capture('briefing');
             continue;
           }
+          // The fixture's pending write in the cross-run inbox, with the same approval card as the thread.
+          await nav(/^Review, 1 waiting$/);
+          await page.locator('.review-list .approval-card.awaiting').waitFor();
+          await capture('review');
+          await nav('Runs');
+          await row.first().click();
           await page.locator('.approval-card.awaiting').waitFor();
           await capture('thread');
           const ledgerToggle = page.getByRole('button',{name:'Show ledger beside thread',exact:true});

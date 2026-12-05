@@ -46,7 +46,12 @@ internal static partial class Program
             File.Delete(Path.Combine(projectAgents, "broken.md"));
             var userImports = Directory.CreateDirectory(Path.Combine(home, ".claude", "agents")).FullName;
             File.WriteAllText(Path.Combine(userImports, "personal-file.md"), imported.Replace("reviewer", "personal"));
-            if ((await host.AgentsListAsync(new(), default)).Agents.Count != agents.Count + 1) throw new Exception("User Claude agents not loaded");
+            var listed = (await host.AgentsListAsync(new(), default)).Agents;
+            if (listed.Count != agents.Count + 1) throw new Exception("User Claude agents not loaded");
+            // The Agents view shows where each winning file lives.
+            if (listed.Single(x => x.AgentId == "personal").Scope != "user" || listed.Single(x => x.AgentId == "reviewer").Scope != "repo" ||
+                listed.Any(x => x.Scope is not ("builtin" or "user" or "repo")) || (await host.AgentsGetAsync(new() { AgentId = "personal" }, default)).Scope != "user")
+                throw new Exception("Agent scope is missing or wrong.");
             var editedImport = new AgentFile { AgentId = "reviewer", Markdown = imported + "\nKeep evidence.\n" };
             await host.AgentsSaveAsync(editedImport, default);
             if (File.ReadAllText(Path.Combine(imports, "old-filename.md")) != imported ||
