@@ -4,7 +4,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using RoleCrew.Engine;
-using RoleCrew.Policy;
 using RoleCrew.Protocol;
 
 namespace RoleCrew.Host;
@@ -55,7 +54,7 @@ public sealed class ModelCatalog(ProfileConnections connections, Func<string, st
         string? input = raw.Input, output = raw.Output, asOf = null;
         var source = input == null && output == null ? PriceSource.Unknown : PriceSource.ProviderApi;
         if (raw.Where == ModelLocation.Local) { input = output = "0"; source = PriceSource.Local; }
-        else if (source == PriceSource.Unknown && PriceTable.Find(connection.Provider, raw.Id) is { } bundled)
+        else if (source == PriceSource.Unknown && BundledPrices.Find(connection.Provider, raw.Id) is { } bundled)
         { input = bundled.Input; output = bundled.Output; asOf = bundled.AsOf; source = PriceSource.Bundled; }
         if (prefs.Prices.TryGetValue(key, out var mine)) { (input, output) = mine; source = PriceSource.User; asOf = null; }
         return new() { ModelId = raw.Id, Name = raw.Name, ConnectionId = connection.ConnectionId, Provider = connection.Provider,

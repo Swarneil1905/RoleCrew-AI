@@ -9,6 +9,15 @@ public sealed record ProviderConnection(string ConnectionId, string Provider, st
 public sealed record ModelPrefs(IReadOnlyDictionary<(string Connection, string Model), bool> Enabled,
     IReadOnlyDictionary<(string Connection, string Model), (string Input, string Output)> Prices);
 
+public sealed record ListedPrice(string Input, string Output, string AsOf);
+
+/// <summary>Host reaches the bundled price table through Engine, which owns the Policy dependency.</summary>
+public static class BundledPrices
+{
+    public static ListedPrice? Find(string provider, string modelId) =>
+        RoleCrew.Policy.PriceTable.Find(provider, modelId) is { } p ? new(p.Input, p.Output, p.AsOf) : null;
+}
+
 /// <summary>Provider connections live in the reserved profile event stream; the connections table is a projection of it.</summary>
 public sealed class ProfileConnections(string profilePath, Func<string, string>? redact = null, TimeProvider? clock = null, Func<string>? nextId = null)
 {
