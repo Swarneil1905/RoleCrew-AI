@@ -4,3 +4,6 @@
 /tests/RoleCrew.Tests.Golden/delegation.jsonl text eol=lf
 /tests/shared/ledger-cycle.json text eol=lf
 /src/app/design/tokens.css text eol=lf
+
+# Official brand marks must stay byte for byte as published.
+/src/app/brand/providers/**/*.svg -text
