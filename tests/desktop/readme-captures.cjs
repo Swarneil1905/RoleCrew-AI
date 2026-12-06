@@ -42,6 +42,11 @@ async function main() {
     await shot('workbench-split');
     await page.keyboard.press('Control+Backslash');
     await page.locator('.run-panes:not(.split)').waitFor();
+    // A run that stopped at its round limit: the Stopped word, the reason and the next step.
+    await page.locator('.run-row', {hasText: 'Draft the key rotation runbook.'}).click();
+    await page.getByRole('status', {name: 'How this run ended'}).waitFor();
+    await page.getByText('Rotation steps drafted').first().waitFor();
+    await shot('workbench-stopped');
     await nav('Agents');
     await page.locator('.mission-card').first().waitFor();
     await shot('agents');
@@ -62,6 +67,10 @@ async function main() {
     await page.locator('.analyst-runs tbody button').filter({hasText: 'warehouse'}).first().click();
     await page.locator('.briefing-claim button').first().waitFor();
     await shot('native');
+    await page.locator('.analyst-runs tbody button').filter({hasText: 'key rotation'}).first().click();
+    await page.getByRole('status', {name: 'How this run ended'}).waitFor();
+    await page.getByText('Rotation steps drafted').first().waitFor();
+    await shot('native-stopped');
   } finally { await desktop.close(); }
 }
 main().catch(error => { console.error(error); process.exit(1); });

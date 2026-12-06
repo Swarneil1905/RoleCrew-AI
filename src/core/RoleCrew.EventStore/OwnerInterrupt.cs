@@ -29,7 +29,8 @@ public sealed partial class SqliteEventStore
             Interrupt(db, runId, attempt.Turn, attempt.Lease, attempt.MayWrite, "cancel");
             if (!stop && attempt.MayWrite) target = "needs_reconciliation";
         }
-        ChangeState(db, runId, target, stop ? "You stopped the run." : "Owner paused the run", actor, end: stop ? end : null);
+        ChangeState(db, runId, target, !stop ? "Owner paused the run" : end == "stalled" ? "The crew stopped making progress, and you stopped the run." : "You stopped the run.",
+            actor, end: stop ? end : null);
     }
 
     public void ResumeForApproval(string runId, string ownerId) => Transaction(true, db =>

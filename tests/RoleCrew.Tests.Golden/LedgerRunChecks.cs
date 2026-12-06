@@ -66,6 +66,7 @@ internal static partial class Program
                     await host.ApprovalsDecideAsync(new() { ApprovalId = pending.ApprovalId, Decision = ApprovalDecision.Reject, Note = "Stop here" }, default);
                     await WaitForState(engine, run, "cancelled");
                     LedgerExpect(engine.Get(run).EndReason == "stalled", "stopping after a stall ends the run as stalled");
+                    LedgerExpect(engine.Get(run).EndDetail == "The crew stopped making progress, and you stopped the run.", "a stalled run says it stalled");
                 }
                 LedgerExpect(engine.Ledger.Read(run).Progress.StallCount == 0, decision + ": stall count reset after the owner answers");
                 try { await host.ApprovalsDecideAsync(new() { ApprovalId = pending.ApprovalId, Decision = ApprovalDecision.Approve }, default); LedgerExpect(false, "second answer"); }
