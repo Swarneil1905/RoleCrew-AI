@@ -21,10 +21,10 @@ export function Composer({ run, client, refresh }) {
   }
   return <form className="composer" aria-label="Message the crew" onSubmit={event => { event.preventDefault(); send(); }}>
     <div className="composer-row">
-      <label className="composer-to">Send to
+      <label className="composer-to"><span className="sr-only">Send to</span>
         <select aria-label="Send to" value={target} disabled={ended} onChange={event => setTo(event.target.value)}>
           {recipients(agents).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-      <textarea aria-label="Message to the crew" rows={2} value={text} disabled={ended} placeholder={ended ? 'This run has ended.' : 'Write to the crew…'}
+      <textarea aria-label="Message to the crew" rows={1} value={text} disabled={ended} placeholder={ended ? 'This run has ended.' : 'Write to the crew…'}
         onChange={event => { setText(event.target.value); if (state.sent) setState({ ...state, sent: false }); }}
         onKeyDown={event => { if (sendsOnKey(event)) { event.preventDefault(); send(); } }} />
       <button className="primary" type="submit" disabled={ended || state.busy || !text.trim()}>Send</button>

@@ -6,7 +6,7 @@ import { Models } from '../models/Models.jsx';
 import { OutputHost } from '../AgentOutput.jsx';
 import { CrewSetup } from '../CrewSetup.jsx';
 import { ReviewInbox } from '../ReviewInbox.jsx';
-import { AgentsView } from '../AgentsView.jsx';
+import { AgentsScreen } from '../AgentsScreen.jsx';
 import { Settings } from '../settings/Settings.jsx';
 import { Home } from '../home/Home.jsx';
 import { Status } from './controls.jsx';
@@ -37,7 +37,7 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
   if (!run) return <div className="detail-content"><h1>Run unavailable</h1><p>Refresh the run list to try again.</p>
     <button onClick={refresh}>Refresh runs</button></div>;
   return <div className="run-detail">
-    <div className="run-heading"><div><div className="eyebrow">{native ? nativeMeta(run) : 'RUN · ' + run.runId}</div>
+    <div className={native ? 'run-heading' : 'run-heading sr-only'}><div><div className="eyebrow">{native ? nativeMeta(run) : 'RUN · ' + run.runId}</div>
       <h1>{run.goal}</h1><Status state={run.state} /></div></div>
     {agentTarget?.runId === run.runId && <Participant run={run} target={agentTarget} close={clearAgentTarget} />}
     <ReconcileBanner run={run} client={client} refresh={refresh} navigate={navigateRun} />
@@ -79,7 +79,8 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
           {section === 'connections' && <Models client={client} connected={props.connected} />}
           {section === 'review' && <ReviewInbox client={client} runs={props.runs || []} version={props.inboxVersion} openRun={props.openRunAt}
             refresh={refresh} />}
-          {section === 'agents' && <AgentsView client={client} />}
+          {section === 'agents' && <AgentsScreen client={client} runs={props.runs || []} refresh={refresh} onNewRun={props.onNewRun}
+            openRun={(item, tab) => props.openRunAt(item.runId, { tab })} />}
           {section === 'runs' && !showDraft && <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh} />}
           {showDraft && <div hidden={section !== 'runs'}>
             {!native && <Home {...homeProps} embedded />}

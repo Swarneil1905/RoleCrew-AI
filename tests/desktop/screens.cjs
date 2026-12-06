@@ -135,6 +135,8 @@ for (const fixture of fixtures) {
             await page.waitForFunction(() => document.querySelector('[aria-label="Crew name"]').value === 'analyst-debate');
             await capture('crew-setup');
             await nav('Agents');
+            await page.locator('.mission').waitFor();
+            await page.getByRole('button',{name:'Library',exact:true}).click();
             await page.locator('.agents-table tbody tr').first().waitFor();
             await capture('agents');
             await nav('Models');
@@ -162,6 +164,9 @@ for (const fixture of fixtures) {
           await nav(/^Review, 1 waiting$/);
           await page.locator('.review-list .approval-card.awaiting').waitFor();
           await capture('review');
+          await nav('Agents');
+          await page.locator('.mission-card').first().waitFor();
+          await capture('agents-live');
           await nav('Runs');
           await row.first().click();
           await page.locator('.approval-card.awaiting').waitFor();
