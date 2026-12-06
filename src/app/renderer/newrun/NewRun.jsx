@@ -1,0 +1,75 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { providersFor } from '../crew/crew-fields.mjs';
+import { CrewCards } from './CrewCards.jsx';
+import { AgentsSection } from './AgentsSection.jsx';
+import { Workspace } from './Workspace.jsx';
+import { blockers, costRange, crewCard, effective, money, readRecent, recentKey, recipients, remember, singleCard, startParams } from './new-run-model.mjs';
+import './new-run.css';
+
+const errorText = error => error?.message || 'The request could not be completed.';
+
+function Footer({ rows, card, providers, busy, ready, error }) {
+  const cost = costRange(rows, card.maxTokens), to = recipients(rows, providers);
+  return <footer className="nr-footer">
+    <p>{cost.kind === 'local' ? 'No charge. ' : cost.kind === 'unknown' ? 'Price unknown. ' : `About ${money(cost.low)}–${money(cost.high)}. `}
+      {to.length ? `Sent to ${to.join(', ')}. Billed to your key.` : 'Runs on this computer. Nothing is sent.'}</p>
+    {error && <p className="error" role="alert">{error}</p>}
+    <button className="primary" disabled={!ready || busy} aria-busy={busy}>Preview run <span aria-hidden="true">→</span></button>
+  </footer>;
+}
+
+export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', openModels }) {
+  const [cards, setCards] = useState([]), [models, setModels] = useState([]), [connections, setConnections] = useState([]);
+  const [crewId, setCrewId] = useState(initialCrew), [goal, setGoal] = useState(''), [picked, setPicked] = useState({});
+  const [fallback, setFallback] = useState(null);
+  const [recent, setRecent] = useState(() => readRecent(localStorage));
+  const [workspace, setWorkspace] = useState(() => defaultWorkspace || readRecent(localStorage)[0] || '');
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [loadError, setLoadError] = useState('');
+  useEffect(() => setCrewId(initialCrew), [initialCrew]);
+  useEffect(() => { setPicked({}); }, [crewId]);
+  useEffect(() => { if (defaultWorkspace) setWorkspace(current => current || defaultWorkspace); }, [defaultWorkspace]);
+  useEffect(() => {
+    if (!connected) return;
+    let active = true;
+    const load = id => client.request('crews.get', { crewId: id }).then(file => crewCard(id, file), () => crewCard(id, { yaml: '' }));
+    const ask = method => client.request(method, {});
+    Promise.all([ask('crews.catalog'), ask('models.list'), ask('connections.list')]).then(async ([catalog, list, conns]) => {
+      const files = await Promise.all(catalog.crewIds.map(load));
+      if (!active) return;
+      setCards(files); setModels(list.models); setConnections(conns.connections); setLoadError('');
+      setFallback(current => current || list.models.find(m => m.connectionId === 'ollama') || null);
+    }, reason => { if (active) setLoadError(errorText(reason)); });
+    return () => { active = false; };
+  }, [client, connected]);
+  const providers = useMemo(() => providersFor(connections), [connections]);
+  const card = cards.find(item => item.id === crewId) || singleCard;
+  const rows = useMemo(() => effective(card, picked, fallback, models), [card, picked, fallback, models]);
+  const issues = blockers(rows, providers, fallback);
+  const ready = issues.length === 0 && goal.trim() && workspace.trim() && models.length > 0;
+  async function choose() {
+    const path = await window.rolecrewFolders.choose();
+    if (path) setWorkspace(path);
+  }
+  async function preview(event) {
+    event.preventDefault();
+    if (busy || !ready) return;
+    setBusy(true); setError('');
+    try {
+      const result = await client.request('runs.start', startParams({ card, rows, fallback, goal, workspace, picked }));
+      const next = remember(recent, workspace.trim());
+      localStorage.setItem(recentKey, JSON.stringify(next)); setRecent(next);
+      onCreated(result);
+    } catch (reason) { setError(errorText(reason)); } finally { setBusy(false); }
+  }
+  const places = recent.includes(workspace) || !workspace ? recent : [workspace, ...recent];
+  return <form className="new-run nr" onSubmit={preview} aria-label="New run">
+    <label className="nr-goal"><span className="nr-title">What should the crew do?</span>
+      <textarea required rows={3} value={goal} onChange={event => setGoal(event.target.value)} placeholder="Describe the goal in a sentence or two." /></label>
+    {loadError && <p role="alert" className="error">Couldn’t load crews and models. {loadError}</p>}
+    <section aria-labelledby="nr-crew"><h2 id="nr-crew">Crew</h2><CrewCards cards={cards} selected={crewId} onSelect={setCrewId} /></section>
+    <AgentsSection card={card} rows={rows} models={models} providers={providers} fallback={fallback} onFallback={setFallback}
+      onPick={(agent, model) => setPicked(current => ({ ...current, [agent]: model }))} onSetUp={() => openModels?.()} issues={issues} />
+    <Workspace value={workspace} recent={places} onChange={setWorkspace} onChoose={window.rolecrewFolders ? choose : undefined} />
+    <Footer rows={rows} card={card} providers={providers} busy={busy} ready={!!ready} error={error} />
+  </form>;
+}
