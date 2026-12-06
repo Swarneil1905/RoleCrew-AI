@@ -62,7 +62,8 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
         : <RunControls run={run} client={client} refresh={refresh} confirmStop={appearance.settings.confirmStop} />}</div>
     </div>
     {native && props.error && <div className="analyst-message" role="alert"><Icon name="failed" />
-      <span>Couldn’t refresh runs. {props.error}</span><button onClick={refresh}>Retry</button></div>}
+      <span>Couldn’t refresh runs.
+        {' ' + String(props.error).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}</span><button onClick={refresh}>Retry</button></div>}
     <OutputHost.Provider value={outputHost}>
       <main className={native && section === 'runs' ? 'editor-main analyst-split' : 'editor-main'}
         data-focus-region={native ? undefined : true} tabIndex={-1}>

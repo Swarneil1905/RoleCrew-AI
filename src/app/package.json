@@ -11,6 +11,7 @@
     "test": "node --test ../../tests/RoleCrew.Tests.Architecture/layout.test.mjs ../../tests/design/*.test.mjs ../../tests/desktop/workbench.test.mjs",
     "pretest:desktop": "dotnet build ../core/RoleCrew.Host/RoleCrew.Host.csproj -c Release --nologo && npm run build",
     "test:desktop": "node --test ../../tests/desktop/startup.test.cjs ../../tests/desktop/workbench-ui.test.cjs",
+    "dev:web": "node scripts/dev-web.cjs",
     "build:fixture-core": "dotnet build ../core/RoleCrew.Host/RoleCrew.Host.csproj -c Release -p:RoleCrewUiFixtures=true --nologo",
     "pretest:screens": "npm run build:fixture-core && npm run build",
     "test:screens": "node --test ../../tests/desktop/screens.cjs",
@@ -27,6 +28,7 @@
     "yaml": "2.9.1"
   },
   "devDependencies": {
+    "axe-core": "^4.14.1",
     "electron": "45.5.0",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",

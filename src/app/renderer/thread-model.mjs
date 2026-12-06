@@ -182,7 +182,7 @@ export class ThreadHistory {
         case 'rolecrew.ledger.updated':
           this.ledger.update(p, { actor: ledgerAuthor(event.actor), at: event.at });
           if (p.section === 'decisions') Object.assign(this.row(event, 'decision'),
-            { text: p.value, state: p.op, actor: ledgerAuthor(event.actor) || 'Author not recorded' });
+            { text: p.value, state: p.op, actor: ledgerAuthor(event.actor) || 'Author unknown' });
           break;
         case 'rolecrew.dispatch.previewed':
           this.lastApprovalSeq = event.seq;

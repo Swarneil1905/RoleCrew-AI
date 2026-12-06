@@ -48,7 +48,7 @@ test('agent states use the spec words and the context menu follows the run state
   assert.deepEqual(agentState('uncertain'), { label: 'Needs reconciliation', icon: 'waiting' }, 'an interrupted write is not idle');
   assert.deepEqual(agentState('retryable'), { label: 'Interrupted', icon: 'blocked' });
   assert.deepEqual(agentState('stopped'), { label: 'Stopped', icon: 'blocked' });
-  assert.deepEqual(agentState('something-new'), { label: 'State not recorded', icon: 'idle' });
+  assert.deepEqual(agentState('something-new'), { label: 'State unknown', icon: 'idle' });
   for (const name of ['Needs you', 'Running', 'Paused', 'Done today', 'Earlier']) assert.match(groupId(name), /^run-group-[a-z0-9-]+$/, name);
   assert.equal(groupId('Needs you'), 'run-group-needs-you');
   const items = state => runMenuItems({ state }).map(item => item.label + (item.disabled ? ' (disabled)' : ''));

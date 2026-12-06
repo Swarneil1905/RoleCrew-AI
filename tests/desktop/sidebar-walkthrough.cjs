@@ -18,7 +18,7 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   // Two agents on one provider show their own models; an interrupted write awaits reconciliation instead of reading Idle.
   assert.match(crew, /Lead[\s\S]*llama3\.2:3b[\s\S]*ollama[\s\S]*model[\s\S]*Writer[\s\S]*Waiting for you/);
   assert.match(crew, /Analyst[\s\S]*qwen2\.5:7b[\s\S]*ollama[\s\S]*Writer[\s\S]*Needs reconciliation/);
-  assert.match(crew, /Reviewer[\s\S]*Model not recorded[\s\S]*codex[\s\S]*cli[\s\S]*Idle/);
+  assert.match(crew, /Reviewer[\s\S]*Model unknown[\s\S]*codex[\s\S]*cli[\s\S]*Idle/);
   // Multiword groups have whitespace-free ids, so each section's accessible name resolves.
   assert.deepEqual(await js(`[...document.querySelectorAll('.run-group')].map(section => {
     const ids = section.getAttribute('aria-labelledby');

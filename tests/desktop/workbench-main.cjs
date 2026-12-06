@@ -238,7 +238,7 @@ app.once('browser-window-created', (_event, window) => {
       emitEvents([event(8, 'rolecrew.ledger.updated', {section:'progress', op:'set', value:JSON.stringify({steps:[{id:'trace',status:'done'}],stallCount:2,replans:0})})]);
       await until("document.querySelector('.ledger-stall')?.textContent.includes('2 of 3')");
       assert.match(await js("document.querySelector('.ledger-stall').textContent"), /At 3 the lead re-plans/);
-      assert.match(await js("document.querySelector('.ledger-decisions').textContent"), /Include refundsAuthor not recorded/,
+      assert.match(await js("document.querySelector('.ledger-decisions').textContent"), /Include refundsAuthor unknown/,
         'an entry without an agent actor names no author');
       // An agent revises the goal and records a decision; the core then re-plans after three stalls.
       emitEvents([{...event(9, 'rolecrew.ledger.updated', {section:'goal', op:'set', value:'Trace and reconcile sales receipts'}), actor:{kind:'agent',id:'analyst'}},

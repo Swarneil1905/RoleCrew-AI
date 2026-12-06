@@ -35,6 +35,8 @@ svg { flex: none; vertical-align: middle; }
   padding-top: var(--space-8); gap: var(--space-8); }
 .activity-bar button { width: 46px; min-height: 44px; background: transparent; border: 0; border-left: 2px solid transparent; color: var(--text-muted);
   padding: var(--space-8); }
+/* At 200% text scaling the rail is taller than the window; scroll it so Settings stays reachable. */
+.activity-bar { min-height: 0; overflow-y: auto; }
 .activity-bar button[aria-pressed=true] { border-left-color: var(--accent); color: var(--text-primary); background: var(--bg-selected); }
 .activity-spacer, .status-spacer { flex: 1; }
 .local-indicator { font-size: 10px; font-family: var(--type-mono-font-family); border: 1px solid var(--border-subtle); padding: var(--space-4);
@@ -117,6 +119,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflo
 .connection-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-12); padding: var(--space-16) 0;
   border-bottom: 1px solid var(--border-subtle); }
 .bottom-panel { flex: none; min-height: 120px; display: flex; flex-direction: column; }
+/* At 200% text scaling the stored panel height would leave no room for the editor. */
+@media (max-height: 480px) { .bottom-panel { height: auto !important; max-height: 28vh; min-height: 0; } }
 .panel-header { display: flex; align-items: stretch; border-bottom: 1px solid var(--border-subtle); }
 .panel-header .tabs { flex: 1; min-width: 0; min-height: 32px; }
 .panel-header .tab-wrap { border-right: 0; }

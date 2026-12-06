@@ -34,7 +34,7 @@ const agentStates = { idle: ['Idle', 'idle'], awaiting_approval: ['Waiting for y
   uncertain: ['Needs reconciliation', 'waiting'], retryable: ['Interrupted', 'blocked'], stopped: ['Stopped', 'blocked'],
   cancelled: ['Stopped', 'blocked'] };
 export function agentState(state) {
-  const [label, icon] = agentStates[state] || ['State not recorded', 'idle'];
+  const [label, icon] = agentStates[state] || ['State unknown', 'idle'];
   return { label, icon };
 }
 
