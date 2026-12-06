@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ending, rerunSeed } from './run-end-model.mjs';
 import './run-ending.css';
 
-const words = { accept: 'Accept result', again: 'Run again', raise: 'Raise round limit and run again' };
+const words = { accept: 'Accept result', again: 'Run again', raise: 'Run again with more rounds' };
 
 // What happened and the next step for a finished run. Accepting is the only way a run becomes Done.
 export function RunEnding({ run, client, refresh, onNewRun }) {

@@ -121,7 +121,7 @@ public sealed partial class SqliteEventStore
         if (State(db, run) != "awaiting_approval") throw new InvalidOperationException("Run is no longer awaiting approval.");
         EnsureDispatchRequest(db, run, id, approval);
         Decision(db, run, id, "reject", note, null);
-        ChangeState(db, run, "cancelled", "Owner rejected dispatch.", Owner("owner"));
+        ChangeState(db, run, "cancelled", "You declined to send the packet, so the run stopped.", Owner("owner"));
         return 0;
     });
 

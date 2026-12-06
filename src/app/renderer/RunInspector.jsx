@@ -155,7 +155,7 @@ export function RunInspector({ run, client, focusSeq, focusSpan, history, connec
   const ticks = Array.from({ length: 6 }, (_, i) => tick(total * i / 5));
   return <section className="run-inspector" aria-label="Run Inspector">
     <header><div className="inspector-title"><span className="muted">Runs /</span> <strong>{run.goal.split('\n')[0]}</strong>
-      <code>{run.runId}</code><Status state={run.state} /></div>
+      <code>{run.runId}</code><Status run={run} /></div>
       <div className="inspector-actions">
         <button disabled={!!busy} onClick={() => action('replay')}>Replay with fake agents</button>
         <button data-command="run.export" disabled={!!busy} onClick={() => action('export')}>Export transcript</button>

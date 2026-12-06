@@ -29,7 +29,7 @@ export function Home({ client, connected, runs, openRun, onNewRun, openModels, e
     <section aria-labelledby="home-recent"><h2 id="home-recent">Recent runs</h2>
       {!recent.length ? <p>No runs yet. Pick a crew below or choose New run.</p>
         : <ul className="home-runs">{recent.map(run => <li key={run.runId}>
-          <button onClick={() => openRun(run)}>{run.goal.split('\n')[0]}</button><Status state={run.state} /></li>)}</ul>}
+          <button onClick={() => openRun(run)}>{run.goal.split('\n')[0]}</button><Status run={run} /></li>)}</ul>}
     </section>
     <section aria-labelledby="home-crews"><h2 id="home-crews">Crew templates</h2>
       {!crews.length ? <p>Saved crews appear here.</p> : <ul className="home-crews">{templates(crews).map(crew => <li key={crew.id}>

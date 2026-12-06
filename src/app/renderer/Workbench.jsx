@@ -218,7 +218,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const openRunAt = (runId, target) => { dispatch({ type: 'openRun', runId }); dispatch({ type: 'selectTab', ...target }); };
   function onCreated(created) {
     setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]);
-    open(created);
+    open(created); setDraft({});
     refresh();
   }
   const appearance = { layout, updateLayout, changeLayout, settings, updateSettings, resetLayout: () => setLayout(clampLayout({}, height)) };

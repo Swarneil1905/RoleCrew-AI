@@ -116,7 +116,7 @@ public sealed partial class RunService : IDisposable
         }
         catch
         {
-            if (store.RunState(run) == "planned") store.Transition(run, "planned", "failed", "Dispatch preparation failed.");
+            if (store.RunState(run) == "planned") store.Transition(run, "planned", "failed", "The run failed before the crew could start. Open Inspector for details.");
             throw;
         }
         return Get(run);
@@ -272,7 +272,7 @@ public sealed partial class RunService : IDisposable
             }
             catch (Exception)
             {
-                store.Transition(run, "running", "failed", "Could not prepare the follow-up dispatch.");
+                store.Transition(run, "running", "failed", "The run failed while preparing the next step. Open Inspector for details.");
                 throw;
             }
         }
@@ -424,7 +424,7 @@ public sealed partial class RunService : IDisposable
                 if (lease != null && store.FenceFailedWriter(lease)) return null;
                 var cancelled = error is OperationCanceledException;
                 if (lease != null) store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failure, cancelled);
-                if (store.RunState(run) == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
+                if (store.RunState(run) == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "The run was stopped while a step was running." : "The model call failed. Open Inspector for details.");
             }
         }
         finally

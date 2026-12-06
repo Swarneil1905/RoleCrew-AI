@@ -5,7 +5,8 @@ import { statusLabel, tone, stepLabel } from '../../src/app/renderer/layouts/nat
 import { groupRuns } from '../../src/app/renderer/sidebar-model.mjs';
 
 const run = (endReason, extra = {}) => ({ runId: 'r', crewId: 'crew:sales', goal: 'Fix the header', state: 'completed', endReason,
-  endDetail: 'The huddle reached its limit of 1 round.', pendingApprovals: 0, updatedAt: '2026-12-06T10:00:00Z', workspace: 'C:/work', crewFile: 'sales', maxRounds: 1, ...extra });
+  endDetail: 'The huddle reached its limit of 1 round.', pendingApprovals: 0, updatedAt: '2026-12-06T10:00:00Z',
+  workspace: 'C:/work', crewFile: 'sales', maxRounds: 1, ...extra });
 
 test('only an accepted run is Done', () => {
   assert.equal(statusLabel(run('accepted')), 'Done');
@@ -40,4 +41,9 @@ test('Run again seeds a new run; raising doubles the limit', () => {
   assert.deepEqual(rerunSeed(run('round_limit'), false), { goal: 'Fix the header', workspace: 'C:/work', crew: 'sales', rounds: undefined });
   assert.equal(rerunSeed(run('round_limit'), true).rounds, 2);
   assert.equal(rerunSeed(run('round_limit', { maxRounds: null }), true).rounds, 2);
+});
+
+test('the raised limit stops at the protocol maximum, and the action disappears there', () => {
+  assert.equal(rerunSeed(run('round_limit', { maxRounds: 70 }), true).rounds, 100);
+  assert.deepEqual(ending(run('round_limit', { maxRounds: 100 })).actions, ['again']);
 });

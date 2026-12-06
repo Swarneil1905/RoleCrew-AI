@@ -39,7 +39,7 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
     <button onClick={refresh}>Refresh runs</button></div>;
   return <div className="run-detail">
     <div className={native ? 'run-heading' : 'run-heading sr-only'}><div><div className="eyebrow">{native ? nativeMeta(run) : 'RUN · ' + run.runId}</div>
-      <h1>{run.goal}</h1><Status state={run.state} /></div></div>
+      <h1>{run.goal}</h1><Status run={run} /></div></div>
     {agentTarget?.runId === run.runId && <Participant run={run} target={agentTarget} close={clearAgentTarget} />}
     <ReconcileBanner run={run} client={client} refresh={refresh} navigate={navigateRun} />
     {native && <RunMessage run={run} client={client} refresh={refresh} navigate={navigateRun} />}

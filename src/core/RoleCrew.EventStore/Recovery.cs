@@ -162,7 +162,7 @@ public sealed partial class SqliteEventStore
             var active = db.Query("SELECT turn_id,lease_id,may_write FROM turns WHERE run_id=$p0 AND status='active' ORDER BY turn_id",
                 r => (Turn: r.GetString(0), Lease: r.GetString(1), Risk: r.GetBoolean(2)), run);
             foreach (var other in active) Interrupt(db, run, other.Turn, other.Lease, other.Risk, "cancel");
-            ChangeState(db, run, "cancelled", "owner stopped recovery", owner, id);
+            ChangeState(db, run, "cancelled", "You stopped the run during recovery.", owner, id);
         }
         else if ((long)db.Scalar("SELECT count(*) FROM turns WHERE run_id=$p0 AND status='uncertain'",run)! == 0)
         {
