@@ -1,14 +1,14 @@
 # AGENTS.md: how coding agents work on RoleCrew AI
 
-Codex reads this file automatically. It is the single source of rules for any coding agent in this repo.
+Codex reads this file automatically; Claude Code reaches it through `CLAUDE.md`. It is the single source of rules for any coding agent in this repo.
 
 ## Roles
 
 | Who | Role |
 |---|---|
 | Swarneil (owner) | Decides scope, approves plans, merges every PR. |
-| Codex (build session) | Implements issues from the GitHub Project board. One issue per branch, one PR per issue. |
-| Codex (review session) | A separate, fresh session that did not write the code. Reviews each PR with `docs/review/REVIEW-PLAYBOOK.md`. Reports findings; does not push to the PR branch unless the owner asks. |
+| Claude Code (build session) | Implements issues from the GitHub Project board. One issue per branch, one PR per issue. |
+| Review session | A separate, fresh session that did not write the code (Codex, or a new Claude Code session). Reviews each PR with `docs/review/REVIEW-PLAYBOOK.md` and `docs/design/ANTI-SLOP.md`. Reports findings; does not push to the PR branch unless the owner asks. |
 
 Never let two sessions write to the same branch at the same time. Never review a PR in the session that wrote it.
 
@@ -19,7 +19,9 @@ Never let two sessions write to the same branch at the same time. Never review a
 3. For the area you touch:
    - Product concepts and vocabulary: `docs/product/PRODUCT-SPEC.md`
    - Screens, layouts, tokens, components, copy, keyboard: `docs/design/UI-UX-SPEC.md`
-   - Visual reference: `docs/design/mockups/` (HTML pages and PNGs). Match their structure; where they differ from the spec, the spec wins.
+   - Target screens for v0.2: `docs/design/mockups/v0.2/`. These are acceptance targets: match layout, regions, controls, states and copy. The spec still governs tokens and spacing; note any conflict in the PR.
+   - Older direction mockups: `docs/design/mockups/` (structure only).
+   - What makes a screen look machine-built, and the rules against it: `docs/design/ANTI-SLOP.md`
    - Components and copy already in use: `docs/design/components.md`, `docs/design/copy-guide.md`
    - Architecture decisions: `docs/adr/`. An ADR overrides any design doc; flag conflicts in the PR.
    - Security model: `docs/security/windows-beta.md`
@@ -51,18 +53,20 @@ A PR that breaks one of these is blocked in review.
 9. **Design system only.** Tokens and components from `src/app/design/`. No third-party UI kits, themes or one-off colors.
 10. **Studying other products.** Read open-source code and docs only under their license. Never unpack, decompile or extract installed bundles of closed-source apps (Conductor, Cursor, Linear, the Claude or ChatGPT desktop apps), never copy any product's code, icons, assets or exact visual design, and do not use reverse-engineering tools on this project.
 11. **Legacy is reference only.**
+12. **No unwired controls.** A button, setting or option ships only with the behaviour behind it. No captions that say a feature is not working yet; hide the control until it works.
 
 ## Definition of done
 
 - Tests written first and passing; `pwsh -File scripts/ci.ps1` green locally and Windows CI green.
-- UI changes: screenshots from the fixture harness (`npm run test:screens`, once UI-03 lands) at 1280x800 and 1920x1080 in each affected layout, and a note on how the screen matches the named mockup.
+- UI changes: screenshots from the fixture harness (`npm run test:screens`) at 1280x800 and 1920x1080 in each affected layout, plus one at 1440x900 beside the target screen from `docs/design/mockups/v0.2/`, with every difference listed as fixed, kept on purpose (with the reason) or moved to a new issue.
+- Each acceptance criterion in the issue is checked off in the PR with its evidence. An issue with unchecked criteria stays open.
 - Every screen has empty, loading, error and filled states, a keyboard path and accessible names.
 - PR description: `Closes #N`, what changed, how it was tested, screenshots, known gaps.
 - No TODO without a linked issue.
 
 ## Branches and commits
 
-- Branch `codex/issue-<N>-<short-name>`; conventional commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`).
+- Branch `<agent>/issue-<N>-<short-name>` (`claude/` or `codex/`); conventional commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`).
 - Rebase on `main` before opening the PR; squash merge.
 
 ## Commands

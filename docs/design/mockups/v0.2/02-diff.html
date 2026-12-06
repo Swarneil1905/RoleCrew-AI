@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoleCrew mockup: Workbench diff</title>
+<!-- Static export of a design-canvas mockup. Direction only: docs/design/UI-UX-SPEC.md governs. -->
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#141518}
+a{color:#5B9BFF;text-decoration:none}a:hover{color:#8DB9FF}
+.m{font-family:'JetBrains Mono',Consolas,monospace;font-variant-numeric:tabular-nums}
+.h{font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8B929C}
+.b{font:500 12px Inter,sans-serif;height:28px;padding:0 10px;border-radius:2px;border:1px solid #6B7380;background:#202328;color:#E8EAED;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.bp{background:#2F6FE0;border-color:#2F6FE0;color:#fff}
+.ab{width:48px;height:44px;display:flex;align-items:center;justify-content:center;color:#8B929C}
+.ab:hover{color:#E8EAED}
+.st{font:500 13px Inter,sans-serif;height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;color:#A9AFB8;border:0;background:transparent}
+.kbd{font:11px 'JetBrains Mono',monospace;color:#8B929C;border:1px solid #6B7380;border-radius:2px;padding:0 4px}
+</style>
+
+</head>
+<body>
+
+
+<div style="width: 100%; min-height: 900px; display: flex; flex-direction: column; background: #1A1C20; color: #E8EAED; font-family: Inter, 'Segoe UI', sans-serif; font-size: 13px">
+
+  <header style="height: 36px; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: #141518; border-bottom: 1px solid #2C3037">
+    <span style="width: 20px; height: 20px; border-radius: 4px; background: #2F6FE0; color: #fff; font: 700 11px Inter, sans-serif; display: inline-flex; align-items: center; justify-content: center">R</span>
+    <span style="font-weight: 600">RoleCrew AI</span>
+    <div style="flex: 1 1 auto; display: flex; justify-content: center"><button class="b" style="width: 420px; max-width: 100%; justify-content: space-between; background: #1A1C20; border-color: #2C3037; color: #8B929C">Search runs, crews and commands <span class="kbd">Ctrl K</span></button></div>
+    <div role="group" aria-label="Layout" style="display: flex; border: 1px solid #2C3037; border-radius: 3px; padding: 2px">
+      <a href="01-main.html" style="padding: 2px 10px; border-radius: 2px; background: #2C3037; color: #E8EAED; font-size: 12px">Workbench</a>
+      <a href="08-native.html" style="padding: 2px 10px; color: #A9AFB8; font-size: 12px">Native</a>
+    </div>
+  </header>
+
+  <div style="display: flex; flex: 1 1 auto; min-height: 0">
+    <nav aria-label="Activity" style="width: 48px; flex: none; background: #141518; border-right: 1px solid #2C3037; display: flex; flex-direction: column">
+      <a class="ab" href="01-main.html" aria-label="Runs" style="color: #E8EAED; box-shadow: inset 2px 0 0 #5B9BFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 4l12 8-12 8z"></path></svg></a>
+      <a class="ab" href="01-main.html" aria-label="Review"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 10l2.5 2.5L16 8"></path></svg></a>
+      <a class="ab" href="05-crew.html" aria-label="Crews"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 11a2.5 2.5 0 100-5M17 14c2 .3 4 2 4 5"></path></svg></a>
+      <a class="ab" href="06-models.html" aria-label="Models"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"></path></svg></a>
+      <div style="flex: 1 1 auto"></div>
+      <a class="ab" href="07-settings.html" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 9a3 3 0 110 6 3 3 0 010-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path></svg></a>
+    </nav>
+
+    <section style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+      <div style="height: 35px; display: flex; background: #141518; border-bottom: 1px solid #2C3037">
+        <span style="display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #1A1C20; box-shadow: inset 0 1px 0 #5B9BFF; border-right: 1px solid #2C3037">CSV import drops the first row <span style="color: #8B929C">×</span></span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid #2C3037; flex-wrap: wrap">
+        <a class="st" href="01-main.html">Thread</a>
+        <a class="st" href="02-diff.html" style="color: #E8EAED; box-shadow: inset 0 -2px 0 #5B9BFF">Diff <span class="m" style="font-size: 11px">2</span></a>
+        <a class="st" href="01-main.html">Ledger</a>
+        <a class="st" href="03-inspector.html">Inspector</a>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #2C3037">
+        <span style="font-weight: 600">Proposed by Lead</span>
+        <span class="m" style="font-size: 12px; color: #A9AFB8">claude-sonnet-5-5 · branch rolecrew/run_01JD/lead</span>
+        <span style="color: #E8B04B">● Waiting for your approval</span>
+        <span style="flex: 1 1 auto"></span>
+        <div role="group" aria-label="Diff view" style="display: flex; border: 1px solid #2C3037; border-radius: 3px; padding: 2px">
+          
+            <button onclick="() => this.setState({ mode: label })" aria-pressed="true" style="font: 500 12px Inter, sans-serif; padding: 3px 10px; border: 0; border-radius: 2px; background: #2C3037; color: #E8EAED; cursor: pointer">Unified</button>
+          
+            <button onclick="() => this.setState({ mode: label })" aria-pressed="false" style="font: 500 12px Inter, sans-serif; padding: 3px 10px; border: 0; border-radius: 2px; background: transparent; color: #A9AFB8; cursor: pointer">Side by side</button>
+          
+        </div>
+        <a class="b bp" href="01-main.html">Approve write</a>
+        <button class="b">Reject with note</button>
+      </div>
+
+      <div style="display: flex; flex: 1 1 auto; min-height: 0">
+        <nav aria-label="Changed files" style="width: 260px; flex: none; border-right: 1px solid #2C3037; padding: 10px 0">
+          <div class="h" style="padding: 0 16px 6px">2 files · +14 −3</div>
+          
+            <button onclick="() => this.setState({ file: f.name })" style="width: 100%; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 16px; border: 0; background: #1E2A3D; color: #E8EAED; font: 13px Inter, sans-serif; cursor: pointer; text-align: left">
+              <span class="m" style="flex: 1 1 auto">Sales.cs</span><span class="m" style="font-size: 11px; color: #9FE0B4">+12</span><span class="m" style="font-size: 11px; color: #F4B1AC">−2</span>
+            </button>
+          
+            <button onclick="() => this.setState({ file: f.name })" style="width: 100%; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 16px; border: 0; background: transparent; color: #E8EAED; font: 13px Inter, sans-serif; cursor: pointer; text-align: left">
+              <span class="m" style="flex: 1 1 auto">SalesChecks.cs</span><span class="m" style="font-size: 11px; color: #9FE0B4">+2</span><span class="m" style="font-size: 11px; color: #F4B1AC">−1</span>
+            </button>
+          
+          <div style="padding: 12px 16px; font-size: 12px; color: #8B929C; line-height: 1.5">Alt+Down and Alt+Up move between files. Changes stay on the run's branch until you merge them yourself.</div>
+        </nav>
+        <div style="flex: 1 1 auto; min-width: 0; overflow-x: auto">
+          <div class="m" style="padding: 8px 16px; font-size: 12px; color: #A9AFB8; border-bottom: 1px solid #2C3037">src/Import/Sales.cs · proposed</div>
+          
+            <div class="m" style="font-size: 12px; line-height: 20px; padding: 6px 0">
+              
+                <div style="display: grid; grid-template-columns: 52px 20px 1fr; background: transparent; color: #C9CED6; white-space: pre"><span style="text-align: right; padding-right: 10px; color: #8B929C">128</span><span> </span><span>    using var reader = OpenReader(path);</span></div>
+              
+                <div style="display: grid; grid-template-columns: 52px 20px 1fr; background: #3A1A1A; color: #F4B1AC; white-space: pre"><span style="text-align: right; padding-right: 10px; color: #8B929C">129</span><span>−</span><span>    var header = reader.ReadLine();</span></div>
+              
+                <div style="display: grid; grid-template-columns: 52px 20px 1fr; background: #183324; color: #9FE0B4; white-space: pre"><span style="text-align: right; padding-right: 10px; color: #8B929C">129</span><span>+</span><span>    var header = StripBom(reader.ReadLine());</span></div>
+              
+                <div style="display: grid; grid-template-columns: 52px 20px 1fr; background: transparent; color: #C9CED6; white-space: pre"><span style="text-align: right; padding-right: 10px; color: #8B929C">130</span><span> </span><span>    if (header is null) return Empty;</span></div>
+              
+                <div style="display: grid; grid-template-columns: 52px 20px 1fr; background: transparent; color: #C9CED6; white-space: pre"><span style="text-align: right; padding-right: 10px; color: #8B929C"></span><span> </span><span></span></div>
+              
+                <div style="display: grid; grid-template-columns: 52px 20px 1fr; background: #183324; color: #9FE0B4; white-space: pre"><span style="text-align: right; padding-right: 10px; color: #8B929C">412</span><span>+</span><span>    private static string? StripBom(string? line) =&gt;</span></div>
+              
+                <div style="display: grid; grid-template-columns: 52px 20px 1fr; background: #183324; color: #9FE0B4; white-space: pre"><span style="text-align: right; padding-right: 10px; color: #8B929C">413</span><span>+</span><span>        line is { Length: &gt; 0 } &amp;&amp; line[0] == '\uFEFF'</span></div>
+              
+                <div style="display: grid; grid-template-columns: 52px 20px 1fr; background: #183324; color: #9FE0B4; white-space: pre"><span style="text-align: right; padding-right: 10px; color: #8B929C">414</span><span>+</span><span>            ? line[1..] : line;</span></div>
+              
+                <div style="display: grid; grid-template-columns: 52px 20px 1fr; background: transparent; color: #C9CED6; white-space: pre"><span style="text-align: right; padding-right: 10px; color: #8B929C"></span><span> </span><span></span></div>
+              
+                <div style="display: grid; grid-template-columns: 52px 20px 1fr; background: #3A1A1A; color: #F4B1AC; white-space: pre"><span style="text-align: right; padding-right: 10px; color: #8B929C">418</span><span>−</span><span>    var cols = first.Split(',');</span></div>
+              
+                <div style="display: grid; grid-template-columns: 52px 20px 1fr; background: #183324; color: #9FE0B4; white-space: pre"><span style="text-align: right; padding-right: 10px; color: #8B929C">418</span><span>+</span><span>    var cols = StripBom(first)!.Split(',');</span></div>
+              
+            </div>
+          
+          
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer style="height: 24px; display: flex; align-items: center; gap: 16px; padding: 0 10px; background: #141518; border-top: 1px solid #2C3037; font-size: 12px; color: #C9CED6">
+    <span class="m">⎇ rolecrew/run_01JD/lead</span><span style="color: #E8B04B">● Waiting for you</span><span>3 agents · 1 writer</span><span style="flex: 1 1 auto"></span><span class="m">$0.84 / $5.00</span>
+  </footer>
+</div>
+
+</body>
+</html>
