@@ -28,7 +28,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [layout, setLayout] = useState(() => clampLayout(readLayout(stored(layoutKey)), innerHeight));
   const [settings, updateSettings] = useSettings();
   const [navigation, dispatch] = useReducer(navigate, null, () => restoreNavigation(stored(navigationKey), settings.startView));
-  const { activeRunId, section, panelTab } = navigation;
+  const { activeRunId, panelTab } = navigation, section = navigation.section === 'home' && layout.layout !== 'native' ? 'runs' : navigation.section;
   const active = activeRunId ?? 'welcome';
   const [runs, setRuns] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -36,6 +36,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [connected, setConnected] = useState(false);
   const health = useConnectionHealth(client, connected);
   const [creating, setCreating] = useState(false);
+  const [draftCrew, setDraftCrew] = useState('');
   const [crewOpened, setCrewOpened] = useState(section === 'crews');
   const [outputHost, setOutputHost] = useState(null);
   const [query, setQuery] = useState('');
@@ -83,8 +84,7 @@ export function Workbench({ renderThread, renderRunControls }) {
     setLayout(previous => selectLayout(previous, value));
   }
   const setPanel = panelTab => dispatch({ type: 'selectPanel', panelTab });
-  const setSection = section => { if (section === 'crews') setCrewOpened(true);
-    dispatch(section === 'home' ? { type: 'welcome' } : { type: 'setSection', section }); };
+  const setSection = section => { if (section === 'crews') setCrewOpened(true); dispatch({ type: 'setSection', section }); };
   function close(runId) {
     dispatch({ type: 'closeRun', runId });
     requestAnimationFrame(() => {
@@ -129,7 +129,8 @@ export function Workbench({ renderThread, renderRunControls }) {
       } catch (reason) { setNotice('Couldn’t complete that for “' + label + '”. ' + (reason?.message || '')); }
     }
   }
-  function newRun() {
+  function newRun(crew) {
+    setDraftCrew(typeof crew === 'string' ? crew : '');
     setCreating(true);
     dispatch({ type: 'welcome' });
   }
@@ -237,7 +238,7 @@ export function Workbench({ renderThread, renderRunControls }) {
           outputHost={outputHost && { host: outputHost, panel: panelTab, connected }}
           crewOpened={crewOpened} crewTarget={crewTarget} appearance={appearance} connected={connected} loading={loading} error={error}
           creating={creating} onCreated={onCreated} agentTarget={agentTarget} clearAgentTarget={() => setAgentTarget(null)}
-          runs={runs} inboxVersion={inboxVersion} openRunAt={openRunAt}
+          runs={runs} inboxVersion={inboxVersion} openRunAt={openRunAt} draftCrew={draftCrew} onNewRun={newRun}
           runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch}
           ledgerBeside={ledgerBeside(layout, width)} setLedgerBeside={value => updateLayout({ ledgerBeside: value })} />
         <BottomPanel panel={panelTab} setPanel={setPanel} layout={layout} updateLayout={updateLayout} height={height}

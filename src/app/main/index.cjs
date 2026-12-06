@@ -68,7 +68,9 @@ async function openWindow() {
   });
   window.webContents.setWindowOpenHandler(({ url }) => require('./external-links.cjs').openAllowed(url, require('electron').shell.openExternal));
   window.webContents.on('will-navigate', event => event.preventDefault());
-  await window.loadFile(page);
+  // The layout chooser is for real launches. Test and development runs skip it unless ROLECREW_FIRST_LAUNCH=1.
+  const firstLaunch = app.isPackaged || process.env.ROLECREW_FIRST_LAUNCH === '1';
+  await window.loadFile(page, firstLaunch ? { query: { firstLaunch: '1' } } : undefined);
 }
 
 function startShell(supervisor) {

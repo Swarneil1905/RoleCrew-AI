@@ -3,10 +3,11 @@ import { Icon } from '../design/Icon.js';
 
 const errorText = error => error?.message || 'The request could not be completed.';
 const crewNames = new Map([['analyst-debate', 'Analyst debate'], ['bug-fix', 'Bug fix'], ['writer-critic', 'Writer + critic']]);
-export function NewRun({ client, connected, onCreated, defaultWorkspace = '' }) {
+export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '' }) {
   const [model, setModel] = useState('');
   const [crews, setCrews] = useState([]);
-  const [crewFile, setCrewFile] = useState('');
+  const [crewFile, setCrewFile] = useState(initialCrew);
+  useEffect(() => setCrewFile(initialCrew), [initialCrew]);
   const [crewError, setCrewError] = useState('');
   useEffect(() => {
     if (!connected) return;
