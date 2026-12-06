@@ -48,7 +48,7 @@ Most multi-agent tools either run several coding agents side by side without let
 |---|---|
 | Version | 0.2 release candidate |
 | Platform | Windows 10 and 11, x64 |
-| Installer | Signed release pending publication; build from source in the meantime |
+| Installer | Unsigned until the owner signs it; download from [Releases](https://github.com/Swarneil1905/RoleCrew-AI/releases) or build from source |
 | Next | v0.2 ships the Workbench and Native layouts, Crew canvas, Run Inspector and local model downloads ([release notes](docs/release/v0.2-notes.md)) |
 
 ## How it works
@@ -86,7 +86,11 @@ flowchart LR
 
 ### Install
 
-When a signed beta is published, download the x64 installer from [Releases](https://github.com/Swarneil1905/RoleCrew-AI/releases). It installs per user and includes the .NET core. Until then, build from source:
+Download `RoleCrew-AI-<version>-x64.exe` from [Releases](https://github.com/Swarneil1905/RoleCrew-AI/releases) and run it. It installs per user and includes the .NET core. See the [v0.2 notes](docs/release/v0.2-notes.md) for what changed.
+
+The installer is unsigned for now, so Windows SmartScreen will warn about an unknown publisher. Compare the file's SHA-256 with the `.sha256` file on the release (`Get-FileHash <installer>`) before you choose **Run anyway**.
+
+To build from source instead:
 
 ```powershell
 dotnet build src/core/RoleCrew.sln -c Release
