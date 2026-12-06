@@ -33,6 +33,9 @@ public sealed partial class SqliteEventStore : IDispatchLedger
         return 0;
     });
 
+    public IReadOnlyList<(string Id, string Text)> OwnerNotes(string runId, string agentId) =>
+        UndeliveredNotes(runId, agentId).Select(n => (n.MessageId, n.Text)).ToArray();
+
     public DispatchPreview GetPreview(string previewId) => Transaction(false, db => ReadPreview(db, previewId));
 
     private static DispatchPreview ReadPreview(DbSession db, string id) =>

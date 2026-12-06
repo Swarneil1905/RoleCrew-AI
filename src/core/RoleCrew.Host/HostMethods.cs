@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using RoleCrew.Engine;
+using RoleCrew.EventStore;
 using RoleCrew.Protocol;
 using RoleCrew.Runtimes.Model;
 
@@ -78,6 +79,24 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     {
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(Summary(runs.Resume(p.RunId)));
+    }
+    public override Task<MessageKey> RunsPostMessageAsync(PostMessage p, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var to = p.To.ValueKind switch
+        {
+            JsonValueKind.String when p.To.GetString() == "all" => [],
+            JsonValueKind.Array => p.To.EnumerateArray().Select(x => x.GetString() ?? "").ToArray(),
+            _ => throw new ArgumentException("Choose all or a list of agents."),
+        };
+        return Task.FromResult(new MessageKey { MessageId = runs.PostMessage(p.RunId, to, p.Text) });
+    }
+    public override Task<RunSummary> RunsReconcileAsync(ReconcileRun p, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var decision = p.Action switch { ReconcileAction.Resume => Reconciliation.AlreadyApplied,
+            ReconcileAction.Stop => Reconciliation.Stop, _ => Reconciliation.Retry };
+        return Task.FromResult(Summary(runs.Reconcile(p.RunId, decision)));
     }
     public override Task<RunSummary> RunsGetAsync(RunKey p, CancellationToken ct)
     {

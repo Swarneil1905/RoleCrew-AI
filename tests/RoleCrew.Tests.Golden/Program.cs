@@ -36,6 +36,7 @@ internal static partial class Program
         await AutonomyChecks();
         await AutonomyLaunchChecks();
         await InterruptEngineChecks();
+        await OwnerInputChecks();
         await HostModelChecks();
         await ConnectionChecks();
         await ModelCatalogChecks();

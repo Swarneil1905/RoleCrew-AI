@@ -15,6 +15,7 @@ public sealed class DispatchPolicy(IDispatchLedger ledger, Func<string>? nextId 
             request.RunBudget.MaxUsd < 0 || request.CrewBudget.MaxUsd < 0 ||
             request.RunBudget.MaxTokens < 0 || request.CrewBudget.MaxTokens < 0)
             throw new ArgumentException("A destination, packet, output cap and nonnegative budgets/prices are required.");
+        request = request with { Packet = WithOwnerNotes(request) };
         // UTF-8 byte count plus message framing is a conservative text-token bound, not chars/4.
         long input = checked(Encoding.UTF8.GetByteCount(request.Packet) + 64L + request.ToolSchemaBytes);
         decimal? cost = request.InputUsdPerMillion.HasValue && request.OutputUsdPerMillion.HasValue
@@ -25,6 +26,16 @@ public sealed class DispatchPolicy(IDispatchLedger ledger, Func<string>? nextId 
             Hash(JsonSerializer.Serialize(new { id, request, input, cost })), cost.HasValue ? "known" : "unknown");
         ledger.SavePreview(preview);
         return preview;
+    }
+
+    // The marker keeps a re-prepared packet (resume, retry) from carrying the same note twice.
+    private string WithOwnerNotes(DispatchRequest request)
+    {
+        var packet = request.Packet;
+        if (string.IsNullOrWhiteSpace(request.RunId) || string.IsNullOrWhiteSpace(request.AgentId) || packet == null) return packet!;
+        foreach (var (id, text) in ledger.OwnerNotes(request.RunId, request.AgentId))
+            if (!packet.Contains($"[owner note {id}]")) packet += $"\n\n[owner note {id}]\n{text}";
+        return packet;
     }
 
     public DispatchPreview GetPreview(string previewId) => ledger.GetPreview(previewId);

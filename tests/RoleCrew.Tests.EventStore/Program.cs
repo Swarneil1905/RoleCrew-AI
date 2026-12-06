@@ -67,6 +67,7 @@ internal static partial class Program
         RunInterruptions();
         StateMachineChecks();
         EdgeCases();
+        OwnerInput();
         ProfileVault();
         using (var shutdown = new TemporaryFolder())
         {
