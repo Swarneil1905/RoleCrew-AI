@@ -55,9 +55,9 @@ export function recipients(rows, providers) {
 }
 
 // One approval per run before data leaves this computer, unless the owner turned the setting off.
-export function cloudApproval(to, askCloud, approved) {
+export function cloudApproval(to, askCloud, approved = []) {
   const names = to.length > 1 ? to.slice(0, -1).join(', ') + ' and ' + to.at(-1) : to[0];
-  return { required: !!askCloud && to.length > 0 && !approved, text: to.length ? 'Send this run’s data to ' + names : '' };
+  return { required: !!askCloud && to.some(name => !approved.includes(name)), text: to.length ? 'Send this run’s data to ' + names : '' };
 }
 
 // Members whose model cannot be used: the model is unknown, or its provider is not set up.

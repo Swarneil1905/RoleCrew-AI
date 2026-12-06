@@ -80,9 +80,10 @@ test('recent workspaces keep five, newest first, without duplicates, and ignore 
 });
 
 test('a run that sends data off this computer waits for one approval, unless the setting is off', () => {
-  assert.deepEqual(cloudApproval(['Anthropic'], true, false), { required: true, text: 'Send this run’s data to Anthropic' });
-  assert.equal(cloudApproval(['Anthropic', 'OpenAI'], true, false).text, 'Send this run’s data to Anthropic and OpenAI');
-  assert.equal(cloudApproval(['Anthropic'], true, true).required, false);
-  assert.equal(cloudApproval(['Anthropic'], false, false).required, false);
-  assert.equal(cloudApproval([], true, false).required, false);
+  assert.deepEqual(cloudApproval(['Anthropic'], true, []), { required: true, text: 'Send this run’s data to Anthropic' });
+  assert.equal(cloudApproval(['Anthropic', 'OpenAI'], true, []).text, 'Send this run’s data to Anthropic and OpenAI');
+  assert.equal(cloudApproval(['Anthropic'], true, ['Anthropic']).required, false);
+  assert.equal(cloudApproval(['Anthropic', 'OpenAI'], true, ['Anthropic']).required, true, 'a new provider needs its own approval');
+  assert.equal(cloudApproval(['Anthropic'], false, []).required, false);
+  assert.equal(cloudApproval([], true, []).required, false);
 });

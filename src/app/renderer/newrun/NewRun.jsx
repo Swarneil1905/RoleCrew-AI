@@ -24,7 +24,7 @@ function Footer({ rows, card, providers, busy, ready, error, consent, approved, 
 export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', openModels, askCloud = true }) {
   const [cards, setCards] = useState([]), [models, setModels] = useState([]), [connections, setConnections] = useState([]);
   const [crewId, setCrewId] = useState(initialCrew), [goal, setGoal] = useState(''), [picked, setPicked] = useState({});
-  const [fallback, setFallback] = useState(null), [approved, setApproved] = useState(false);
+  const [fallback, setFallback] = useState(null), [approved, setApproved] = useState([]);
   const [recent, setRecent] = useState(() => readRecent(localStorage));
   const [workspace, setWorkspace] = useState(() => defaultWorkspace || readRecent(localStorage)[0] || '');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [loadError, setLoadError] = useState('');
@@ -48,7 +48,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   const card = cards.find(item => item.id === crewId) || singleCard;
   const rows = useMemo(() => effective(card, picked, fallback, models), [card, picked, fallback, models]);
   const issues = blockers(rows, providers, fallback);
-  const gate = cloudApproval(recipients(rows, providers), askCloud, approved);
+  const to = recipients(rows, providers), gate = cloudApproval(to, askCloud, approved);
   const ready = issues.length === 0 && goal.trim() && workspace.trim() && models.length > 0 && !gate.required;
   async function choose() {
     const path = await window.rolecrewFolders.choose();
@@ -62,7 +62,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
       const result = await client.request('runs.start', startParams({ card, rows, fallback, goal, workspace, picked }));
       const next = remember(recent, workspace.trim());
       localStorage.setItem(recentKey, JSON.stringify(next)); setRecent(next);
-      onCreated(result);
+      setApproved([]); onCreated(result);
     } catch (reason) { setError(errorText(reason)); } finally { setBusy(false); }
   }
   const places = recent.includes(workspace) || !workspace ? recent : [workspace, ...recent];
@@ -76,6 +76,6 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
       onPick={(agent, model) => setPicked(current => ({ ...current, [agent]: model }))} onSetUp={() => openModels?.()} issues={issues} />
     <Workspace value={workspace} recent={places} onChange={setWorkspace} onChoose={window.rolecrewFolders ? choose : undefined} />
     <Footer rows={rows} card={card} providers={providers} busy={busy} ready={!!ready} error={error}
-      consent={askCloud ? gate.text : ''} approved={approved} onApprove={setApproved} />
+      consent={askCloud ? gate.text : ''} approved={!gate.required} onApprove={on => setApproved(on ? to : [])} />
   </form>;
 }

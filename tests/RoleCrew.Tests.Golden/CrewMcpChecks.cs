@@ -356,7 +356,7 @@ internal static partial class Program
         var http = new ScriptedHttp(string.Join("\n\n", [
             "data: {\"type\":\"message_start\",\"message\":{\"model\":\"m\",\"usage\":{\"input_tokens\":5,\"output_tokens\":1}}}",
             "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"name\":\"post_message\"}}",
-            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"text\\\":\\\"Ship it?\\\"}\"}}",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"text\\\":\\\"Ship it? sk-golden-secret\\\"}\"}}",
             "data: {\"type\":\"message_delta\",\"usage\":{\"output_tokens\":2}}", "data: {\"type\":\"message_stop\"}", ""]));
         using var runtime = new ModelRuntime(new("anthropic", "m"), _ => ValueTask.FromResult<string?>("sk-golden-secret"), http);
         string? invoked = null;
@@ -364,7 +364,7 @@ internal static partial class Program
             Invoke = (name, args, _) => { invoked = name + args.GetProperty("text").GetString(); return Task.FromResult("Sent."); } }, default);
         var events = new List<RuntimeEvent>();
         await foreach (var item in session.SendAsync(new("t1", "go"), default)) events.Add(item);
-        Expect(invoked == "post_messageShip it?" && events.OfType<ToolResultsReady>().Single().NextPacket.Contains("Sent.") &&
+        Expect(invoked == "post_messageShip it? [REDACTED]" && events.OfType<ToolResultsReady>().Single().NextPacket.Contains("Sent.") &&
             events.OfType<RoleCrew.Runtimes.Usage>().Single() is { TokensIn: 5, TokensOut: 2 } && events[^1] is TurnEnded { Reason: StopReason.Completed },
             "The Anthropic tool call or its usage was lost.");
         Expect(JsonNode.Parse(http.Requests[0])!["tools"]![0]!["input_schema"] != null &&

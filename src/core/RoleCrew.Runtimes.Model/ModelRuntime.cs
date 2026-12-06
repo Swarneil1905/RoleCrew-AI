@@ -353,7 +353,7 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
         {
             foreach (var part in Partial.Values)
             {
-                var raw = part.Args.ToString();
+                var raw = Scrub(part.Args.ToString());
                 var args = raw.Length == 0 ? new JsonObject() : JsonNode.Parse(raw) as JsonObject ?? throw new JsonException();
                 Calls.Add(new(part.Name ?? throw new JsonException(), JsonSerializer.SerializeToElement(args)));
             }
