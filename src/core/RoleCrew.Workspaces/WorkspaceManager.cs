@@ -56,6 +56,12 @@ public sealed class WorkspaceManager
             // Finish Git's registration and record the handle once checkout begins.
             ct.ThrowIfCancellationRequested();
             if (branch == null) await GitText(repository, CancellationToken.None, "worktree", "add", "--detach", "--", path, revision);
+            else if ((await GitText(repository, ct, "branch", "--list", branch)).Trim().Length > 0)
+            {
+                // A resumed run keeps its branch; check it out again at its tip.
+                revision = (await GitText(repository, ct, "rev-parse", "--verify", branch + "^{commit}")).Trim();
+                await GitText(repository, CancellationToken.None, "worktree", "add", "--", path, branch);
+            }
             else await GitText(repository, CancellationToken.None, "worktree", "add", "-b", branch, "--", path, revision);
             var workspace = new WriterWorkspace(agentId, path, revision, await File.ReadAllTextAsync(Path.Combine(path, ".git")), branch);
             writers.Add(agentId, workspace);
@@ -115,7 +121,7 @@ public sealed class WorkspaceManager
     }
 
     /// <summary>Writes one approved file into the writer's worktree and commits it. Returns the commit id.</summary>
-    public async Task<string> ApplyWriteAsync(WriterWorkspace workspace, string repositoryRelativePath, string content, string message, CancellationToken ct = default)
+    public async Task<string> ApplyWriteAsync(WriterWorkspace workspace, string repositoryRelativePath, string content, string message, ValueTuple<string?>? expected = null, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
         RequireLiteralPath(repositoryRelativePath);
@@ -128,8 +134,13 @@ public sealed class WorkspaceManager
             var target = Path.GetFullPath(Path.Combine(workspace.RootPath, repositoryRelativePath));
             if (!target.StartsWith(Path.GetFullPath(workspace.RootPath) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
                 throw new ArgumentException("Use a path inside the workspace.", nameof(repositoryRelativePath));
+            RejectLinks(NearestExisting(target));
+            if (File.Exists(target) && (File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException("This file is a link; propose a change to a regular file.");
+            // The owner approved a diff against this text; refuse to overwrite anything else.
+            if (expected is { } want && (File.Exists(target) ? await File.ReadAllTextAsync(target, ct) : null) != want.Item1)
+                throw new InvalidOperationException("The file changed since the proposal. Propose it again.");
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            RejectLinks(Path.GetDirectoryName(target)!);
             await File.WriteAllTextAsync(target, content, new UTF8Encoding(false), ct);
             await GitText(workspace.RootPath, ct, "--literal-pathspecs", "add", "--", repositoryRelativePath);
             await GitText(workspace.RootPath, ct, "-c", "user.name=RoleCrew", "-c", "user.email=rolecrew@localhost", "-c", "commit.gpgsign=false",
@@ -149,8 +160,12 @@ public sealed class WorkspaceManager
         {
             Validate(workspace);
             var target = Path.Combine(workspace.RootPath, repositoryRelativePath);
-            RejectLinks(Path.GetDirectoryName(target)!);
-            return File.Exists(target) ? await File.ReadAllTextAsync(target, ct) : null;
+            RejectLinks(NearestExisting(target));
+            if (!File.Exists(target)) return null;
+            if ((File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException("This file is a link; propose a change to a regular file.");
+            var text = await File.ReadAllTextAsync(target, ct);
+            if (text.Length > 256 * 1024 || text.Contains(' ')) throw new InvalidOperationException("This file is too large or not text.");
+            return text;
         }
         finally { gate.Release(); }
     }
@@ -184,6 +199,13 @@ public sealed class WorkspaceManager
     {
         if (!writers.TryGetValue(workspace.AgentId, out var owned) || !ReferenceEquals(owned, workspace))
             throw new InvalidOperationException("Workspace is not owned by this manager or has already been removed.");
+    }
+
+    private static string NearestExisting(string path)
+    {
+        var directory = Path.GetDirectoryName(path)!;
+        while (!Directory.Exists(directory)) directory = Path.GetDirectoryName(directory)!;
+        return directory;
     }
 
     private static void RejectLinks(string path)

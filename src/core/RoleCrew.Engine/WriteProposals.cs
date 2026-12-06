@@ -51,19 +51,23 @@ public sealed partial class RunService
         var (manager, space) = await WriterFor(lease, agent, ct);
         string? before;
         try { before = await manager.ReadWriterFileAsync(space, path, ct); }
-        catch (ArgumentException) { throw new FormatException("Use a literal path relative to the workspace root, with forward slashes."); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        { throw new FormatException(e is ArgumentException ? "Use a literal path relative to the workspace root, with forward slashes." : e.Message); }
         if (before == content) throw new FormatException("This file already has that content.");
         var (patch, added, removed) = UnifiedDiff.Make(before ?? "", content);
+        if (added == 0 && removed == 0) throw new FormatException("This change only touches line endings or the final newline, which the diff cannot show. Propose a change to the text.");
         var proposal = lease.TurnId + "/" + nextId();
         void Record(string state) { lock (gate) WriteTurn(lease, "rolecrew.workspace.diff_updated", new { proposalId = proposal, state,
             files = new[] { new { path, added, removed, patch } }, added, removed }, agent); }
         Record("proposed");
-        if (await AskAsync(lease, preview, GateStep.Write, "write", $"Write {path}", [path], gated: true, ct, proposal) != ApprovalDecision.Approve)
+        if (await AskAsync(lease, preview, GateStep.Write, "write", $"Write {path}", [path], gated: false, ct, proposal) != ApprovalDecision.Approve)
         {
             Record("rejected");
             return "The owner declined this change. Do not retry it unless asked.";
         }
-        var commit = await manager.ApplyWriteAsync(space, path, content, $"{agent}: update {path}", ct);
+        string commit;
+        try { commit = await manager.ApplyWriteAsync(space, path, content, $"{agent}: update {path}", ValueTuple.Create(before), ct); }
+        catch (InvalidOperationException e) { Record("failed"); throw new FormatException(e.Message); }
         Record("applied");
         return $"Applied and committed on {space.Branch} ({commit[..8]}).";
     }

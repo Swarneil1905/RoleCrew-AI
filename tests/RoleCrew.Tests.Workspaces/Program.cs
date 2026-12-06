@@ -202,8 +202,13 @@ try
     Check(!File.Exists(Path.Combine(plain, "src", "new.txt")), "the main checkout is untouched");
     foreach (var bad in new[] { "../out.txt", "/abs.txt", "C:/abs.txt", "a\\b.txt", ".git/config", "src/../x.txt" })
         await Throws(() => branches.ApplyWriteAsync(branched, bad, "x", "bad"), "write path " + bad);
+    Check(await branches.ReadWriterFileAsync(branched, "newdir/deeper/x.txt") == null, "a file in a directory that does not exist yet reads as missing");
+    await Throws(() => branches.ApplyWriteAsync(branched, "src/new.txt", "other\n", "stale", ValueTuple.Create<string?>("not what is on disk")), "write over text the owner never saw");
     await branches.RemoveWriterAsync(branched);
     Check(!Directory.Exists(branched.RootPath) && (await Git(plain, "branch", "--list", "rolecrew/run1/lead")).Contains("rolecrew/run1/lead"), "cleanup removes the worktree and keeps the branch");
+    var resumed = await branches.CreateWriterAsync("lead", "rolecrew/run1/lead");
+    Check((await File.ReadAllTextAsync(Path.Combine(resumed.RootPath, "src", "new.txt"))).ReplaceLineEndings("\n") == "hello\n", "a resumed writer gets its branch back with its commits");
+    await branches.RemoveWriterAsync(resumed);
     Console.WriteLine("Workspace checks passed.");
 }
 finally
