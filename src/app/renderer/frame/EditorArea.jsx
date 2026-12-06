@@ -11,6 +11,7 @@ import { Home } from '../home/Home.jsx';
 import { Status } from './controls.jsx';
 import { agentState } from '../sidebar-model.mjs';
 import { RunMessage } from '../layouts/RunMessage.jsx';
+import { ReconcileBanner } from '../ReconcileBanner.jsx';
 import { nativeMeta } from '../layouts/native-model.mjs';
 
 // A run participant chosen from the palette that is not a saved agent: shown by name in the run itself, in both layouts.
@@ -38,6 +39,7 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
     <div className="run-heading"><div><div className="eyebrow">{native ? nativeMeta(run) : 'RUN · ' + run.runId}</div>
       <h1>{run.goal}</h1><Status state={run.state} /></div></div>
     {agentTarget?.runId === run.runId && <Participant run={run} target={agentTarget} close={clearAgentTarget} />}
+    <ReconcileBanner run={run} client={client} refresh={refresh} navigate={navigateRun} />
     {native && <RunMessage run={run} client={client} refresh={refresh} navigate={navigateRun} />}
     {!renderThread && <RunPreview key={run.runId} run={run} client={client} refresh={refresh} />}
     {renderThread ? renderThread({ run, client, refresh, view: runView, navigate: navigateRun,
