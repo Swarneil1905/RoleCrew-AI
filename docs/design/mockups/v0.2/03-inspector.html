@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoleCrew mockup: Workbench run inspector</title>
+<!-- Static export of a design-canvas mockup. Direction only: docs/design/UI-UX-SPEC.md governs. -->
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#141518}
+a{color:#5B9BFF;text-decoration:none}a:hover{color:#8DB9FF}
+.m{font-family:'JetBrains Mono',Consolas,monospace;font-variant-numeric:tabular-nums}
+.h{font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8B929C}
+.b{font:500 12px Inter,sans-serif;height:28px;padding:0 10px;border-radius:2px;border:1px solid #6B7380;background:#202328;color:#E8EAED;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.ab{width:48px;height:44px;display:flex;align-items:center;justify-content:center;color:#8B929C}
+.ab:hover{color:#E8EAED}
+.st{font:500 13px Inter,sans-serif;height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;color:#A9AFB8;border:0;background:transparent}
+.kbd{font:11px 'JetBrains Mono',monospace;color:#8B929C;border:1px solid #6B7380;border-radius:2px;padding:0 4px}
+</style>
+
+</head>
+<body>
+
+
+<div style="width: 100%; min-height: 900px; display: flex; flex-direction: column; background: #1A1C20; color: #E8EAED; font-family: Inter, 'Segoe UI', sans-serif; font-size: 13px">
+
+  <header style="height: 36px; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: #141518; border-bottom: 1px solid #2C3037">
+    <span style="width: 20px; height: 20px; border-radius: 4px; background: #2F6FE0; color: #fff; font: 700 11px Inter, sans-serif; display: inline-flex; align-items: center; justify-content: center">R</span>
+    <span style="font-weight: 600">RoleCrew AI</span>
+    <div style="flex: 1 1 auto; display: flex; justify-content: center"><button class="b" style="width: 420px; max-width: 100%; justify-content: space-between; background: #1A1C20; border-color: #2C3037; color: #8B929C">Search runs, crews and commands <span class="kbd">Ctrl K</span></button></div>
+    <div role="group" aria-label="Layout" style="display: flex; border: 1px solid #2C3037; border-radius: 3px; padding: 2px">
+      <a href="01-main.html" style="padding: 2px 10px; border-radius: 2px; background: #2C3037; color: #E8EAED; font-size: 12px">Workbench</a>
+      <a href="08-native.html" style="padding: 2px 10px; color: #A9AFB8; font-size: 12px">Native</a>
+    </div>
+  </header>
+
+  <div style="display: flex; flex: 1 1 auto; min-height: 0">
+    <nav aria-label="Activity" style="width: 48px; flex: none; background: #141518; border-right: 1px solid #2C3037; display: flex; flex-direction: column">
+      <a class="ab" href="01-main.html" aria-label="Runs" style="color: #E8EAED; box-shadow: inset 2px 0 0 #5B9BFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 4l12 8-12 8z"></path></svg></a>
+      <a class="ab" href="01-main.html" aria-label="Review"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 10l2.5 2.5L16 8"></path></svg></a>
+      <a class="ab" href="05-crew.html" aria-label="Crews"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 11a2.5 2.5 0 100-5M17 14c2 .3 4 2 4 5"></path></svg></a>
+      <a class="ab" href="06-models.html" aria-label="Models"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"></path></svg></a>
+      <div style="flex: 1 1 auto"></div>
+      <a class="ab" href="07-settings.html" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 9a3 3 0 110 6 3 3 0 010-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path></svg></a>
+    </nav>
+
+    <section style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+      <div style="height: 35px; display: flex; background: #141518; border-bottom: 1px solid #2C3037">
+        <span style="display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #1A1C20; box-shadow: inset 0 1px 0 #5B9BFF; border-right: 1px solid #2C3037">CSV import drops the first row <span style="color: #8B929C">×</span></span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid #2C3037">
+        <a class="st" href="01-main.html">Thread</a>
+        <a class="st" href="02-diff.html">Diff <span class="m" style="font-size: 11px">2</span></a>
+        <a class="st" href="01-main.html">Ledger</a>
+        <a class="st" href="03-inspector.html" style="color: #E8EAED; box-shadow: inset 0 -2px 0 #5B9BFF">Inspector</a>
+      </div>
+
+      <div style="padding: 14px 16px; border-bottom: 1px solid #2C3037; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+          <span style="font-weight: 600; font-size: 15px">CSV import drops the first row</span>
+          <span class="m" style="font-size: 11px; color: #8B929C">run_01JD8K2Q4M</span>
+          <span style="color: #E8B04B">● Waiting for you</span>
+          <span style="flex: 1 1 auto"></span>
+          <button class="b">Replay with fake agents</button><button class="b">Export transcript</button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: #2C3037; border: 1px solid #2C3037">
+          
+            <div style="background: #1A1C20; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px"><span class="h" style="font-size: 10px">Duration</span><span class="m" style="font-size: 16px">5m 12s</span></div>
+          
+            <div style="background: #1A1C20; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px"><span class="h" style="font-size: 10px">Turns</span><span class="m" style="font-size: 16px">9</span></div>
+          
+            <div style="background: #1A1C20; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px"><span class="h" style="font-size: 10px">Agents</span><span class="m" style="font-size: 16px">3</span></div>
+          
+            <div style="background: #1A1C20; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px"><span class="h" style="font-size: 10px">Tokens</span><span class="m" style="font-size: 16px">50.3k</span></div>
+          
+            <div style="background: #1A1C20; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px"><span class="h" style="font-size: 10px">Cost</span><span class="m" style="font-size: 16px">$0.84</span></div>
+          
+            <div style="background: #1A1C20; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px"><span class="h" style="font-size: 10px">Open approvals</span><span class="m" style="font-size: 16px">1</span></div>
+          
+        </div>
+      </div>
+
+      <div style="display: flex; flex: 1 1 auto; min-height: 0">
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+          <div style="display: grid; grid-template-columns: 300px 1fr 76px 68px; align-items: center; height: 28px; padding: 0 16px; border-bottom: 1px solid #2C3037">
+            <span class="h">Step</span>
+            <div class="m" style="display: flex; justify-content: space-between; font-size: 10px; color: #8B929C"><span>0s</span><span>1m</span><span>2m</span><span>3m</span><span>4m</span><span>5m</span></div>
+            <span class="h" style="text-align: right">Tokens</span><span class="h" style="text-align: right">Cost</span>
+          </div>
+          
+            <button onclick="() => this.setState({ picked: id })" aria-pressed="false" style="display: grid; grid-template-columns: 300px 1fr 76px 68px; align-items: center; height: 30px; padding: 0 16px; border: 0; border-bottom: 1px solid #202328; background: transparent; color: #E8EAED; font: 13px Inter, sans-serif; text-align: left; cursor: pointer; width: 100%">
+              <span style="display: flex; align-items: center; gap: 8px; padding-left: 0px; min-width: 0"><span class="m" style="font-size: 10px; color: #5B9BFF; border: 1px solid #5B9BFF; border-radius: 2px; padding: 0 4px">agent</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Lead · claude-sonnet-5-5</span></span>
+              <span style="position: relative; height: 10px"><span style="position: absolute; top: 1px; height: 8px; border-radius: 2px; left: 0%; width: 100%; background: #5B9BFF"></span></span>
+              <span class="m" style="text-align: right; font-size: 12px">41.2k</span><span class="m" style="text-align: right; font-size: 12px">$0.84</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: id })" aria-pressed="false" style="display: grid; grid-template-columns: 300px 1fr 76px 68px; align-items: center; height: 30px; padding: 0 16px; border: 0; border-bottom: 1px solid #202328; background: transparent; color: #E8EAED; font: 13px Inter, sans-serif; text-align: left; cursor: pointer; width: 100%">
+              <span style="display: flex; align-items: center; gap: 8px; padding-left: 16px; min-width: 0"><span class="m" style="font-size: 10px; color: #B39DFF; border: 1px solid #B39DFF; border-radius: 2px; padding: 0 4px">model</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">plan</span></span>
+              <span style="position: relative; height: 10px"><span style="position: absolute; top: 1px; height: 8px; border-radius: 2px; left: 1%; width: 9%; background: #B39DFF"></span></span>
+              <span class="m" style="text-align: right; font-size: 12px">6.0k</span><span class="m" style="text-align: right; font-size: 12px">$0.11</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: id })" aria-pressed="true" style="display: grid; grid-template-columns: 300px 1fr 76px 68px; align-items: center; height: 30px; padding: 0 16px; border: 0; border-bottom: 1px solid #202328; background: #1E2A3D; color: #E8EAED; font: 13px Inter, sans-serif; text-align: left; cursor: pointer; width: 100%">
+              <span style="display: flex; align-items: center; gap: 8px; padding-left: 16px; min-width: 0"><span class="m" style="font-size: 10px; color: #E0A35A; border: 1px solid #E0A35A; border-radius: 2px; padding: 0 4px">handoff</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Lead → Researcher</span></span>
+              <span style="position: relative; height: 10px"><span style="position: absolute; top: 1px; height: 8px; border-radius: 2px; left: 11%; width: 35%; background: #E0A35A"></span></span>
+              <span class="m" style="text-align: right; font-size: 12px">·</span><span class="m" style="text-align: right; font-size: 12px">·</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: id })" aria-pressed="false" style="display: grid; grid-template-columns: 300px 1fr 76px 68px; align-items: center; height: 30px; padding: 0 16px; border: 0; border-bottom: 1px solid #202328; background: transparent; color: #E8EAED; font: 13px Inter, sans-serif; text-align: left; cursor: pointer; width: 100%">
+              <span style="display: flex; align-items: center; gap: 8px; padding-left: 32px; min-width: 0"><span class="m" style="font-size: 10px; color: #5B9BFF; border: 1px solid #5B9BFF; border-radius: 2px; padding: 0 4px">agent</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Researcher · qwen3:14b</span></span>
+              <span style="position: relative; height: 10px"><span style="position: absolute; top: 1px; height: 8px; border-radius: 2px; left: 12%; width: 33%; background: #5B9BFF"></span></span>
+              <span class="m" style="text-align: right; font-size: 12px">9.1k</span><span class="m" style="text-align: right; font-size: 12px">local</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: id })" aria-pressed="false" style="display: grid; grid-template-columns: 300px 1fr 76px 68px; align-items: center; height: 30px; padding: 0 16px; border: 0; border-bottom: 1px solid #202328; background: transparent; color: #E8EAED; font: 13px Inter, sans-serif; text-align: left; cursor: pointer; width: 100%">
+              <span style="display: flex; align-items: center; gap: 8px; padding-left: 48px; min-width: 0"><span class="m" style="font-size: 10px; color: #62C98E; border: 1px solid #62C98E; border-radius: 2px; padding: 0 4px">tool</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">read_file ×3</span></span>
+              <span style="position: relative; height: 10px"><span style="position: absolute; top: 1px; height: 8px; border-radius: 2px; left: 14%; width: 4%; background: #62C98E"></span></span>
+              <span class="m" style="text-align: right; font-size: 12px">·</span><span class="m" style="text-align: right; font-size: 12px">·</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: id })" aria-pressed="false" style="display: grid; grid-template-columns: 300px 1fr 76px 68px; align-items: center; height: 30px; padding: 0 16px; border: 0; border-bottom: 1px solid #202328; background: transparent; color: #E8EAED; font: 13px Inter, sans-serif; text-align: left; cursor: pointer; width: 100%">
+              <span style="display: flex; align-items: center; gap: 8px; padding-left: 16px; min-width: 0"><span class="m" style="font-size: 10px; color: #B39DFF; border: 1px solid #B39DFF; border-radius: 2px; padding: 0 4px">model</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">write failing test</span></span>
+              <span style="position: relative; height: 10px"><span style="position: absolute; top: 1px; height: 8px; border-radius: 2px; left: 48%; width: 14%; background: #B39DFF"></span></span>
+              <span class="m" style="text-align: right; font-size: 12px">11.4k</span><span class="m" style="text-align: right; font-size: 12px">$0.22</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: id })" aria-pressed="false" style="display: grid; grid-template-columns: 300px 1fr 76px 68px; align-items: center; height: 30px; padding: 0 16px; border: 0; border-bottom: 1px solid #202328; background: transparent; color: #E8EAED; font: 13px Inter, sans-serif; text-align: left; cursor: pointer; width: 100%">
+              <span style="display: flex; align-items: center; gap: 8px; padding-left: 16px; min-width: 0"><span class="m" style="font-size: 10px; color: #62C98E; border: 1px solid #62C98E; border-radius: 2px; padding: 0 4px">tool</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">run_checks</span></span>
+              <span style="position: relative; height: 10px"><span style="position: absolute; top: 1px; height: 8px; border-radius: 2px; left: 63%; width: 8%; background: #62C98E"></span></span>
+              <span class="m" style="text-align: right; font-size: 12px">·</span><span class="m" style="text-align: right; font-size: 12px">·</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: id })" aria-pressed="false" style="display: grid; grid-template-columns: 300px 1fr 76px 68px; align-items: center; height: 30px; padding: 0 16px; border: 0; border-bottom: 1px solid #202328; background: transparent; color: #E8EAED; font: 13px Inter, sans-serif; text-align: left; cursor: pointer; width: 100%">
+              <span style="display: flex; align-items: center; gap: 8px; padding-left: 16px; min-width: 0"><span class="m" style="font-size: 10px; color: #B39DFF; border: 1px solid #B39DFF; border-radius: 2px; padding: 0 4px">model</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">draft patch</span></span>
+              <span style="position: relative; height: 10px"><span style="position: absolute; top: 1px; height: 8px; border-radius: 2px; left: 72%; width: 15%; background: #B39DFF"></span></span>
+              <span class="m" style="text-align: right; font-size: 12px">14.6k</span><span class="m" style="text-align: right; font-size: 12px">$0.29</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: id })" aria-pressed="false" style="display: grid; grid-template-columns: 300px 1fr 76px 68px; align-items: center; height: 30px; padding: 0 16px; border: 0; border-bottom: 1px solid #202328; background: transparent; color: #E8EAED; font: 13px Inter, sans-serif; text-align: left; cursor: pointer; width: 100%">
+              <span style="display: flex; align-items: center; gap: 8px; padding-left: 16px; min-width: 0"><span class="m" style="font-size: 10px; color: #E8B04B; border: 1px solid #E8B04B; border-radius: 2px; padding: 0 4px">approval</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">first write · waiting</span></span>
+              <span style="position: relative; height: 10px"><span style="position: absolute; top: 1px; height: 8px; border-radius: 2px; left: 88%; width: 12%; background: #E8B04B"></span></span>
+              <span class="m" style="text-align: right; font-size: 12px">·</span><span class="m" style="text-align: right; font-size: 12px">·</span>
+            </button>
+          
+          <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 6px">
+            <span class="h">Run checks</span>
+            
+              <div style="display: flex; gap: 10px; font-size: 12px"><span class="m" style="width: 40px; color: #62C98E">pass</span><span>One writer per worktree</span><span style="color: #8B929C">only Lead can write</span></div>
+            
+              <div style="display: flex; gap: 10px; font-size: 12px"><span class="m" style="width: 40px; color: #62C98E">pass</span><span>Budget</span><span style="color: #8B929C">$0.84 of $5.00</span></div>
+            
+              <div style="display: flex; gap: 10px; font-size: 12px"><span class="m" style="width: 40px; color: #E8B04B">warn</span><span>Reviewer has not run yet</span><span style="color: #8B929C">required before you can accept</span></div>
+            
+              <div style="display: flex; gap: 10px; font-size: 12px"><span class="m" style="width: 40px; color: #62C98E">pass</span><span>No stalls or repeats</span><span style="color: #8B929C">progress on every turn</span></div>
+            
+          </div>
+        </div>
+        <aside aria-label="Step details" style="width: 420px; flex: none; border-left: 1px solid #2C3037; background: #141518; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; flex-direction: column; gap: 4px"><span class="h">Selected step</span><span style="font-weight: 600; font-size: 15px">Handoff · Lead → Researcher</span><span style="font-size: 12px; color: #A9AFB8">09:03:41 to 09:05:29 · 1m 48s · plan step 1</span></div>
+          <div style="display: grid; grid-template-columns: 200px 1fr; gap: 6px 10px; font-size: 12px">
+            <span class="m" style="color: #8B929C">gen_ai.operation.name</span><span class="m">invoke_agent</span><span class="m" style="color: #8B929C">gen_ai.agent.name</span><span class="m">Researcher</span><span class="m" style="color: #8B929C">gen_ai.request.model</span><span class="m">qwen3:14b</span><span class="m" style="color: #8B929C">gen_ai.usage.output_tokens</span><span class="m">1 688</span><span class="m" style="color: #8B929C">rolecrew.write_access</span><span class="m">none</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px"><span class="h">What was sent</span><pre class="m" style="margin: 0; background: #1A1C20; border: 1px solid #2C3037; padding: 10px; font-size: 11.5px; line-height: 1.6; white-space: pre-wrap; color: #C9CED6">role: Researcher (read only)
+task: Find every place SalesData reads the header row.
+      Report file, line and whether a BOM is stripped.
+limits: 12 turns · no writes</pre></div>
+          <div style="display: flex; flex-direction: column; gap: 6px"><span class="h">Returned</span><span style="line-height: 1.5; color: #C9CED6">Report: 2 findings, 3 citations. Sales.cs:131 and Sales.cs:418 read the header without stripping U+FEFF.</span></div>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+  <footer style="height: 24px; display: flex; align-items: center; gap: 16px; padding: 0 10px; background: #141518; border-top: 1px solid #2C3037; font-size: 12px; color: #C9CED6">
+    <span class="m">⎇ rolecrew/run_01JD/lead</span><span style="color: #E8B04B">● Waiting for you</span><span>3 agents · 1 writer</span><span style="flex: 1 1 auto"></span><span class="m">$0.84 / $5.00</span>
+  </footer>
+</div>
+
+</body>
+</html>
