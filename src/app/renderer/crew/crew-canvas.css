@@ -1,0 +1,44 @@
+.crew-layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr) 21rem; border: 1px solid var(--border-subtle); min-height: 32rem; }
+.crew-layout > section { padding: var(--space-12); min-width: 0; background: var(--bg-surface); }
+.crew-layout > section + section { border-inline-start: 1px solid var(--border-subtle); }
+.crew-layout h2 { margin-bottom: var(--space-12); font-size: var(--type-label-size); color: var(--text-muted); text-transform: uppercase; }
+.crew-layout h3 { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) 0 var(--space-8); }
+.crew-layout label { margin-bottom: var(--space-12); }
+.crew-kind { padding: 0 var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-control);
+  color: var(--text-secondary); font-size: var(--type-label-size); font-weight: 400; }
+.crew-library ul { list-style: none; margin: var(--space-12) 0; padding: 0; }
+.crew-library-row { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8); margin-bottom: var(--space-8);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-popover); }
+.crew-library-row[draggable='true'] { cursor: grab; }
+.crew-library-row[aria-current=true] { background: var(--bg-selected); }
+.crew-library-row:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: calc(-1 * var(--focus-width)); }
+.crew-library-row { flex-wrap: wrap; }
+.crew-library-row strong { flex: 1; min-width: 6rem; overflow-wrap: anywhere; }
+.crew-library-row button { flex-basis: 100%; }
+.crew-hint { margin-top: var(--space-16); font-size: var(--type-label-size); }
+.crew-canvas { display: flex; flex-direction: column; gap: var(--space-24); padding: var(--space-24) !important; }
+.crew-canvas[data-over] { outline: 2px dashed var(--accent-solid); outline-offset: calc(-1 * var(--space-8)); }
+.crew-tree { display: flex; flex-direction: column; align-items: center; gap: var(--space-24); }
+.crew-empty { text-align: center; }
+.crew-card { display: flex; flex-direction: column; gap: var(--space-4); min-width: 12rem; max-width: 18rem; padding: var(--space-12);
+  background: var(--bg-raised); border: 1px solid var(--border-control); border-radius: var(--radius-popover); }
+.crew-card[data-main] { border-color: var(--accent-solid); }
+.crew-card[aria-current=true] { background: var(--bg-selected); }
+.crew-card-edit { display: flex; flex-direction: column; gap: var(--space-4); align-items: flex-start; text-align: left; border: 0; background: transparent;
+  padding: 0; width: 100%; }
+.crew-card-head { display: inline-flex; align-items: center; gap: var(--space-8); }
+.crew-card-sub { color: var(--text-secondary); font-size: var(--type-label-size); }
+.crew-badges { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.crew-badges span { padding: 0 var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-control);
+  color: var(--text-secondary); font-size: var(--type-label-size); }
+.crew-card-actions { display: flex; gap: var(--space-8); margin-top: var(--space-4); }
+.crew-workers { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-16); margin: 0; padding: var(--space-16) 0 0;
+  position: relative; border-top: 1px solid var(--border-control); }
+.crew-workers li { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); position: relative; }
+.crew-workers li::before { content: ''; position: absolute; top: calc(-1 * var(--space-16)); height: var(--space-16);
+  border-inline-start: 1px solid var(--border-control); }
+.crew-edge { padding: 0 var(--space-8); background: var(--bg-surface); color: var(--text-muted); font-size: var(--type-label-size); }
+.crew-rules { margin: 0; padding: var(--space-12); border: 1px dashed var(--border-control); border-radius: var(--radius-popover);
+  color: var(--text-secondary); }
+.crew-rules strong { display: block; color: var(--text-primary); margin-bottom: var(--space-4); }
+.crew-instructions { font-family: var(--type-mono-font-family); font-size: var(--type-mono-size); }

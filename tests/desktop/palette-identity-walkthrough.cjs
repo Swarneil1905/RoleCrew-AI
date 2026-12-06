@@ -45,9 +45,7 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
   for (const crew of ['support', 'sales']) delete crewDelays[crew];
 
   // A pending save owns the form: a palette choice made meanwhile waits for it, so no edit can be made and then marked clean.
-  const mode = value => js(`(() => { const el = document.querySelector('select[aria-label="Mode"]');
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, '${value}');
-    el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const mode = value => js(`[...document.querySelectorAll('[aria-label="Mode"] button')].find(b => b.textContent.toLowerCase() === '${value}').click()`);
   const locked = `document.querySelector('.crew-fields').disabled`;
   crewDelays.save = 400;
   for (const [choice, id] of [['writer', 'palette-agent_writer'], ['support', 'palette-crew_support']]) {
