@@ -14,6 +14,7 @@ internal static partial class Program
     private static async Task HuddleChecks()
     {
         await HuddleCase(null, "Call @coder.", ["lead", "analyst", "coder"], "roster", checkSavedRule: true);
+        await HuddleCase(null, "All done.\nHuddle complete", ["lead"], "explicit", git: true);
         await HuddleCase(null, new string('\u754c', 135000), ["lead"], "roster", oversized: true);
         await HuddleCase("rule-based", "Ask @outside first, then @coder.", ["lead", "coder", "analyst"], "@coder");
         await HuddleCase("model-selected", "I considered @analyst.\nNext speaker: coder", ["lead", "coder", "analyst"], "nominated");
@@ -35,6 +36,7 @@ internal static partial class Program
     private sealed class HuddleOllama(string leadReply, bool reportUsage, bool secondRound, string? roundNominee, string? completionAgent = null) : HttpMessageHandler
     {
         internal List<(string Model, string Packet)> Calls { get; } = [];
+        internal HashSet<string> Tools { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -42,7 +44,9 @@ internal static partial class Program
             using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
             var model = body.RootElement.GetProperty("model").GetString()!;
             var message = body.RootElement.GetProperty("messages").EnumerateArray().Single();
-            if (body.RootElement.TryGetProperty("tools", out _)) throw new Exception("Huddle exposed delegation tools.");
+            if (body.RootElement.TryGetProperty("tools", out var offered))
+                foreach (var tool in offered.EnumerateArray()) Tools.Add(tool.GetProperty("function").GetProperty("name").GetString()!);
+            if (Tools.Any(name => name is not ("list_files" or "read_file" or "search" or "propose_write"))) throw new Exception("Huddle exposed delegation tools.");
             Calls.Add((model, message.GetProperty("content").GetString()!));
             var reply = secondRound && Calls.Count > 3 ? "Follow-up " + Calls.Count : model == "local-lead" ? leadReply : "Member reply from " + model;
             if (model == "local-" + completionAgent) reply += "\nHuddle complete";
@@ -54,9 +58,10 @@ internal static partial class Program
     }
 
     private static async Task HuddleCase(string? strategy, string leadReply, string[] expected, string reason, long budget = 32000,
-        bool checkSavedRule = false, bool oversized = false, int maxRounds = 1, bool repeated = false, bool decline = false, bool tighten = false, string? roundNominee = null, string? completionAgent = null)
+        bool checkSavedRule = false, bool oversized = false, int maxRounds = 1, bool repeated = false, bool decline = false, bool tighten = false, string? roundNominee = null, string? completionAgent = null, bool git = false)
     {
         var folder = Directory.CreateTempSubdirectory("rolecrew-huddle-").FullName;
+        var workspace = git ? MakeRepository(Path.Combine(folder, "work"), ("src/Sales.cs", "var header = reader.ReadLine();\n")) : "repo";
         var agents = new AgentLibrary(folder, folder);
         var crews = new CrewLibrary(folder, folder);
         using var provider = new HuddleOllama(leadReply, budget != 6000, maxRounds > 1, roundNominee, completionAgent);
@@ -88,7 +93,7 @@ internal static partial class Program
             crews.Save("sales", yaml, default);
             using var stop = new CancellationTokenSource();
             var host = new HostMethods(stop, new ProfileCredentials(folder), runs) { Crews = crews };
-            var run = (await host.RunsStartAsync(new() { CrewId = "ollama:default", CrewFile = "sales", WorkspaceId = "repo",
+            var run = (await host.RunsStartAsync(new() { CrewId = "ollama:default", CrewFile = "sales", WorkspaceId = workspace,
                 Goal = "Discuss the report.", Budget = new() { MaxTokens = budget, MaxUsd = "0" } }, default)).RunId;
             var journal = new SqliteEventStore(Path.Combine(folder, "events.db"));
             if (expected.Length == 0)
@@ -178,6 +183,8 @@ internal static partial class Program
                     throw new Exception("An oversized shared thread produced an unreadable dispatch preview.");
                 return;
             }
+            if (!provider.Tools.SetEquals(git ? ["list_files", "read_file", "search", "propose_write"] : []))
+                throw new Exception("Huddle members must get the workspace tools exactly when the workspace is a git repository.");
             var terminal = journal.Read(run).Last().Data.Payload.GetProperty("reason").GetString()!;
             if (!terminal.Contains(budget == 6000 ? "budget" : reason == "explicit" || completionAgent != null ? "complete" : "round", StringComparison.OrdinalIgnoreCase))
                 throw new Exception("Missing termination reason: " + terminal);
@@ -206,6 +213,6 @@ internal static partial class Program
                 runs.Reject(runs.Preview(changed).PreviewId);
             }
         }
-        finally { runs.Dispose(); Directory.Delete(folder, true); }
+        finally { runs.Dispose(); DeleteTree(folder); }
     }
 }
