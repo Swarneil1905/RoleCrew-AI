@@ -150,10 +150,12 @@ for (const fixture of fixtures) {
           await row.first().click();
           await page.locator('.approval-card.awaiting').waitFor();
           await capture('thread');
-          const ledgerToggle = page.getByRole('button',{name:'Show ledger beside thread',exact:true});
-          if (await ledgerToggle.getAttribute('aria-pressed') === 'false') await ledgerToggle.click();
-          await page.locator('.thread-with-ledger .run-ledger').waitFor();
-          await capture('thread-with-ledger');
+          if (layout === 'workbench') {
+            const ledgerToggle = page.getByRole('button',{name:'Show ledger beside thread',exact:true});
+            if (await ledgerToggle.getAttribute('aria-pressed') === 'false') await ledgerToggle.click();
+            await page.locator('.thread-with-ledger .run-ledger').waitFor();
+            await capture('thread-with-ledger');
+          }
           await page.keyboard.press('Control+K');
           await page.getByRole('combobox', {name:'Search runs, crews and commands'}).fill('re');
           await page.locator('.command-palette [role=status]').filter({hasText:/results?\./}).waitFor();
@@ -193,12 +195,14 @@ for (const fixture of fixtures) {
           if (await page.locator('.approval-card.awaiting textarea').inputValue() !== draft) throw new Error('The rejection draft was lost.');
           await capture('approval-draft');
           await page.locator('.approval-card.awaiting').getByRole('button',{name:'Cancel',exact:true}).click();
-          await page.keyboard.press('Control+Backslash');
-          await page.locator('.run-panes.split').waitFor();
-          await page.locator('.approval-card.awaiting').waitFor();
-          await capture('thread-diff-split');
-          await page.keyboard.press('Control+Backslash');
-          await page.locator('.run-panes:not(.split)').waitFor();
+          if (layout === 'workbench') {
+            await page.keyboard.press('Control+Backslash');
+            await page.locator('.run-panes.split').waitFor();
+            await page.locator('.approval-card.awaiting').waitFor();
+            await capture('thread-diff-split');
+            await page.keyboard.press('Control+Backslash');
+            await page.locator('.run-panes:not(.split)').waitFor();
+          }
           await page.locator('#Run-ledger').click();
           await page.locator('.run-pane .ledger-tab').waitFor();
           await capture('ledger');
@@ -208,8 +212,9 @@ for (const fixture of fixtures) {
           await page.locator('#Run-thread').click();
           await page.locator('.approval-card.awaiting').waitFor();
           const panelReady = { Checks: '.run-checks li', Events: '.panel-event', Output: '.panel-host', Trace: '.panel-trace tbody tr' };
-          for (const name of ['Checks','Events','Output','Trace']) {
-            await page.getByRole('tab',{name,exact:true}).click();
+          // The native layout has no bottom panel.
+          for (const name of layout === 'workbench' ? ['Checks','Events','Output','Trace'] : []) {
+            await page.getByRole('tablist',{name:'Panel'}).getByRole('tab',{name,exact:true}).click();
             await page.locator('.bottom-panel ' + panelReady[name]).first().waitFor();
             await capture('panel-'+name.toLowerCase());
           }

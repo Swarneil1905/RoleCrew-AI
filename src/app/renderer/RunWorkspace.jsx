@@ -54,15 +54,17 @@ export function RunWorkspace(props) {
 }
 
 function Workspace({ run, client, refresh, view = { tab: 'thread', split: false, pair: 'diff' }, navigate, ledgerBeside = true, setLedgerBeside,
-  connected }) {
+  connected, native }) {
   const { history, revision, error, retry } = useRunHistory(run.runId, client);
   const [briefing, setBriefing] = useState(null);
   const readArtifact = useCallback(hash => client.request('inspector.blob', { hash }), [client]);
   const select = (tab, target) => navigate?.({ type: 'selectTab', tab, ...target });
   const files = fileCount(history.diffs);
-  const items = [{ id: 'thread', label: 'Thread' }, { id: 'diff', label: files ? `Diff · ${files} ${files === 1 ? 'file' : 'files'}` : 'Diff' },
-    { id: 'ledger', label: 'Ledger' }, { id: 'inspector', label: 'Inspector' }];
-  const split = view.split && view.tab !== 'inspector';
+  // The native layout names the same four views for the owner: Conversation, Plan, Changes and Trace.
+  const names = native ? ['Conversation', 'Plan', 'Changes', 'Trace'] : ['Thread', 'Ledger', 'Diff', 'Inspector'];
+  const items = [{ id: 'thread', label: names[0] }, { id: 'diff', label: files ? `${names[2]} · ${files} ${files === 1 ? 'file' : 'files'}` : names[2] },
+    { id: 'ledger', label: names[1] }, { id: 'inspector', label: names[3] }];
+  const split = !native && view.split && view.tab !== 'inspector';
   const panes = split ? ['thread', view.tab === 'thread' ? view.pair : view.tab] : [view.tab];
   function pane(tab) {
     if (tab === 'diff') return <DiffReview proposals={history.diffs} revision={revision} focusPath={view.diffPath}
@@ -78,7 +80,7 @@ function Workspace({ run, client, refresh, view = { tab: 'thread', split: false,
       readArtifact={readArtifact} openSpan={spanSeq => select('inspector', { spanSeq })}
       showChanges={({ path, proposalId, beforeSeq }) => select('diff', { diffPath: path, diffProposal: proposalId, diffSeq: beforeSeq })}
       onDecision={async params => { await client.request('approvals.decide', params); await refresh?.(); }} />;
-    return split || !ledgerBeside ? log
+    return split || !ledgerBeside || native ? log
       : <div className="thread-with-ledger">{log}<LedgerPanel model={history.ledger} revision={history.ledger.revision} /></div>;
   }
   // Command output belongs to the run, so the bottom panel keeps it whichever sub-tab is showing.
@@ -87,10 +89,10 @@ function Workspace({ run, client, refresh, view = { tab: 'thread', split: false,
       openSpan={spanId => select('inspector', { spanId })} />
     <div className="run-subtabs">
       <Tabs label="Run" items={items} active={view.tab} onSelect={tab => select(tab)} />
-      {view.tab === 'thread' && !split && setLedgerBeside && <button className="ledger-toggle" aria-pressed={ledgerBeside}
+      {!native && view.tab === 'thread' && !split && setLedgerBeside && <button className="ledger-toggle" aria-pressed={ledgerBeside}
         onClick={() => setLedgerBeside(!ledgerBeside)}>Show ledger beside thread</button>}
-      <button className="split-toggle" aria-pressed={split} disabled={view.tab === 'inspector'} aria-keyshortcuts="Control+\"
-        title="Show Thread beside Diff or Ledger (Ctrl+\)" onClick={() => navigate?.({ type: 'toggleSplit' })}>Split view</button>
+      {!native && <button className="split-toggle" aria-pressed={split} disabled={view.tab === 'inspector'} aria-keyshortcuts="Control+\"
+        title="Show Thread beside Diff or Ledger (Ctrl+\)" onClick={() => navigate?.({ type: 'toggleSplit' })}>Split view</button>}
     </div>
     <div className={split ? 'run-panes split' : 'run-panes'}>
       {panes.map((tab, index) => <div key={tab} className="run-pane" id={index === panes.length - 1 ? 'Run-body' : undefined}

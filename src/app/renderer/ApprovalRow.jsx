@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clearDraft, readDraft, saveDraft } from './approval-drafts.mjs';
+import { approveParams, canApprove as canApproveRow } from './review-model.mjs';
 import './approval.css';
 
 const stateLabels = { approve: 'Approved', reject: 'Rejected', edit: 'Instruction revised' };
@@ -56,7 +57,7 @@ export function ApprovalRow({ row, runId, showPacket, showChanges, decide, submi
   const setNote = value => updateDraft({ note: value });
   const { request, preview } = row;
   const dispatch = row.approvalId === preview?.previewId;
-  const canApprove = typeof preview?.packet === 'string' && (!dispatch || !!preview.consentScope);
+  const canApprove = canApproveRow(row);
   const busy = submission?.busy;
   const needsNote = mode === 'edit' || (mode === 'reject' && !!request);
   const estimate = request && 'estUsd' in request ? request.estUsd : preview?.estUsd;
@@ -79,11 +80,8 @@ export function ApprovalRow({ row, runId, showPacket, showChanges, decide, submi
   function selectMode(next) { chosen.current = true; updateDraft({ mode: next, note: '' }); }
   function submit(decision, alwaysAllowRuleId) {
     if (!row.pending || busy || (decision === 'approve' && !canApprove)) return;
-    const params = { approvalId: row.approvalId, decision };
-    if (decision === 'approve' && dispatch) {
-      if (request) params.consentScope = preview.consentScope;
-      else params.note = preview.consentScope; // Earlier hosts bind dispatch consent through note.
-    } else if (decision !== 'approve' && needsNote) {
+    const params = decision === 'approve' ? approveParams(row) : { approvalId: row.approvalId, decision };
+    if (decision !== 'approve' && needsNote) {
       if (!note.trim()) return;
       params.note = note;
     }
