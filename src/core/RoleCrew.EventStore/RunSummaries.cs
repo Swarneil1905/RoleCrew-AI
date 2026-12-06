@@ -11,7 +11,7 @@ public sealed record SummaryAgent(string AgentId, string Name, string Runtime, s
 public sealed record RunSummaryRecord(string RunId, string CrewId, string Goal, string State, long LastSeq,
     string CrewName, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string? SpentUsd, string? BudgetUsd,
     int PendingApprovals, string? WorktreeBranch, IReadOnlyList<SummaryAgent> Agents, int? Round, IReadOnlyList<LedgerEntry> Steps,
-    string? EndReason = null, string? EndDetail = null, string? Workspace = null, string? CrewFile = null, int? MaxRounds = null);
+    string? EndReason = null, string? EndDetail = null, string? Workspace = null, string? CrewFile = null, int? MaxRounds = null, long? MaxTokens = null);
 
 public sealed partial class SqliteEventStore
 {
@@ -123,7 +123,8 @@ public sealed partial class SqliteEventStore
             r => new LedgerEntry(r.GetString(0),r.GetString(1)), h.Run);
         return new(h.Run, crew, Field("goal")!, h.State, h.LastSeq, Field("crewFile") ?? crew,
             h.CreatedAt, h.UpdatedAt, spend, Field("budgetUsd"), approvals.Length, h.Branch, agents, round, steps, h.EndReason, h.EndDetail, Field("workspace"), Field("crewFile"),
-            created.TryGetProperty("maxRounds", out var rounds) && rounds.ValueKind == JsonValueKind.Number ? rounds.GetInt32() : null);
+            created.TryGetProperty("maxRounds", out var rounds) && rounds.ValueKind == JsonValueKind.Number ? rounds.GetInt32() : null,
+            created.TryGetProperty("maxTokens", out var tokens) && tokens.ValueKind == JsonValueKind.Number ? tokens.GetInt64() : null);
     }
 
     public string RunState(string run) => Transaction(false, db => State(db, run));

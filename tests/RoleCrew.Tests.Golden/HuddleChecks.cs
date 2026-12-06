@@ -102,6 +102,7 @@ internal static partial class Program
                     !journal.Read(run).Last().Data.Payload.GetProperty("reason").GetString()!.Contains("budget"))
                     throw new Exception("The first speaker exceeded the huddle budget.");
                 if (runs.Get(run).EndReason != "budget") throw new Exception("A budget stop must say budget.");
+                if (runs.Get(run).MaxTokens != budget) throw new Exception("The token budget was not recorded, so it cannot be raised.");
                 return;
             }
             for (var i = 0; i < expected.Length; ++i)
