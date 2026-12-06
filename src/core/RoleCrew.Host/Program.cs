@@ -9,7 +9,7 @@ using RoleCrew.Runtimes.Model;
 if (args is ["--crew-mcp"]) return await RoleCrew.McpShim.StdioRelay.RunAsync();
 if (args is ["--check-crew-mcp"]) return await CrewMcpCheck.RunAsync();
 #if ROLECREW_DEV_FIXTURES
-string? fixture = args is ["--fixture", "analyst-debate-done" or "bug-fix-waiting" or "empty-profile"] ? args[1] : null;
+string? fixture = args is ["--fixture", "analyst-debate-done" or "bug-fix-waiting" or "empty-profile" or "showcase"] ? args[1] : null;
 if (args.Length != 0 && fixture == null) return 64;
 #else
 if (args.Length != 0) return 64;
@@ -65,7 +65,7 @@ try
     var agents = new AgentLibrary(user, repo);
     using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews, clock: clock, nextId: nextId, connections: directory);
 #if ROLECREW_DEV_FIXTURES
-    if (fixture != null) await UiFixture.SeedAsync(fixture, runs, crews);
+    if (fixture != null) await UiFixture.SeedAsync(fixture, runs, crews, profile, bootstrap.profilePath);
 #endif
     var crewServing = runs.ServeCrewTools(CrewMcpCheck.LocalEndpoint(), stop.Token);
     var catalog = new ModelCatalog(profile, credentials.Read);
