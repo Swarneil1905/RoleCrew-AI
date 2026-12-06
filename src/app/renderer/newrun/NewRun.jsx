@@ -18,7 +18,9 @@ function Footer({ rows, card, providers, busy, ready, error }) {
   </footer>;
 }
 
-export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', seed = {}, openModels }) {
+// A stable default, so an effect that depends on the seed runs only when a new seed arrives.
+const NO_SEED = {};
+export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', seed = NO_SEED, openModels }) {
   const [cards, setCards] = useState([]), [models, setModels] = useState([]), [connections, setConnections] = useState([]);
   const [crewId, setCrewId] = useState(initialCrew), [goal, setGoal] = useState(''), [picked, setPicked] = useState({});
   const [fallback, setFallback] = useState(null);
