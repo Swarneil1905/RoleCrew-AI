@@ -34,7 +34,7 @@ export function StatusBar({ run, connected, loading, health = { state: 'loading'
   const items = [
     run && { id: 'branch', label: 'Branch ' + (run.worktreeBranch || 'none yet') + '. Open Diff', onClick: () => open('diff'),
       content: <><span aria-hidden="true">⎇</span>{run.worktreeBranch || 'No worktree yet'}</> },
-    run && { id: 'state', label: null, onClick: () => open('thread'), content: <Status state={run.state} /> },
+    run && { id: 'state', label: null, onClick: () => open('thread'), content: <Status run={run} /> },
     run && { id: 'crew', label: crewCount(run) + '. Open Inspector', onClick: () => open('inspector'), content: crewCount(run) },
     meter && { id: 'budget', label: 'Budget ' + meter.label + '. Open Ledger spend', onClick: () => open('ledger'),
       content: <span className={'budget-meter budget-' + meter.level}>{meter.ratio != null && <meter min={0} max={1} value={Math.min(1, meter.ratio)}

@@ -1,9 +1,10 @@
 import React, { useRef } from 'react';
 import { Icon } from '../../design/Icon.js';
 import { runState } from '../workbench-state.js';
+import { runStateOf } from '../run-end-model.mjs';
 
-export function Status({ state }) {
-  const { label, icon } = runState(state);
+export function Status({ state, run }) {
+  const { label, icon } = run ? runStateOf(run) : runState(state);
   return <span className={`run-state state-${icon}`}><Icon name={icon} />{label}</span>;
 }
 

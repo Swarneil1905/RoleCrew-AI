@@ -729,6 +729,9 @@ export interface RunSummary {
   worktreeBranch: string | null;
   endReason?: RunEndReason | null;
   endDetail?: string | null;
+  workspace?: string | null;
+  crewFile?: string | null;
+  maxRounds?: number | null;
   agents: Array<RunAgentSummary>;
   runId: string;
   crewId: string;

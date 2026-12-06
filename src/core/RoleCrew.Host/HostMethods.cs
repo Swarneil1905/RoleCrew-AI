@@ -54,7 +54,7 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         CrewName = run.CrewName, CreatedAt = run.CreatedAt, UpdatedAt = run.UpdatedAt,
         SpentUsd = run.SpentUsd, BudgetUsd = run.BudgetUsd, StepLabel = run.StepLabel,
         PendingApprovals = run.PendingApprovals, WorktreeBranch = run.WorktreeBranch,
-        EndReason = run.EndReason == null ? null : JsonSerializer.Deserialize<RunEndReason>(JsonSerializer.Serialize(run.EndReason), ProtocolWire.Options), EndDetail = run.EndDetail,
+        EndReason = run.EndReason == null ? null : JsonSerializer.Deserialize<RunEndReason>(JsonSerializer.Serialize(run.EndReason), ProtocolWire.Options), EndDetail = run.EndDetail, Workspace = run.Workspace, CrewFile = run.CrewFile, MaxRounds = run.MaxRounds,
         Agents = run.Agents.Select(a => new RunAgentSummary { AgentId = a.AgentId, Name = a.Name, Runtime = a.Runtime,
             Kind = a.Kind, State = a.State, Writes = a.Writes, Model = a.Model }).ToArray(),
         State = JsonSerializer.Deserialize<RunState>(JsonSerializer.Serialize(run.State), ProtocolWire.Options), LastSeq = run.LastSeq };

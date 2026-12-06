@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../design/Icon.js';
 import { ResizeHandle } from './controls.jsx';
-import { runState } from '../workbench-state.js';
+import { runStateOf } from '../run-end-model.mjs';
 import { agentState, groupId, groupRuns, runMenuItems, runMeta } from '../sidebar-model.mjs';
 import '../sidebar.css';
 
@@ -30,10 +30,10 @@ function RunMenu({ menu, close, onAction }) {
 }
 
 function RunRow({ run, selected, open, openMenu }) {
-  const { label, icon } = runState(run.state);
+  const { label, icon, text } = runStateOf(run);
   const meta = runMeta(run);
   return <button className={selected ? 'run-row active' : 'run-row'} aria-current={selected ? 'page' : undefined} data-run-id={run.runId}
-    aria-haspopup="menu" aria-keyshortcuts="Shift+F10" onClick={() => open(run)}
+    aria-haspopup="menu" aria-keyshortcuts="Shift+F10" title={text || undefined} onClick={() => open(run)}
     onContextMenu={event => { event.preventDefault(); openMenu(run, event.currentTarget, event.clientX, event.clientY); }}
     onKeyDown={event => {
       if ((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu') { event.preventDefault(); openMenu(run, event.currentTarget); }

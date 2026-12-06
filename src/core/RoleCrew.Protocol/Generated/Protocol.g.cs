@@ -1174,6 +1174,12 @@ public sealed record RunSummary
     public RunEndReason? EndReason { get; init; }
     [JsonPropertyName("endDetail")]
     public string? EndDetail { get; init; }
+    [JsonPropertyName("workspace")]
+    public string? Workspace { get; init; }
+    [JsonPropertyName("crewFile")]
+    public string? CrewFile { get; init; }
+    [JsonPropertyName("maxRounds")]
+    public long? MaxRounds { get; init; }
     [JsonPropertyName("agents")]
     public required IReadOnlyList<RunAgentSummary> Agents { get; init; }
     [JsonPropertyName("runId")]

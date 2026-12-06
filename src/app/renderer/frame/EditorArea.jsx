@@ -10,6 +10,7 @@ import { AgentsScreen } from '../AgentsScreen.jsx';
 import { Settings } from '../settings/Settings.jsx';
 import { Home } from '../home/Home.jsx';
 import { Status } from './controls.jsx';
+import { RunEnding } from '../RunEnding.jsx';
 import { agentState } from '../sidebar-model.mjs';
 import { RunMessage } from '../layouts/RunMessage.jsx';
 import { ReconcileBanner } from '../ReconcileBanner.jsx';
@@ -58,12 +59,13 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
     {editorTabs}
     <div className="run-toolbar" aria-label={native ? 'Command bar' : 'Run controls'} role="region" data-focus-region={native || undefined}>
       {commands}
-      <span className="run-toolbar-context">{run ? <><span className="run-toolbar-goal" title={run.goal}>{run.goal}</span><Status state={run.state} /></>
+      <span className="run-toolbar-context">{run ? <><span className="run-toolbar-goal" title={run.goal}>{run.goal}</span><Status run={run} /></>
         : 'Select a run to control it'}</span>
       <div key={run?.runId || 'no-run'} hidden={native && !run}>
         {run && renderRunControls ? renderRunControls({ run, client, refresh, confirmStop: appearance.settings.confirmStop })
         : <RunControls run={run} client={client} refresh={refresh} confirmStop={appearance.settings.confirmStop} />}</div>
     </div>
+    {run && <RunEnding run={run} client={client} refresh={refresh} onNewRun={props.onNewRun} />}
     {native && props.error && <div className="analyst-message" role="alert"><Icon name="failed" />
       <span>Couldn’t refresh runs.
         {' ' + String(props.error).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}</span><button onClick={refresh}>Retry</button></div>}
@@ -84,7 +86,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
           {section === 'runs' && !showDraft && <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh} />}
           {showDraft && <div hidden={section !== 'runs'}>
             {!native && <Home {...homeProps} embedded />}
-            <NewRun client={client} connected={props.connected} onCreated={props.onCreated} initialCrew={props.draftCrew}
+            <NewRun client={client} connected={props.connected} onCreated={props.onCreated} initialCrew={props.draftCrew} seed={props.draft}
             defaultWorkspace={appearance.settings.defaultWorkspace} openModels={homeProps.openModels} /></div>}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
             onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}

@@ -18,14 +18,16 @@ function Footer({ rows, card, providers, busy, ready, error }) {
   </footer>;
 }
 
-export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', openModels }) {
+export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', seed = {}, openModels }) {
   const [cards, setCards] = useState([]), [models, setModels] = useState([]), [connections, setConnections] = useState([]);
   const [crewId, setCrewId] = useState(initialCrew), [goal, setGoal] = useState(''), [picked, setPicked] = useState({});
   const [fallback, setFallback] = useState(null);
   const [recent, setRecent] = useState(() => readRecent(localStorage));
   const [workspace, setWorkspace] = useState(() => defaultWorkspace || readRecent(localStorage)[0] || '');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [loadError, setLoadError] = useState('');
-  useEffect(() => setCrewId(initialCrew), [initialCrew]);
+  const [rounds, setRounds] = useState();
+  useEffect(() => setCrewId(initialCrew || seed.crew || ''), [initialCrew, seed]);
+  useEffect(() => { if (seed.goal) { setGoal(seed.goal); setRounds(seed.rounds); if (seed.workspace) setWorkspace(seed.workspace); } }, [seed]);
   useEffect(() => { setPicked({}); }, [crewId]);
   useEffect(() => { if (defaultWorkspace) setWorkspace(current => current || defaultWorkspace); }, [defaultWorkspace]);
   useEffect(() => {
@@ -55,7 +57,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     if (busy || !ready) return;
     setBusy(true); setError('');
     try {
-      const result = await client.request('runs.start', startParams({ card, rows, fallback, goal, workspace, picked }));
+      const result = await client.request('runs.start', startParams({ card, rows, fallback, goal, workspace, picked, rounds }));
       const next = remember(recent, workspace.trim());
       localStorage.setItem(recentKey, JSON.stringify(next)); setRecent(next);
       onCreated(result);

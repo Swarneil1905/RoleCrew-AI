@@ -36,7 +36,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [connected, setConnected] = useState(false);
   const health = useConnectionHealth(client, connected);
   const [creating, setCreating] = useState(false);
-  const [draftCrew, setDraftCrew] = useState('');
+  const [draft, setDraft] = useState({});
   const [crewOpened, setCrewOpened] = useState(section === 'crews');
   const [outputHost, setOutputHost] = useState(null);
   const [query, setQuery] = useState('');
@@ -130,7 +130,7 @@ export function Workbench({ renderThread, renderRunControls }) {
     }
   }
   function newRun(crew) {
-    setDraftCrew(typeof crew === 'string' ? crew : '');
+    setDraft(typeof crew === 'string' ? { crew } : crew?.goal ? crew : {});
     setCreating(true);
     dispatch({ type: 'welcome' });
   }
@@ -238,7 +238,7 @@ export function Workbench({ renderThread, renderRunControls }) {
           outputHost={outputHost && { host: outputHost, panel: panelTab, connected }}
           crewOpened={crewOpened} crewTarget={crewTarget} appearance={appearance} connected={connected} loading={loading} error={error}
           creating={creating} onCreated={onCreated} agentTarget={agentTarget} clearAgentTarget={() => setAgentTarget(null)}
-          runs={runs} inboxVersion={inboxVersion} openRunAt={openRunAt} draftCrew={draftCrew} onNewRun={newRun}
+          runs={runs} inboxVersion={inboxVersion} openRunAt={openRunAt} draftCrew={draft.crew || ''} draft={draft} onNewRun={newRun}
           runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch}
           ledgerBeside={ledgerBeside(layout, width)} setLedgerBeside={value => updateLayout({ ledgerBeside: value })} />
         <BottomPanel panel={panelTab} setPanel={setPanel} layout={layout} updateLayout={updateLayout} height={height}
