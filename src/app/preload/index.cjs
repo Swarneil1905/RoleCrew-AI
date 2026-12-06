@@ -13,6 +13,11 @@ contextBridge.exposeInMainWorld('rolecrewDiagnostics', Object.freeze({
   openFeedback: () => ipcRenderer.invoke('rolecrew:diagnostics', 'feedback')
 }));
 
+// The only file-system access the renderer gets: the OS folder dialog, returning just the chosen path.
+contextBridge.exposeInMainWorld('rolecrewFolders', Object.freeze({
+  choose: () => ipcRenderer.invoke('rolecrew:choose-folder')
+}));
+
 contextBridge.exposeInMainWorld('rolecrew', Object.freeze({
   request(method, params) {
     if (!methods.has(method)) return Promise.reject(new Error('Unknown protocol method.'));

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, session } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, session } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const page = path.join(__dirname, '../renderer/index.html');
@@ -43,6 +43,12 @@ ipcMain.handle('rolecrew:diagnostics', async (event, action, value) => {
   else if (action === 'feedback') await require('electron').shell.openExternal('https://github.com/Swarneil1905/RoleCrew-AI/issues/new');
   else throw new Error('Unknown diagnostics action.');
   return current;
+});
+
+ipcMain.handle('rolecrew:choose-folder', async event => {
+  requireWorkbenchFrame(event);
+  const result = await dialog.showOpenDialog(window, { properties: ['openDirectory'] });
+  return result.canceled ? null : result.filePaths[0];
 });
 
 ipcMain.handle('rolecrew:request', (event, method, params) => {

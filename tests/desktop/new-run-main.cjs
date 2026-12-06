@@ -1,0 +1,65 @@
+const { app, BrowserWindow } = require('electron');
+const assert = require('node:assert/strict');
+const { mkdirSync, writeFileSync } = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+app.whenReady().then(async () => {
+  const shots = process.argv.at(-1), page = process.argv.at(-2);
+  mkdirSync(shots, { recursive: true });
+  const win = new BrowserWindow({ show:false, width:1280, height:800, useContentSize:true, webPreferences:{backgroundThrottling:false} });
+  const js = script => win.webContents.executeJavaScript(script);
+  async function until(script) {
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) { if (await js('!!(' + script + ')')) return; await new Promise(resolve => setTimeout(resolve, 30)); }
+    throw new Error('Timed out: ' + script + ' | ' + await js('document.body.innerText.slice(0, 800)'));
+  }
+  const click = label => js(`[...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(${JSON.stringify(label)})).click()`);
+  const type = text => js(`(() => { const t = document.querySelector('textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ${JSON.stringify(text)}); t.dispatchEvent(new Event('input', {bubbles:true})); })()`);
+  async function shot(name) {
+    for (const [width, height] of [[1280, 800], [1920, 1080]]) {
+      win.setContentSize(width, height);
+      await new Promise(resolve => setTimeout(resolve, 150));
+      writeFileSync(path.join(shots, `${name}-${width}x${height}.png`), (await win.webContents.capturePage()).toPNG());
+    }
+    win.setContentSize(1280, 800);
+  }
+  const text = selector => js(`document.querySelector(${JSON.stringify(selector)}).innerText`);
+  try {
+    await win.loadURL(pathToFileURL(page).href);
+    await until("document.querySelectorAll('.nr-card[role=radio]').length === 3");
+    // Empty: goal first, Single agent selected, nothing to preview yet.
+    assert.equal(await js("document.querySelector('.nr-title').textContent"), 'What should the crew do?');
+    assert.deepEqual(await js("[...document.querySelectorAll('.nr-cards strong')].map(s => s.textContent)"), ['Single agent', 'mixed', 'unready']);
+    assert.equal(await js("document.querySelector('.nr-footer .primary').disabled"), true);
+    await shot('empty');
+
+    // A mixed crew: members, their models, and where data goes.
+    await click('mixed');
+    await until("document.querySelectorAll('.nr-agents li').length === 2");
+    assert.match(await text('.nr-agents'), /lead[\s\S]*main agent[\s\S]*researcher[\s\S]*read only/);
+    assert.deepEqual(await js("[...document.querySelectorAll('.nr-agents input')].map(i => i.value)"), ['Claude Opus', 'qwen3']);
+    assert.match(await text('.nr-footer'), /About \$[\d.]+–\$[\d.]+\. Sent to Anthropic\. Billed to your key\./);
+    // No typed model or path field exists.
+    assert.equal(await js("document.querySelectorAll('input[type=text], input:not([type])').length - document.querySelectorAll('.model-picker input').length"), 0);
+    await type('Fix the returns total');
+    await click('Choose folder');
+    await until("document.querySelector('.nr-workspaces [aria-checked=true]')");
+    assert.match(await text('.nr-workspaces [aria-checked=true]'), /ledger[\s\S]*C:\\Work\\ledger/);
+    await shot('mixed-crew');
+    await click('Preview run');
+    await until("window.log.length === 2");
+    assert.deepEqual(await js('window.log'), [{ crewId:'anthropic:claude-opus', crewFile:'mixed', workspaceId:'C:\\Work\\ledger', goal:'Fix the returns total', connectionId:'anthropic', model:'claude-opus' }, 'created r1']);
+    assert.deepEqual(await js("JSON.parse(localStorage.getItem('rolecrew.workspaces.recent.v1'))"), ['C:\\Work\\ledger']);
+
+    // A provider that is not set up blocks the preview and says what to do.
+    await click('unready');
+    await until("document.querySelector('.nr-agents .error')");
+    assert.match(await text('.nr-agents .error'), /lead uses a provider that is not set up yet\.\s*Set it up/);
+    assert.equal(await js("document.querySelector('.nr-footer .primary').disabled"), true);
+    await shot('provider-not-set-up');
+    await click('Set it up');
+    assert.equal((await js('window.log')).at(-1), 'models');
+    console.log('New run verified'); app.exit(0);
+  } catch (error) { console.error(error); app.exit(1); }
+});
