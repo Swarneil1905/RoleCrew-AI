@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { mkdir, readFile, stat } = require('node:fs/promises');
+const { mkdir, readFile, stat, writeFile } = require('node:fs/promises');
 const { setTimeout: delay } = require('node:timers/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
@@ -8,6 +8,7 @@ const { createRequire } = require('node:module');
 const appDir = path.resolve(__dirname, '../../src/app');
 const appRequire = createRequire(path.join(appDir, 'package.json'));
 const { _electron } = appRequire('playwright-core');
+const axeSource = require('node:fs').readFileSync(appRequire.resolve('axe-core/axe.min.js'), 'utf8');
 const output = path.resolve(__dirname, '../../artifacts/ui-screens');
 const fixtures = ['empty-profile', 'bug-fix-waiting', 'analyst-debate-done', 'core-offline'];
 
@@ -17,6 +18,18 @@ async function checkProfileRemoved(profile) {
     await delay(100);
   }
   assert.fail('Fixture profile remained after Electron exited: ' + profile);
+}
+
+// Serious and critical axe results for every captured screen, written to axe.json at the end.
+const axeReport = [];
+
+async function axeCheck(page, label) {
+  if (await page.evaluate(() => typeof axe === 'undefined')) await page.evaluate(axeSource);
+  const result = await page.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa']}));
+  const bad = result.violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
+  axeReport.push({screen: label, checked: result.passes.length + result.violations.length,
+    violations: bad.map(v => ({id: v.id, impact: v.impact, nodes: v.nodes.slice(0, 3).map(n => n.target.join(' '))}))});
+  return bad;
 }
 
 async function launch(fixture) {
@@ -72,6 +85,8 @@ for (const fixture of fixtures) {
     let profile;
     try {
       const page = await desktop.firstWindow();
+      // Park the window off screen so the run does not flash over the owner's work.
+      await desktop.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().forEach(w => { w.setPosition(-4000, -4000); }));
       profile = await desktop.evaluate(({app}) => app.getPath('userData'));
       assert.equal(path.dirname(profile).toLowerCase(), path.resolve(tmpdir()).toLowerCase());
       assert.match(path.basename(profile), /^rolecrew-ui-fixture-[a-zA-Z0-9]+$/);
@@ -97,6 +112,7 @@ for (const fixture of fixtures) {
             const image = await page.screenshot({path:file,animations:'disabled',scale:'css'});
             assert.equal(image.readUInt32BE(16),width);
             assert.equal(image.readUInt32BE(20),height);
+            await axeCheck(page, [fixture,layout,width+'x'+height,name].join('_'));
           }
           if (fixture === 'empty-profile') await page.reload();
           await nav('Runs');
@@ -220,9 +236,48 @@ for (const fixture of fixtures) {
           }
         }
       }
+      assert.deepEqual(axeReport.filter(r => r.violations.length), [], 'axe serious or critical violations');
     } finally {
+      await writeFile(path.join(output, 'axe-' + fixture + '.json'), JSON.stringify(axeReport.splice(0), null, 1));
       await desktop.close();
       if (profile) await checkProfileRemoved(profile);
     }
   });
 }
+
+// Windows text scaling of 150% and 200% shrinks the layout viewport; browser zoom gives the same effective width.
+test('Main flows hold at 150% and 200% text scaling', {timeout: 120000}, async () => {
+  const desktop = await launch('bug-fix-waiting');
+  let profile;
+  try {
+    const page = await desktop.firstWindow();
+    await desktop.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().forEach(w => w.setPosition(-4000, -4000)));
+    profile = await desktop.evaluate(({app}) => app.getPath('userData'));
+    page.setDefaultTimeout(15000);
+    await mkdir(output, {recursive:true});
+    await page.setViewportSize({width:1280,height:800});
+    const nav = name => page.locator('nav [data-section=' + name.toLowerCase().replace('models', 'connections') + ']').click();
+    await page.locator('.status-bar > [data-status=health]:not([data-health=loading])', {hasText:'Core connected'}).waitFor();
+    for (const layout of ['workbench', 'native']) {
+      await nav('Settings');
+      await page.getByRole('button', {name:'Appearance', exact:true}).click();
+      const layoutSwitch = page.locator('.titlebar').getByRole('button', {name:layout === 'native' ? 'Native' : 'Workbench', exact:true});
+      if (await layoutSwitch.count()) await layoutSwitch.click();
+      await page.locator(layout === 'native' ? '.workbench.analyst' : '.workbench:not(.analyst)').waitFor();
+      for (const scale of [1.5, 2]) {
+        await desktop.evaluate(({BrowserWindow}, zoom) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(zoom), scale);
+        for (const section of ['Runs', 'Review', 'Models', 'Settings']) {
+          await nav(section);
+          await page.evaluate(() => document.fonts.ready);
+          const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          assert.ok(wide <= 1, `${layout} ${section} at ${scale * 100}%: page scrolls sideways by ${wide}px`);
+          await page.screenshot({path: path.join(output, `scale-${scale * 100}_${layout}_${section.toLowerCase()}.png`), animations:'disabled'});
+        }
+      }
+      await desktop.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
+    }
+  } finally {
+    await desktop.close();
+    if (profile) await checkProfileRemoved(profile);
+  }
+});

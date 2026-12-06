@@ -56,8 +56,8 @@ function Crew({ run, target }) {
       return <li key={agent.agentId} className="crew-row" data-agent-id={agent.agentId} tabIndex={-1}
         aria-current={current === agent.agentId || undefined}>
         <span className="provider-mark" aria-hidden="true">{(agent.runtime || '?').slice(0, 2).toUpperCase()}</span>
-        <span className="crew-name"><strong>{agent.name}</strong><small>{agent.model || 'Model not recorded'}</small>
-          <span className="sr-only">, {agent.runtime === 'unknown' ? 'runtime not recorded' : agent.runtime}</span></span>
+        <span className="crew-name"><strong>{agent.name}</strong><small>{agent.model || 'Model unknown'}</small>
+          <span className="sr-only">, {agent.runtime === 'unknown' ? 'runtime unknown' : agent.runtime}</span></span>
         <span className="crew-badges"><span className="kind-badge">{agent.kind}</span>{agent.writes && <span className="kind-badge writer">Writer</span>}</span>
         <span className={'crew-state state-' + state.icon}><Icon name={state.icon} />{state.label}</span>
       </li>;

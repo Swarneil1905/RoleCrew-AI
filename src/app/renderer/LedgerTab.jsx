@@ -44,7 +44,7 @@ export const LedgerTab = memo(function LedgerTab({ model, goal, focusSection }) 
       : <p className="muted">No facts recorded.</p>}</Section>
     <Section title="Decisions" count={model.decisionRecords.length}>{model.decisionRecords.length
       ? <ul className="ledger-decisions">{model.decisionRecords.map((decision, index) => <li key={index}>
-        <span>{decision.text}</span><span className="ledger-owner">{decision.actor || 'Author not recorded'}</span>
+        <span>{decision.text}</span><span className="ledger-owner">{decision.actor || 'Author unknown'}</span>
         <time dateTime={decision.at}>{time(decision.at)}</time></li>)}</ul>
       : <p className="muted">No decisions recorded.</p>}</Section>
     <Section title="Spend by agent">{model.spend.size ? <table className="ledger-spend"><thead><tr><th scope="col">Agent</th>

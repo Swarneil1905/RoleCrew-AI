@@ -33,7 +33,8 @@ export function BottomPanel({ panel, setPanel, layout, updateLayout, height, ...
         <Tabs label="Panel" items={panels} active={panel} onSelect={setPanel} />
         <button aria-label="Collapse bottom panel" onClick={collapse}>×</button>
       </div>
-      <div id="Panel-body" role="tabpanel" aria-labelledby={`Panel-${panel}`} className="panel-body"><PanelContent panel={panel} {...props} /></div>
+      <div id="Panel-body" role="tabpanel" tabIndex={0} aria-labelledby={`Panel-${panel}`}
+        className="panel-body"><PanelContent panel={panel} {...props} /></div>
     </section>
   </>;
 }

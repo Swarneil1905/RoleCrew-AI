@@ -9,6 +9,8 @@ export function Status({ state }) {
 
 export function Tabs({ items, active, onSelect, onClose, label }) {
   function move(event) {
+    const closing = items.find(item => event.key === 'Delete' && item.closable && event.target.id === `${label}-${item.id}`);
+    if (closing) { event.preventDefault(); onClose(closing.id); return; }
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const tabs = [...event.currentTarget.querySelectorAll('[role=tab]')];
@@ -20,10 +22,12 @@ export function Tabs({ items, active, onSelect, onClose, label }) {
   return <div className="tabs" role="tablist" aria-label={label} onKeyDown={move}>
     {items.map(item => <div className={`tab-wrap ${item.id === active ? 'selected' : ''}`} key={item.id}>
       <button role="tab" id={`${label}-${item.id}`} aria-controls={`${label}-body`} aria-selected={item.id === active}
+        aria-keyshortcuts={item.closable ? 'Delete' : undefined}
         tabIndex={item.id === active ? 0 : -1} onClick={() => onSelect(item.id)}
         onAuxClick={event => { if (event.button === 1 && item.closable) { event.preventDefault(); onClose(item.id); } }}>
         {item.icon && <Icon name={item.icon} />}<span>{item.label}</span></button>
-      {item.closable && <button className="tab-close" aria-label={`Close ${item.label}`} onClick={() => onClose(item.id)}>×</button>}
+      {item.closable && <button className="tab-close" aria-label={`Close ${item.label}`} tabIndex={-1} aria-hidden="true"
+        onClick={() => onClose(item.id)}>×</button>}
     </div>)}
   </div>;
 }

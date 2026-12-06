@@ -93,10 +93,10 @@ export function RunPreview({ run, client, refresh }) {
         <dt>Destination</dt><dd>{preview.endpoint || 'Not provided'}</dd><dt>Estimate</dt>
           <dd>{preview.estTokensIn} input · {preview.estTokensOut} output tokens · {preview.estUsd == null
             ? 'Price unknown' : `$${preview.estUsd} est.`}</dd></dl>
-        <details open><summary>Exact packet to be sent</summary>
+        <details open><summary>Exactly what will be sent</summary>
           <pre>{typeof preview.packet === 'string' ? preview.packet : JSON.stringify(preview.packet, null, 2)}</pre></details>
         <details><summary>Consent scope</summary><pre>{preview.consentScope || 'Consent scope unavailable'}</pre></details>
-        <p className="muted">Approve this exact packet and destination for this run.</p>
+        <p className="muted">Approve exactly this text and destination for this run.</p>
         <button className="primary" onClick={approve}
           disabled={busy || !preview.packet || !preview.consentScope} aria-busy={busy}>Approve and start</button></>}
   </section>;

@@ -84,7 +84,7 @@ test('the ledger follows goal revisions, names authors honestly and tracks the c
     ['Keep totals in USD', null],
     ['Stalled 3 rounds in a row; re-plan before the next step.', 'RoleCrew'],
     ['Still stalled after re-planning; asked the owner.', 'RoleCrew']]);
-  assert.equal(history.visible('Decisions').find(row => row.text === 'Keep totals in USD').actor, 'Author not recorded');
+  assert.equal(history.visible('Decisions').find(row => row.text === 'Keep totals in USD').actor, 'Author unknown');
   // Three stalls re-plan and reset the count; the next three ask the owner and reset the alternation.
   assert.deepEqual(cycle, [[1, 'replan'], [2, 'replan'], [0, 'ask'], [1, 'ask'], [2, 'ask'], [0, 'replan']]);
   const replay = new ThreadHistory();

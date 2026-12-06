@@ -28,11 +28,11 @@ export function PacketSheet({ row, onClose }) {
   const preview = row.preview;
   return createPortal(<dialog className="packet-sheet" ref={dialog} aria-labelledby="packet-sheet-title"
     onCancel={event => { event.preventDefault(); onClose(); }}>
-    <header><h2 id="packet-sheet-title">Dispatch packet</h2><button type="button" onClick={onClose} autoFocus>Close</button></header>
+    <header><h2 id="packet-sheet-title">What was sent</h2><button type="button" onClick={onClose} autoFocus>Close</button></header>
     <p>{[preview?.agentId, preview?.provider, preview?.model].filter(Boolean).join(' · ')}</p>
     {preview?.endpoint && <p className="muted">{preview.endpoint}</p>}
     <h3>Exact text</h3>
-    {typeof preview?.packet === 'string' ? <pre>{preview.packet}</pre> : <p>The exact text was not recorded.</p>}
+    {typeof preview?.packet === 'string' ? <pre>{preview.packet}</pre> : <p>The exact text isn’t available.</p>}
     <h3>Files sent</h3>
     <p>{typeof preview?.packet === 'string' ? 'None. This dispatch contains text only.' : 'Dispatch file information unavailable.'}</p>
     {row.request?.turnId && <><h3>Operation requested</h3><pre>{row.text}</pre><h3>Affected files</h3><Paths files={row.request.files} /></>}
@@ -102,7 +102,7 @@ export function ApprovalRow({ row, runId, showPacket, showChanges, decide, submi
       {row.pending && <button type="button" className="approval-primary" data-approve disabled={busy || !canApprove || mode !== null}
         aria-keyshortcuts="Control+Enter" onClick={() => submit('approve')}>Approve <kbd>Ctrl+Enter</kbd></button>}
       <button type="button" data-packet
-        onClick={event => showPacket(row, event.currentTarget)}>{row.pending ? 'Show what will be sent' : 'View packet'}</button>
+        onClick={event => showPacket(row, event.currentTarget)}>{row.pending ? 'Show what will be sent' : 'View what was sent'}</button>
       {showChanges && !!request?.files?.length && <button type="button" data-changes
         onClick={() => showChanges({ path: request.files[0], proposalId: request.proposalId ?? null, beforeSeq: row.requestSeq })}>Show changes</button>}
       {row.pending && <>
