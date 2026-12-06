@@ -20,6 +20,7 @@
   <img src="docs/assets/screens/workbench.png" alt="Workbench layout: a run waiting for approval" width="49%">
   <img src="docs/assets/screens/native.png" alt="Native layout: the Runs table and a run waiting for approval" width="49%">
 </p>
+<p align="center"><sub>Sample data from the built-in test profile.</sub></p>
 
 ## Why RoleCrew
 
@@ -35,7 +36,7 @@ Most multi-agent tools either run several coding agents side by side without let
 
 | | |
 |---|---|
-| Version | 0.1 beta |
+| Version | 0.2 release candidate |
 | Platform | Windows 10 and 11, x64 |
 | Installer | Signed release pending publication; build from source in the meantime |
 | Next | v0.2 ships the Workbench and Native layouts, Crew canvas, Run Inspector and local model downloads ([release notes](docs/release/v0.2-notes.md)) |

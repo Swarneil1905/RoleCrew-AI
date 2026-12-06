@@ -2,7 +2,7 @@
   "name": "rolecrew-desktop",
   "description": "Desktop workbench for AI crews, handoffs and approvals.",
   "author": "RoleCrew AI contributors",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "main/desktop.cjs",
