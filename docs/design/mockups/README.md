@@ -12,6 +12,6 @@ Static exports of the design exploration, so they can be opened from the repo: e
 | `06-native-light` | Native layout for analysts: navigation pane, command bar, runs table, detail pane | **Build.** The Native layout, in light and dark themes. | UI-17, UI-18 |
 | `04-briefing-doc` | Analyst deliverable with margin objections and evidence | Built in v0.1 inside the thread; shown first in Native's Conversation pivot for analyst runs. | UI-17 |
 | `01-huddle-ledger` | First-round chat-centered layout | Not built as a frame; its thread and ledger ideas are in the Workbench. | |
-| `02-mission-control` | Tiles for many parallel agents | Not planned. | |
+| `02-mission-control` | Tiles for many parallel agents | **Build** as Agents > Live: a card per agent for each live run, a needs-attention list, and run totals. No per-agent timeline yet: the core does not record agent spans per run. | UI-33 |
 
 Source: design canvas exploration, November 24, 2026. The canvas itself needs a claude.ai account; everything needed to build is in these files and the spec.
