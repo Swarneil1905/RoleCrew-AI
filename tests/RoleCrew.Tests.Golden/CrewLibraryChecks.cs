@@ -88,7 +88,9 @@ internal static partial class Program
             try { await host.AgentsSaveAsync(new AgentFile { AgentId = "lead", Markdown = "---\nname: lead\ndescription: replacement\n---\n", CreateOnly = true }, default); throw new Exception("Replaced library agent."); } catch (LibraryConflictException) { }
             var launch = host.Crews.Load("sales", "local", default);
             if (launch.MaxTokens != 12000 || launch.Lead.Instructions != "Check the totals.") throw new Exception("Crew inspector settings lost.");
-            var configured = runs.Start("ollama:local", "workspace", "Review orders", 16000, 0, host.Crews, "sales");
+            var configured = runs.Start("ollama:local", "workspace", "Review orders", 12000, 0, host.Crews, "sales");
+            try { runs.Start("ollama:local", "workspace", "Review orders", 16000, 0, host.Crews, "sales"); throw new Exception("A budget above the crew limit was quietly lowered."); }
+            catch (ArgumentException error) when (error.Message.Contains("limits a run to 12000 tokens")) { }
             var prepared = runs.Preview(configured.RunId).Request;
             if (prepared.RunBudget.MaxTokens != 12000 || prepared.Packet != "Check the totals.\n\nReview orders") throw new Exception("Crew limits or instructions omitted from preview.");
 

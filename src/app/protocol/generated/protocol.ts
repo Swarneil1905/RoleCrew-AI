@@ -53,6 +53,7 @@ export interface RunCreated {
   lead?: CrewRunMember | null;
   workers?: Array<CrewRunMember> | null;
   completionAgent?: string | null;
+  maxTokens?: number | null;
   maxRounds?: number | null;
   speakerSelection?: "round-robin" | "rule-based" | "model-selected" | null;
   goal: string;
@@ -731,6 +732,7 @@ export interface RunSummary {
   endDetail?: string | null;
   workspace?: string | null;
   crewFile?: string | null;
+  maxTokens?: number | null;
   maxRounds?: number | null;
   agents: Array<RunAgentSummary>;
   runId: string;

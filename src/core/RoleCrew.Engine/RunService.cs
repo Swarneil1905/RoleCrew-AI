@@ -68,7 +68,10 @@ public sealed partial class RunService : IDisposable
         if (crew != null && models?.MaxRounds is { } rounds) crew = crew with { MaxRounds = rounds };
         if (crew != null) Volatile.Write(ref budgetLibrary, crews);
         else if (models?.Overrides is { Count: > 0 }) throw new ArgumentException("Overrides need a crew file.");
-        return Start(crewId, workspace, goal, Math.Min(maxTokens ?? crew?.MaxTokens ?? 16000, crew?.MaxTokens ?? long.MaxValue), maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew, connection, model);
+        // The crew file's limit is the owner's ceiling: say so instead of quietly running with less than was asked for.
+        if (maxTokens > crew?.MaxTokens)
+            throw new ArgumentException($"The crew file limits a run to {crew.MaxTokens} tokens. Raise maxTokens in the crew file to give this run more.");
+        return Start(crewId, workspace, goal, maxTokens ?? crew?.MaxTokens ?? 16000, maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew, connection, model);
     }
 
     public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy) =>
@@ -88,7 +91,7 @@ public sealed partial class RunService : IDisposable
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
         var crewScope = crew == null ? crewId : "crew:" + crew.Name;
         Write(run, "run.created", new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
-            budgetUsd = maxUsd.ToString(CultureInfo.InvariantCulture), crewFile = crew?.Name, maxRounds = crew?.MaxRounds, completionAgent = crew?.CompletionAgent, speakerSelection = crew?.SpeakerSelection, lead = MemberRecord(lead), workers });
+            budgetUsd = maxUsd.ToString(CultureInfo.InvariantCulture), crewFile = crew?.Name, maxTokens, maxRounds = crew?.MaxRounds, completionAgent = crew?.CompletionAgent, speakerSelection = crew?.SpeakerSelection, lead = MemberRecord(lead), workers });
         var recorded = store.Read(run)[0].Data.Payload;
         var instructions = recorded.GetProperty("lead").GetProperty("instructions").GetString();
         goal = recorded.GetProperty("goal").GetString()!; // Use the committed, redacted text for both preview and dispatch.

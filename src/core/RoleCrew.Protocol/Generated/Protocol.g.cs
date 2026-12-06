@@ -107,6 +107,8 @@ public sealed record RunCreated
     public IReadOnlyList<CrewRunMember>? Workers { get; init; }
     [JsonPropertyName("completionAgent")]
     public string? CompletionAgent { get; init; }
+    [JsonPropertyName("maxTokens")]
+    public long? MaxTokens { get; init; }
     [JsonPropertyName("maxRounds")]
     public long? MaxRounds { get; init; }
     [JsonPropertyName("speakerSelection")]
@@ -1178,6 +1180,8 @@ public sealed record RunSummary
     public string? Workspace { get; init; }
     [JsonPropertyName("crewFile")]
     public string? CrewFile { get; init; }
+    [JsonPropertyName("maxTokens")]
+    public long? MaxTokens { get; init; }
     [JsonPropertyName("maxRounds")]
     public long? MaxRounds { get; init; }
     [JsonPropertyName("agents")]

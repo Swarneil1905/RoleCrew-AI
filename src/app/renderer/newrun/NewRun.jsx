@@ -31,8 +31,12 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   const [workspace, setWorkspace] = useState(() => defaultWorkspace || readRecent(localStorage)[0] || '');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [loadError, setLoadError] = useState('');
   const [rounds, setRounds] = useState();
+  const [budget, setBudget] = useState();
   useEffect(() => setCrewId(initialCrew || seed.crew || ''), [initialCrew, seed]);
-  useEffect(() => { if (seed.goal) { setGoal(seed.goal); setRounds(seed.rounds); if (seed.workspace) setWorkspace(seed.workspace); } }, [seed]);
+  useEffect(() => {
+    setRounds(seed.rounds); setBudget(seed.budget);
+    if (seed.goal) { setGoal(seed.goal); if (seed.workspace) setWorkspace(seed.workspace); }
+  }, [seed]);
   useEffect(() => { setPicked({}); }, [crewId]);
   useEffect(() => { if (defaultWorkspace) setWorkspace(current => current || defaultWorkspace); }, [defaultWorkspace]);
   useEffect(() => {
@@ -63,7 +67,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     if (busy || !ready) return;
     setBusy(true); setError('');
     try {
-      const result = await client.request('runs.start', startParams({ card, rows, fallback, goal, workspace, picked, rounds }));
+      const result = await client.request('runs.start', startParams({ card, rows, fallback, goal, workspace, picked, rounds, budget }));
       const next = remember(recent, workspace.trim());
       localStorage.setItem(recentKey, JSON.stringify(next)); setRecent(next);
       setApproved([]); onCreated(result);
@@ -79,6 +83,8 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     <AgentsSection card={card} rows={rows} models={models} providers={providers} fallback={fallback} onFallback={setFallback}
       onPick={(agent, model) => setPicked(current => ({ ...current, [agent]: model }))} onSetUp={() => openModels?.()} issues={issues} />
     {rounds && <p className="muted">Round limit for this run: {rounds}</p>}
+    {budget && <p className="muted">Budget for this run: {budget.maxTokens.toLocaleString('en-US')} tokens
+      {Number(budget.maxUsd) > 0 && ` and $${budget.maxUsd}`}</p>}
     <Workspace value={workspace} recent={places} onChange={setWorkspace} onChoose={window.rolecrewFolders ? choose : undefined} />
     <Footer rows={rows} card={card} providers={providers} busy={busy} ready={!!ready} error={error}
       consent={askCloud ? gate.text : ''} approved={!gate.required} onApprove={on => setApproved(on ? to : [])} />

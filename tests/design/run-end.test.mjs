@@ -38,7 +38,7 @@ test('a run that has not ended has no ending, and an old run keeps its state wor
 });
 
 test('Run again seeds a new run; raising doubles the limit', () => {
-  assert.deepEqual(rerunSeed(run('round_limit'), false), { goal: 'Fix the header', workspace: 'C:/work', crew: 'sales', rounds: undefined });
+  assert.deepEqual(rerunSeed(run('round_limit'), false), { goal: 'Fix the header', workspace: 'C:/work', crew: 'sales', rounds: undefined, budget: undefined });
   assert.equal(rerunSeed(run('round_limit'), true).rounds, 2);
   assert.equal(rerunSeed(run('round_limit', { maxRounds: null }), true).rounds, 2);
 });
@@ -46,4 +46,30 @@ test('Run again seeds a new run; raising doubles the limit', () => {
 test('the raised limit stops at the protocol maximum, and the action disappears there', () => {
   assert.equal(rerunSeed(run('round_limit', { maxRounds: 70 }), true).rounds, 100);
   assert.deepEqual(ending(run('round_limit', { maxRounds: 100 })).actions, ['again']);
+});
+
+test('a budget stop offers a run with double the token and dollar budget', () => {
+  const stopped = run('budget', { maxTokens: 16000, budgetUsd: '1.5' });
+  assert.deepEqual(ending(stopped).actions, ['again', 'raise']);
+  assert.deepEqual(rerunSeed(stopped, true).budget, { maxTokens: 32000, maxUsd: '3' });
+  assert.deepEqual(rerunSeed(run('budget', { maxTokens: 16000, budgetUsd: '0' }), true).budget, { maxTokens: 32000, maxUsd: '0' });
+  assert.equal(rerunSeed(run('budget', { maxTokens: 16000 }), false).budget, undefined);
+  assert.equal(rerunSeed(run('round_limit'), true).budget, undefined);
+  assert.deepEqual(ending(run('budget')).actions, ['again'], 'an old run without a recorded token budget cannot be raised');
+});
+
+test('the raised budget reaches runs.start', async () => {
+  const { startParams } = await import('../../src/app/renderer/newrun/new-run-model.mjs');
+  const lead = { connectionId: 'ollama', modelId: 'qwen3:8b' };
+  const base = { card: {}, rows: [], fallback: lead, goal: 'g', workspace: 'w', picked: {} };
+  assert.deepEqual(startParams({ ...base, budget: { maxTokens: 32000, maxUsd: '3' } }).budget, { maxTokens: 32000, maxUsd: '3' });
+  assert.equal('budget' in startParams(base), false);
+});
+
+test('the doubled budget stays valid for the protocol', () => {
+  const usd = /^(0|[1-9][0-9]{0,17})(\.[0-9]{1,9})?$/;
+  for (const budgetUsd of ['0.0000001', '0.15', '1.5', '0', undefined])
+    assert.match(rerunSeed(run('budget', { maxTokens: 10, budgetUsd }), true).budget.maxUsd, usd, String(budgetUsd));
+  assert.equal(rerunSeed(run('budget', { maxTokens: 10, budgetUsd: '0.0000001' }), true).budget.maxUsd, '0.0000002');
+  assert.equal(rerunSeed(run('budget'), true).budget, undefined, 'no recorded token budget means nothing to double');
 });
