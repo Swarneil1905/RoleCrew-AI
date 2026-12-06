@@ -3,7 +3,7 @@
 On Windows x64, use PowerShell 7, .NET SDK 10 and Node 22:
 
 ```powershell
-./scripts/package-windows.ps1 -Version 0.1.0-beta.1
+./scripts/package-windows.ps1 -Version 0.2.0-beta.1
 ```
 
 The script builds the React renderer and preload, publishes the self-contained core with partial trimming, and packages both in a per-user NSIS installer. Stock crew templates, the app icon and the native job-object module ship with it. The installer is under `artifacts/windows-installer/`. Building locally never publishes a release.

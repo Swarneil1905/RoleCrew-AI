@@ -10,7 +10,7 @@ A public Windows code-signing certificate identifies the publisher on the instal
 4. On the reviewed release commit, run the following from the repository root. Supply the actual thumbprint and feed. Choose a new output directory.
 
 ```powershell
-./scripts/sign-windows-release.ps1 -Version 0.1.0-beta.1 `
+./scripts/sign-windows-release.ps1 -Version 0.2.0-beta.1 `
     -CertificateThumbprint <40-hex-thumbprint> `
     -Feed https://downloads.example.org/rolecrew/ `
     -OutputDirectory ./artifacts/signed-beta-1
