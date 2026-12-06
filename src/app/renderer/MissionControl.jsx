@@ -20,7 +20,7 @@ export function MissionControl({ runs, client, refresh, onNewRun, openRun }) {
   }
   return <div className="mission">
     <header className="mission-bar">
-      <h1>All crews</h1>
+      <h1>Agents</h1>
       <p className="mission-stats" aria-label="Summary">
         <span><b>{stats.active}</b> running</span><span className={stats.waiting ? 'is-waiting' : undefined}><b>{stats.waiting}</b> waiting for you</span>
         <span className={stats.stalled ? 'is-danger' : undefined}><b>{stats.stalled}</b> stalled</span>

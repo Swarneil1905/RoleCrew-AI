@@ -84,6 +84,7 @@ module.exports = async function reviewAgentsWalkthrough({ js, until, runs, inbox
     { agentId: 'writer', scope: 'user', markdown: '---\nname: writer\ndescription: Drafts text\nmodel: claude-sonnet-4\n---\nWrite clearly.' });
   crewFiles['review-crew'] = 'name: review-crew\nmode: delegation\nmain: {agent: researcher, access: write}\nsubagents: [{agent: writer, runtime: codex}]\n';
   await go('agents');
+  await js(`[...document.querySelectorAll('.agents-switch button')].find(b => b.textContent === 'Library').click()`);
   await until(`document.querySelectorAll('.agents-table tbody tr').length === 2`);
   const row = id => `document.querySelector('.agents-table tr[data-agent-id="${id}"]').textContent`;
   assert.match(await js(row('researcher')), /researcher[\s\S]*Repository[\s\S]*Ollama[\s\S]*qwen3:14b[\s\S]*model[\s\S]*Ollama[\s\S]*review-crew \(main\)/);
