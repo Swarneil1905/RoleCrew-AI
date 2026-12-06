@@ -195,6 +195,13 @@ export interface RunStateChanged {
   reason: string;
 }
 
+export type RunEndReason = "crew_finished" | "accepted" | "owner_stopped" | "round_limit" | "budget" | "stalled" | "failed";
+
+export interface RunEnded {
+  reason: RunEndReason;
+  detail: string;
+}
+
 export interface TurnStarted {
   turnId: string;
   agentId: string;
@@ -470,6 +477,11 @@ export interface RunStateChangedEvent extends WireEventFields {
   payload: RunStateChanged;
 }
 
+export interface RunEndedEvent extends WireEventFields {
+  type: "rolecrew.run.ended";
+  payload: RunEnded;
+}
+
 export interface TurnStartedEvent extends WireEventFields {
   type: "turn.started";
   payload: TurnStarted;
@@ -619,6 +631,7 @@ export type WireEvent =
   | ConnectionTestedEvent
   | HuddleSpeakerSelectedEvent
   | RunStateChangedEvent
+  | RunEndedEvent
   | TurnStartedEvent
   | TurnWriteIntentEvent
   | TurnReconciledEvent
@@ -714,6 +727,11 @@ export interface RunSummary {
   stepLabel: string;
   pendingApprovals: number;
   worktreeBranch: string | null;
+  endReason?: RunEndReason | null;
+  endDetail?: string | null;
+  workspace?: string | null;
+  crewFile?: string | null;
+  maxRounds?: number | null;
   agents: Array<RunAgentSummary>;
   runId: string;
   crewId: string;
@@ -861,6 +879,7 @@ export interface StartRun {
   connectionId?: string | null;
   model?: string | null;
   overrides?: Array<RunOverride> | null;
+  maxRounds?: number | null;
 }
 
 export interface RunList {
@@ -1145,6 +1164,11 @@ export interface RunsStopRequest extends RpcRequestFields {
   params: RunKey;
 }
 
+export interface RunsAcceptRequest extends RpcRequestFields {
+  method: "runs.accept";
+  params: RunKey;
+}
+
 export interface RunsReconcileRequest extends RpcRequestFields {
   method: "runs.reconcile";
   params: ReconcileRun;
@@ -1231,6 +1255,7 @@ export type RpcRequest =
   | RunsPauseRequest
   | RunsResumeRequest
   | RunsStopRequest
+  | RunsAcceptRequest
   | RunsReconcileRequest
   | RunsPostMessageRequest
   | RunsExportRequest
@@ -1279,6 +1304,7 @@ export const resultSchemas = {
   "runs.pause": "#/$defs/RunSummary",
   "runs.resume": "#/$defs/RunSummary",
   "runs.stop": "#/$defs/RunSummary",
+  "runs.accept": "#/$defs/RunSummary",
   "runs.reconcile": "#/$defs/RunSummary",
   "runs.postMessage": "#/$defs/MessageKey",
   "runs.export": "#/$defs/ExportResult",
@@ -1327,6 +1353,7 @@ export interface MethodResults {
   "runs.pause": RunSummary;
   "runs.resume": RunSummary;
   "runs.stop": RunSummary;
+  "runs.accept": RunSummary;
   "runs.reconcile": RunSummary;
   "runs.postMessage": MessageKey;
   "runs.export": ExportResult;

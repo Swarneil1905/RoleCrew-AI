@@ -50,7 +50,7 @@ public static class Evaluation
                 new(selection.Provider, selection.Model, selection.Endpoint, selection.MaxOutputTokens),
                 _ => throw new InvalidOperationException("Local evaluations have no credentials."),
                 offline ? new OfflineProvider(task.Kind, task.Prompt, task.Samples, goal) : null));
-            var run = runs.Start("ollama:" + model, folder.FullName, goal, 100_000, 0, crews, "eval").RunId;
+            var run = runs.Start("ollama:" + model, Path.Combine(folder.FullName, "no-repository"), goal, 100_000, 0, crews, "eval").RunId;
             foreach (var speaker in new[] { "lead", "reviewer" })
             {
                 if (runs.Get(run).State != "awaiting_approval") break;

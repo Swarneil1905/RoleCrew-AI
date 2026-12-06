@@ -74,10 +74,10 @@ export function blockers(rows, providers, fallback) {
   return issues;
 }
 
-export function startParams({ card, rows, fallback, goal, workspace, picked }) {
+export function startParams({ card, rows, fallback, goal, workspace, picked, rounds }) {
   const lead = rows.find(row => row.main)?.model || fallback;
   const overrides = rows.filter(row => picked[row.agent])
     .map(row => ({ agentId: row.agent, connectionId: picked[row.agent].connectionId, model: picked[row.agent].modelId }));
   return { crewId: `${lead.connectionId}:${lead.modelId}`, ...(card.id && { crewFile: card.id }), workspaceId: workspace.trim(),
-    goal: goal.trim(), connectionId: lead.connectionId, model: lead.modelId, ...(overrides.length && { overrides }) };
+    goal: goal.trim(), connectionId: lead.connectionId, model: lead.modelId, ...(overrides.length && { overrides }), ...(rounds && { maxRounds: rounds }) };
 }

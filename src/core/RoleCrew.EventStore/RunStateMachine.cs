@@ -20,7 +20,7 @@ public static class RunStateMachine
 
 public sealed partial class SqliteEventStore
 {
-    public void Transition(string run, string expectedFrom, string to, string reason) => Transaction(true, db =>
+    public void Transition(string run, string expectedFrom, string to, string reason, string? end = null) => Transaction(true, db =>
     {
         RunStateMachine.Require(expectedFrom, to);
         if (State(db, run) != expectedFrom) throw new InvalidOperationException("Stale run state.");
@@ -28,7 +28,7 @@ public sealed partial class SqliteEventStore
             (to is "completed" or "failed" or "cancelled" &&
              (long)db.Scalar("SELECT count(*) FROM turns WHERE run_id=$p0 AND status IN ('active','uncertain')", run)! != 0))
             throw new InvalidOperationException("Use recovery to resolve outstanding attempts.");
-        ChangeState(db, run, to, reason, SystemActor);
+        ChangeState(db, run, to, reason, SystemActor, end: end);
         return 0;
     });
 

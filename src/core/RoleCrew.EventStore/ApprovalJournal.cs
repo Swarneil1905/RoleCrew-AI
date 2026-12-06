@@ -75,7 +75,7 @@ public sealed partial class SqliteEventStore
 
     // The old turn, the next speaker and the pending consent advance together across restarts.
     public void CompleteHuddleTurn(AttemptLease lease, (JsonElement Packet, JsonElement Approval, JsonElement Speaker)? next,
-        string? stopReason = null, bool failed = false, JsonElement? question = null)
+        string? stopReason = null, bool failed = false, JsonElement? question = null, string? end = null)
         => Transaction(true, db =>
     {
         RequireActive(db, lease);
@@ -89,7 +89,7 @@ public sealed partial class SqliteEventStore
         else if (next is { } dispatch)
             PublishDispatch(db, lease.RunId, dispatch.Packet, dispatch.Approval, dispatch.Speaker);
         else
-            ChangeState(db, lease.RunId, failed ? "failed" : "completed", stopReason ?? throw new ArgumentNullException(nameof(stopReason)), SystemActor, lease.LeaseId);
+            ChangeState(db, lease.RunId, failed ? "failed" : "completed", stopReason ?? throw new ArgumentNullException(nameof(stopReason)), SystemActor, lease.LeaseId, end);
         return 0;
     });
 
@@ -121,7 +121,7 @@ public sealed partial class SqliteEventStore
         if (State(db, run) != "awaiting_approval") throw new InvalidOperationException("Run is no longer awaiting approval.");
         EnsureDispatchRequest(db, run, id, approval);
         Decision(db, run, id, "reject", note, null);
-        ChangeState(db, run, "cancelled", "Owner rejected dispatch.", Owner("owner"));
+        ChangeState(db, run, "cancelled", "You declined to send the packet, so the run stopped.", Owner("owner"));
         return 0;
     });
 

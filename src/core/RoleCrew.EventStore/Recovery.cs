@@ -16,10 +16,12 @@ public sealed partial class SqliteEventStore
         return id;
     }
 
-    private void ChangeState(DbSession db, string run, string to, string reason, EventActor actor, string? cause = null)
+    private void ChangeState(DbSession db, string run, string to, string reason, EventActor actor, string? cause = null, string? end = null)
     {
         var from = State(db, run);
         if (from != to) RunStateMachine.Require(from, to);
+        if (from != to && to is "completed" or "failed" or "cancelled")
+            Record(db, run, "rolecrew.run.ended", new { reason = end ?? (to == "failed" ? "failed" : to == "cancelled" ? "owner_stopped" : "crew_finished"), detail = reason }, actor, cause);
         if (from != to) Record(db, run, "run.state_changed", new { from, to, reason }, actor, cause);
     }
 
@@ -160,7 +162,7 @@ public sealed partial class SqliteEventStore
             var active = db.Query("SELECT turn_id,lease_id,may_write FROM turns WHERE run_id=$p0 AND status='active' ORDER BY turn_id",
                 r => (Turn: r.GetString(0), Lease: r.GetString(1), Risk: r.GetBoolean(2)), run);
             foreach (var other in active) Interrupt(db, run, other.Turn, other.Lease, other.Risk, "cancel");
-            ChangeState(db, run, "cancelled", "owner stopped recovery", owner, id);
+            ChangeState(db, run, "cancelled", "You stopped the run during recovery.", owner, id);
         }
         else if ((long)db.Scalar("SELECT count(*) FROM turns WHERE run_id=$p0 AND status='uncertain'",run)! == 0)
         {

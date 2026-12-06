@@ -1,5 +1,6 @@
 import { summarySpendLabel } from '../ledger-model.mjs';
 import { runMeta } from '../sidebar-model.mjs';
+import { ending } from '../run-end-model.mjs';
 
 const finished = new Set(['completed', 'failed', 'cancelled']);
 const statusText = { planned: 'Planned', running: 'Working', awaiting_approval: 'Waiting for you', paused: 'Paused',
@@ -11,10 +12,11 @@ const tones = { awaiting_approval: 'waiting', needs_reconciliation: 'waiting', f
 export const columns = [['status', 'Status'], ['goal', 'Run'], ['crew', 'Crew'], ['step', 'Step'], ['spend', 'Spend'], ['updated', 'Updated']];
 
 export const firstLine = run => (run.goal || '').split('\n')[0];
-export const tone = run => run.pendingApprovals > 0 ? 'waiting' : tones[run.state] || 'muted';
-export const statusLabel = run => run.pendingApprovals > 0 && run.state !== 'awaiting_approval' ? 'Waiting for you' : statusText[run.state] || 'Unknown';
+export const tone = run => run.pendingApprovals > 0 ? 'waiting' : ending(run)?.tone || tones[run.state] || 'muted';
+export const statusLabel = run => run.pendingApprovals > 0 && run.state !== 'awaiting_approval' ? 'Waiting for you'
+  : ending(run)?.label || statusText[run.state] || 'Unknown';
 export const crewLabel = run => run.crewName || run.crewId.replace(/^crew:/, '');
-export const stepLabel = run => run.stepLabel || (finished.has(run.state) ? 'Done' : '');
+export const stepLabel = run => run.stepLabel || (finished.has(run.state) ? ending(run)?.label || 'Done' : '');
 export const spendCell = run => run.spentUsd == null ? '—' : summarySpendLabel(run.spentUsd);
 export const updatedCell = (run, now) => runMeta({ ...run, state: 'running' }, now) || '';
 

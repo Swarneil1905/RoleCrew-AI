@@ -1,10 +1,12 @@
 import { summarySpendLabel } from './ledger-model.mjs';
+import { ending } from './run-end-model.mjs';
 
 const finished = new Set(['completed', 'failed', 'cancelled']);
 const groupNames = ['Needs you', 'Running', 'Paused', 'Done today', 'Earlier'];
 const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 function groupOf(run, now) {
+  if (ending(run)?.label === 'Waiting for you') return 'Needs you';
   if (finished.has(run.state)) return sameDay(new Date(run.updatedAt), now) ? 'Done today' : 'Earlier';
   if (run.state === 'awaiting_approval' || run.state === 'needs_reconciliation' || run.pendingApprovals > 0) return 'Needs you';
   return run.state === 'paused' ? 'Paused' : 'Running';
