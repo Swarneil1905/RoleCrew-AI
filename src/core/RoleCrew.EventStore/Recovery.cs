@@ -16,10 +16,12 @@ public sealed partial class SqliteEventStore
         return id;
     }
 
-    private void ChangeState(DbSession db, string run, string to, string reason, EventActor actor, string? cause = null)
+    private void ChangeState(DbSession db, string run, string to, string reason, EventActor actor, string? cause = null, string? end = null)
     {
         var from = State(db, run);
         if (from != to) RunStateMachine.Require(from, to);
+        if (from != to && to is "completed" or "failed" or "cancelled")
+            Record(db, run, "rolecrew.run.ended", new { reason = end ?? (to == "failed" ? "failed" : to == "cancelled" ? "owner_stopped" : "crew_finished"), detail = reason }, actor, cause);
         if (from != to) Record(db, run, "run.state_changed", new { from, to, reason }, actor, cause);
     }
 

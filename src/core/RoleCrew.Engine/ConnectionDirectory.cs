@@ -3,7 +3,7 @@ namespace RoleCrew.Engine;
 public sealed record ConnectionTarget(string ConnectionId, string Provider, string Endpoint);
 public sealed record ModelOverride(string AgentId, string ConnectionId, string Model);
 /// <summary>The run-wide default model and per-agent overrides sent with runs.start. All fields are optional.</summary>
-public sealed record RunModels(string? ConnectionId = null, string? Model = null, IReadOnlyList<ModelOverride>? Overrides = null);
+public sealed record RunModels(string? ConnectionId = null, string? Model = null, IReadOnlyList<ModelOverride>? Overrides = null, int? MaxRounds = null);
 
 /// <summary>Resolves a connection id to the provider and endpoint a dispatch uses.</summary>
 public interface IConnectionDirectory

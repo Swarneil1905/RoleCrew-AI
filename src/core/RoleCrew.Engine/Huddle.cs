@@ -74,7 +74,7 @@ public sealed partial class RunService
         var limit = created.TryGetProperty("maxRounds", out var configured) && configured.ValueKind == JsonValueKind.Number ? configured.GetInt32() : 1;
         if (rounds >= limit)
         {
-            store.CompleteHuddleTurn(lease, null, $"The huddle reached its limit of {limit} {(limit == 1 ? "round" : "rounds")}.");
+            store.CompleteHuddleTurn(lease, null, $"The huddle reached its limit of {limit} {(limit == 1 ? "round" : "rounds")}.", end: "round_limit");
             return;
         }
         var counts = turns.Select(t => t.Agent).CountBy(id => id).ToDictionary();
@@ -100,7 +100,7 @@ public sealed partial class RunService
             Model = member.GetProperty("model").GetString()!, Packet = packet });
         if (store.HuddleBudgetStop(preview) is { } stop)
         {
-            store.CompleteHuddleTurn(lease, null, stop);
+            store.CompleteHuddleTurn(lease, null, stop, end: "budget");
             return;
         }
         var point = HuddlePoint(reply);

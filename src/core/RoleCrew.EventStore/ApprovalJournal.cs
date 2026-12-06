@@ -75,7 +75,7 @@ public sealed partial class SqliteEventStore
 
     // The old turn, the next speaker and the pending consent advance together across restarts.
     public void CompleteHuddleTurn(AttemptLease lease, (JsonElement Packet, JsonElement Approval, JsonElement Speaker)? next,
-        string? stopReason = null, bool failed = false, JsonElement? question = null)
+        string? stopReason = null, bool failed = false, JsonElement? question = null, string? end = null)
         => Transaction(true, db =>
     {
         RequireActive(db, lease);
@@ -89,7 +89,7 @@ public sealed partial class SqliteEventStore
         else if (next is { } dispatch)
             PublishDispatch(db, lease.RunId, dispatch.Packet, dispatch.Approval, dispatch.Speaker);
         else
-            ChangeState(db, lease.RunId, failed ? "failed" : "completed", stopReason ?? throw new ArgumentNullException(nameof(stopReason)), SystemActor, lease.LeaseId);
+            ChangeState(db, lease.RunId, failed ? "failed" : "completed", stopReason ?? throw new ArgumentNullException(nameof(stopReason)), SystemActor, lease.LeaseId, end);
         return 0;
     });
 

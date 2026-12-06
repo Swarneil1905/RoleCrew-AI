@@ -358,6 +358,26 @@ public sealed record RunStateChanged
     public required string Reason { get; init; }
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<RunEndReason>))]
+public enum RunEndReason
+{
+    [JsonStringEnumMemberName("crew_finished")] CrewFinished,
+    [JsonStringEnumMemberName("accepted")] Accepted,
+    [JsonStringEnumMemberName("owner_stopped")] OwnerStopped,
+    [JsonStringEnumMemberName("round_limit")] RoundLimit,
+    [JsonStringEnumMemberName("budget")] Budget,
+    [JsonStringEnumMemberName("stalled")] Stalled,
+    [JsonStringEnumMemberName("failed")] Failed,
+}
+
+public sealed record RunEnded
+{
+    [JsonPropertyName("reason")]
+    public required RunEndReason Reason { get; init; }
+    [JsonPropertyName("detail")]
+    public required string Detail { get; init; }
+}
+
 public sealed record TurnStarted
 {
     [JsonPropertyName("turnId")]
@@ -746,6 +766,7 @@ public sealed record ErrorRecorded
 [JsonDerivedType(typeof(ConnectionTestedEvent), "connection.tested")]
 [JsonDerivedType(typeof(HuddleSpeakerSelectedEvent), "rolecrew.huddle.speaker_selected")]
 [JsonDerivedType(typeof(RunStateChangedEvent), "run.state_changed")]
+[JsonDerivedType(typeof(RunEndedEvent), "rolecrew.run.ended")]
 [JsonDerivedType(typeof(TurnStartedEvent), "turn.started")]
 [JsonDerivedType(typeof(TurnWriteIntentEvent), "rolecrew.turn.write_intent")]
 [JsonDerivedType(typeof(TurnReconciledEvent), "rolecrew.turn.reconciled")]
@@ -869,6 +890,12 @@ public sealed record RunStateChangedEvent : WireEvent
 {
     [JsonPropertyName("payload")]
     public required RunStateChanged Payload { get; init; }
+}
+
+public sealed record RunEndedEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required RunEnded Payload { get; init; }
 }
 
 public sealed record TurnStartedEvent : WireEvent
@@ -1143,6 +1170,10 @@ public sealed record RunSummary
     public required long PendingApprovals { get; init; }
     [JsonPropertyName("worktreeBranch")]
     public required string? WorktreeBranch { get; init; }
+    [JsonPropertyName("endReason")]
+    public RunEndReason? EndReason { get; init; }
+    [JsonPropertyName("endDetail")]
+    public string? EndDetail { get; init; }
     [JsonPropertyName("agents")]
     public required IReadOnlyList<RunAgentSummary> Agents { get; init; }
     [JsonPropertyName("runId")]
@@ -1399,6 +1430,8 @@ public sealed record StartRun
     public string? Model { get; init; }
     [JsonPropertyName("overrides")]
     public IReadOnlyList<RunOverride>? Overrides { get; init; }
+    [JsonPropertyName("maxRounds")]
+    public long? MaxRounds { get; init; }
 }
 
 public sealed record RunList
@@ -1607,6 +1640,7 @@ public sealed record CancelRequest
 [JsonDerivedType(typeof(RunsPauseRequest), "runs.pause")]
 [JsonDerivedType(typeof(RunsResumeRequest), "runs.resume")]
 [JsonDerivedType(typeof(RunsStopRequest), "runs.stop")]
+[JsonDerivedType(typeof(RunsAcceptRequest), "runs.accept")]
 [JsonDerivedType(typeof(RunsReconcileRequest), "runs.reconcile")]
 [JsonDerivedType(typeof(RunsPostMessageRequest), "runs.postMessage")]
 [JsonDerivedType(typeof(RunsExportRequest), "runs.export")]
@@ -1835,6 +1869,12 @@ public sealed record RunsStopRequest : RpcRequest
     public required RunKey Params { get; init; }
 }
 
+public sealed record RunsAcceptRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required RunKey Params { get; init; }
+}
+
 public sealed record RunsReconcileRequest : RpcRequest
 {
     [JsonPropertyName("params")]
@@ -1934,6 +1974,7 @@ public static class RpcMethods
         RunsPauseRequest => ("#/$defs/RunSummary", typeof(RunSummary)),
         RunsResumeRequest => ("#/$defs/RunSummary", typeof(RunSummary)),
         RunsStopRequest => ("#/$defs/RunSummary", typeof(RunSummary)),
+        RunsAcceptRequest => ("#/$defs/RunSummary", typeof(RunSummary)),
         RunsReconcileRequest => ("#/$defs/RunSummary", typeof(RunSummary)),
         RunsPostMessageRequest => ("#/$defs/MessageKey", typeof(MessageKey)),
         RunsExportRequest => ("#/$defs/ExportResult", typeof(ExportResult)),

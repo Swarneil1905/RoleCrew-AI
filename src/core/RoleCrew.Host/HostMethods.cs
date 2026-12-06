@@ -54,6 +54,7 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         CrewName = run.CrewName, CreatedAt = run.CreatedAt, UpdatedAt = run.UpdatedAt,
         SpentUsd = run.SpentUsd, BudgetUsd = run.BudgetUsd, StepLabel = run.StepLabel,
         PendingApprovals = run.PendingApprovals, WorktreeBranch = run.WorktreeBranch,
+        EndReason = run.EndReason == null ? null : JsonSerializer.Deserialize<RunEndReason>(JsonSerializer.Serialize(run.EndReason), ProtocolWire.Options), EndDetail = run.EndDetail,
         Agents = run.Agents.Select(a => new RunAgentSummary { AgentId = a.AgentId, Name = a.Name, Runtime = a.Runtime,
             Kind = a.Kind, State = a.State, Writes = a.Writes, Model = a.Model }).ToArray(),
         State = JsonSerializer.Deserialize<RunState>(JsonSerializer.Serialize(run.State), ProtocolWire.Options), LastSeq = run.LastSeq };
@@ -61,13 +62,18 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     {
         ct.ThrowIfCancellationRequested();
         var maxUsd = p.Budget?.MaxUsd is { } value ? decimal.Parse(value, CultureInfo.InvariantCulture) : 0;
-        var models = new RunModels(p.ConnectionId, p.Model, p.Overrides?.Select(o => new ModelOverride(o.AgentId, o.ConnectionId, o.Model)).ToArray());
+        var models = new RunModels(p.ConnectionId, p.Model, p.Overrides?.Select(o => new ModelOverride(o.AgentId, o.ConnectionId, o.Model)).ToArray(), (int?)p.MaxRounds);
         return Task.FromResult(Summary(runs.Start(p.CrewId, p.WorkspaceId, p.Goal, p.Budget?.MaxTokens, maxUsd, Crews, p.CrewFile, models, ct)));
     }
     public override async Task<RunSummary> RunsPauseAsync(RunKey p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         return Summary(await runs.PauseAsync(p.RunId));
+    }
+    public override Task<RunSummary> RunsAcceptAsync(RunKey p, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(Summary(runs.Accept(p.RunId)));
     }
     public override async Task<RunSummary> RunsStopAsync(RunKey p, CancellationToken ct)
     {

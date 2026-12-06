@@ -101,6 +101,7 @@ internal static partial class Program
                 if (runs.Get(run).State != "cancelled" || calls.Count != 0 || runs.PendingApprovals(run).Count != 0 ||
                     !journal.Read(run).Last().Data.Payload.GetProperty("reason").GetString()!.Contains("budget"))
                     throw new Exception("The first speaker exceeded the huddle budget.");
+                if (runs.Get(run).EndReason != "budget") throw new Exception("A budget stop must say budget.");
                 return;
             }
             for (var i = 0; i < expected.Length; ++i)
@@ -130,6 +131,7 @@ internal static partial class Program
                     runs.Approve(preview.PreviewId, preview.ConsentScope);
                     if (runs.Get(run).State != "cancelled" || calls.Count != 1 || runs.PendingApprovals(run).Count > 0)
                         throw new Exception("A tightened crew budget left an unaffordable dispatch pending.");
+                    if (runs.Get(run).EndReason != "budget") throw new Exception("A tightened budget must end as budget.");
                     return;
                 }
                 if (i == 1)
@@ -168,6 +170,7 @@ internal static partial class Program
                     if (decline)
                     {
                         if (runs.Get(run).State != "cancelled" || calls.Count != 2) throw new Exception("Declined loop resumed.");
+                        if (runs.Get(run).EndReason != "owner_stopped") throw new Exception("Declining the question is the owner stopping.");
                         return;
                     }
                     if (!runs.Preview(run).Request.Packet.Contains("Discuss delivery dates.")) throw new Exception("Next speaker lost the owner's answer.");
@@ -181,6 +184,7 @@ internal static partial class Program
                 if (runs.Get(run).State != "failed" || calls.Count != 1 || runs.PendingApprovals(run).Count != 0 ||
                     !journal.Read(run).Last().Data.Payload.GetProperty("reason").GetString()!.Contains("shorter"))
                     throw new Exception("An oversized shared thread produced an unreadable dispatch preview.");
+                if (runs.Get(run).EndReason != "failed") throw new Exception("An oversized thread must end as failed.");
                 return;
             }
             if (!provider.Tools.SetEquals(git ? ["list_files", "read_file", "search", "propose_write"] : []))
@@ -192,6 +196,22 @@ internal static partial class Program
                 !calls.Select(c => c.Model).SequenceEqual(expected.Select(id => "local-" + id)) ||
                 budget != 6000 && !journal.Read(run).Where(e => e.Data.Type == "rolecrew.usage.recorded").Select(e => e.Data.Actor.Id).SequenceEqual(expected))
                 throw new Exception("Huddle did not finish exactly one roster pass.");
+            var want = budget == 6000 ? "budget" : reason == "explicit" || completionAgent != null ? "crew_finished" : "round_limit";
+            if (runs.Get(run).EndReason != want) throw new Exception("The run ended as " + runs.Get(run).EndReason + ", not " + want + ".");
+            if (want == "crew_finished")
+            {
+                // A finished crew waits for the owner. Only accepting makes the run Done.
+                runs.Accept(run);
+                if (runs.Get(run).EndReason != "accepted" || runs.Get(run).State != "completed") throw new Exception("Accepting did not record acceptance.");
+                try { runs.Accept(run); throw new Exception("A run was accepted twice."); } catch (InvalidOperationException) { }
+            }
+            else try { runs.Accept(run); throw new Exception("A limit stop was accepted."); } catch (InvalidOperationException) { }
+            if (want == "round_limit")
+            {
+                // Raising the limit starts a run that is allowed that many rounds.
+                var raised = runs.Start("ollama:default", "repo", "Discuss the report.", budget, 0, crews, "sales", new RunModels(MaxRounds: maxRounds + 1)).RunId;
+                if (journal.Read(raised).First().Data.Payload.GetProperty("maxRounds").GetInt32() != maxRounds + 1) throw new Exception("The raised round limit was not recorded.");
+            }
             if (checkSavedRule)
             {
                 crews.Save("sales", yaml, default);

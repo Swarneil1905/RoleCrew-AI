@@ -32,6 +32,15 @@ public sealed partial class SqliteEventStore
         return true;
     });
 
+    // A finished crew waits for the owner. Accepting is the only way a run becomes Done.
+    public void Accept(string run) => Transaction(true, db =>
+    {
+        var last = db.Scalar("SELECT json_extract(payload,'$.reason') FROM events WHERE run_id=$p0 AND type='rolecrew.run.ended' ORDER BY seq DESC LIMIT 1", run) as string;
+        if (State(db, run) != "completed" || last != "crew_finished") throw new InvalidOperationException("Only a finished run that is waiting for you can be accepted.");
+        Record(db, run, "rolecrew.run.ended", new { reason = "accepted", detail = "You accepted the result." }, Owner("owner"));
+        return 0;
+    });
+
     public (string Run, string Kind, string Status)? FindApproval(string id) => Transaction(false, db =>
         db.Query("SELECT run_id,kind,status FROM approvals WHERE approval=$p0",
             r => (Run: r.GetString(0), Kind: r.GetString(1), Status: r.GetString(2)), id) is [var row]
@@ -48,19 +57,19 @@ public sealed partial class SqliteEventStore
 
     // Approve resumes the run; reject cancels it. The owner's words join the thread for the lead.
     public void AnswerOwnerQuestion(string run, string id, bool approve, string? note,
-        JsonElement? nextPacket = null, JsonElement? nextApproval = null, JsonElement? speaker = null, string? stopReason = null) => Transaction(true, db =>
+        JsonElement? nextPacket = null, JsonElement? nextApproval = null, JsonElement? speaker = null, string? stopReason = null, string? end = null) => Transaction(true, db =>
     {
         if (State(db, run) != "awaiting_approval") throw new InvalidOperationException("This question is no longer waiting for you.");
         Decision(db, run, id, approve ? "approve" : "reject", note, null);
         if (!approve)
         {
-            InterruptRun(db, run, "owner", stop: true);
+            InterruptRun(db, run, "owner", stop: true, end: end);
             return 0;
         }
         if (!string.IsNullOrWhiteSpace(note))
             Record(db, run, "message.user_posted", new { to = new[] { "assistant" }, text = note }, Owner("owner"));
         ChangeState(db, run, "running", "Owner answered the crew.", Owner("owner"));
-        if (stopReason != null) ChangeState(db, run, "completed", stopReason, SystemActor);
+        if (stopReason != null) ChangeState(db, run, "completed", stopReason, SystemActor, end: "budget");
         else if (nextPacket is { } packet && nextApproval is { } approval) PublishDispatch(db, run, packet, approval, speaker);
         return 0;
     });
