@@ -83,10 +83,8 @@ export function Workbench({ renderThread, renderRunControls }) {
     setLayout(previous => selectLayout(previous, value));
   }
   const setPanel = panelTab => dispatch({ type: 'selectPanel', panelTab });
-  function setSection(section) {
-    if (section === 'crews') setCrewOpened(true);
-    dispatch({ type: 'setSection', section });
-  }
+  const setSection = section => { if (section === 'crews') setCrewOpened(true);
+    dispatch(section === 'home' ? { type: 'welcome' } : { type: 'setSection', section }); };
   function close(runId) {
     dispatch({ type: 'closeRun', runId });
     requestAnimationFrame(() => {
@@ -230,7 +228,8 @@ export function Workbench({ renderThread, renderRunControls }) {
       available={command => canRun(command, commandContext(api, palette.target))}
       data={{ runs, crews: catalog.crewIds, agents: catalog.agentIds, commands }} />}
     <div className="workspace-grid">
-      <ActivityBar native={native} expanded={layout.sidebarOpen} section={section} setSection={setSection} waiting={waiting} />
+      <ActivityBar native={native} expanded={layout.sidebarOpen} section={section} setSection={setSection} waiting={waiting}
+        onToggle={() => updateLayout({ sidebarOpen: !layout.sidebarOpen })} />
       {regions.sidebar}
       <div className="editor-column">
         <EditorArea regions={regions} section={section} active={active} run={run} client={client}

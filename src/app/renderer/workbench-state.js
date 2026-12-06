@@ -15,7 +15,7 @@ export function clampLayout(layout, height = 1080) {
     ledgerBeside: typeof layout.ledgerBeside === 'boolean' ? layout.ledgerBeside : null };
 }
 // The compact ledger column defaults to off below 1440px; an explicit choice wins at any width.
-export const ledgerBeside = (layout, width) => layout.ledgerBeside ?? width >= 1440;
+export const ledgerBeside = (layout, width) => layout.ledgerBeside ?? (layout.layout !== 'native' && width >= 1440);
 export function readLayout(text) {
   try {
     const value = JSON.parse(text);

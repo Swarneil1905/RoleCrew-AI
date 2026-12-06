@@ -1,0 +1,57 @@
+import { summarySpendLabel } from '../ledger-model.mjs';
+import { runMeta } from '../sidebar-model.mjs';
+
+const finished = new Set(['completed', 'failed', 'cancelled']);
+const statusText = { planned: 'Planned', running: 'Working', awaiting_approval: 'Waiting for you', paused: 'Paused',
+  needs_reconciliation: 'Needs reconciliation', completed: 'Done', failed: 'Failed', cancelled: 'Stopped' };
+// Tone drives the dot and the status text colour. Tokens only, so light and dark both work.
+const tones = { awaiting_approval: 'waiting', needs_reconciliation: 'waiting', failed: 'danger', running: 'working', planned: 'working',
+  paused: 'muted', completed: 'done', cancelled: 'muted' };
+
+export const columns = [['status', 'Status'], ['goal', 'Run'], ['crew', 'Crew'], ['step', 'Step'], ['spend', 'Spend'], ['updated', 'Updated']];
+
+export const firstLine = run => (run.goal || '').split('\n')[0];
+export const tone = run => run.pendingApprovals > 0 ? 'waiting' : tones[run.state] || 'muted';
+export const statusLabel = run => run.pendingApprovals > 0 && run.state !== 'awaiting_approval' ? 'Waiting for you' : statusText[run.state] || 'Unknown';
+export const crewLabel = run => run.crewName || run.crewId.replace(/^crew:/, '');
+export const stepLabel = run => run.stepLabel || (finished.has(run.state) ? 'Done' : '');
+export const spendCell = run => run.spentUsd == null ? '—' : summarySpendLabel(run.spentUsd);
+export const updatedCell = (run, now) => runMeta({ ...run, state: 'running' }, now) || '';
+
+const keyOf = {
+  status: run => statusLabel(run), goal: run => firstLine(run).toLowerCase(), crew: run => crewLabel(run).toLowerCase(),
+  step: run => stepLabel(run), spend: run => Number(run.spentUsd ?? -1), updated: run => Date.parse(run.updatedAt) || 0
+};
+
+// Stable sort so equal rows keep the order the core listed them in.
+export function sortRuns(runs, key, direction) {
+  const get = keyOf[key] || keyOf.updated;
+  const sign = direction === 'asc' ? 1 : -1;
+  return runs.map((run, index) => [run, index]).sort(([a, i], [b, j]) => {
+    const x = get(a), y = get(b);
+    return (x < y ? -1 : x > y ? 1 : 0) * sign || i - j;
+  }).map(([run]) => run);
+}
+
+export function todaySpend(runs, now = new Date()) {
+  const day = value => { const d = new Date(value); return Number.isNaN(+d) ? '' : d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+  const today = day(now);
+  const priced = runs.filter(run => run.spentUsd != null && day(run.updatedAt) === today);
+  return priced.length ? summarySpendLabel(priced.reduce((sum, run) => sum + Number(run.spentUsd), 0).toFixed(4)) : null;
+}
+
+// The line under the run title: crew and when it started.
+export function nativeMeta(run) {
+  const at = new Date(run.createdAt);
+  const time = Number.isNaN(+at) ? '' : ' · started ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return crewLabel(run) + ' crew' + time;
+}
+
+// A pending approval row in the bar above the detail: who asks and what, in the owner's words.
+export function messageFor(run, approval) {
+  if (run.state === 'failed') return { kind: 'error', title: 'This run failed.', detail: 'Review its recorded events in Trace.' };
+  if (run.state === 'needs_reconciliation') return { kind: 'error', title: 'This run needs reconciliation.', detail: 'Review its recorded events in Trace.' };
+  if (!approval && !(run.pendingApprovals > 0) && run.state !== 'awaiting_approval') return null;
+  const who = run.agents?.find(agent => agent.agentId === approval?.agentId)?.name || approval?.agentId || 'An agent';
+  return { kind: 'approval', title: who + ' is waiting for you', detail: approval?.detail || 'Review the request in the conversation.' };
+}

@@ -9,14 +9,9 @@ import { AgentsView } from '../AgentsView.jsx';
 import { Settings } from '../settings/Settings.jsx';
 import { Status } from './controls.jsx';
 import { agentState } from '../sidebar-model.mjs';
+import { RunMessage } from '../layouts/RunMessage.jsx';
+import { nativeMeta } from '../layouts/native-model.mjs';
 
-function RunNotice({ state }) {
-  if (state === 'awaiting_approval') return <div className="analyst-message" role="status">
-    <Icon name="waiting" />Waiting for you. Review the request in the thread.</div>;
-  if (state === 'failed' || state === 'needs_reconciliation') return <div className="analyst-message" role="alert">
-    <Icon name="failed" />{state === 'failed' ? 'This run failed.' : 'This run needs reconciliation.'} Review its recorded events.</div>;
-  return null;
-}
 // A run participant chosen from the palette that is not a saved agent: shown by name in the run itself, in both layouts.
 function Participant({ run, target, close }) {
   const card = useRef(null);
@@ -39,12 +34,13 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
   if (!run) return <div className="detail-content"><h1>Run unavailable</h1><p>Refresh the run list to try again.</p>
     <button onClick={refresh}>Refresh runs</button></div>;
   return <div className="run-detail">
-    <div className="run-heading"><div><div className="eyebrow">RUN · {run.runId}</div><h1>{run.goal}</h1><Status state={run.state} /></div></div>
+    <div className="run-heading"><div><div className="eyebrow">{native ? nativeMeta(run) : 'RUN · ' + run.runId}</div>
+      <h1>{run.goal}</h1><Status state={run.state} /></div></div>
     {agentTarget?.runId === run.runId && <Participant run={run} target={agentTarget} close={clearAgentTarget} />}
-    {native && <RunNotice state={run.state} />}
+    {native && <RunMessage run={run} client={client} refresh={refresh} navigate={navigateRun} />}
     {!renderThread && <RunPreview key={run.runId} run={run} client={client} refresh={refresh} />}
     {renderThread ? renderThread({ run, client, refresh, view: runView, navigate: navigateRun,
-      ledgerBeside, setLedgerBeside, connected }) : <div className="detail-content"><h2>Run details</h2>
+      ledgerBeside, setLedgerBeside, connected, native }) : <div className="detail-content"><h2>Run details</h2>
       <dl><dt>Crew</dt><dd>{run.crewId}</dd><dt>Recorded events</dt><dd>{run.lastSeq}</dd></dl></div>}
   </div>;
 }

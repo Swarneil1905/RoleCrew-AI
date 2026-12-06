@@ -358,7 +358,15 @@ app.once('browser-window-created', (_event, window) => {
       await until(`document.querySelector('table tbody tr')?.innerText.includes('Waiting for you')`);
       await js(`document.querySelector('table tbody button').click()`);
       await until(`document.querySelector('[aria-label="Run detail"] .approval-card')`);
-      assert.match(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), /request in the thread/i);
+      assert.match(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), /waiting for you[\s\S]*request in the conversation/i);
+      assert.deepEqual(await js(`[...document.querySelectorAll('[aria-label="Run commands"] button')].map(b => b.textContent)`),
+        ['New run', 'Pause all', 'Filter', 'Export transcripts']);
+      assert.deepEqual(await js(`[...document.querySelectorAll('.run-subtabs [role=tab]')].map(b => b.textContent)`),
+        ['Conversation', 'Changes', 'Plan', 'Trace']);
+      await js(`document.querySelector('thead th:nth-child(2) button').click()`);
+      await until(`document.querySelector('thead th:nth-child(2)').getAttribute('aria-sort') === 'descending'`);
+      await js(`document.querySelector('thead th:nth-child(2) button').click()`);
+      await until(`document.querySelector('thead th:nth-child(2)').getAttribute('aria-sort') === 'ascending'`);
       assert.equal(await js(`document.querySelector('.run-heading h1').innerText`), runs[0].goal);
       await click('Show what will be sent');
       await until(`document.querySelector('dialog[open] pre')?.textContent === ${JSON.stringify(preview.packet)}`);
@@ -377,7 +385,7 @@ app.once('browser-window-created', (_event, window) => {
         { approvalId:'period-question', kind:'ask_human', detail:'Which reporting period?', files:[] })]}});
       await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
       await until(`document.querySelector('.approval-form')?.innerText.includes('Your answer')`);
-      assert.equal(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), 'Waiting for you. Review the request in the thread.');
+      assert.match(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), /waiting for you/i);
       operation = 'capture Native light screenshot';
       writeFileSync(path.join(screenshotDir, 'light-1920.png'), (await contents.capturePage()).toPNG());
       await require('./capture-layouts.cjs')({ contents, js, until, click });
