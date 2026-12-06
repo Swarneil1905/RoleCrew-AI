@@ -28,6 +28,7 @@ internal static partial class Program
         await LedgerRunChecks();
         await AgentLibraryChecks();
         await CrewLibraryChecks();
+        CrewInspectorChecks();
         await HuddleChecks();
         await RunEngineChecks();
         await ArtifactChecks();

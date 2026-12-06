@@ -3,10 +3,11 @@ import { CrewCanvas } from './crew/CrewCanvas.jsx';
 import { CrewInspector } from './crew/CrewInspector.jsx';
 import { CrewLibrary } from './crew/CrewLibrary.jsx';
 import { identifier, loadCrew, newCrew } from './crew/crew-model.mjs';
+import { issueAgent, providersFor } from './crew/crew-fields.mjs';
 import './crew-setup.css';
 import './crew/crew-canvas.css';
 
-export function CrewSetup({ client, connected, target }) {
+export function CrewSetup({ client, connected, target, onSetUp }) {
   const [agents, setAgents] = useState([]);
   const [files, setFiles] = useState([]);
   const [attempt, setAttempt] = useState(0);
@@ -20,6 +21,9 @@ export function CrewSetup({ client, connected, target }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [result, setResult] = useState(null);
+  const [models, setModels] = useState([]);
+  const [connections, setConnections] = useState([]);
+  const [issues, setIssues] = useState([]);
   const [agentName, setAgentName] = useState('');
   const [creating, setCreating] = useState(false);
   const [highlight, setHighlight] = useState(null);
@@ -35,7 +39,21 @@ export function CrewSetup({ client, connected, target }) {
     }, reason => { if (active) setError(reason.message); });
     return () => { active = false; };
   }, [attempt, client, connected]);
+  useEffect(() => {
+    if (!connected) return;
+    Promise.all([client.request('models.list', {}), client.request('connections.list', {})])
+      .then(([catalog, list]) => { setModels(catalog.models); setConnections(list.connections); }, () => {});
+  }, [client, connected]);
   const data = doc.toJS({ maxAliasCount: 0 });
+  // Validate the draft as it changes, so each message appears beside its field and in the summary.
+  const text = String(doc);
+  useEffect(() => {
+    if (!connected || !loaded || !identifier.test(data.name || '')) return setIssues([]);
+    let active = true;
+    const timer = setTimeout(() => client.request('crews.validate', { crewId: data.name, yaml: text }).then(
+      result => { if (active) setIssues(result.errors); }, () => {}), 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [text, connected, loaded]);
   const workers = data.subagents;
   const members = [data.main, ...workers];
   const index = members.findIndex(member => member.agent && member.agent === selected);
@@ -131,6 +149,10 @@ export function CrewSetup({ client, connected, target }) {
     } catch (reason) { setError(reason.message); }
     finally { setBusy(false); }
   }
+  const patch = (where, values) => change(next => {
+    for (const [key, value] of Object.entries(values))
+      if (value === undefined || value === '') next.deleteIn([...where, key]); else next.setIn([...where, key], value);
+  });
   const setMode = mode => change(next => {
     next.set('mode', mode);
     if (mode === 'delegation') { next.delete('speakerSelection'); next.delete('maxRounds'); next.delete('completionAgent'); }
@@ -161,9 +183,14 @@ export function CrewSetup({ client, connected, target }) {
           setCreating={setCreating} agentName={agentName} setAgentName={setAgentName} onCreate={createAgent} />
         <CrewCanvas data={data} selected={selected} onSelect={select} onMakeMain={id => assign(id, true)} onRemove={remove}
           onDrop={id => !members.some(x => x.agent === id) && assign(id, false)} />
-        <CrewInspector data={data} member={member} path={path} members={members} setValue={setValue} />
+        <CrewInspector data={data} member={member} path={path} members={members} models={models} providers={providersFor(connections)}
+          issues={issues} setValue={setValue} patch={patch} onSetUp={onSetUp} />
       </div>
     </fieldset>
+    {issues.length > 0 && <section className="crew-summary" aria-label="Validation summary">
+      <h2>{issues.length === 1 ? '1 thing to fix' : issues.length + ' things to fix'}</h2>
+      <ul>{issues.map(issue => <li key={issue.path + issue.message}><span>{issue.message} {issue.fix}</span>
+        {issueAgent(issue, data) && <button onClick={() => select(issueAgent(issue, data))}>Show {issueAgent(issue, data)}</button>}</li>)}</ul></section>}
     {notice && <p role="status">{notice}</p>}
     {result && <section aria-label="Fake agent results" role="status"><h2>Fake agent test passed</h2>
       <p>{result.map(id => id + ' · Done').join(' / ')}</p></section>}

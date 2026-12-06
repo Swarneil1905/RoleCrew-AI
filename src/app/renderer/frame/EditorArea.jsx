@@ -78,7 +78,8 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
           {section === 'runs' && !showDraft && <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh} />}
           {showDraft && <div hidden={section !== 'runs'}><NewRun client={client} connected={props.connected} onCreated={props.onCreated}
             defaultWorkspace={appearance.settings.defaultWorkspace} /></div>}
-          {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget} /></div>}
+          {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
+            onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}
         </section>
       </main>
     </OutputHost.Provider>

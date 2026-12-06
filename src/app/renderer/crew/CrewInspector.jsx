@@ -1,7 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { MemberFields } from './MemberFields.jsx';
+import { checksFromText, fieldIssues, numberValue } from './crew-fields.mjs';
 
-export function CrewInspector({ data, member, path, members, setValue, change }) {
-  return <section className="crew-inspector" aria-label="Inspector"><h2>Inspector</h2>
+export function CrewInspector({ data, member, path, members, models, providers, issues, setValue, patch, onSetUp }) {
+  const [checks, setChecks] = useState((data.checks || []).join('\n'));
+  const saved = (data.checks || []).join('\n');
+  useEffect(() => { if (checksFromText(checks).join('\n') !== saved) setChecks(saved); }, [saved]);
+  const crewNumber = (field, text, integer) => { const value = numberValue(text, integer); if (value !== null) setValue([field], value ?? ''); };
+  return <section className="crew-inspector" aria-label="Inspector"><h2>Crew</h2>
     {data.mode === 'huddle' && <>
       <label>Speaker selection<select aria-label="Speaker selection"
         value={data.speakerSelection ?? ''} onChange={e => setValue(['speakerSelection'], e.target.value)}>
@@ -21,21 +27,16 @@ export function CrewInspector({ data, member, path, members, setValue, change })
     <label>Autonomy<select aria-label="Autonomy" value={data.autonomy || 'approve-key-steps'} onChange={e => setValue(['autonomy'], e.target.value)}>
       <option value="watch-only">Watch only</option><option value="approve-key-steps">Approve key steps</option>
       <option value="approve-everything">Approve everything</option></select></label>
-    <label>Crew token budget<input aria-label="Crew token budget" type="number" min="1" step="1" placeholder="16000"
-      value={data.maxTokens ?? ''} onChange={e => setValue(['maxTokens'], e.target.value === '' ? '' : Number(e.target.value))} /></label>
+    <div className="crew-pair">
+      <label>Crew token budget<input aria-label="Crew token budget" type="number" min="1" step="1" placeholder="16000"
+        value={data.maxTokens ?? ''} onChange={e => setValue(['maxTokens'], e.target.value === '' ? '' : Number(e.target.value))} /></label>
+      <label>Crew budget (USD)<input aria-label="Crew budget (USD)" type="number" min="0" step="0.01" placeholder="No limit"
+        value={data.budgetUsd ?? ''} onChange={e => crewNumber('budgetUsd', e.target.value)} /></label></div>
+    <label>Checks to run before accept<textarea aria-label="Checks to run before accept" rows={3} className="crew-instructions"
+      placeholder="One command per line, like dotnet test" value={checks}
+      onChange={e => { setChecks(e.target.value); const lines = checksFromText(e.target.value); setValue(['checks'], lines.length ? lines : ''); }} />
+      {fieldIssues(issues, [], 'checks').map(issue => <p key={issue.message} role="alert" className="error crew-issue">{issue.message} {issue.fix}</p>)}</label>
     {member && <><h3>{member.agent}{path[0] === 'main' && <span className="crew-kind">main agent</span>}</h3>
-      <label>Runtime<select aria-label="Runtime" value={member.runtime || ''} onChange={e => setValue([...path, 'runtime'], e.target.value)}>
-        <option value="">Default (Ollama)</option><option value="ollama">Ollama</option>
-        <option value="codex">Codex app-server</option><option value="acp">ACP</option></select></label>
-      {['acp', 'codex'].includes(member.runtime)
-        && <small>The local run launcher currently supports Ollama. You can rehearse this configuration with fake agents.</small>}
-      <label>Write access<select aria-label="Write access" value={member.access || 'read'}
-        onChange={e => setValue([...path, 'access'], e.target.value)}>
-        <option value="read">Read only</option><option value="write">Writer</option></select></label>
-      <label>Worktree<input aria-label="Worktree" placeholder="main" value={member.worktree ?? ''}
-        onChange={e => setValue([...path, 'worktree'], e.target.value)} /></label>
-      <label>Instructions<textarea aria-label="Instructions" rows={6} className="crew-instructions" value={member.instructions || ''}
-        onChange={e => setValue([...path, 'instructions'], e.target.value)} /></label>
-    </>}
+      <MemberFields member={member} path={path} models={models} providers={providers} issues={issues} patch={patch} onSetUp={onSetUp} /></>}
   </section>;
 }
