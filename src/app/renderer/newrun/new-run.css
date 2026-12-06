@@ -14,3 +14,5 @@
 .nr-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12);
   border-top: 1px solid var(--border-subtle); padding-top: var(--space-16); }
 .nr-footer p { margin: 0; color: var(--text-muted); }
+
+.nr-consent { flex-basis: 100%; display: flex; align-items: center; gap: var(--space-8); color: var(--text-primary); }

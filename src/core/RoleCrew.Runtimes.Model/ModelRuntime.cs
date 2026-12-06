@@ -183,14 +183,15 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             var messages = new JsonArray();
             foreach (var (role, text) in history.Append(("user", input.Text)))
                 messages.Add(new JsonObject { ["role"] = role, ["content"] = Scrub(text) });
-            // Native tool calling is Ollama-only here; other providers keep failing closed on tool calls.
-            var tools = owner.provider.Family == "ollama" && start.Tools is { Count: > 0 } && start.Invoke != null ? start.Tools : null;
+            var tools = start.Tools is { Count: > 0 } && start.Invoke != null ? start.Tools : null;
             var answer = new StringBuilder();
             var body = new JsonObject { ["model"] = owner.config.Model, ["stream"] = true, ["messages"] = messages.DeepClone() };
             if (owner.provider.Family == "ollama") body["options"] = new JsonObject { ["num_predict"] = owner.config.MaxTokens };
             else body["max_tokens"] = owner.config.MaxTokens;
-            if (tools != null) body["tools"] = new JsonArray(tools.Select(t => (JsonNode)new JsonObject { ["type"] = "function",
-                ["function"] = new JsonObject { ["name"] = t.Name, ["description"] = t.Description, ["parameters"] = JsonNode.Parse(t.InputSchema.GetRawText()) } }).ToArray());
+            if (tools != null) body["tools"] = new JsonArray(tools.Select(t => owner.provider.Family == "anthropic"
+                ? (JsonNode)new JsonObject { ["name"] = t.Name, ["description"] = t.Description, ["input_schema"] = JsonNode.Parse(t.InputSchema.GetRawText()) }
+                : new JsonObject { ["type"] = "function",
+                    ["function"] = new JsonObject { ["name"] = t.Name, ["description"] = t.Description, ["parameters"] = JsonNode.Parse(t.InputSchema.GetRawText()) } }).ToArray());
             if (owner.provider.Family == "openai") body["stream_options"] = new JsonObject { ["include_usage"] = true };
             if (owner.provider.Id == "openrouter") body["provider"] = new JsonObject { ["allow_fallbacks"] = false };
             var path = owner.provider.Family switch { "ollama" => "api/chat", "anthropic" => "messages", _ => "chat/completions" };
@@ -218,6 +219,7 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
                 if (state.Done) break;
             }
             if (!state.Done) throw new ProviderFailure("provider.unreachable");
+            state.FlushCalls();
             var tail = owner.scrub(redactor.Finish());
             if (tail.Length > 0) { answer.Append(tail); yield return new TextDelta(state.Id, tail); }
             if (state.Calls.Count > 0)
@@ -278,9 +280,17 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
                     s.Model = e["message"]?["model"]?.GetValue<string>();
                     s.Input = Count(e["message"]?["usage"]?["input_tokens"]);
                     s.Output = Count(e["message"]?["usage"]?["output_tokens"]); break;
-                case "content_block_start" when (e["content_block"]?["type"]?.GetValue<string>() == "tool_use"): throw new ProviderFailure("runtime.protocol");
+                case "content_block_start" when (e["content_block"]?["type"]?.GetValue<string>() == "tool_use"):
+                    if (!s.AllowTools) throw new ProviderFailure("runtime.protocol");
+                    s.Partial[Count(e["index"]) ?? 0] = new() { Name = e["content_block"]?["name"]?.GetValue<string>() };
+                    break;
                 case "content_block_delta":
-                    if (e["delta"]?["type"]?.GetValue<string>() == "input_json_delta") throw new ProviderFailure("runtime.protocol");
+                    if (e["delta"]?["type"]?.GetValue<string>() == "input_json_delta")
+                    {
+                        if (!s.AllowTools || !s.Partial.TryGetValue(Count(e["index"]) ?? 0, out var block)) throw new ProviderFailure("runtime.protocol");
+                        block.Args.Append(e["delta"]?["partial_json"]?.GetValue<string>());
+                        return null;
+                    }
                     return e["delta"]?["text"]?.GetValue<string>();
                 case "message_delta": s.Output = Count(e["usage"]?["output_tokens"]) ?? s.Output; break;
                 case "message_stop": s.Done = true; break;
@@ -295,8 +305,17 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             if (s.Cost < 0) throw new JsonException();
         }
         var choice = e["choices"]?.AsArray().FirstOrDefault();
-        if (choice?["delta"]?["tool_calls"] is JsonArray { Count: > 0 } || choice?["delta"]?["function_call"] != null)
-            throw new ProviderFailure("runtime.protocol");
+        if (choice?["delta"]?["function_call"] != null) throw new ProviderFailure("runtime.protocol");
+        if (choice?["delta"]?["tool_calls"] is JsonArray { Count: > 0 } fragments)
+        {
+            if (!s.AllowTools) throw new ProviderFailure("runtime.protocol");
+            foreach (var fragment in fragments)
+            {
+                var slot = s.Partial.TryGetValue(Count(fragment?["index"]) ?? 0, out var open) ? open : s.Partial[Count(fragment?["index"]) ?? 0] = new();
+                slot.Name ??= fragment?["function"]?["name"]?.GetValue<string>();
+                slot.Args.Append(fragment?["function"]?["arguments"]?.GetValue<string>());
+            }
+        }
         return choice?["delta"]?["content"]?.GetValue<string>();
     }
 
@@ -328,8 +347,21 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
         public bool Done;
         public bool AllowTools;
         public List<PendingCall> Calls = [];
+        // Cloud tool calls arrive as fragments; they become calls once the stream ends.
+        public SortedDictionary<int, Fragment> Partial = [];
+        public void FlushCalls()
+        {
+            foreach (var part in Partial.Values)
+            {
+                var raw = Scrub(part.Args.ToString());
+                var args = raw.Length == 0 ? new JsonObject() : JsonNode.Parse(raw) as JsonObject ?? throw new JsonException();
+                Calls.Add(new(part.Name ?? throw new JsonException(), JsonSerializer.SerializeToElement(args)));
+            }
+            Partial.Clear();
+        }
         public Func<string, string> Scrub = text => text;
     }
+    private sealed class Fragment { public string? Name; public StringBuilder Args = new(); }
     private sealed record PendingCall(string Name, JsonElement Arguments);
     private sealed class ProviderFailure(string code) : Exception(code) { public string Code { get; } = code; }
 

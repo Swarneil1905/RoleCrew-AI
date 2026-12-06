@@ -47,6 +47,10 @@ app.whenReady().then(async () => {
     await until("document.querySelector('.nr-workspaces [aria-checked=true]')");
     assert.match(await text('.nr-workspaces [aria-checked=true]'), /ledger[\s\S]*C:\\Work\\ledger/);
     await shot('mixed-crew');
+    assert.match(await text('.nr-consent'), /Send this run’s data to Anthropic/);
+    assert.equal(await js("document.querySelector('.nr-footer .primary').disabled"), true);
+    await js("document.querySelector('.nr-consent input').click()");
+    await until("!document.querySelector('.nr-footer .primary').disabled");
     await click('Preview run');
     await until("window.log.length === 2");
     assert.deepEqual(await js('window.log'), [{ crewId:'anthropic:claude-opus', crewFile:'mixed', workspaceId:'C:\\Work\\ledger', goal:'Fix the returns total', connectionId:'anthropic', model:'claude-opus' }, 'created r1']);
