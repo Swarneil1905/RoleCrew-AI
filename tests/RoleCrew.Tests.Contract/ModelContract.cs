@@ -8,6 +8,7 @@ internal static class ModelContract
     internal static async Task Verify()
     {
         await VerifyRecordings();
+        await VerifyCloudTools();
         RuntimeContract.Check(ModelProviders.All.Select(x => x.Id).SequenceEqual(new[] { "ollama", "openrouter", "openai", "anthropic", "gemini", "deepseek", "kimi" }), "all seven adapters registered");
         foreach (var provider in ModelProviders.All)
         {
@@ -174,6 +175,53 @@ internal static class ModelContract
         RuntimeContract.Check(string.Concat(localEvents.OfType<TextDelta>().Select(x => x.Text)) == "Ready" &&
             localEvents[^2] is Usage { TokensIn: 37, TokensOut: 2, ReportedModel: "qwen2.5:1.5b", ReportedUsd: null } &&
             localEvents[^1] is TurnEnded { Reason: StopReason.Completed }, "Ollama captured local NDJSON and usage replay");
+    }
+
+    // Cloud families send tools in their own native format and stream tool calls back as fragments.
+    private static async Task VerifyCloudTools()
+    {
+        var schema = JsonSerializer.SerializeToElement(new { type = "object", properties = new { path = new { type = "string" } }, required = new[] { "path" } });
+        var tools = new[] { new ToolDefinition("read_file", "Read a file.", schema) };
+        var wires = new Dictionary<string, string>
+        {
+            ["openai"] = string.Join("\n\n", new[] {
+                "data: {\"model\":\"test-model\",\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"\"}}]}}]}",
+                "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"path\\\":\"}}]}}]}",
+                "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"a.txt\\\"}\"}}]}}]}",
+                "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}",
+                "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":8,\"completion_tokens\":3}}",
+                "data: [DONE]", ""}),
+            ["anthropic"] = string.Join("\n\n", new[] {
+                "data: {\"type\":\"message_start\",\"message\":{\"model\":\"test-model\",\"usage\":{\"input_tokens\":8,\"output_tokens\":1}}}",
+                "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"read_file\",\"input\":{}}}",
+                "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"path\\\":\"}}",
+                "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"\\\"a.txt\\\"}\"}}",
+                "data: {\"type\":\"content_block_stop\",\"index\":0}",
+                "data: {\"type\":\"message_delta\",\"usage\":{\"output_tokens\":3}}",
+                "data: {\"type\":\"message_stop\"}", ""})
+        };
+        foreach (var provider in ModelProviders.All.Where(x => x.Family is "openai" or "anthropic"))
+        {
+            var handler = new FixtureHandler(wires[provider.Family]);
+            using var runtime = new ModelRuntime(new(provider.Id, "test-model"), _ => ValueTask.FromResult<string?>("fixture-secret"), handler);
+            string? calledWith = null;
+            await using var session = await runtime.StartSessionAsync(new("agent")
+            {
+                Tools = tools,
+                Invoke = (name, args, _) => { calledWith = name + ":" + args.GetProperty("path").GetString(); return Task.FromResult("file text"); }
+            }, default);
+            var events = await Collect(session);
+            var tool = JsonDocument.Parse(handler.Body!).RootElement.GetProperty("tools")[0];
+            RuntimeContract.Check(provider.Family == "anthropic"
+                ? tool.GetProperty("name").GetString() == "read_file" && tool.TryGetProperty("input_schema", out _) && !tool.TryGetProperty("function", out _)
+                : tool.GetProperty("function").GetProperty("name").GetString() == "read_file", provider.Id + " native tool format");
+            RuntimeContract.Check(calledWith == "read_file:a.txt" &&
+                events.OfType<ToolCallStarted>().Single() is { Name: "read_file" } &&
+                events.OfType<ToolCallCompleted>().Single().Ok &&
+                events.OfType<ToolResultsReady>().Single().NextPacket.Contains("read_file returned\nfile text") &&
+                events.OfType<Usage>().Single() is { TokensIn: 8, TokensOut: 3 } &&
+                events[^1] is TurnEnded { Reason: StopReason.Completed }, provider.Id + " streamed tool call round trip");
+        }
     }
 
     private static async Task<List<RuntimeEvent>> Collect(IAgentSession session, string text = "Review", CancellationToken ct = default)
