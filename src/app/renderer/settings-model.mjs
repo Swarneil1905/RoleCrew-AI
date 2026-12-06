@@ -32,7 +32,7 @@ export const settingDefs = [
     { kind: 'number', note: 'Recorded now. The crew editor does not read it yet.' }),
   row('askCloud', 'runs', 'Cloud providers', 'Ask before calls that leave this computer',
     'Confirm before a run sends data to a cloud provider. Cloud calls are billed to your key.',
-    { kind: 'toggle', note: 'Recorded now. Cloud providers are not dispatchable yet.' }),
+    { kind: 'toggle' }),
   { id: 'local', category: 'privacy', section: 'What stays local', label: 'Runs, ledgers and transcripts', kind: 'info',
     description: 'Run history, spend records, approvals and diffs stay on this computer. Nothing is uploaded.' },
   { id: 'keys', category: 'privacy', section: 'What stays local', label: 'API keys', kind: 'info',

@@ -3,14 +3,17 @@ import { providersFor } from '../crew/crew-fields.mjs';
 import { CrewCards } from './CrewCards.jsx';
 import { AgentsSection } from './AgentsSection.jsx';
 import { Workspace } from './Workspace.jsx';
-import { blockers, costRange, crewCard, effective, money, readRecent, recentKey, recipients, remember, singleCard, startParams } from './new-run-model.mjs';
+import { blockers, cloudApproval, costRange, crewCard, effective, money, readRecent, recentKey, recipients, remember, singleCard,
+  startParams } from './new-run-model.mjs';
 import './new-run.css';
 
 const errorText = error => error?.message || 'The request could not be completed.';
 
-function Footer({ rows, card, providers, busy, ready, error }) {
+function Footer({ rows, card, providers, busy, ready, error, consent, approved, onApprove }) {
   const cost = costRange(rows, card.maxTokens), to = recipients(rows, providers);
   return <footer className="nr-footer">
+    {consent && <label className="nr-consent">
+      <input type="checkbox" checked={approved} onChange={event => onApprove(event.target.checked)} /> {consent}</label>}
     <p>{cost.kind === 'local' ? 'No charge. ' : cost.kind === 'unknown' ? 'Price unknown. ' : `About ${money(cost.low)}–${money(cost.high)}. `}
       {to.length ? `Sent to ${to.join(', ')}. Billed to your key.` : 'Runs on this computer. Nothing is sent.'}</p>
     {error && <p className="error" role="alert">{error}</p>}
@@ -18,10 +21,10 @@ function Footer({ rows, card, providers, busy, ready, error }) {
   </footer>;
 }
 
-export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', openModels }) {
+export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', openModels, askCloud = true }) {
   const [cards, setCards] = useState([]), [models, setModels] = useState([]), [connections, setConnections] = useState([]);
   const [crewId, setCrewId] = useState(initialCrew), [goal, setGoal] = useState(''), [picked, setPicked] = useState({});
-  const [fallback, setFallback] = useState(null);
+  const [fallback, setFallback] = useState(null), [approved, setApproved] = useState(false);
   const [recent, setRecent] = useState(() => readRecent(localStorage));
   const [workspace, setWorkspace] = useState(() => defaultWorkspace || readRecent(localStorage)[0] || '');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [loadError, setLoadError] = useState('');
@@ -45,7 +48,8 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   const card = cards.find(item => item.id === crewId) || singleCard;
   const rows = useMemo(() => effective(card, picked, fallback, models), [card, picked, fallback, models]);
   const issues = blockers(rows, providers, fallback);
-  const ready = issues.length === 0 && goal.trim() && workspace.trim() && models.length > 0;
+  const gate = cloudApproval(recipients(rows, providers), askCloud, approved);
+  const ready = issues.length === 0 && goal.trim() && workspace.trim() && models.length > 0 && !gate.required;
   async function choose() {
     const path = await window.rolecrewFolders.choose();
     if (path) setWorkspace(path);
@@ -71,6 +75,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     <AgentsSection card={card} rows={rows} models={models} providers={providers} fallback={fallback} onFallback={setFallback}
       onPick={(agent, model) => setPicked(current => ({ ...current, [agent]: model }))} onSetUp={() => openModels?.()} issues={issues} />
     <Workspace value={workspace} recent={places} onChange={setWorkspace} onChoose={window.rolecrewFolders ? choose : undefined} />
-    <Footer rows={rows} card={card} providers={providers} busy={busy} ready={!!ready} error={error} />
+    <Footer rows={rows} card={card} providers={providers} busy={busy} ready={!!ready} error={error}
+      consent={askCloud ? gate.text : ''} approved={approved} onApprove={setApproved} />
   </form>;
 }

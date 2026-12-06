@@ -89,3 +89,7 @@ test('the start-up view overrides the saved section, even with nothing saved', a
   assert.equal(restoreNavigation(null, 'crews').section, 'crews');
   assert.equal(restoreNavigation('{bad', 'connections').section, 'connections');
 });
+
+test('the cloud setting carries no apology caption', () => {
+  assert.equal(settingDefs.find(def => def.id === 'askCloud').note, undefined);
+});

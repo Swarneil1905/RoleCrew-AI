@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockers, costRange, crewCard, effective, money, readRecent, recipients, remember, singleCard, startParams } from '../../src/app/renderer/newrun/new-run-model.mjs';
+import { blockers, cloudApproval, costRange, crewCard, effective, money, readRecent, recipients, remember, singleCard, startParams } from '../../src/app/renderer/newrun/new-run-model.mjs';
 
 const yaml = `name: mixed
 mode: delegation
@@ -77,4 +77,12 @@ test('recent workspaces keep five, newest first, without duplicates, and ignore 
   assert.deepEqual(readRecent({ getItem: () => '{"x":1}' }), []);
   assert.deepEqual(readRecent({ getItem: () => 'nope' }), []);
   assert.deepEqual(readRecent({ getItem: () => '["a",3,"b"]' }), ['a', 'b']);
+});
+
+test('a run that sends data off this computer waits for one approval, unless the setting is off', () => {
+  assert.deepEqual(cloudApproval(['Anthropic'], true, false), { required: true, text: 'Send this run’s data to Anthropic' });
+  assert.equal(cloudApproval(['Anthropic', 'OpenAI'], true, false).text, 'Send this run’s data to Anthropic and OpenAI');
+  assert.equal(cloudApproval(['Anthropic'], true, true).required, false);
+  assert.equal(cloudApproval(['Anthropic'], false, false).required, false);
+  assert.equal(cloudApproval([], true, false).required, false);
 });

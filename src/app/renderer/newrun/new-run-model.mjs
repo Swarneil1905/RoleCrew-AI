@@ -54,6 +54,12 @@ export function recipients(rows, providers) {
   return [...new Set(rows.filter(r => r.model && r.model.location !== 'local').map(r => names.get(r.model.connectionId) || r.model.provider))];
 }
 
+// One approval per run before data leaves this computer, unless the owner turned the setting off.
+export function cloudApproval(to, askCloud, approved) {
+  const names = to.length > 1 ? to.slice(0, -1).join(', ') + ' and ' + to.at(-1) : to[0];
+  return { required: !!askCloud && to.length > 0 && !approved, text: to.length ? 'Send this run’s data to ' + names : '' };
+}
+
 // Members whose model cannot be used: the model is unknown, or its provider is not set up.
 export function blockers(rows, providers, fallback) {
   const ready = new Set(providers.filter(p => p.configured).map(p => p.id));
