@@ -37,6 +37,9 @@ public sealed partial class RunService
         crewTokens[lease.RunId] = new(Crew.Issue(new(lease.RunId, agentId, lease.TurnId, lease.LeaseId)
             { Workers = CrewWorkers(lease.RunId).Keys.ToArray() }), lease.LeaseId);
 
+    private static int WorkspaceSchemaBytes(string workspace) => WorkspaceTools.For(workspace) == null ? 0 :
+        WorkspaceTools.Definitions.Sum(t => System.Text.Encoding.UTF8.GetByteCount(t.InputSchema.GetRawText()) + 64);
+
     private static int CrewSchemaBytes(string[] workers)
     {
         var definitions = CrewMcpServer.ToolList(workers);
@@ -54,13 +57,17 @@ public sealed partial class RunService
     private SessionStart CrewSession(RuntimeKind kind, string agentId, AttemptLease lease)
     {
         var token = CrewToken(lease.RunId);
-        if (token == null) return new(agentId);
+        // Every HTTP agent, in a huddle or a delegation, can read the run's workspace when it is a git repository.
+        var files = kind == RuntimeKind.Http ? WorkspaceTools.For(Workspace(lease.RunId)) : null;
+        if (token == null)
+            return files == null ? new(agentId) : new(agentId) { Tools = WorkspaceTools.Definitions, Invoke = files.InvokeAsync };
         switch (kind)
         {
             case RuntimeKind.Http:
                 var tools = CrewMcpServer.ToolList(CrewWorkers(lease.RunId).Keys.ToArray()).Select(t => new ToolDefinition(t!["name"]!.GetValue<string>(),
                     t["description"]!.GetValue<string>(), JsonSerializer.SerializeToElement(t["inputSchema"]))).ToArray();
-                return new(agentId) { Tools = tools, Invoke = (name, args, ct) => Crew.InvokeAsync(token, name, args, ct) };
+                return new(agentId) { Tools = files == null ? tools : [.. tools, .. WorkspaceTools.Definitions],
+                    Invoke = (name, args, ct) => files != null && WorkspaceTools.Handles(name) ? files.InvokeAsync(name, args, ct) : Crew.InvokeAsync(token, name, args, ct) };
             case RuntimeKind.Acp or RuntimeKind.CodexAppServer when CrewEndpoint is { } endpoint:
                 return new(agentId) { Mcp = new("rolecrew-crew", endpoint.ShimCommand, endpoint.Arguments, new Dictionary<string, string> {
                     ["ROLECREW_MCP_PIPE"] = endpoint.PipeName, ["ROLECREW_MCP_TOKEN"] = token }) };

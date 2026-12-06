@@ -94,7 +94,7 @@ public sealed partial class RunService : IDisposable
         {
             var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, target.Provider, lead.Model, target.Endpoint, CrewLaunchMember.Packet(goal, instructions),
                 4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, crew == null ? maxTokens : crew.MaxTokens ?? Math.Max(16000, maxTokens)))
-                { ToolSchemaBytes = crew != null && UsesCrewTools(run) ? CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) : 0 });
+                { ToolSchemaBytes = (crew != null && UsesCrewTools(run) ? CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) : 0) + WorkspaceSchemaBytes(workspace) });
             lock (gate)
             {
                 if (huddle != null && store.HuddleBudgetStop(preview) is { } stop)

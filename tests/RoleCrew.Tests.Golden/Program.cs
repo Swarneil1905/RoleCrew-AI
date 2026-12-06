@@ -29,6 +29,7 @@ internal static partial class Program
         await AgentLibraryChecks();
         await CrewLibraryChecks();
         CrewInspectorChecks();
+        await WorkspaceToolChecks();
         await HuddleChecks();
         await RunEngineChecks();
         await ArtifactChecks();
