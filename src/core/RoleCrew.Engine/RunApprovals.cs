@@ -112,7 +112,9 @@ public sealed partial class RunService
                 }
                 else
                 {
-                    store.AnswerOwnerQuestion(question.Run, id, false, note);
+                    var stalled = store.PendingApprovals(question.Run).Any(p => p.GetProperty("approvalId").GetString() == id &&
+                        p.GetProperty("detail").GetString() == StallQuestion);
+                    store.AnswerOwnerQuestion(question.Run, id, false, note, end: stalled ? "stalled" : null);
                     if (cancellations.TryGetValue(question.Run, out var active)) _ = active.CancelAsync();
                 }
                 return;

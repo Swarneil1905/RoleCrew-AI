@@ -10,26 +10,31 @@ public sealed record SummaryAgent(string AgentId, string Name, string Runtime, s
 }
 public sealed record RunSummaryRecord(string RunId, string CrewId, string Goal, string State, long LastSeq,
     string CrewName, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string? SpentUsd, string? BudgetUsd,
-    int PendingApprovals, string? WorktreeBranch, IReadOnlyList<SummaryAgent> Agents, int? Round, IReadOnlyList<LedgerEntry> Steps);
+    int PendingApprovals, string? WorktreeBranch, IReadOnlyList<SummaryAgent> Agents, int? Round, IReadOnlyList<LedgerEntry> Steps,
+    string? EndReason = null, string? EndDetail = null, string? Workspace = null, string? CrewFile = null, int? MaxRounds = null);
 
 public sealed partial class SqliteEventStore
 {
     private const string SummarySql = """
         SELECT r.run_id,r.state,r.last_seq,e.payload,e.ts,tail.ts,
           (SELECT json_extract(w.payload,'$.branch') FROM events w WHERE w.run_id=r.run_id
-             AND w.type='rolecrew.workspace.lease_granted' ORDER BY w.seq DESC LIMIT 1)
+             AND w.type='rolecrew.workspace.lease_granted' ORDER BY w.seq DESC LIMIT 1),
+          (SELECT json_extract(x.payload,'$.reason') FROM events x WHERE x.run_id=r.run_id
+             AND x.type='rolecrew.run.ended' ORDER BY x.seq DESC LIMIT 1),
+          (SELECT json_extract(x.payload,'$.detail') FROM events x WHERE x.run_id=r.run_id
+             AND x.type='rolecrew.run.ended' ORDER BY x.seq DESC LIMIT 1)
         FROM runs r JOIN events e ON e.run_id=r.run_id AND e.seq=1 AND r.run_id<>'profile'
         JOIN events tail ON tail.run_id=r.run_id AND tail.seq=r.last_seq
         """;
 
     private sealed record SummaryHead(string Run, string State, long LastSeq, JsonElement Created,
-        DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string? Branch);
+        DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string? Branch, string? EndReason, string? EndDetail);
 
     private static IReadOnlyList<RunSummaryRecord> ReadSummaries(DbSession db, string? run)
     {
         var heads = db.Query(SummarySql + (run == null ? " ORDER BY e.ts DESC,r.run_id" : " WHERE r.run_id=$p0"),
             r => new SummaryHead(r.GetString(0), r.GetString(1), r.GetInt64(2), JsonSerializer.Deserialize<JsonElement>(r.GetString(3)),
-                r.GetDateTimeOffset(4), r.GetDateTimeOffset(5), DbSession.Optional(r,6)), run == null ? [] : [run]);
+                r.GetDateTimeOffset(4), r.GetDateTimeOffset(5), DbSession.Optional(r,6), DbSession.Optional(r,7), DbSession.Optional(r,8)), run == null ? [] : [run]);
         var approvals = PendingEntries(db, run).ToLookup(entry => entry.RunId);
         return heads.Select(h => Summarize(db, h, approvals[h.Run].ToArray())).ToArray();
     }
@@ -117,7 +122,8 @@ public sealed partial class SqliteEventStore
         var steps = db.Query("SELECT section,value FROM ledger WHERE run_id=$p0 AND section IN ('plan','progress') ORDER BY seq",
             r => new LedgerEntry(r.GetString(0),r.GetString(1)), h.Run);
         return new(h.Run, crew, Field("goal")!, h.State, h.LastSeq, Field("crewFile") ?? crew,
-            h.CreatedAt, h.UpdatedAt, spend, Field("budgetUsd"), approvals.Length, h.Branch, agents, round, steps);
+            h.CreatedAt, h.UpdatedAt, spend, Field("budgetUsd"), approvals.Length, h.Branch, agents, round, steps, h.EndReason, h.EndDetail, Field("workspace"), Field("crewFile"),
+            created.TryGetProperty("maxRounds", out var rounds) && rounds.ValueKind == JsonValueKind.Number ? rounds.GetInt32() : null);
     }
 
     public string RunState(string run) => Transaction(false, db => State(db, run));

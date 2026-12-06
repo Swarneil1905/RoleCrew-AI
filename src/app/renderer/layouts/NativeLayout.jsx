@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ending } from '../run-end-model.mjs';
 import { columns, crewLabel, firstLine, sortRuns, spendCell, statusLabel, stepLabel, todaySpend, tone, updatedCell } from './native-model.mjs';
 
 function Header({ runs, visibleRuns, query, onFilter, newRun, runAction, notice }) {
@@ -38,7 +39,8 @@ function AnalystRuns(props) {
       <tbody>{rows.map(run => <tr key={run.runId} className={active === run.runId ? 'selected' : undefined}>
         <td className="col-status"><span className={'status-dot tone-' + tone(run)} role="img" aria-label={statusLabel(run)} /></td>
         <th scope="row" className="col-goal">
-          <button aria-current={active === run.runId ? 'true' : undefined} onClick={() => open(run)}>{firstLine(run)}</button>
+          <button aria-current={active === run.runId ? 'true' : undefined} title={ending(run)?.text || undefined}
+            onClick={() => open(run)}>{firstLine(run)}</button>
           <span className={'run-status tone-' + tone(run)}>{statusLabel(run)}</span></th>
         <td>{crewLabel(run)}</td><td>{stepLabel(run)}</td><td className="num">{spendCell(run)}</td><td className="num">{updatedCell(run, now)}</td>
       </tr>)}</tbody>

@@ -41,6 +41,7 @@ public abstract class RpcServerStub
         RunsPauseRequest r => await RunsPauseAsync(r.Params, ct),
         RunsResumeRequest r => await RunsResumeAsync(r.Params, ct),
         RunsStopRequest r => await RunsStopAsync(r.Params, ct),
+        RunsAcceptRequest r => await RunsAcceptAsync(r.Params, ct),
         RunsReconcileRequest r => await RunsReconcileAsync(r.Params, ct),
         RunsPostMessageRequest r => await RunsPostMessageAsync(r.Params, ct),
         RunsExportRequest r => await RunsExportAsync(r.Params, ct),
@@ -88,6 +89,7 @@ public abstract class RpcServerStub
     public virtual Task<RunSummary> RunsPauseAsync(RunKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<RunSummary> RunsResumeAsync(RunKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<RunSummary> RunsStopAsync(RunKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
+    public virtual Task<RunSummary> RunsAcceptAsync(RunKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<RunSummary> RunsReconcileAsync(ReconcileRun parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<MessageKey> RunsPostMessageAsync(PostMessage parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<ExportResult> RunsExportAsync(RunExportRequest parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");

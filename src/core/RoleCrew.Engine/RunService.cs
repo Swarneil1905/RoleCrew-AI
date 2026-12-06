@@ -65,6 +65,7 @@ public sealed partial class RunService : IDisposable
     {
         var (connection, model) = DefaultModel(crewId, models);
         var crew = crewFile == null ? null : crews?.Load(crewFile, connection, model, models?.Overrides, directory, ct) ?? throw new InvalidOperationException("Crew files are not available.");
+        if (crew != null && models?.MaxRounds is { } rounds) crew = crew with { MaxRounds = rounds };
         if (crew != null) Volatile.Write(ref budgetLibrary, crews);
         else if (models?.Overrides is { Count: > 0 }) throw new ArgumentException("Overrides need a crew file.");
         return Start(crewId, workspace, goal, Math.Min(maxTokens ?? crew?.MaxTokens ?? 16000, crew?.MaxTokens ?? long.MaxValue), maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew, connection, model);
@@ -103,7 +104,7 @@ public sealed partial class RunService : IDisposable
             {
                 if (huddle != null && store.HuddleBudgetStop(preview) is { } stop)
                 {
-                    store.Transition(run, "planned", "cancelled", stop);
+                    store.Transition(run, "planned", "cancelled", stop, end: "budget");
                     return Get(run);
                 }
                 var approval = DispatchApproval(preview, workspace);
@@ -115,7 +116,7 @@ public sealed partial class RunService : IDisposable
         }
         catch
         {
-            if (store.RunState(run) == "planned") store.Transition(run, "planned", "failed", "Dispatch preparation failed.");
+            if (store.RunState(run) == "planned") store.Transition(run, "planned", "failed", "The run failed before the crew could start. Open Inspector for details.");
             throw;
         }
         return Get(run);
@@ -180,7 +181,7 @@ public sealed partial class RunService : IDisposable
         catch (DispatchBudgetExceededException ex) when (HuddleStrategy(store.RunCreated(run)) != null)
         {
             // A different run may consume the shared crew budget while this preview is open.
-            store.Transition(run, "awaiting_approval", "cancelled", ex.Message);
+            store.Transition(run, "awaiting_approval", "cancelled", ex.Message, end: "budget");
             return;
         }
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -194,6 +195,13 @@ public sealed partial class RunService : IDisposable
 
     public Task WaitAsync(string run) => tasks.TryGetValue(run, out var task) ? task : Task.CompletedTask;
     public Task<RunView> PauseAsync(string run) => InterruptAsync(run, false);
+    public RunView Accept(string run)
+    {
+        store.Accept(run);
+        return Get(run);
+    }
+
+    internal const string StallQuestion = "The crew has made no progress after re-planning. Tell it how to continue, or stop the run.";
     public Task<RunView> StopAsync(string run) => InterruptAsync(run, true);
 
     private async Task<RunView> InterruptAsync(string run, bool stop)
@@ -264,7 +272,7 @@ public sealed partial class RunService : IDisposable
             }
             catch (Exception)
             {
-                store.Transition(run, "running", "failed", "Could not prepare the follow-up dispatch.");
+                store.Transition(run, "running", "failed", "The run failed while preparing the next step. Open Inspector for details.");
                 throw;
             }
         }
@@ -295,7 +303,7 @@ public sealed partial class RunService : IDisposable
         {
             approvalId = nextId(), turnId = (string?)null, agentId = (string?)null, previewId = (string?)null,
             kind = "ask_human", files = Array.Empty<string>(), estUsd = (string?)null,
-            detail = "The crew has made no progress after re-planning. Tell it how to continue, or stop the run.",
+            detail = StallQuestion,
             rule = "The crew cannot continue without your answer."
         }));
         return action switch
@@ -416,7 +424,7 @@ public sealed partial class RunService : IDisposable
                 if (lease != null && store.FenceFailedWriter(lease)) return null;
                 var cancelled = error is OperationCanceledException;
                 if (lease != null) store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failure, cancelled);
-                if (store.RunState(run) == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "Dispatch cancelled." : "Dispatch failed.");
+                if (store.RunState(run) == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "The run was stopped while a step was running." : "The model call failed. Open Inspector for details.");
             }
         }
         finally
