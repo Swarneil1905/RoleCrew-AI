@@ -1,0 +1,64 @@
+name: Release Windows
+# Builds and install-tests the installer for a stable tag, then attaches it to a DRAFT release.
+# The owner publishes the draft by hand. The installer is unsigned.
+on:
+  push:
+    tags: ['v*', '!v*-*']
+  workflow_dispatch: # run it from a tag, not a branch
+permissions:
+  contents: read
+concurrency:
+  group: release-windows-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$REF_TYPE" == tag && "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
+            || { echo "::error::Run this from a stable tag like v0.2.0, not '$TAG'."; exit 1; }
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+  package:
+    needs: prepare
+    uses: ./.github/workflows/windows-package.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+  release:
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: windows-installer
+          path: dist
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          exe="RoleCrew-AI-$VERSION-x64.exe"
+          [[ -f "dist/$exe" ]] || { echo "::error::dist/$exe is missing"; ls dist; exit 1; }
+          (cd dist && sha256sum "$exe" > "$exe.sha256")
+          {
+            echo "**This installer is unsigned.** Windows SmartScreen will warn that it is from an unknown publisher until the owner signs it. Check the SHA-256 file against your download before you run it."
+            echo
+            echo "Windows 10 and 11, x64. The installer passed an install and start test on a clean Windows runner."
+            echo
+            notes="docs/release/v${VERSION%.*}-notes.md"
+            [[ -f "$notes" ]] && tail -n +2 "$notes"
+          } > notes.md
+          gh release create "$TAG" "dist/$exe" "dist/$exe.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "RoleCrew AI $VERSION" --notes-file notes.md
