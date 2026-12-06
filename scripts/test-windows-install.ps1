@@ -63,8 +63,9 @@ try {
         if ($appProcess.HasExited) { throw "Desktop exited $($appProcess.ExitCode) before connecting." }
         if ($appProcess.MainWindowHandle -eq [IntPtr]::Zero) { continue }
         $window = [Windows.Automation.AutomationElement]::FromHandle($appProcess.MainWindowHandle)
-        $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Analyst debate')
-        $preset = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
+        # A crew card's name carries its summary after the crew name.
+        $preset = $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) |
+            Where-Object { $_.Current.Name -like 'Analyst debate*' } | Select-Object -First 1
         if (-not $preset) {
             # A first launch asks for a layout before the Workbench loads.
             $skipName = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Skip')

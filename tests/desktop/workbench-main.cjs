@@ -191,7 +191,7 @@ app.once('browser-window-created', (_event, window) => {
       await key('b', true);
       assert.equal(await js(`!!document.querySelector('.sidebar')`), true, 'Typing must not trigger Workbench shortcuts');
       await until(`[...document.querySelectorAll('.nr-cards button')].some(card => card.textContent.startsWith('sales'))`);
-      await click('sales');
+      await js(`[...document.querySelectorAll('.nr-cards button')].find(card => card.textContent.startsWith('sales')).click()`);
       await click('Preview run →');
       await until(`!!document.querySelector('.thread-row .approval-card')`);
       assert.equal(requests.find(request => request.method === 'runs.start').params.crewFile, 'sales');
