@@ -184,6 +184,26 @@ try
         await manager.RemoveWriterAsync(recovered);
     }
     Check((await Git(repo, "worktree", "list", "--porcelain", "-z")).Contains(first.RootPath.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase), "dirty worktree remains registered");
+    // A named branch for the writer, and an approved write that lands as one commit on it.
+    var plain = Path.Combine(root, "plain");
+    Directory.CreateDirectory(plain);
+    await Git(plain, "init");
+    await Git(plain, "config", "user.name", "Fixture");
+    await Git(plain, "config", "user.email", "fixture@example.invalid");
+    await File.WriteAllTextAsync(Path.Combine(plain, "a.txt"), "one\n");
+    await Git(plain, "add", ".");
+    await Git(plain, "commit", "-m", "initial");
+    var branches = new WorkspaceManager(plain, Path.Combine(root, "managed-branches"));
+    var branched = await branches.CreateWriterAsync("lead", "rolecrew/run1/lead");
+    Check(branched.Branch == "rolecrew/run1/lead" && (await Git(branched.RootPath, "rev-parse", "--abbrev-ref", "HEAD")).Trim() == "rolecrew/run1/lead", "writer worktree is on its named branch");
+    var sha = await branches.ApplyWriteAsync(branched, "src/new.txt", "hello\n", "lead: add new.txt");
+    Check(await File.ReadAllTextAsync(Path.Combine(branched.RootPath, "src", "new.txt")) == "hello\n", "approved write reaches the worktree");
+    Check((await Git(plain, "rev-parse", "rolecrew/run1/lead")).Trim() == sha && (await Git(plain, "log", "-1", "--format=%s", sha)).Trim() == "lead: add new.txt", "approved write is one commit on the writer branch");
+    Check(!File.Exists(Path.Combine(plain, "src", "new.txt")), "the main checkout is untouched");
+    foreach (var bad in new[] { "../out.txt", "/abs.txt", "C:/abs.txt", "a\\b.txt", ".git/config", "src/../x.txt" })
+        await Throws(() => branches.ApplyWriteAsync(branched, bad, "x", "bad"), "write path " + bad);
+    await branches.RemoveWriterAsync(branched);
+    Check(!Directory.Exists(branched.RootPath) && (await Git(plain, "branch", "--list", "rolecrew/run1/lead")).Contains("rolecrew/run1/lead"), "cleanup removes the worktree and keeps the branch");
     Console.WriteLine("Workspace checks passed.");
 }
 finally

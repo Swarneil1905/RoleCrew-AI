@@ -6,11 +6,12 @@ namespace RoleCrew.Workspaces;
 
 public sealed class WriterWorkspace
 {
-    internal WriterWorkspace(string agentId, string rootPath, string revision, string gitMarker)
-        => (AgentId, RootPath, Revision, GitMarker) = (agentId, rootPath, revision, gitMarker);
+    internal WriterWorkspace(string agentId, string rootPath, string revision, string gitMarker, string? branch = null)
+        => (AgentId, RootPath, Revision, GitMarker, Branch) = (agentId, rootPath, revision, gitMarker, branch);
     public string AgentId { get; }
+    public string? Branch { get; }
     public string RootPath { get; }
-    internal string Revision { get; }
+    internal string Revision { get; set; }
     internal string GitMarker { get; }
     internal bool RemovalAttempted { get; set; }
 }
@@ -39,7 +40,8 @@ public sealed class WorkspaceManager
         if (!Directory.Exists(repository)) throw new DirectoryNotFoundException(repository);
     }
 
-    public async Task<WriterWorkspace> CreateWriterAsync(string agentId, CancellationToken ct = default)
+    /// <summary>With a branch name the worktree starts on that new branch, so approved work is kept when the worktree is removed.</summary>
+    public async Task<WriterWorkspace> CreateWriterAsync(string agentId, string? branch = null, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
         await gate.WaitAsync(ct);
@@ -53,8 +55,9 @@ public sealed class WorkspaceManager
             if (Path.Exists(path)) throw new InvalidOperationException("This writer's directory already exists; preserve it and resolve the previous workspace before retrying.");
             // Finish Git's registration and record the handle once checkout begins.
             ct.ThrowIfCancellationRequested();
-            await GitText(repository, CancellationToken.None, "worktree", "add", "--detach", "--", path, revision);
-            var workspace = new WriterWorkspace(agentId, path, revision, await File.ReadAllTextAsync(Path.Combine(path, ".git")));
+            if (branch == null) await GitText(repository, CancellationToken.None, "worktree", "add", "--detach", "--", path, revision);
+            else await GitText(repository, CancellationToken.None, "worktree", "add", "-b", branch, "--", path, revision);
+            var workspace = new WriterWorkspace(agentId, path, revision, await File.ReadAllTextAsync(Path.Combine(path, ".git")), branch);
             writers.Add(agentId, workspace);
             return workspace;
         }
@@ -109,6 +112,40 @@ public sealed class WorkspaceManager
             await Run(command.Executable, arguments, workspace.RootPath, ct);
         }
         finally { gate.Release(); }
+    }
+
+    /// <summary>Writes one approved file into the writer's worktree and commits it. Returns the commit id.</summary>
+    public async Task<string> ApplyWriteAsync(WriterWorkspace workspace, string repositoryRelativePath, string content, string message, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        RequireLiteralPath(repositoryRelativePath);
+        if (repositoryRelativePath.Split('/').Any(part => part.Equals(".git", StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("Changes inside .git are not allowed.", nameof(repositoryRelativePath));
+        await gate.WaitAsync(ct);
+        try
+        {
+            Validate(workspace);
+            var target = Path.GetFullPath(Path.Combine(workspace.RootPath, repositoryRelativePath));
+            if (!target.StartsWith(Path.GetFullPath(workspace.RootPath) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                throw new ArgumentException("Use a path inside the workspace.", nameof(repositoryRelativePath));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            RejectLinks(Path.GetDirectoryName(target)!);
+            await File.WriteAllTextAsync(target, content, new UTF8Encoding(false), ct);
+            await GitText(workspace.RootPath, ct, "--literal-pathspecs", "add", "--", repositoryRelativePath);
+            await GitText(workspace.RootPath, ct, "-c", "user.name=RoleCrew", "-c", "user.email=rolecrew@localhost", "-c", "commit.gpgsign=false",
+                "commit", "-q", "-m", message);
+            // The manager's own commit is the new expected tip; anything else moving HEAD still blocks cleanup.
+            return workspace.Revision = (await GitText(workspace.RootPath, ct, "rev-parse", "HEAD")).Trim();
+        }
+        finally { gate.Release(); }
+    }
+
+    private static void RequireLiteralPath(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (path.Contains('\\') || path.Contains('\0') || path.StartsWith('/') || path.Contains(':') ||
+            path.Split('/').Any(p => p is "" or "." or ".."))
+            throw new ArgumentException("Use a literal repository-relative file path.", nameof(path));
     }
 
     public async Task<IAdvisorWorkspace> OpenAdvisorAsync(CancellationToken ct = default)
