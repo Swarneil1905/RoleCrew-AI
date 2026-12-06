@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoleCrew mockup: Native layout</title>
+<!-- Static export of a design-canvas mockup. Direction only: docs/design/UI-UX-SPEC.md governs. -->
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F5F6F8}
+a{color:#2F6FE0;text-decoration:none}a:hover{color:#1F55B8}
+.m{font-family:'JetBrains Mono',Consolas,monospace;font-variant-numeric:tabular-nums}
+.h{font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#6B717B}
+.b{font:500 13px Inter,sans-serif;height:32px;padding:0 12px;border-radius:4px;border:1px solid #C9CDD3;background:#FFFFFF;color:#1C1E22;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.bp{background:#2F6FE0;border-color:#2F6FE0;color:#fff}
+.nv{display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;border-radius:4px;color:#1C1E22;font:14px Inter,sans-serif}
+.nv:hover{background:#ECEEF1;color:#1C1E22}
+.mk{width:20px;height:20px;border-radius:4px;background:#E3E5E8;color:#3D424A;font:600 9px Inter,sans-serif;display:inline-flex;align-items:center;justify-content:center;flex:none}
+</style>
+
+</head>
+<body>
+
+
+<div style="width: 100%; min-height: 900px; display: flex; flex-direction: column; background: #F5F6F8; color: #1C1E22; font-family: Inter, 'Segoe UI', sans-serif; font-size: 14px">
+
+  <header style="height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 14px; background: #FFFFFF; border-bottom: 1px solid #E3E5E8">
+    <span style="width: 20px; height: 20px; border-radius: 4px; background: #2F6FE0; color: #fff; font: 700 11px Inter, sans-serif; display: inline-flex; align-items: center; justify-content: center">R</span>
+    <span style="font-weight: 600">RoleCrew AI</span>
+    <div style="flex: 1 1 auto; display: flex; justify-content: center"><div style="width: 420px; max-width: 100%; height: 30px; border: 1px solid #E3E5E8; border-radius: 4px; background: #F5F6F8; color: #6B717B; display: flex; align-items: center; padding: 0 10px; font-size: 13px">Search runs and crews</div></div>
+    <div role="group" aria-label="Layout" style="display: flex; border: 1px solid #E3E5E8; border-radius: 4px; padding: 2px">
+      <a href="01-main.html" style="padding: 3px 10px; color: #5B616B; font-size: 12px">Workbench</a>
+      <a href="08-native.html" style="padding: 3px 10px; border-radius: 3px; background: #E8F0FD; color: #1F55B8; font-size: 12px">Native</a>
+    </div>
+  </header>
+
+  <div style="display: flex; flex: 1 1 auto; min-height: 0">
+    <nav aria-label="Main" style="width: 220px; flex: none; background: #F0F1F3; border-right: 1px solid #E3E5E8; padding: 12px 8px; display: flex; flex-direction: column; gap: 2px">
+      <a class="nv" href="08-native.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"></path></svg>Home</a>
+      <a class="nv" href="08-native.html" style="background: #FFFFFF; box-shadow: inset 3px 0 0 #2F6FE0; font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 4l12 8-12 8z"></path></svg>Runs</a>
+      <a class="nv" href="08-native.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 10l2.5 2.5L16 8"></path></svg><span style="flex: 1 1 auto">Review</span><span style="font: 600 11px Inter, sans-serif; background: #E8B04B; color: #2A1F06; border-radius: 9px; padding: 0 7px">1</span></a>
+      <a class="nv" href="05-crew.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 11a2.5 2.5 0 100-5M17 14c2 .3 4 2 4 5"></path></svg>Crews</a>
+      <a class="nv" href="05-crew.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>Agents</a>
+      <a class="nv" href="06-models.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"></path></svg>Models</a>
+      <div style="flex: 1 1 auto"></div>
+      <a class="nv" href="07-settings.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 9a3 3 0 110 6 3 3 0 010-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path></svg>Settings</a>
+    </nav>
+
+    <main style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+      <div style="padding: 18px 24px 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+        <h1 style="margin: 0; font-size: 24px; font-weight: 600; flex: 1 1 auto">Runs</h1>
+        <a class="b bp" href="04-new-run.html">+ New run</a><button class="b">Pause all</button><button class="b">Filter</button><button class="b">Export transcripts</button>
+        <span style="font-size: 13px; color: #5B616B; margin-left: 8px">Today's spend <span class="m" style="color: #1C1E22">$1.12</span></span>
+      </div>
+
+      <div style="display: flex; flex: 1 1 auto; min-height: 0; padding: 0 24px 24px; gap: 16px">
+        <div style="flex: 1 1 auto; min-width: 0; background: #FFFFFF; border: 1px solid #E3E5E8; border-radius: 6px; overflow: hidden; align-self: flex-start">
+          <div style="display: grid; grid-template-columns: 120px minmax(140px, 1fr) 104px 136px 60px 64px; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #E3E5E8; background: #FAFBFC" class="h"><span>Status</span><span>Run</span><span>Crew</span><span>Step</span><span style="text-align: right">Spend</span><span style="text-align: right">Updated</span></div>
+          
+            <button onclick="() => this.setState({ picked: i })" aria-pressed="true" style="width: 100%; display: grid; grid-template-columns: 120px minmax(140px, 1fr) 104px 136px 60px 64px; gap: 8px; align-items: center; padding: 12px 14px; border: 0; border-bottom: 1px solid #EEF0F2; background: #E8F0FD; color: #1C1E22; font: 14px Inter, sans-serif; text-align: left; cursor: pointer">
+              <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #B7791F"><span style="width: 8px; height: 8px; border-radius: 4px; background: #B7791F"></span>Waiting for you</span>
+              <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">CSV import drops the first row</span>
+              <span style="font-size: 13px; color: #5B616B">Bug fix</span>
+              <span style="font-size: 13px; color: #5B616B">Approve 2 file writes</span>
+              <span class="m" style="text-align: right; font-size: 13px">$0.84</span>
+              <span style="text-align: right; font-size: 13px; color: #5B616B">2 min</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: i })" aria-pressed="false" style="width: 100%; display: grid; grid-template-columns: 120px minmax(140px, 1fr) 104px 136px 60px 64px; gap: 8px; align-items: center; padding: 12px 14px; border: 0; border-bottom: 1px solid #EEF0F2; background: #FFFFFF; color: #1C1E22; font: 14px Inter, sans-serif; text-align: left; cursor: pointer">
+              <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #6B5BD6"><span style="width: 8px; height: 8px; border-radius: 4px; background: #6B5BD6"></span>Thinking</span>
+              <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Q3 donor retention brief</span>
+              <span style="font-size: 13px; color: #5B616B">Analyst debate</span>
+              <span style="font-size: 13px; color: #5B616B">Skeptic is replying</span>
+              <span class="m" style="text-align: right; font-size: 13px">$0.19</span>
+              <span style="text-align: right; font-size: 13px; color: #5B616B">now</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: i })" aria-pressed="false" style="width: 100%; display: grid; grid-template-columns: 120px minmax(140px, 1fr) 104px 136px 60px 64px; gap: 8px; align-items: center; padding: 12px 14px; border: 0; border-bottom: 1px solid #EEF0F2; background: #FFFFFF; color: #1C1E22; font: 14px Inter, sans-serif; text-align: left; cursor: pointer">
+              <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #2F6FE0"><span style="width: 8px; height: 8px; border-radius: 4px; background: #2F6FE0"></span>Working</span>
+              <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Add retry to export job</span>
+              <span style="font-size: 13px; color: #5B616B">Single agent</span>
+              <span style="font-size: 13px; color: #5B616B">Running checks</span>
+              <span class="m" style="text-align: right; font-size: 13px">$0.00</span>
+              <span style="text-align: right; font-size: 13px; color: #5B616B">1 min</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: i })" aria-pressed="false" style="width: 100%; display: grid; grid-template-columns: 120px minmax(140px, 1fr) 104px 136px 60px 64px; gap: 8px; align-items: center; padding: 12px 14px; border: 0; border-bottom: 1px solid #EEF0F2; background: #FFFFFF; color: #1C1E22; font: 14px Inter, sans-serif; text-align: left; cursor: pointer">
+              <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #2E8B57"><span style="width: 8px; height: 8px; border-radius: 4px; background: #2E8B57"></span>Done</span>
+              <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Rename store regions in report</span>
+              <span style="font-size: 13px; color: #5B616B">Writer + critic</span>
+              <span style="font-size: 13px; color: #5B616B">Accepted by you</span>
+              <span class="m" style="text-align: right; font-size: 13px">$0.09</span>
+              <span style="text-align: right; font-size: 13px; color: #5B616B">38 min</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: i })" aria-pressed="false" style="width: 100%; display: grid; grid-template-columns: 120px minmax(140px, 1fr) 104px 136px 60px 64px; gap: 8px; align-items: center; padding: 12px 14px; border: 0; border-bottom: 1px solid #EEF0F2; background: #FFFFFF; color: #1C1E22; font: 14px Inter, sans-serif; text-align: left; cursor: pointer">
+              <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #C0392B"><span style="width: 8px; height: 8px; border-radius: 4px; background: #C0392B"></span>Failed</span>
+              <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Upgrade chart library</span>
+              <span style="font-size: 13px; color: #5B616B">Bug fix</span>
+              <span style="font-size: 13px; color: #5B616B">Budget reached</span>
+              <span class="m" style="text-align: right; font-size: 13px">$5.00</span>
+              <span style="text-align: right; font-size: 13px; color: #5B616B">1 hr</span>
+            </button>
+          
+            <button onclick="() => this.setState({ picked: i })" aria-pressed="false" style="width: 100%; display: grid; grid-template-columns: 120px minmax(140px, 1fr) 104px 136px 60px 64px; gap: 8px; align-items: center; padding: 12px 14px; border: 0; border-bottom: 1px solid #EEF0F2; background: #FFFFFF; color: #1C1E22; font: 14px Inter, sans-serif; text-align: left; cursor: pointer">
+              <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #2E8B57"><span style="width: 8px; height: 8px; border-radius: 4px; background: #2E8B57"></span>Done</span>
+              <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Summarize call center notes</span>
+              <span style="font-size: 13px; color: #5B616B">Single agent</span>
+              <span style="font-size: 13px; color: #5B616B">Accepted by you</span>
+              <span class="m" style="text-align: right; font-size: 13px">$0.00</span>
+              <span style="text-align: right; font-size: 13px; color: #5B616B">2 hr</span>
+            </button>
+          
+        </div>
+
+        <aside aria-label="Run details" style="width: 400px; flex: none; background: #FFFFFF; border: 1px solid #E3E5E8; border-radius: 6px; display: flex; flex-direction: column; overflow: hidden">
+          <div style="padding: 14px 16px; border-bottom: 1px solid #E3E5E8; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-weight: 600; font-size: 16px">CSV import drops the first row</span>
+            <span style="font-size: 13px; color: #5B616B">Bug fix crew · Approve 2 file writes</span>
+          </div>
+          
+            <div role="status" style="margin: 12px 16px 0; padding: 10px 12px; border-radius: 4px; background: #FDF4E3; border: 1px solid #F0D49A; display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+              <span style="flex: 1 1 auto"><span style="font-weight: 600">Lead wants to write 2 files.</span> <span style="color: #5B616B">Sales.cs and SalesChecks.cs</span></span>
+              <a class="b" href="02-diff.html" style="height: 28px">Review changes</a><button class="b bp" style="height: 28px" onclick="() => this.setState({ allowed: true })">Allow</button>
+            </div>
+          
+          
+          <div role="tablist" style="display: flex; gap: 18px; padding: 10px 16px 0; border-bottom: 1px solid #E3E5E8">
+            
+              <button role="tab" onclick="() => this.setState({ pivot: label })" aria-selected="true" style="height: 34px; border: 0; background: transparent; font: 500 14px Inter, sans-serif; color: #1C1E22; box-shadow: inset 0 -2px 0 #2F6FE0; cursor: pointer; padding: 0 2px">Conversation</button>
+            
+              <button role="tab" onclick="() => this.setState({ pivot: label })" aria-selected="false" style="height: 34px; border: 0; background: transparent; font: 500 14px Inter, sans-serif; color: #5B616B; box-shadow: none; cursor: pointer; padding: 0 2px">Plan</button>
+            
+              <button role="tab" onclick="() => this.setState({ pivot: label })" aria-selected="false" style="height: 34px; border: 0; background: transparent; font: 500 14px Inter, sans-serif; color: #5B616B; box-shadow: none; cursor: pointer; padding: 0 2px">Changes</button>
+            
+              <button role="tab" onclick="() => this.setState({ pivot: label })" aria-selected="false" style="height: 34px; border: 0; background: transparent; font: 500 14px Inter, sans-serif; color: #5B616B; box-shadow: none; cursor: pointer; padding: 0 2px">Trace</button>
+            
+          </div>
+          <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto">
+            
+              <div style="display: flex; gap: 10px">
+                <span class="mk">YO</span>
+                <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 13px"><span style="font-weight: 600">You</span> <span style="color: #6B717B">09:02</span></span><span style="line-height: 1.5; color: #3D424A">Excel CSV imports drop the first row. Find why, fix it with a test, and keep the change small.</span></div>
+              </div>
+            
+              <div style="display: flex; gap: 10px">
+                <span class="mk">AN</span>
+                <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 13px"><span style="font-weight: 600">Lead</span> <span style="color: #6B717B">to Researcher · 09:03</span></span><span style="line-height: 1.5; color: #3D424A">Find every place SalesData reads the header row. Report file, line and whether a BOM is stripped.</span></div>
+              </div>
+            
+              <div style="display: flex; gap: 10px">
+                <span class="mk">OL</span>
+                <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 13px"><span style="font-weight: 600">Researcher</span> <span style="color: #6B717B">to Lead · 09:05</span></span><span style="line-height: 1.5; color: #3D424A">Two places read the header without stripping the byte order mark: Sales.cs lines 131 and 418.</span></div>
+              </div>
+            
+              <div style="display: flex; gap: 10px">
+                <span class="mk">AN</span>
+                <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 13px"><span style="font-weight: 600">Lead</span> <span style="color: #6B717B">to You · 09:07</span></span><span style="line-height: 1.5; color: #3D424A">Failing test added. The fix strips the mark in one helper. I need your approval to write 2 files.</span></div>
+              </div>
+            
+          </div>
+          <div style="border-top: 1px solid #E3E5E8; padding: 10px 16px; display: flex; gap: 8px"><div style="flex: 1 1 auto; height: 32px; border: 1px solid #C9CDD3; border-radius: 4px; display: flex; align-items: center; padding: 0 10px; color: #6B717B; font-size: 13px">Message Lead</div><button class="b">Send</button></div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+
+</body>
+</html>
