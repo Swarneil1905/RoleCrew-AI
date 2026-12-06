@@ -30,7 +30,7 @@ function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrac
       {row.state && <span className={'thread-state' + (row.pending ? ' pending' : '')}>{row.state}</span>}</>}</div></>;
 }
 
-export function ThreadLog({ runId, history, revision, error, retry, onDecision, readArtifact, openBriefing, showChanges, openSpan }) {
+export function ThreadLog({ runId, composer, history, revision, error, retry, onDecision, readArtifact, openBriefing, showChanges, openSpan }) {
   const [filter, setFilter] = useState('All');
   const [expanded, setExpanded] = useState(new Set());
   const [newActivity, setNewActivity] = useState(false);
@@ -180,6 +180,7 @@ export function ThreadLog({ runId, history, revision, error, retry, onDecision, 
         </article>;
       })}</div>
     </div>
+    {composer}
     {sheet && <PacketSheet row={sheet.row} onClose={closeSheet} />}
     {traceView && <TraceDialog {...traceView} close={() => {
       setTraceView(null);

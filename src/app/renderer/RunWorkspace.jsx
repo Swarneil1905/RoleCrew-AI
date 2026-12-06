@@ -5,6 +5,7 @@ import { LedgerTab } from './LedgerTab.jsx';
 import { DiffReview } from './DiffReview.jsx';
 import { RunInspector } from './RunInspector.jsx';
 import { ThreadLog } from './Thread.jsx';
+import { Composer } from './Composer.jsx';
 import { RunPanel } from './RunPanel.jsx';
 import { ThreadHistory } from './thread-model.mjs';
 import { Tabs } from './frame/controls.jsx';
@@ -76,7 +77,9 @@ function Workspace({ run, client, refresh, view = { tab: 'thread', split: false,
       history={history} connected={connected} />;
     if (briefing ?? (run.state === 'completed' && run.crewId === 'crew:analyst-debate')) return <Briefing history={history} revision={revision}
       runId={run.runId} ready={!error && run.state === 'completed' && history.lastSeq >= run.lastSeq} close={() => setBriefing(false)} />;
-    const log = <ThreadLog runId={run.runId} openBriefing={() => setBriefing(true)} history={history} revision={revision} error={error} retry={retry}
+    const composer = <Composer run={run} client={client} refresh={refresh} />;
+    const log = <ThreadLog runId={run.runId} composer={composer} openBriefing={() => setBriefing(true)}
+      history={history} revision={revision} error={error} retry={retry}
       readArtifact={readArtifact} openSpan={spanSeq => select('inspector', { spanSeq })}
       showChanges={({ path, proposalId, beforeSeq }) => select('diff', { diffPath: path, diffProposal: proposalId, diffSeq: beforeSeq })}
       onDecision={async params => { await client.request('approvals.decide', params); await refresh?.(); }} />;

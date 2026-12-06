@@ -79,6 +79,23 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(Summary(runs.Resume(p.RunId)));
     }
+    public override Task<MessageKey> RunsPostMessageAsync(PostMessage p, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var to = p.To.ValueKind switch
+        {
+            JsonValueKind.String when p.To.GetString() == "all" => [],
+            JsonValueKind.Array => p.To.EnumerateArray().Select(x => x.GetString() ?? "").ToArray(),
+            _ => throw new ArgumentException("Choose all or a list of agents."),
+        };
+        return Task.FromResult(new MessageKey { MessageId = runs.PostMessage(p.RunId, to, p.Text) });
+    }
+    public override Task<RunSummary> RunsReconcileAsync(ReconcileRun p, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(Summary(runs.Reconcile(p.RunId, p.Action switch { ReconcileAction.Resume => "resume",
+            ReconcileAction.Stop => "stop", _ => "discard_changes" })));
+    }
     public override Task<RunSummary> RunsGetAsync(RunKey p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

@@ -16,4 +16,5 @@ public interface IDispatchLedger
     DispatchPreview GetPreview(string previewId);
     DispatchPreview Reserve(string previewId, string consentScope);
     void Settle(string previewId, long? tokensIn, long? tokensOut, decimal? actualUsd);
+    IReadOnlyList<(string Id, string Text)> OwnerNotes(string runId, string agentId) => [];
 }
