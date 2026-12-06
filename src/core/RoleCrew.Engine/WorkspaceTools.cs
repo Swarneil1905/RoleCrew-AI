@@ -27,6 +27,10 @@ public sealed class WorkspaceTools
         Tool("search", "Find lines that contain a literal text in the workspace files, ignoring case.",
             new { query = new { type = "string" } }, "query")];
 
+    public static ToolDefinition ProposeWrite { get; } = Tool("propose_write",
+        "Propose the complete new content of one file. The owner reviews the diff first; an approved change is committed on your own branch.",
+        new { path = new { type = "string" }, content = new { type = "string" } }, "path", "content");
+
     public static bool Handles(string name) => Definitions.Any(tool => tool.Name == name);
 
     public async Task<string> InvokeAsync(string name, JsonElement args, CancellationToken ct)

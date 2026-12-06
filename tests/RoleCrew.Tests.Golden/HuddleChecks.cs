@@ -46,7 +46,7 @@ internal static partial class Program
             var message = body.RootElement.GetProperty("messages").EnumerateArray().Single();
             if (body.RootElement.TryGetProperty("tools", out var offered))
                 foreach (var tool in offered.EnumerateArray()) Tools.Add(tool.GetProperty("function").GetProperty("name").GetString()!);
-            if (Tools.Any(name => name is not ("list_files" or "read_file" or "search"))) throw new Exception("Huddle exposed delegation tools.");
+            if (Tools.Any(name => name is not ("list_files" or "read_file" or "search" or "propose_write"))) throw new Exception("Huddle exposed delegation tools.");
             Calls.Add((model, message.GetProperty("content").GetString()!));
             var reply = secondRound && Calls.Count > 3 ? "Follow-up " + Calls.Count : model == "local-lead" ? leadReply : "Member reply from " + model;
             if (model == "local-" + completionAgent) reply += "\nHuddle complete";
@@ -183,7 +183,7 @@ internal static partial class Program
                     throw new Exception("An oversized shared thread produced an unreadable dispatch preview.");
                 return;
             }
-            if (!provider.Tools.SetEquals(git ? ["list_files", "read_file", "search"] : []))
+            if (!provider.Tools.SetEquals(git ? ["list_files", "read_file", "search", "propose_write"] : []))
                 throw new Exception("Huddle members must get the workspace tools exactly when the workspace is a git repository.");
             var terminal = journal.Read(run).Last().Data.Payload.GetProperty("reason").GetString()!;
             if (!terminal.Contains(budget == 6000 ? "budget" : reason == "explicit" || completionAgent != null ? "complete" : "round", StringComparison.OrdinalIgnoreCase))

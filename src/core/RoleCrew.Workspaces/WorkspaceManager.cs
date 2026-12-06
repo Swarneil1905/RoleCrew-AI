@@ -140,6 +140,21 @@ public sealed class WorkspaceManager
         finally { gate.Release(); }
     }
 
+    /// <summary>The writer's current copy of a file, or null when it does not exist yet.</summary>
+    public async Task<string?> ReadWriterFileAsync(WriterWorkspace workspace, string repositoryRelativePath, CancellationToken ct = default)
+    {
+        RequireLiteralPath(repositoryRelativePath);
+        await gate.WaitAsync(ct);
+        try
+        {
+            Validate(workspace);
+            var target = Path.Combine(workspace.RootPath, repositoryRelativePath);
+            RejectLinks(Path.GetDirectoryName(target)!);
+            return File.Exists(target) ? await File.ReadAllTextAsync(target, ct) : null;
+        }
+        finally { gate.Release(); }
+    }
+
     private static void RequireLiteralPath(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);

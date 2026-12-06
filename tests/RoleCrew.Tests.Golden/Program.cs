@@ -30,6 +30,7 @@ internal static partial class Program
         await CrewLibraryChecks();
         CrewInspectorChecks();
         await WorkspaceToolChecks();
+        await WriteProposalChecks();
         await HuddleChecks();
         await RunEngineChecks();
         await ArtifactChecks();

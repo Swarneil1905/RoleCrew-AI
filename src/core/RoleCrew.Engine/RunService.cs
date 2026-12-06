@@ -25,6 +25,7 @@ public sealed partial class RunService : IDisposable
     private readonly CancellationTokenSource lifetime = new();
     private readonly ConcurrentDictionary<string, Task> tasks = new();
     private readonly object gate = new();
+    private readonly string worktreeRoot;
     private readonly Dictionary<string, AttemptLease> leases = new();
     private readonly Dictionary<string, CancellationTokenSource> cancellations = new();
     private readonly TimeSpan attemptTtl;
@@ -41,6 +42,7 @@ public sealed partial class RunService : IDisposable
         this.nextId = nextId ?? (() => Guid.NewGuid().ToString("N"));
         store = new(Path.Combine(profilePath, "events.db"), this.clock, nextEventId: this.nextId, redact: redact);
         exportDirectory = Path.Combine(Path.GetFullPath(profilePath), "exports");
+        worktreeRoot = Path.Combine(Path.GetFullPath(profilePath), "worktrees");
         policy = new(store, this.nextId);
         Artifacts = new(Path.Combine(profilePath, "artifacts"), store);
         Ledger = new(store, this.clock, this.nextId);
@@ -241,6 +243,7 @@ public sealed partial class RunService : IDisposable
     public void Dispose()
     {
         lock (gate) { store.PauseForShutdown(); _ = lifetime.CancelAsync(); }
+        ReleaseWriters();
     }
 
     // The lead runs one turn per round while its plan has unfinished steps; without a plan it is one turn.
@@ -323,7 +326,7 @@ public sealed partial class RunService : IDisposable
                 if (Ledger.Read(run).Plan.Count > 0) Ledger.BeginRound(run);
             }
             runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
-            await using var session = await runtime.StartSessionAsync(CrewSession(runtime.Kind, request.AgentId, lease), ct);
+            await using var session = await runtime.StartSessionAsync(CrewSession(runtime.Kind, request.AgentId, lease, preview), ct);
             var tools = new TurnTools(lease.TurnId);
             await foreach (var item in session.SendAsync(new(lease.TurnId, request.Packet), ct).WithCancellation(ct))
             {
