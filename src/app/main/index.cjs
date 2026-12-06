@@ -19,10 +19,16 @@ function setProtocolClient(client) {
   client?.on('batch', forwardBatch);
 }
 
+// The first-launch flag travels as a query on the same file, so compare the document, not the full URL.
+function sameDocument(url) {
+  const frame = new URL(url), expected = pathToFileURL(page);
+  return frame.protocol === expected.protocol && frame.pathname === expected.pathname;
+}
+
 function requireWorkbenchFrame(event) {
   if (!window || event.sender !== window.webContents ||
       event.senderFrame !== window.webContents.mainFrame ||
-      event.senderFrame.url !== pathToFileURL(page).href)
+      !sameDocument(event.senderFrame.url))
     throw new Error('Untrusted renderer frame.');
 }
 
