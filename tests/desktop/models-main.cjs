@@ -145,6 +145,20 @@ app.whenReady().then(async () => {
     await click('Download');
     await until("document.querySelector('.local-models [role=alert]')?.textContent.includes('Use a model name')");
     assert.equal((await log('ollama.pull')).length, 2);
+    // CLI agents: one ready, one missing, one signed out; Recheck picks up a change without a restart.
+    await click('CLI agents');
+    await until("document.querySelectorAll('[data-cli]').length === 3");
+    assert.deepEqual(await js("[...document.querySelectorAll('[data-cli]')].map(r => r.dataset.cli + ':' + r.dataset.state)"),
+      ['claude-code:ready', 'codex:missing', 'gemini-cli:needs-sign-in']);
+    assert.match(await js('document.body.innerText'), /never sees its sign-in or keys/);
+    assert.equal(await js("document.querySelector('[data-cli=codex] a').getAttribute('href')"), 'https://developers.openai.com/codex/cli');
+    await shot('cli-agents');
+    await click('Copy sign-in command for Gemini CLI');
+    await until("window.fixture.copied === 'gemini'");
+    await js("window.fixture.checks = window.fixture.checks.map(c => c.name === 'Codex' ? { ...c, available: true, detail: '0.50.0', status: 'found' } : c)");
+    await click('Recheck');
+    await until("document.querySelector('[data-cli=codex]').dataset.state === 'ready'");
+    assert.equal((await log('system.checks')).length, 2);
     console.log('Models screen verified');
     app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }

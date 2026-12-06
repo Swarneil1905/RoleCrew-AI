@@ -7,3 +7,5 @@
 
 # Official brand marks must stay byte for byte as published.
 /src/app/brand/providers/**/*.svg -text
+/src/app/brand/providers/**/*.png binary
+/src/app/brand/providers/**/*.ico binary

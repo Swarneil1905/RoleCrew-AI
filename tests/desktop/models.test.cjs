@@ -27,6 +27,10 @@ test('Electron Models screen: add, test, replace and remove a key; unreachable, 
       window.rolecrew = { subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); } };
       window.emit = (...events) => listeners.forEach(listener => listener({ params: { runId: 'profile',
         events: events.map(([type, payload]) => ({ type, at: new Date().toISOString(), payload: { connectionId: 'ollama', ...payload } })) } }));
+      const cli = (name, status, detail) => ({ name, available: status !== 'missing', detail, status, fix: '' });
+      state.checks = [cli('Git', 'found', 'git version 2.47.1'), cli('Claude Code', 'found', '2.1.0 (Claude Code)'), cli('Codex', 'missing', 'Not found on PATH'), cli('Gemini CLI', 'needs_sign_in', '0.9.0')];
+      state.copied = null;
+      navigator.clipboard.writeText = async text => { state.copied = text; };
       state.ollama = { running: false, version: null, endpoint: 'http://localhost:11434', message: 'Ollama is not running at http://localhost:11434. Start Ollama, then retry.', models: [] };
       const installed = (model, over) => ({ model, family: 'llama', parameterSize: '3.2B', quantization: 'Q4_K_M', sizeBytes: 2019393189, modifiedAt: '2026-12-01T10:00:00Z', ...over });
       window.installed = installed;
@@ -47,6 +51,7 @@ test('Electron Models screen: add, test, replace and remove a key; unreachable, 
             return {reachable:true,modelCount:2,message:'OpenAI is reachable with 2 models.'};
           case 'models.setEnabled': state.models.forEach(m => { if (m.modelId === params.modelId) m.enabled = params.enabled; }); return {};
           case 'prices.set': state.models.forEach(m => { if (m.modelId === params.modelId) Object.assign(m, {inputPerMillion:params.inputPerMillion,outputPerMillion:params.outputPerMillion,priceSource:'user'}); }); return {};
+          case 'system.checks': return {checks:JSON.parse(JSON.stringify(state.checks))};
           case 'ollama.list': return JSON.parse(JSON.stringify(state.ollama));
           case 'events.subscribe': return { subscriptionId: 'profile-sub' };
           case 'events.unsubscribe': return {};
@@ -56,7 +61,7 @@ test('Electron Models screen: add, test, replace and remove a key; unreachable, 
           default: throw new Error('Unexpected ' + method);
         } } };
       createRoot(document.getElementById('root')).render(<Models client={client} connected={true}/>);
-    `, loader:'jsx', resolveDir:renderer }, bundle:true, outfile:path.join(folder,'fixture.js'), loader:{'.woff2':'file','.svg':'file'} });
+    `, loader:'jsx', resolveDir:renderer }, bundle:true, outfile:path.join(folder,'fixture.js'), loader:{'.woff2':'file','.svg':'file','.png':'file','.ico':'file'} });
     writeFileSync(path.join(folder,'index.html'), '<link href="fixture.css" rel="stylesheet"><div id="root"></div><script src="fixture.js"></script>');
     const shots = path.resolve(__dirname, '../../artifacts/ui-screens/models');
     const run = spawnSync(appRequire('electron'), [path.join(__dirname,'models-main.cjs'), '--user-data-dir='+folder, path.join(folder,'index.html'), shots], { encoding:'utf8', timeout:60000 });

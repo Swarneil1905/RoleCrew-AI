@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { CliAgents } from './CliAgents.jsx';
 import { LocalModels } from './LocalModels.jsx';
 import { ProviderList } from './ProviderList.jsx';
 import { ProviderSheet } from './ProviderSheet.jsx';
@@ -42,9 +43,10 @@ export function Models({ client, connected }) {
   const current = providerCatalog.find(p => p.id === selected);
   return <div className="models-page"><div className="eyebrow">MODELS</div><h1>Models</h1>
     <p className="muted">Choose where each agent's model runs. Keys are kept in Windows Credential Manager and never shown here.</p>
-    <div role="tablist" aria-label="Models sections">{[['providers', 'Providers'], ['local', 'Local models']].map(([id, label]) =>
+    <div role="tablist" aria-label="Models sections">{[['providers', 'Providers'], ['local', 'Local models'], ['cli', 'CLI agents']].map(([id, label]) =>
       <button key={id} role="tab" id={'models-tab-' + id} aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}</div>
     {error && <div role="alert" className="error">{error} <button onClick={load}>Retry</button></div>}
+    {tab === 'cli' && <CliAgents client={client} connected={connected} />}
     {tab === 'local' && <LocalModels client={client} connected={connected} onChanged={load} />}
     {tab === 'providers' && !error && connections === null && <p role="status" className="muted">Loading providers…</p>}
     {tab === 'providers' && connections && <ProviderList connections={connections} tests={tests} counts={counts} selected={selected}

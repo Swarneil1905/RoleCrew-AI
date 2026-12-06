@@ -64,7 +64,7 @@ test('Electron thread scrolls 10,000 rows, filters and expands recorded calls', 
         }}/>}</>;
       }
       createRoot(document.getElementById('root')).render(<App/>);
-    `, loader:'jsx',resolveDir:renderer }, bundle:true, outfile:path.join(folder,'fixture.js'), loader:{'.woff2':'file','.svg':'file'} });
+    `, loader:'jsx',resolveDir:renderer }, bundle:true, outfile:path.join(folder,'fixture.js'), loader:{'.woff2':'file','.svg':'file','.png':'file','.ico':'file'} });
     writeFileSync(path.join(folder,'index.html'), '<link href="fixture.css" rel="stylesheet"><style>#root{height:480px}</style><div id="root"></div><script src="fixture.js"></script>');
     const run = spawnSync(appRequire('electron'), [path.join(__dirname,'thread-main.cjs'), '--user-data-dir='+folder, path.join(folder,'index.html')], { encoding:'utf8',timeout:30000 });
     if (run.error) throw run.error;
