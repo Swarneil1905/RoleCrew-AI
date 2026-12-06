@@ -337,7 +337,7 @@ public sealed partial class RunService : IDisposable
             }
             runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
             // The writer's worktree and branch exist from its first turn, so the status bar shows the branch before any proposal.
-            if (runtime.Kind == RuntimeKind.Http && IsWriter(run, request.AgentId) && WorkspaceTools.For(Workspace(run)) != null) await WriterFor(lease, request.AgentId, ct);
+            if (runtime.Kind is RuntimeKind.Http or RuntimeKind.Fake && IsWriter(run, request.AgentId) && WorkspaceTools.For(Workspace(run)) != null) await WriterFor(lease, request.AgentId, ct);
             await using var session = await runtime.StartSessionAsync(CrewSession(runtime.Kind, request.AgentId, lease, preview), ct);
             var tools = new TurnTools(lease.TurnId);
             await foreach (var item in session.SendAsync(new(lease.TurnId, request.Packet), ct).WithCancellation(ct))

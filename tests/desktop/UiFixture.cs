@@ -119,7 +119,14 @@ internal static class UiFixture
             runs.Approve(packet.PreviewId, packet.ConsentScope);
             await runs.WaitAsync(earlier).WaitAsync(timeout.Token);
         }
-        var run = runs.Start("ollama:fixture", "Billing", "Excel CSV imports drop the first row. Fix with a test, keep it small.", 2_000_000, 5m, crews, "bug-fix").RunId;
+        runs.Accept(earlier); // the owner accepted the earlier run, so it reads Done
+        // A real repository, so the writer gets its worktree and branch the way a live run does.
+        var billing = Directory.CreateDirectory(Path.Combine(profile, "billing")).FullName;
+        File.WriteAllText(Path.Combine(billing, "Sales.cs"), "var header = reader.ReadLine();\n");
+        foreach (var args in new[] { "init -q", "add -A", "-c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -q -m seed" })
+            using (var git = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("git", args) { WorkingDirectory = billing, CreateNoWindow = true })!)
+                git.WaitForExit();
+        var run = runs.Start("ollama:fixture", billing, "Excel CSV imports drop the first row. Fix with a test, keep it small.", 2_000_000, 5m, crews, "bug-fix").RunId;
         for (int i = 0; i < 3; ++i)
         {
             var packet = runs.Preview(run);
