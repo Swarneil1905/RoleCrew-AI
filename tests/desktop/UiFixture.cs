@@ -42,15 +42,26 @@ internal static class UiFixture
                   - permission: {kind: Write, detail: Apply the returns calculation fix, paths: [src/Returns.cs], proposal: fix}
                 """,
             ["patch-reviewer"] = "turns: [[{text: Review completed.}]]",
+            ["lead"] = "turns: [[{text: 'Plan: the first row is lost on read. I suspect a byte order mark on the header. Researcher, find every read site. Engineer, fix it once the sites are known, test first.'}]]",
+            ["researcher"] = "turns: [[{text: 'Two read sites in SalesData (Sales.cs:131 and :418) read the header without stripping a byte order mark.'}]]",
+            ["engineer"] = """
+                turns:
+                - - text: "Decision: strip the mark once, when the file is opened. I added a failing test first."
+                  - patch: {id: bom, path: core/Sales.cs, added: 4, removed: 2, unified: "@@ -129 +129 @@\n-var header = reader.ReadLine();\n+var header = StripBom(reader.ReadLine());\n@@ -418 +418,4 @@\n-var cols = first.Split(',');\n+var cols = StripBom(first)!.Split(',');\n+static string? StripBom(string? line) =>\n+    line is { Length: > 0 } && line[0] == '\\uFEFF' ? line[1..] : line;"}
+                  - permission: {kind: Write, detail: Apply the byte order mark fix to Sales.cs, paths: [core/Sales.cs], proposal: bom}
+                """,
+            ["draft-writer"] = "turns: [[{text: 'Rotation steps drafted: create the new key, move traffic, retire the old key.'}]]",
+            ["draft-critic"] = "turns: [[{text: 'Add the rollback step and who approves it.'}]]",
             ["debate-analyst"] = "turns: [[{text: 'North has twelve returns in two hundred orders (North!B2).'}]]",
             ["debate-skeptic"] = "turns: [[{text: 'Compare rates because order volumes differ.'}]]",
             ["debate-editor"] = """turns: [[{text: "South returned 10% (South!B2), compared with 6% at North (North!B2).\nHuddle complete"}]]"""
         }, timeline, timeline.NextId);
     }
 
-    internal static async Task SeedAsync(string name, RunService runs, CrewLibrary crews)
+    internal static async Task SeedAsync(string name, RunService runs, CrewLibrary crews, ProfileConnections? connections = null, string? profile = null)
     {
         if (name == "empty-profile" || runs.List().Count != 0) return;
+        if (name == "showcase") { await SeedShowcaseAsync(runs, crews, connections!, profile!); return; }
         var debate = name == "analyst-debate-done";
         const string crew = "bug-fix-fixture";
         if (!debate)
@@ -78,5 +89,45 @@ internal static class UiFixture
         }
         if (runs.Get(run).State != (debate ? "completed" : "awaiting_approval"))
             throw new InvalidDataException("Fixture run did not reach its expected state.");
+    }
+
+    // README and docs captures: a mixed-model crew with a researcher that finished, a lead waiting to write, and one earlier run.
+    private static async Task SeedShowcaseAsync(RunService runs, CrewLibrary crews, ProfileConnections connections, string profile)
+    {
+        connections.Add("anthropic", "https://api.anthropic.com", "Anthropic");
+        connections.Add("openai", "https://api.openai.com", "OpenAI");
+        var agents = Directory.CreateDirectory(Path.Combine(profile, ".rolecrew", "agents")).FullName;
+        foreach (var (id, text) in new[] { ("lead", "Plan the fix and split the work."),
+            ("researcher", "Find every place the bug can come from. Read only."), ("engineer", "Write the fix and its test.") })
+            File.WriteAllText(Path.Combine(agents, id + ".md"), $"---\nname: {id}\ndescription: {text}\nmodel: inherit\n---\n{text}\n");
+        crews.Save("bug-fix", """
+            name: bug-fix
+            mode: huddle
+            speakerSelection: round-robin
+            autonomy: approve-everything
+            main: {agent: lead, access: read, connection: anthropic, model: claude-sonnet-4-5}
+            subagents:
+            - {agent: researcher, access: read, connection: ollama, model: "qwen3:8b"}
+            - {agent: engineer, access: write, connection: openai, model: gpt-5}
+            """, default);
+        var earlier = runs.Start("ollama:fixture", "Warehouse", "Compare warehouse returns.\nNorth!B2 = 12 returns from 200 orders\nSouth!B2 = 9 returns from 90 orders",
+            null, 0, crews, "analyst-debate").RunId;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        for (int i = 0; i < 3; ++i)
+        {
+            var packet = runs.Preview(earlier);
+            runs.Approve(packet.PreviewId, packet.ConsentScope);
+            await runs.WaitAsync(earlier).WaitAsync(timeout.Token);
+        }
+        var run = runs.Start("ollama:fixture", "Billing", "Excel CSV imports drop the first row. Fix with a test, keep it small.", 2_000_000, 5m, crews, "bug-fix").RunId;
+        for (int i = 0; i < 3; ++i)
+        {
+            var packet = runs.Preview(run);
+            runs.Approve(packet.PreviewId, packet.ConsentScope);
+            if (i < 2) await runs.WaitAsync(run).WaitAsync(timeout.Token);
+            else while (!runs.PendingApprovals(run).Any(row => row.GetProperty("kind").GetString() == "write"))
+                await Task.Delay(20, timeout.Token);
+        }
+        if (runs.Get(run).State != "awaiting_approval") throw new InvalidDataException("Showcase run did not reach its expected state.");
     }
 }

@@ -17,10 +17,20 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/screens/workbench.png" alt="Workbench layout: a run waiting for approval" width="49%">
-  <img src="docs/assets/screens/native.png" alt="Native layout: the Runs table and a run waiting for approval" width="49%">
+  <img src="docs/assets/screens/workbench-split.png" alt="Workbench: the thread beside the proposed diff while a write waits for approval" width="100%">
 </p>
-<p align="center"><sub>Sample data from the built-in test profile.</sub></p>
+<p align="center">
+  <img src="docs/assets/screens/agents.png" alt="Agents: each crew member's model, role and state, with the approval waiting" width="49%">
+  <img src="docs/assets/screens/crews.png" alt="Crews: one crew with a different model per member" width="49%">
+</p>
+<p align="center">
+  <img src="docs/assets/screens/models.png" alt="Models: connections and their status" width="49%">
+  <img src="docs/assets/screens/new-run.png" alt="New run: pick a crew, a workspace and a goal" width="49%">
+</p>
+<p align="center">
+  <img src="docs/assets/screens/native.png" alt="Native layout: the Runs table and a finished run's briefing" width="100%">
+</p>
+<p align="center"><sub>Sample data from the built-in showcase profile.</sub></p>
 
 ## Why RoleCrew
 

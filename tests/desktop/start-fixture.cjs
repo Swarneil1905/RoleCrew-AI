@@ -10,7 +10,7 @@ const { desktopSupervisor, spawnCore } = require('../../src/app/main/spawn-core.
 function startFixture(app, args) {
   const index = args.findIndex(arg => arg === '--fixture' || arg.startsWith('--fixture='));
   const name = args[index] === '--fixture' ? args[index+1] : args[index].slice('--fixture='.length);
-  if (!['bug-fix-waiting','analyst-debate-done','empty-profile','core-offline'].includes(name))
+  if (!['bug-fix-waiting','analyst-debate-done','empty-profile','core-offline','showcase'].includes(name))
     throw new Error('Unknown UI fixture: ' + name);
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'rolecrew-ui-fixture-'));
   // Chromium may hold profile files until its process exits. EOF on this pipe also handles a crash.
