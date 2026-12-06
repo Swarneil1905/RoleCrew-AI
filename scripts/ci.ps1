@@ -53,6 +53,7 @@ try {
     Invoke-Check node @('--test', 'tests/desktop/transport.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/thread.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/models.test.cjs')
+    Invoke-Check node @('--test', 'tests/desktop/model-picker.test.cjs')
     Invoke-Check npm @('run', 'build', '--prefix', 'src/app')
     Invoke-Check node @('--test', 'tests/desktop/startup.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/workbench-ui.test.cjs')
