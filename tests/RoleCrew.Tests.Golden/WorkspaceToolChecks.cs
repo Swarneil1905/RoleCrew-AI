@@ -59,6 +59,10 @@ internal static partial class Program
             }
             try { await tools.InvokeAsync("write_file", Args(new { }), default); throw new Exception("An unknown tool ran."); }
             catch (FormatException) { }
+            var plain = Directory.CreateDirectory(Path.Combine(folder, "plain")).FullName;
+            using var runs = new RunService(folder, _ => throw new Exception("No model runs here."));
+            try { runs.Start("ollama:default", plain, "Fix it.", 32000, 0); throw new Exception("A run started in a folder that is not a git repository."); }
+            catch (ArgumentException e) { Expect(e.Message == "Choose a folder that is a git repository.", "The refusal must say what to do."); }
         }
         finally { DeleteTree(folder); }
         Console.WriteLine("PASS workspace tools read the committed snapshot and refuse paths outside it");

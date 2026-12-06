@@ -47,6 +47,7 @@ internal static partial class Program
                 if (write == null) await Task.Delay(50);
             }
             Expect(write != null, "The writer's proposal never reached the owner.");
+            Expect(runs.Get(run).WorktreeBranch == $"rolecrew/{run}/lead", "The branch was not shown before the owner decided.");
             Expect(provider.Tools.SetEquals(["list_files", "read_file", "search", "propose_write"]), "The writer did not get exactly the workspace tools and propose_write.");
             Expect(write!.Value.GetProperty("files").EnumerateArray().Select(x => x.GetString()).SequenceEqual(["src/Sales.cs"]), "The approval names the wrong file.");
             var branch = $"rolecrew/{run}/lead";

@@ -78,6 +78,8 @@ public sealed partial class RunService : IDisposable
         var (fallbackConnection, fallbackModel) = defaultModel == null ? DefaultModel(crewId, null) : (defaultConnection!, defaultModel);
         if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
+        // A missing folder passes so a run can be recorded before the folder exists; an existing plain folder cannot hold branches.
+        if (Directory.Exists(workspace) && WorkspaceTools.For(workspace) == null) throw new ArgumentException("Choose a folder that is a git repository.");
         var run = nextId();
         var lead = crew?.Lead ?? new CrewLaunchMember("assistant", fallbackModel) { Connection = fallbackConnection == "ollama" ? null : fallbackConnection };
         var target = Target(lead.Connection);
@@ -326,6 +328,8 @@ public sealed partial class RunService : IDisposable
                 if (Ledger.Read(run).Plan.Count > 0) Ledger.BeginRound(run);
             }
             runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
+            // The writer's worktree and branch exist from its first turn, so the status bar shows the branch before any proposal.
+            if (runtime.Kind == RuntimeKind.Http && IsWriter(run, request.AgentId) && WorkspaceTools.For(Workspace(run)) != null) await WriterFor(lease, request.AgentId, ct);
             await using var session = await runtime.StartSessionAsync(CrewSession(runtime.Kind, request.AgentId, lease, preview), ct);
             var tools = new TurnTools(lease.TurnId);
             await foreach (var item in session.SendAsync(new(lease.TurnId, request.Packet), ct).WithCancellation(ct))
