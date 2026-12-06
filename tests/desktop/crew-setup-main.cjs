@@ -6,7 +6,7 @@ const { startShell, setProtocolClient } = require('../../src/app/main/index.cjs'
 const supervisor = desktopSupervisor(app, setProtocolClient);
 app.once('browser-window-created', (_, window) => {
   window.webContents.once('did-finish-load', async () => {
-    const js = value => window.webContents.executeJavaScript(value);
+    const js = value => window.webContents.executeJavaScript(value).catch(error => { throw new Error(error.message + ' <- ' + String(value).slice(0, 140)); });
     const until = async expression => {
       for (let i = 0; i < 200; i++) {
         if (await js('Boolean(' + expression + ')')) return;
@@ -22,6 +22,10 @@ app.once('browser-window-created', (_, window) => {
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,${JSON.stringify(value)});
       el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));
     }`);
+    const mode = name => js(`[...document.querySelectorAll('[aria-label="Mode"] button')].find(b => b.textContent.toLowerCase() === '${name}').click()`);
+    const key = async keyCode => { window.webContents.sendInputEvent({ type: 'keyDown', keyCode }); window.webContents.sendInputEvent({ type: 'keyUp', keyCode });
+      await new Promise(resolve => setTimeout(resolve, 60)); };
+    const focused = () => js("document.activeElement.getAttribute('aria-label')");
     try {
       await until("document.querySelector('.status-bar')?.textContent.includes('Core connected')");
       const preset = "[...document.querySelectorAll('.new-run button')].find(b => b.textContent === 'Analyst debate')";
@@ -37,13 +41,13 @@ app.once('browser-window-created', (_, window) => {
       await set('Runtime', 'ollama');
       await set('Crew token budget', '12400');
       await set('Autonomy', 'approve-everything');
-      await set('Mode', 'huddle');
+      await mode('huddle');
       await set('Speaker selection', 'model-selected');
       await set('Maximum rounds', '4');
       await set('Who can complete the huddle', 'setup-lead');
-      await set('Mode', 'delegation');
+      await mode('delegation');
       assert.equal(await js(field('Speaker selection') + ' === null'), true);
-      await set('Mode', 'huddle');
+      await mode('huddle');
       assert.equal(await js(field('Speaker selection') + '.value'), '');
       assert.equal(await js(field('Maximum rounds') + '.value'), '');
       assert.equal(await js(field('Who can complete the huddle') + '.value'), '');
@@ -75,7 +79,7 @@ app.once('browser-window-created', (_, window) => {
       assert.equal(await js(field('Crew token budget') + '.value'), '12400');
       assert.equal(await js(field('Maximum rounds') + '.value'), '2');
       assert.equal(await js(field('Who can complete the huddle') + '.value'), 'setup-analyst');
-      assert.equal(await js(field('Mode') + '.value'), 'huddle');
+      assert.equal(await js(field('Mode') + ".querySelector('[aria-pressed=true]').textContent"), 'Huddle');
       assert.equal(await js(field('Speaker selection') + '.value'), 'rule-based');
       assert.equal(await js(field('Runtime') + '.value'), 'ollama');
       await click('Edit setup-reviewer');
