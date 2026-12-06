@@ -54,6 +54,7 @@ try {
     Invoke-Check node @('--test', 'tests/desktop/thread.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/models.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/home.test.cjs')
+    Invoke-Check node @('--test', 'tests/desktop/new-run.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/model-picker.test.cjs')
     Invoke-Check npm @('run', 'build', '--prefix', 'src/app')
     Invoke-Check node @('--test', 'tests/desktop/startup.test.cjs')

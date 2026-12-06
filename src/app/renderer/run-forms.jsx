@@ -2,65 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Icon } from '../design/Icon.js';
 
 const errorText = error => error?.message || 'The request could not be completed.';
-const crewNames = new Map([['analyst-debate', 'Analyst debate'], ['bug-fix', 'Bug fix'], ['writer-critic', 'Writer + critic']]);
-export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '' }) {
-  const [model, setModel] = useState('');
-  const [crews, setCrews] = useState([]);
-  const [crewFile, setCrewFile] = useState(initialCrew);
-  useEffect(() => setCrewFile(initialCrew), [initialCrew]);
-  const [crewError, setCrewError] = useState('');
-  useEffect(() => {
-    if (!connected) return;
-    setCrewError('');
-    let active = true;
-    client.request('crews.catalog', {}).then(result => {
-      if (active) setCrews(result.crewIds);
-    }, reason => { if (active) setCrewError(errorText(reason)); });
-    return () => { active = false; };
-  }, [client, connected]);
-  const [goal, setGoal] = useState('');
-  const [workspace, setWorkspace] = useState(defaultWorkspace);
-  useEffect(() => setWorkspace(current => current || defaultWorkspace), [defaultWorkspace]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function preview(event) {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true); setError('');
-    try {
-      const result = await client.request('runs.start', { crewId: `ollama:${model.trim()}`, ...(crewFile
-        && { crewFile }), workspaceId: workspace.trim(), goal: goal.trim() });
-      onCreated(result);
-    } catch (error) { setError(errorText(error)); }
-    finally { setBusy(false); }
-  }
-  return <div className="welcome-content">
-    <div className="eyebrow">YOUR LOCAL WORKBENCH</div><h1>RoleCrew AI</h1>
-    <p className="welcome-lede">Give your agent a clear goal.<br />Review what gets sent, then let it work.</p>
-    <form className="new-run" onSubmit={preview} aria-label="New Ollama run">
-      <div className="section-heading"><Icon name="runs" /><h2>Start with a local run</h2><span className="badge">OLLAMA</span></div>
-      <p className="muted">Use an installed Ollama model. You will review the dispatch before it runs.</p>
-      <div className="field-grid">
-        <label>Model<input required value={model} onChange={event => setModel(event.target.value)}
-          placeholder="Enter an installed model name" autoComplete="off" /></label>
-      <label>Workspace<input required value={workspace} onChange={event => setWorkspace(event.target.value)}
-        placeholder="Enter your workspace path or label" autoComplete="off" /></label></div>
-      {crews.includes('analyst-debate') && <button type="button" aria-pressed={crewFile === 'analyst-debate'}
-        onClick={() => setCrewFile('analyst-debate')}>Analyst debate</button>}
-      {crews.length > 0 && <label>Crew<select value={crewFile} onChange={event => setCrewFile(event.target.value)}>
-        <option value="">Single agent</option>{crews.map(id => <option value={id} key={id}>{crewNames.get(id) || id}</option>)}
-      </select></label>}
-      {crewError && <p role="status" className="muted">Couldn’t load saved crews. {crewError}</p>}
-      <label>Goal<textarea required rows={4} value={goal} onChange={event => setGoal(event.target.value)}
-        placeholder="What would you like your agent to do?" /></label>
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="form-footer"><span className="muted">No files are sent by this text-only run.</span>
-        <button className="primary" disabled={busy || !model.trim() || !workspace.trim() || !goal.trim()}
-          aria-busy={busy}>Preview run <span aria-hidden="true">→</span></button></div>
-    </form>
-    <div className="welcome-tips"><span><kbd>Ctrl+B</kbd> Sidebar</span><span><kbd>Ctrl+J</kbd> Bottom panel</span><span><kbd>F6</kbd> Next region</span></div>
-  </div>;
-}
 export function RunPreview({ run, client, refresh }) {
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');

@@ -121,7 +121,8 @@ transport.request = async (method, params) => {
   if (method === 'system.ping') return {};
   if (method === 'connections.list') return { connections: [{ connectionId: 'ollama', provider: 'ollama', endpoint: 'http://localhost:11434',
     credentialStored: false, credentialChangedAt: null }] };
-  if (method === 'models.list') return { models: [] };
+  if (method === 'models.list') return { models: [{ connectionId: 'ollama', modelId: 'test-model', name: 'test-model', provider: 'Ollama', location: 'local',
+    contextWindow: null, supportsTools: null, supportsVision: null, inputPerMillion: null, outputPerMillion: null, priceSource: 'unknown', priceAsOf: null, enabled: true }] };
   if (method === 'connections.test') return { connectionId: params.connectionId, reachable: true, modelCount: 0, message: 'Ollama is reachable with 0 models.' };
   throw new Error(`Unexpected test request: ${method}`);
 };
@@ -157,6 +158,7 @@ app.once('browser-window-created', (_event, window) => {
       await key('ArrowRight');
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='276'`);
       assert.equal(await js(`JSON.parse(localStorage.getItem('rolecrew.workbench.layout.v1')).sidebarWidth`), 276);
+      await js(`localStorage.setItem('rolecrew.workspaces.recent.v1', JSON.stringify(['test workspace']))`);
       operation = 'reload Workbench';
       const reloaded = once(contents, 'did-finish-load');
       contents.reload();
@@ -171,7 +173,7 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('.activity-bar button').focus()`);
       await key('F6');
       assert.equal(await js(`document.activeElement.closest('[data-focus-region]').getAttribute('aria-label')`), 'Runs sidebar');
-      await js(`for (const [selector,value] of [['.field-grid input','test-model'],['.field-grid label:nth-child(2) input','test workspace'],['textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(element.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
+      await js(`for (const [selector,value] of [['textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
       await click('Native');
       await until("document.querySelector('.analyst .new-run textarea')?.value === 'owner-entered test prompt'");
       await js('document.querySelector("nav button[aria-label=Settings]").click()');
@@ -183,13 +185,13 @@ app.once('browser-window-created', (_event, window) => {
       await key('F6');
       assert.equal(await js("document.activeElement.closest('main') !== null && !document.activeElement.closest('[hidden]')"), true);
       await js('document.querySelector("nav button[aria-label=Runs]").click()');
-      assert.deepEqual(await js("Array.from(document.querySelectorAll('.new-run input, .new-run textarea'), field => field.value)"),
-        ['test-model', 'test workspace', 'owner-entered test prompt']);
+      assert.equal(await js("document.querySelector('.new-run textarea').value"), 'owner-entered test prompt');
+      assert.match(await js("document.querySelector('.nr-workspaces [aria-checked=true]').textContent"), /test workspace/);
       await js(`document.querySelector('textarea').focus()`);
       await key('b', true);
       assert.equal(await js(`!!document.querySelector('.sidebar')`), true, 'Typing must not trigger Workbench shortcuts');
-      await until(`document.querySelector('.new-run select option[value="sales"]')`);
-      await js(`const crew = document.querySelector('.new-run select'); crew.value = 'sales'; crew.dispatchEvent(new Event('change', { bubbles:true }))`);
+      await until(`[...document.querySelectorAll('.nr-cards button')].some(card => card.textContent.startsWith('sales'))`);
+      await js(`[...document.querySelectorAll('.nr-cards button')].find(card => card.textContent.startsWith('sales')).click()`);
       await click('Preview run →');
       await until(`!!document.querySelector('.thread-row .approval-card')`);
       assert.equal(requests.find(request => request.method === 'runs.start').params.crewFile, 'sales');

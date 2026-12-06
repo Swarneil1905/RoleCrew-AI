@@ -1,0 +1,16 @@
+import React from 'react';
+import { ProviderMark } from '../../design/ProviderMark.js';
+import { singleCard } from './new-run-model.mjs';
+
+// One card per way to start: a single agent, then every saved crew. Each shows who is in it and how they work together.
+export function CrewCards({ cards, selected, onSelect }) {
+  return <div className="nr-cards" role="radiogroup" aria-label="Crew">
+    {[singleCard, ...cards].map(card => <button type="button" role="radio" key={card.id || 'single'} aria-checked={card.id === selected}
+      className="nr-card" onClick={() => onSelect(card.id)}>
+      <strong>{card.name}</strong>
+      <span className="nr-marks" aria-hidden="true">
+        {card.members.filter(m => m.mark).map(m => <ProviderMark key={m.agent} provider={m.mark} size={16} decorative />)}</span>
+      <small>{card.members.length > 1 ? `${card.members.length} agents · ${card.mode}` : card.mode || 'Crew file needs fixing'}</small>
+    </button>)}
+  </div>;
+}

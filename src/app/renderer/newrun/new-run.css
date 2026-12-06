@@ -1,0 +1,16 @@
+.nr { max-width: 880px; margin: 0 auto; padding: var(--space-24); display: grid; gap: var(--space-24); }
+.nr h2 { font-size: var(--text-sm, 13px); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: var(--space-8); }
+.nr-goal { display: grid; gap: var(--space-8); }
+.nr-title { font-size: 22px; font-weight: 600; color: var(--text-primary); }
+.nr-goal textarea { font-size: 16px; padding: var(--space-12); }
+.nr-cards, .nr-workspaces { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.nr-card { display: grid; gap: var(--space-4); text-align: left; min-width: 180px; padding: var(--space-12);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-md, 6px); }
+.nr-card[aria-checked=true] { border-color: var(--accent); background: var(--bg-selected); }
+.nr-card small { color: var(--text-muted); overflow-wrap: anywhere; }
+.nr-marks { display: flex; gap: var(--space-4); min-height: 16px; }
+.nr-agents { list-style: none; padding: 0; display: grid; gap: var(--space-12); }
+.nr-agents li { display: grid; gap: var(--space-4); }
+.nr-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12);
+  border-top: 1px solid var(--border-subtle); padding-top: var(--space-16); }
+.nr-footer p { margin: 0; color: var(--text-muted); }

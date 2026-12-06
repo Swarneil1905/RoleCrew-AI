@@ -1,0 +1,80 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { blockers, costRange, crewCard, effective, money, readRecent, recipients, remember, singleCard, startParams } from '../../src/app/renderer/newrun/new-run-model.mjs';
+
+const yaml = `name: mixed
+mode: delegation
+maxTokens: 20000
+main: { agent: lead, runtime: model, connection: anthropic, model: claude-opus, access: write }
+subagents:
+  - { agent: researcher, runtime: ollama, model: qwen3, access: read }
+  - { agent: reviewer, access: read }
+`;
+const models = [
+  { connectionId: 'anthropic', modelId: 'claude-opus', provider: 'Anthropic', location: 'cloud', inputPerMillion: '15', outputPerMillion: '75' },
+  { connectionId: 'ollama', modelId: 'qwen3', provider: 'Ollama', location: 'local', inputPerMillion: null, outputPerMillion: null },
+  { connectionId: 'openai', modelId: 'gpt-x', provider: 'OpenAI', location: 'cloud', inputPerMillion: null, outputPerMillion: null }
+];
+const providers = [{ id: 'anthropic', name: 'Anthropic', configured: true }, { id: 'ollama', name: 'Ollama', configured: true }, { id: 'openai', name: 'OpenAI', configured: false }];
+const card = crewCard('mixed', { yaml });
+
+test('a crew card lists members with their provider mark and model, main agent first', () => {
+  assert.deepEqual(card.members.map(m => [m.agent, m.main, m.mark, m.value?.modelId]),
+    [['lead', true, 'anthropic', 'claude-opus'], ['researcher', false, 'ollama', 'qwen3'], ['reviewer', false, 'ollama', undefined]]);
+  assert.equal(card.mode, 'delegation');
+  assert.equal(card.maxTokens, 20000);
+});
+
+test('a crew file that does not parse still gets a card with no members', () => {
+  assert.deepEqual(crewCard('broken', { yaml: 'main: [' }).members, []);
+});
+
+test('members use their own model, then the run default', () => {
+  const fallback = models[1];
+  const rows = effective(card, {}, fallback, models);
+  assert.deepEqual(rows.map(r => r.model.modelId), ['claude-opus', 'qwen3', 'qwen3']);
+  const overridden = effective(card, { reviewer: models[2] }, fallback, models);
+  assert.equal(overridden[2].model.modelId, 'gpt-x');
+  assert.equal(overridden[2].picked, true);
+});
+
+test('cost: local is free, cloud is a range, an unpriced cloud model is Price unknown', () => {
+  const rows = effective(card, {}, models[1], models);
+  const range = costRange(rows, card.maxTokens);
+  assert.equal(range.kind, 'range');
+  assert.ok(range.high > range.low && range.low > 0);
+  assert.equal(costRange(effective(card, {}, models[1], models).filter(r => r.agent !== 'lead'), 1000).kind, 'local');
+  assert.equal(costRange(effective(card, { reviewer: models[2] }, models[1], models), card.maxTokens).kind, 'unknown');
+  assert.equal(money(0.004), '<$0.01');
+  assert.equal(money(0.314), '$0.31');
+});
+
+test('providers that receive data are the cloud ones, by name', () => {
+  assert.deepEqual(recipients(effective(card, {}, models[1], models), providers), ['Anthropic']);
+});
+
+test('a provider that is not set up blocks the run and names the member', () => {
+  const rows = effective(card, { reviewer: models[2] }, models[1], models);
+  assert.deepEqual(blockers(rows, providers, models[1]), [{ agent: 'reviewer', provider: 'openai', text: 'reviewer uses a provider that is not set up yet.' }]);
+  assert.deepEqual(blockers(effective(card, {}, models[1], models), providers, models[1]), []);
+  assert.equal(blockers(effective(singleCard, {}, null, models), providers, null)[0].text, 'Choose a model for agent.');
+});
+
+test('the start request carries the lead model and one override per changed member, never typed text', () => {
+  const picked = { reviewer: models[2] };
+  const rows = effective(card, picked, models[1], models);
+  assert.deepEqual(startParams({ card, rows, fallback: models[1], goal: ' fix it ', workspace: ' C:\work ', picked }), {
+    crewId: 'anthropic:claude-opus', crewFile: 'mixed', workspaceId: 'C:\work', goal: 'fix it', connectionId: 'anthropic', model: 'claude-opus',
+    overrides: [{ agentId: 'reviewer', connectionId: 'openai', model: 'gpt-x' }] });
+  const single = effective(singleCard, {}, models[1], models);
+  assert.deepEqual(startParams({ card: singleCard, rows: single, fallback: models[1], goal: 'g', workspace: 'w', picked: {} }),
+    { crewId: 'ollama:qwen3', workspaceId: 'w', goal: 'g', connectionId: 'ollama', model: 'qwen3' });
+});
+
+test('recent workspaces keep five, newest first, without duplicates, and ignore bad storage', () => {
+  assert.deepEqual(remember(['a', 'b', 'c', 'd', 'e'], 'c'), ['c', 'a', 'b', 'd', 'e']);
+  assert.equal(remember(['a', 'b', 'c', 'd', 'e'], 'z').length, 5);
+  assert.deepEqual(readRecent({ getItem: () => '{"x":1}' }), []);
+  assert.deepEqual(readRecent({ getItem: () => 'nope' }), []);
+  assert.deepEqual(readRecent({ getItem: () => '["a",3,"b"]' }), ['a', 'b']);
+});

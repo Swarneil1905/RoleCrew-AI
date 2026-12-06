@@ -127,7 +127,7 @@ for (const fixture of fixtures) {
             await page.getByText(/No runs yet/).first().waitFor();
             await capture('runs');
             await page.getByRole('button',{name:/^[＋+\s]*New run$/}).first().click();
-            await page.getByRole('button',{name:'Analyst debate',exact:true}).waitFor();
+            await page.getByRole('radio',{name:/Analyst debate/}).waitFor();
             await capture('new-run');
             await nav('Crews');
             await page.getByRole('button',{name:'Test with fake agents'}).waitFor();

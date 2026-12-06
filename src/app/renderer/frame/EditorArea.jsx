@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Icon } from '../../design/Icon.js';
-import { NewRun, RunControls, RunPreview } from '../run-forms.jsx';
+import { RunControls, RunPreview } from '../run-forms.jsx';
+import { NewRun } from '../newrun/NewRun.jsx';
 import { Models } from '../models/Models.jsx';
 import { OutputHost } from '../AgentOutput.jsx';
 import { CrewSetup } from '../CrewSetup.jsx';
@@ -81,7 +82,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
           {showDraft && <div hidden={section !== 'runs'}>
             {!native && <Home {...homeProps} embedded />}
             <NewRun client={client} connected={props.connected} onCreated={props.onCreated} initialCrew={props.draftCrew}
-            defaultWorkspace={appearance.settings.defaultWorkspace} /></div>}
+            defaultWorkspace={appearance.settings.defaultWorkspace} openModels={homeProps.openModels} /></div>}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
             onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}
         </section>
