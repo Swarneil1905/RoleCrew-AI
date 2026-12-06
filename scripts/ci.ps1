@@ -62,6 +62,8 @@ try {
     Invoke-Check node @('--test', 'tests/desktop/workbench-ui.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/sidecar.test.cjs', 'tests/desktop/lifecycle.test.cjs')
     Invoke-Check npm @('run', 'test:screens', '--prefix', 'src/app')
+    # Needs the fixture core that test:screens builds.
+    Invoke-Check node @('--test', 'tests/desktop/run-ending.test.cjs')
     Invoke-Check npm @('test', '--prefix', 'schema')
     if (-not (Test-Path 'evals/packages.lock.json' -PathType Leaf)) {
         throw 'Missing packages.lock.json for RoleCrew.Evals.csproj.'

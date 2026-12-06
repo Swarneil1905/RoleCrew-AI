@@ -54,7 +54,9 @@ internal static class UiFixture
             ["draft-critic"] = "turns: [[{text: 'Add the rollback step and who approves it.'}]]",
             ["debate-analyst"] = "turns: [[{text: 'North has twelve returns in two hundred orders (North!B2).'}]]",
             ["debate-skeptic"] = "turns: [[{text: 'Compare rates because order volumes differ.'}]]",
-            ["debate-editor"] = """turns: [[{text: "South returned 10% (South!B2), compared with 6% at North (North!B2).\nHuddle complete"}]]"""
+            ["debate-editor"] = """turns: [[{text: "South returned 10% (South!B2), compared with 6% at North (North!B2).\nHuddle complete"}]]""",
+            ["assistant"] = "turns: [[{text: Working on the checklist.}]]",
+            ["flaky"] = "turns: [[{error: malformed_tool_call}]]"
         }, timeline, timeline.NextId);
     }
 
@@ -98,7 +100,8 @@ internal static class UiFixture
         connections.Add("openai", "https://api.openai.com", "OpenAI");
         var agents = Directory.CreateDirectory(Path.Combine(profile, ".rolecrew", "agents")).FullName;
         foreach (var (id, text) in new[] { ("lead", "Plan the fix and split the work."),
-            ("researcher", "Find every place the bug can come from. Read only."), ("engineer", "Write the fix and its test.") })
+            ("researcher", "Find every place the bug can come from. Read only."), ("engineer", "Write the fix and its test."),
+            ("draft-writer", "Draft the document."), ("draft-critic", "Point out what the draft is missing."), ("flaky", "Rename modules.") })
             File.WriteAllText(Path.Combine(agents, id + ".md"), $"---\nname: {id}\ndescription: {text}\nmodel: inherit\n---\n{text}\n");
         crews.Save("bug-fix", """
             name: bug-fix
@@ -120,6 +123,8 @@ internal static class UiFixture
             await runs.WaitAsync(earlier).WaitAsync(timeout.Token);
         }
         runs.Accept(earlier); // the owner accepted the earlier run, so it reads Done
+        using (var endings = new CancellationTokenSource(TimeSpan.FromSeconds(60)))
+            await SeedEndingsAsync(runs, crews, endings.Token);
         // A real repository, so the writer gets its worktree and branch the way a live run does.
         var billing = Directory.CreateDirectory(Path.Combine(profile, "billing")).FullName;
         File.WriteAllText(Path.Combine(billing, "Sales.cs"), "var header = reader.ReadLine();\n");
@@ -136,5 +141,69 @@ internal static class UiFixture
                 await Task.Delay(20, timeout.Token);
         }
         if (runs.Get(run).State != "awaiting_approval") throw new InvalidDataException("Showcase run did not reach its expected state.");
+    }
+
+    // One finished run for each way a run can stop or fail, so the screenshots show every ending.
+    private static async Task SeedEndingsAsync(RunService runs, CrewLibrary crews, CancellationToken ct)
+    {
+        crews.Save("draft-review", """
+            name: draft-review
+            mode: huddle
+            speakerSelection: round-robin
+            autonomy: approve-everything
+            maxRounds: 1
+            main: {agent: draft-writer, access: write}
+            subagents: [{agent: draft-critic, access: read}]
+            """, default);
+        crews.Save("rename", """
+            name: rename
+            mode: delegation
+            autonomy: approve-everything
+            main: {agent: flaky, access: write}
+            subagents: [{agent: draft-critic, access: read}]
+            """, default);
+        var expected = new Dictionary<string, string>();
+        var limited = runs.Start("ollama:fixture", "Runbooks", "Draft the key rotation runbook.", null, 0, crews, "draft-review").RunId;
+        for (int i = 0; i < 2; ++i)
+        {
+            var packet = runs.Preview(limited);
+            runs.Approve(packet.PreviewId, packet.ConsentScope);
+            await runs.WaitAsync(limited).WaitAsync(ct);
+        }
+        expected[limited] = "round_limit";
+        expected[runs.Start("ollama:fixture", "Support", "Summarize last quarter's support tickets.", 1, 0, crews, "draft-review").RunId] = "budget";
+        var failing = runs.Start("ollama:fixture", "Billing", "Rename the billing module to invoicing.", null, 0, crews, "rename").RunId;
+        var first = runs.Preview(failing);
+        runs.Approve(first.PreviewId, first.ConsentScope);
+        await runs.WaitAsync(failing).WaitAsync(ct);
+        expected[failing] = "failed";
+        if (runs.Get(failing).EndDetail != "The model call failed. Open Inspector for details.")
+            throw new InvalidDataException("Fixture failed run failed for another reason: " + runs.Get(failing).EndDetail);
+        var stalled = runs.Start("ollama:fixture", "Release", "Ship the release checklist.", 10_000_000, 0, crews, null).RunId;
+        runs.Ledger.SetPlan(stalled, [new("tag", "Tag the release"), new("notes", "Publish the notes")]);
+        var start = runs.Preview(stalled);
+        runs.Approve(start.PreviewId, start.ConsentScope);
+        // The scripted lead never advances the plan, so after re-planning the crew asks the owner how to continue.
+        System.Text.Json.JsonElement? ask;
+        while ((ask = runs.PendingApprovals(stalled).Cast<System.Text.Json.JsonElement?>()
+            .FirstOrDefault(row => row!.Value.GetProperty("kind").GetString() == "ask_human")) == null)
+        {
+            if (runs.Get(stalled).State is "completed" or "failed" or "cancelled")
+                throw new InvalidDataException("Fixture stall run ended before asking the owner: " + runs.Get(stalled).EndDetail);
+            if (runs.PendingApprovals(stalled).Any(row => row.GetProperty("kind").GetString() == "every_step"))
+            {
+                var next = runs.Preview(stalled);
+                runs.Approve(next.PreviewId, next.ConsentScope);
+            }
+            await Task.Delay(20, ct);
+        }
+        runs.Decide(ask.Value.GetProperty("approvalId").GetString()!, "reject", null, null, null);
+        await runs.WaitAsync(stalled).WaitAsync(ct);
+        expected[stalled] = "stalled";
+        var stopped = runs.Start("ollama:fixture", "Onboarding", "Update the onboarding guide.", null, 0, crews, null).RunId;
+        await runs.StopAsync(stopped);
+        expected[stopped] = "owner_stopped";
+        foreach (var (id, reason) in expected)
+            if (runs.Get(id).EndReason != reason) throw new InvalidDataException($"Fixture run for {reason} ended as {runs.Get(id).EndReason ?? runs.Get(id).State}.");
     }
 }
