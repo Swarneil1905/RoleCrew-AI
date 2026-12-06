@@ -2,10 +2,16 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoleCrew AI · Workbench guide</title><link rel="stylesheet" href="style.css"></head>
 <body><a class="skip" href="#main">Skip to guide</a><header><strong>RoleCrew AI</strong><span>Workbench guide</span></header>
-<div class="layout"><nav aria-label="On this page"><a href="#setup">First local run</a><a href="#concepts">Runs and approvals</a><a href="#crews">Crews and agents</a><a href="#runtimes">Runtimes</a><a href="#security">Security</a><a href="#troubleshooting">Troubleshooting</a></nav>
+<div class="layout"><nav aria-label="On this page"><a href="#layouts">Choose a layout</a><a href="#setup">First local run</a><a href="#concepts">Runs and approvals</a><a href="#crews">Crews and agents</a><a href="#runtimes">Runtimes</a><a href="#security">Security</a><a href="#troubleshooting">Troubleshooting</a></nav>
 <main id="main"><h1>Run a crew on Windows</h1>
+<section id="layouts"><h2>Choose a layout</h2><p>The first time you open RoleCrew AI it asks which layout you want. You can change it later from the switch at the top right or in Settings, Appearance. Both layouts show the same runs, approvals and crews.</p>
+<img src="chooser.png" alt="The first-launch screen with a Workbench card and a Native card" width="640">
+<p><strong>Workbench</strong> is dark and dense: runs on the left, the conversation in the middle, a trace panel below. It suits long runs you want to watch closely.</p>
+<img src="workbench.png" alt="Workbench layout showing a run waiting for approval" width="640">
+<p><strong>Native</strong> is light and calm: a table of runs with the selected run beside it. Home shows setup checks, recent runs and crew templates.</p>
+<img src="native.png" alt="Native layout showing the Runs table and a run waiting for approval" width="640"></section>
 <section id="setup"><h2>First local run</h2><ol>
-<li>Start Ollama on this computer. Use <code>ollama list</code> to find the exact name of an installed chat model. If the list is empty, download a model in Ollama first.</li>
+<li>Start Ollama on this computer. Use <code>ollama list</code> to find the exact name of an installed chat model. If the list is empty, open Models and download one there; the download shows progress and can be cancelled.</li>
 <li>Open RoleCrew AI. Enter that model name and a disposable workspace. Choose <strong>Analyst debate</strong> and paste this sample into Goal.</li></ol>
 <pre>Which warehouse had the higher return rate?
 North!B2 = 12 returns from 200 orders
