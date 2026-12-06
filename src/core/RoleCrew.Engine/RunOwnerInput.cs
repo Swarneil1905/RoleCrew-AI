@@ -16,8 +16,10 @@ public sealed partial class RunService
     }
 
     // An interrupted write cannot be inspected here, so discarding means running the step again.
-    public RunView Reconcile(string run, Reconciliation decision)
+    public RunView Reconcile(string run, string action)
     {
+        var decision = action switch { "resume" => Reconciliation.AlreadyApplied, "stop" => Reconciliation.Stop,
+            "discard_changes" => Reconciliation.Retry, _ => throw new ArgumentException("Unknown reconcile action.") };
         lock (gate)
         {
             if (store.RunState(run) != "needs_reconciliation") throw new InvalidOperationException("This run has nothing to reconcile.");

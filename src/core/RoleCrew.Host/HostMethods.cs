@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using RoleCrew.Engine;
-using RoleCrew.EventStore;
 using RoleCrew.Protocol;
 using RoleCrew.Runtimes.Model;
 
@@ -94,9 +93,8 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public override Task<RunSummary> RunsReconcileAsync(ReconcileRun p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var decision = p.Action switch { ReconcileAction.Resume => Reconciliation.AlreadyApplied,
-            ReconcileAction.Stop => Reconciliation.Stop, _ => Reconciliation.Retry };
-        return Task.FromResult(Summary(runs.Reconcile(p.RunId, decision)));
+        return Task.FromResult(Summary(runs.Reconcile(p.RunId, p.Action switch { ReconcileAction.Resume => "resume",
+            ReconcileAction.Stop => "stop", _ => "discard_changes" })));
     }
     public override Task<RunSummary> RunsGetAsync(RunKey p, CancellationToken ct)
     {
