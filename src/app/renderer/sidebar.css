@@ -26,3 +26,4 @@
 .run-group h3, .sidebar-crew h2 { text-transform: var(--type-caps-text-transform); }
 .crew-row[aria-current=true] { background: var(--bg-selected); }
 .crew-row:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: calc(-1 * var(--focus-width)); }
+.sidebar-crew { overflow-x: hidden; }
