@@ -7,6 +7,7 @@ import { CrewSetup } from '../CrewSetup.jsx';
 import { ReviewInbox } from '../ReviewInbox.jsx';
 import { AgentsView } from '../AgentsView.jsx';
 import { Settings } from '../settings/Settings.jsx';
+import { Home } from '../home/Home.jsx';
 import { Status } from './controls.jsx';
 import { agentState } from '../sidebar-model.mjs';
 import { RunMessage } from '../layouts/RunMessage.jsx';
@@ -47,6 +48,8 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
 
 export function EditorArea({ regions, section, active, crewOpened, run, client, refresh, renderRunControls, outputHost, appearance, ...props }) {
   const { native, commands, runList, editorTabs } = regions;
+  const homeProps = { client, connected: props.connected, runs: props.runs || [], onNewRun: props.onNewRun,
+    openRun: item => props.openRunAt(item.runId, { tab: 'thread' }), openModels: () => props.navigateRun({ type: 'setSection', section: 'connections' }) };
   const showDraft = active === 'welcome' && (!native || props.creating);
   return <>
     {editorTabs}
@@ -54,7 +57,8 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
       {commands}
       <span className="run-toolbar-context">{run ? <><span className="run-toolbar-goal" title={run.goal}>{run.goal}</span><Status state={run.state} /></>
         : 'Select a run to control it'}</span>
-      <div key={run?.runId || 'no-run'}>{run && renderRunControls ? renderRunControls({ run, client, refresh, confirmStop: appearance.settings.confirmStop })
+      <div key={run?.runId || 'no-run'} hidden={native && !run}>
+        {run && renderRunControls ? renderRunControls({ run, client, refresh, confirmStop: appearance.settings.confirmStop })
         : <RunControls run={run} client={client} refresh={refresh} confirmStop={appearance.settings.confirmStop} />}</div>
     </div>
     {native && props.error && <div className="analyst-message" role="alert"><Icon name="failed" />
@@ -66,13 +70,16 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
         <section id="Editor-body" role={native ? 'region' : 'tabpanel'} aria-label={native ? (section === 'runs' ? 'Run detail' : section) : undefined}
           aria-labelledby={native ? undefined : `Editor-${section === 'runs' ? active : section}`}
             data-focus-region={native || undefined} tabIndex={native ? -1 : undefined}>
+          {section === 'home' && <Home {...homeProps} />}
           {section === 'settings' && <Settings {...appearance} />}
           {section === 'connections' && <Models client={client} connected={props.connected} />}
           {section === 'review' && <ReviewInbox client={client} runs={props.runs || []} version={props.inboxVersion} openRun={props.openRunAt}
             refresh={refresh} />}
           {section === 'agents' && <AgentsView client={client} />}
           {section === 'runs' && !showDraft && <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh} />}
-          {showDraft && <div hidden={section !== 'runs'}><NewRun client={client} connected={props.connected} onCreated={props.onCreated}
+          {showDraft && <div hidden={section !== 'runs'}>
+            {!native && <Home {...homeProps} embedded />}
+            <NewRun client={client} connected={props.connected} onCreated={props.onCreated} initialCrew={props.draftCrew}
             defaultWorkspace={appearance.settings.defaultWorkspace} /></div>}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
             onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}

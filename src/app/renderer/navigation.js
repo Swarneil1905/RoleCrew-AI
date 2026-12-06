@@ -1,5 +1,5 @@
 import { startSection } from './settings-model.mjs';
-const sections = ['runs', 'review', 'crews', 'agents', 'connections', 'settings'];
+const sections = ['home', 'runs', 'review', 'crews', 'agents', 'connections', 'settings'];
 const panels = ['Trace', 'Checks', 'Events', 'Output'];
 export const runTabs = ['thread', 'diff', 'ledger', 'inspector'];
 const pairs = ['diff', 'ledger'];

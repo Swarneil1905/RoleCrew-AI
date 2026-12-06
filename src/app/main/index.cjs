@@ -19,10 +19,16 @@ function setProtocolClient(client) {
   client?.on('batch', forwardBatch);
 }
 
+// The first-launch flag travels as a query on the same file, so compare the document, not the full URL.
+function sameDocument(url) {
+  const frame = new URL(url), expected = pathToFileURL(page);
+  return frame.protocol === expected.protocol && frame.pathname === expected.pathname;
+}
+
 function requireWorkbenchFrame(event) {
   if (!window || event.sender !== window.webContents ||
       event.senderFrame !== window.webContents.mainFrame ||
-      event.senderFrame.url !== pathToFileURL(page).href)
+      !sameDocument(event.senderFrame.url))
     throw new Error('Untrusted renderer frame.');
 }
 
@@ -68,7 +74,9 @@ async function openWindow() {
   });
   window.webContents.setWindowOpenHandler(({ url }) => require('./external-links.cjs').openAllowed(url, require('electron').shell.openExternal));
   window.webContents.on('will-navigate', event => event.preventDefault());
-  await window.loadFile(page);
+  // The layout chooser is for real launches. Test and development runs skip it unless ROLECREW_FIRST_LAUNCH=1.
+  const firstLaunch = app.isPackaged || process.env.ROLECREW_FIRST_LAUNCH === '1';
+  await window.loadFile(page, firstLaunch ? { query: { firstLaunch: '1' } } : undefined);
 }
 
 function startShell(supervisor) {

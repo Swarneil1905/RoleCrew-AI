@@ -65,6 +65,12 @@ try {
         $window = [Windows.Automation.AutomationElement]::FromHandle($appProcess.MainWindowHandle)
         $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Analyst debate')
         $preset = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
+        if (-not $preset) {
+            # A first launch asks for a layout before the Workbench loads.
+            $skipName = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Skip')
+            $skip = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $skipName)
+            if ($skip) { $skip.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+        }
         if ($preset) { break }
     } while ([DateTime]::UtcNow -lt $deadline)
     if (-not $preset) { throw 'Installed Workbench did not load its crew catalog from the bundled core.' }
