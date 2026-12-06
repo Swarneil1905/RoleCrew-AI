@@ -16,6 +16,11 @@ public sealed record CrewMember(string AgentId, bool Writer, string Worktree)
     /// <summary>Provider connection for a <c>model</c> member; <c>ollama</c> members use the seeded Ollama connection.</summary>
     public string? Connection { get; init; }
     public string? Model { get; init; }
+    public decimal? BudgetUsd { get; init; }
+    public long? BudgetTokens { get; init; }
+    public int? MaxTurns { get; init; }
+    /// <summary>Overrides the crew autonomy for this member. Saved and validated; runs do not apply it yet.</summary>
+    public AutonomyLevel? AskBefore { get; init; }
 }
 public sealed record CrewDefinition(string Name, string Mode, AutonomyLevel Autonomy, CrewMember Main, IReadOnlyList<CrewMember> Subagents)
 {
@@ -23,6 +28,8 @@ public sealed record CrewDefinition(string Name, string Mode, AutonomyLevel Auto
     public int? MaxRounds { get; init; }
     public long? MaxTokens { get; init; }
     public string? SpeakerSelection { get; init; }
+    public decimal? BudgetUsd { get; init; }
+    public IReadOnlyList<string> Checks { get; init; } = [];
 }
 
 /// <summary>File-backed crew definitions (YAML). Parsing and validation start nothing.</summary>
@@ -38,7 +45,11 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
           "model":{"type":"string","minLength":1,"maxLength":128},
           "instructions":{"type":"string","maxLength":16000},
           "access":{"enum":["read","write"]},
-          "worktree":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"}}}
+          "worktree":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
+          "budgetUsd":{"type":"number","minimum":0,"maximum":100000},
+          "budgetTokens":{"type":"integer","minimum":1,"maximum":9007199254740991},
+          "maxTurns":{"type":"integer","minimum":1,"maximum":200},
+          "askBefore":{"enum":["watch-only","approve-key-steps","approve-everything"]}}}
         """;
     private static readonly JsonSchema Schema = JsonSchema.FromText("""
         {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,
@@ -49,6 +60,8 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
           "completionAgent":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
           "maxRounds":{"type":"integer","minimum":1,"maximum":100},
           "maxTokens":{"type":"integer","minimum":1,"maximum":9007199254740991},
+          "budgetUsd":{"type":"number","minimum":0,"maximum":100000},
+          "checks":{"type":"array","maxItems":20,"items":{"type":"string","minLength":1,"maxLength":200}},
           "autonomy":{"enum":["watch-only","approve-key-steps","approve-everything"]},
           "main":$m,
           "subagents":{"type":"array","minItems":1,"maxItems":64,"items":$m}}}
@@ -68,28 +81,45 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
         foreach (var dup in members.GroupBy(x => x.AgentId).Where(x => x.Count() > 1))
             errors.Add(new("/subagents", null, $"Agent '{dup.Key}' appears more than once.", "List each agent once, as the main agent or as one subagent."));
         // Every worktree a member names needs exactly one writer, so a worktree of readers only is also an error.
+        // Each message names the field and the fix, and its path points at the field to change.
+        string At(CrewMember m, string field) => (m == crew.Main ? "/main/" : "/subagents/" + (Array.IndexOf(members, m) - 1) + "/") + field;
         foreach (var tree in members.GroupBy(x => x.Worktree))
         {
-            var writers = tree.Count(x => x.Writer);
-            if (writers == 1) continue;
-            errors.Add(new("/worktree/" + tree.Key, null, writers == 0 ? $"Worktree '{tree.Key}' has no writer." : $"Worktree '{tree.Key}' has {writers} writers.",
-                writers == 0 ? $"Set access: write on one agent in worktree '{tree.Key}', or move its agents to a worktree that has a writer."
-                    : "Give each writer its own worktree, or set access: read on all but one."));
+            var writers = tree.Where(x => x.Writer).ToArray();
+            if (writers.Length == 1) continue;
+            if (writers.Length == 0)
+                errors.Add(new(At(tree.First(), "access"), null, $"Worktree '{tree.Key}' has no writer.",
+                    $"Set {tree.First().AgentId} to Write, or move its agents to a worktree that has a writer."));
+            else
+                errors.Add(new(At(writers[1], "access"), null,
+                    $"{(writers.Length == 2 ? "Two" : writers.Length.ToString())} agents can write worktree '{tree.Key}': {string.Join(", ", writers.Select(x => x.AgentId))}.",
+                    $"Set {string.Join(" and ", writers.Skip(1).Select(x => x.AgentId))} to Read only, or give each writer its own worktree."));
         }
         if (knownAgents != null)
             foreach (var missing in members.Select(x => x.AgentId).Where(x => !knownAgents.Contains(x)).Distinct())
-                errors.Add(new("/agent/" + missing, null, $"Agent '{missing}' is not in the agent library.", "Create the agent first or pick an existing one."));
+                errors.Add(new(At(members.First(m => m.AgentId == missing), "agent"), null, $"Agent '{missing}' is not in the agent library.", "Create the agent first or pick an existing one."));
         foreach (var member in members)
         {
             if (member.Runtime is "acp" or "codex" && (member.Connection != null || member.Model != null))
-                errors.Add(new("/agent/" + member.AgentId, null, $"'{member.AgentId}' names a connection or model but uses {member.Runtime}.", "Set runtime: model, or remove connection and model."));
+                errors.Add(new(At(member, "runtime"), null, $"'{member.AgentId}' names a connection or model but uses {member.Runtime}.", "Set runtime: model, or remove connection and model."));
             if (member.Runtime == "ollama" && member.Connection is not (null or "ollama"))
-                errors.Add(new("/agent/" + member.AgentId, null, $"'{member.AgentId}' uses runtime ollama with connection '{member.Connection}'.", "Set runtime: model to use another connection."));
+                errors.Add(new(At(member, "runtime"), null, $"'{member.AgentId}' uses runtime ollama with connection '{member.Connection}'.", "Set runtime: model to use another connection."));
+        }
+        foreach (var member in members)
+        {
+            if (member.Runtime == "model" && (member.Connection == null || member.Model == null))
+                errors.Add(new(At(member, "model"), null, $"'{member.AgentId}' uses a cloud model but no model is chosen.", "Choose a model, or set the runtime to Ollama."));
+            if (member.BudgetUsd is { } usd && crew.BudgetUsd is { } crewUsd && usd > crewUsd)
+                errors.Add(new(At(member, "budgetUsd"), null, $"'{member.AgentId}' has a budget per run of ${usd}, above the crew budget of ${crewUsd}.",
+                    $"Lower it to ${crewUsd} or less, or raise the crew budget."));
+            if (member.BudgetTokens is { } tokens && crew.MaxTokens is { } crewTokens && tokens > crewTokens)
+                errors.Add(new(At(member, "budgetTokens"), null, $"'{member.AgentId}' has a token budget of {tokens}, above the crew token budget of {crewTokens}.",
+                    $"Lower it to {crewTokens} or less, or raise the crew token budget."));
         }
         // A missing connection is named with the place to fix it, so the owner is never told only that a crew is invalid.
         if (knownConnections != null)
             foreach (var missing in members.Select(x => x.Connection ?? (x.Runtime is "ollama" ? "ollama" : null)).OfType<string>().Where(x => !knownConnections.Contains(x)).Distinct())
-                errors.Add(new("/connection/" + missing, null, $"Connection '{missing}' is not set up.", $"Add {missing} in Models, or choose a connection that is set up."));
+                errors.Add(new(At(members.First(m => (m.Connection ?? (m.Runtime is "ollama" ? "ollama" : null)) == missing), "model"), null, $"Connection '{missing}' is not set up.", $"Add {missing} in Models, or choose a connection that is set up."));
         return errors;
     }
 
@@ -147,7 +177,12 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
                 Runtime = node["runtime"]?.GetValue<string>(),
                 Instructions = node["instructions"]?.GetValue<string>(),
                 Connection = node["connection"]?.GetValue<string>(),
-                Model = node["model"]?.GetValue<string>()
+                Model = node["model"]?.GetValue<string>(),
+                BudgetUsd = node["budgetUsd"]?.GetValue<decimal>(),
+                BudgetTokens = (long?)node["budgetTokens"]?.GetValue<decimal>(),
+                MaxTurns = (int?)node["maxTurns"]?.GetValue<decimal>(),
+                AskBefore = node["askBefore"]?.GetValue<string>() switch
+                { "watch-only" => AutonomyLevel.WatchOnly, "approve-key-steps" => AutonomyLevel.ApproveKeySteps, "approve-everything" => AutonomyLevel.ApproveEverything, _ => null }
             };
             var strategy = obj["speakerSelection"]?.GetValue<string>();
             var mode = obj["mode"]!.GetValue<string>();
@@ -171,7 +206,8 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
                 return null;
             }
             return new(obj["name"]!.GetValue<string>(), mode, level, main, workers)
-                { CompletionAgent = completionAgent, MaxRounds = (int?)obj["maxRounds"]?.GetValue<decimal>(), MaxTokens = (long?)obj["maxTokens"]?.GetValue<decimal>(), SpeakerSelection = mode == "huddle" ? strategy ?? "round-robin" : null };
+                { CompletionAgent = completionAgent, MaxRounds = (int?)obj["maxRounds"]?.GetValue<decimal>(), MaxTokens = (long?)obj["maxTokens"]?.GetValue<decimal>(), BudgetUsd = obj["budgetUsd"]?.GetValue<decimal>(),
+                  Checks = obj["checks"]?.AsArray().Select(x => x!.GetValue<string>()).ToArray() ?? [], SpeakerSelection = mode == "huddle" ? strategy ?? "round-robin" : null };
         }
         catch (YamlException ex) { errors.Add(new("/yaml", ex.Start.Line, "Invalid YAML: " + ex.Message, "Correct the YAML syntax and remove duplicate keys or aliases.")); }
         catch (ArgumentException ex) { errors.Add(new("/yaml", null, ex.Message, "Use a YAML mapping with unique string keys and nesting at most 16 levels.")); }

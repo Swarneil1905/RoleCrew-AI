@@ -61,13 +61,34 @@ app.once('browser-window-created', (_, window) => {
       await click('Add setup-reviewer as subagent');
       await set('Write access', 'write');
       await set('Worktree', 'review');
+      // Inspector fields: a budget above the crew budget is named beside its field and in the summary, then fixed.
+      await click('Edit setup-lead');
+      await set('Crew budget (USD)', '5');
+      await set('Budget per run (USD)', '9');
+      await until("document.querySelector('[aria-label=\"Validation summary\"]')?.textContent.includes('above the crew budget of $5')");
+      assert.match(await js("document.querySelector('.crew-inspector label:has([aria-label=\"Budget per run (USD)\"])').textContent"),
+        /'setup-lead' has a budget per run of \$9, above the crew budget of \$5\. Lower it to \$5 or less/);
+      assert.match(await js("document.querySelector('[aria-label=\"Validation summary\"] button').textContent"), /Show setup-lead/);
+      await set('Budget per run (USD)', '3');
+      await set('Budget per run (tokens)', '8000');
+      await set('Max turns', '20');
+      await set('Ask me before', 'approve-everything');
+      await set('Checks to run before accept', 'dotnet test\nnpm run lint');
+      await until("!document.querySelector('[aria-label=\"Validation summary\"]')");
+      // Two writers in one worktree: the message names both agents and the fix.
+      await click('Edit setup-reviewer');
+      await set('Worktree', 'main');
+      await until("document.querySelector('[aria-label=\"Validation summary\"]')?.textContent.includes('Two agents can write worktree')");
+      assert.match(await js("document.querySelector('[aria-label=\"Validation summary\"]').textContent"), /setup-lead, setup-reviewer\. Set setup-reviewer to Read only/);
+      await set('Worktree', 'review');
+      await until("!document.querySelector('[aria-label=\"Validation summary\"]')");
       const yamlBefore = fs.readFileSync('.rolecrew/crews/setup-test.yaml', 'utf8');
       await click('Test with fake agents');
       await until("document.querySelector('[aria-label=\"Fake agent results\"]')?.innerText.includes('setup-reviewer')");
       assert.equal(fs.readFileSync('.rolecrew/crews/setup-test.yaml', 'utf8'), yamlBefore);
       assert.equal((await js("window.rolecrew.request('runs.list', {})")).runs.length, 0);
       await click('Save crew');
-      await until("document.querySelector('main [role=status]')?.textContent.includes('Saved')");
+      await until("[...document.querySelectorAll('main [role=status]')].some(e => e.textContent.includes('Saved'))");
       window.webContents.reload();
       await until("document.querySelector('.status-bar')?.textContent.includes('Core connected')");
       await click('Crews');
@@ -82,13 +103,15 @@ app.once('browser-window-created', (_, window) => {
       assert.equal(await js(field('Mode') + ".querySelector('[aria-pressed=true]').textContent"), 'Huddle');
       assert.equal(await js(field('Speaker selection') + '.value'), 'rule-based');
       assert.equal(await js(field('Runtime') + '.value'), 'ollama');
+      assert.deepEqual(await Promise.all(['Budget per run (USD)', 'Budget per run (tokens)', 'Max turns', 'Ask me before', 'Crew budget (USD)', 'Checks to run before accept']
+        .map(label => js(field(label) + '.value'))), ['3', '8000', '20', 'approve-everything', '5', 'dotnet test\nnpm run lint']);
       await click('Edit setup-reviewer');
       assert.equal(await js(field('Write access') + '.value'), 'write');
       assert.equal(await js(field('Worktree') + '.value'), 'review');
       await set('Worktree', 'new-tree');
       fs.appendFileSync('.rolecrew/crews/setup-test.yaml', '# External edit\n');
       await click('Save crew');
-      await until("document.querySelector('main [role=alert]')?.textContent.includes('changed')");
+      await until("[...document.querySelectorAll('main [role=alert]')].some(e => e.textContent.includes('changed'))");
       assert.match(fs.readFileSync('.rolecrew/crews/setup-test.yaml', 'utf8'), /External edit/);
       console.log('Crew setup verified');
       await supervisor.stop(); app.exit(0);

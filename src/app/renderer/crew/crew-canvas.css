@@ -42,3 +42,12 @@
   color: var(--text-secondary); }
 .crew-rules strong { display: block; color: var(--text-primary); margin-bottom: var(--space-4); }
 .crew-instructions { font-family: var(--type-mono-font-family); font-size: var(--type-mono-size); }
+.crew-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8); }
+.crew-issue { margin: var(--space-4) 0 0; font-size: var(--type-label-size); }
+.crew-picker { margin-bottom: var(--space-12); }
+.crew-picker .model-picker { max-width: none; }
+.crew-summary { margin-top: var(--space-12); padding: var(--space-12); border: 1px solid var(--state-danger); border-radius: var(--radius-popover); }
+.crew-summary h2 { margin: 0 0 var(--space-8); font-size: var(--type-label-size); }
+.crew-summary ul { list-style: none; margin: 0; padding: 0; }
+.crew-summary li { display: flex; gap: var(--space-12); align-items: baseline; padding: var(--space-4) 0; }
+.crew-summary li span { flex: 1; }
