@@ -16,7 +16,10 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
-<!-- Add real v0.2 screenshots here after issue UI-20: docs/assets/screens/workbench.png and native.png -->
+<p align="center">
+  <img src="docs/assets/screens/workbench.png" alt="Workbench layout: a run waiting for approval" width="49%">
+  <img src="docs/assets/screens/native.png" alt="Native layout: the Runs table and a run waiting for approval" width="49%">
+</p>
 
 ## Why RoleCrew
 
@@ -35,7 +38,7 @@ Most multi-agent tools either run several coding agents side by side without let
 | Version | 0.1 beta |
 | Platform | Windows 10 and 11, x64 |
 | Installer | Signed release pending publication; build from source in the meantime |
-| Next | v0.2 completes the Workbench, Native layout, Crew canvas and Run Inspector screens ([plan](docs/plan/UI-COMPLETION-PLAN.md)) |
+| Next | v0.2 ships the Workbench and Native layouts, Crew canvas, Run Inspector and local model downloads ([release notes](docs/release/v0.2-notes.md)) |
 
 ## How it works
 
