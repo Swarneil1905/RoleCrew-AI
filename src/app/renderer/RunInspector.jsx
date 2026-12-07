@@ -12,19 +12,18 @@ const number = new Intl.NumberFormat();
 const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
 const pageSize = 32, rowHeight = 32;
 
-function Payload({ client, field, id, label }) {
+// What was sent and what came back load with the span, as the target shows them without a click.
+function Payload({ client, field, id, label, empty }) {
   const [value, setValue] = useState(null);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  async function read() {
-    setLoading(true); setError('');
-    try { setValue((await client.request('inspector.blob', { [field]: id })).content); }
-    catch (reason) { setError(reason.message); }
-    finally { setLoading(false); }
-  }
-  return <div><button type="button" disabled={loading} aria-expanded={value !== null} onClick={() => value !== null ? setValue(null) : read()}>
-    {loading ? 'Loading…' : value !== null ? 'Hide ' + label : 'View ' + label}</button>
-    {value !== null && <pre aria-label={label}>{value}</pre>}{error && <p role="alert">{error}</p>}</div>;
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    client.request('inspector.blob', { [field]: id }).then(data => live && setValue(data?.content ?? ''), reason => live && setError(reason.message));
+    return () => { live = false; };
+  }, [client, field, id]);
+  return <><h4>{label}</h4>{!id ? <p className="muted">{empty}</p> : error ? <p role="alert">{error}</p>
+    : value === null ? <p className="muted">Loading…</p> : <pre role="region" aria-label={label} tabIndex={0}>{value}</pre>}</>;
 }
 
 function SpanDetails({ span, client, pane }) {
@@ -41,9 +40,8 @@ function SpanDetails({ span, client, pane }) {
     <h4>Attributes</h4>
     {Object.keys(attrs).length ? <dl className="span-attributes">{Object.entries(attrs).map(([key, value]) =>
       <React.Fragment key={key}><dt>{key}</dt><dd>{String(value)}</dd></React.Fragment>)}</dl> : <p className="muted">No attributes recorded.</p>}
-    {attrs['rolecrew.preview.id'] && <><h4>Packet sent</h4><Payload client={client} field="previewId" id={attrs['rolecrew.preview.id']} label="packet" /></>}
-    {attrs['rolecrew.artifact.hash'] && <><h4>Returned artifact</h4>
-      <Payload client={client} field="hash" id={attrs['rolecrew.artifact.hash']} label="returned artifact" /></>}
+    <Payload client={client} field="previewId" id={attrs['rolecrew.preview.id']} label="What was sent" empty="No packet was sent in this span." />
+    <Payload client={client} field="hash" id={attrs['rolecrew.artifact.hash']} label="Returned" empty="Nothing came back in this span." />
     <h4>Events</h4>
     {events.length ? <ol>{events.slice(start, start + pageSize).map(event => <li key={event.seq}>
       <time dateTime={event.at}>{clock.format(Date.parse(event.at))}</time> <code>#{event.seq}</code> {event.type}</li>)}</ol>
@@ -56,7 +54,7 @@ function SpanDetails({ span, client, pane }) {
 
 function Stats({ stats }) {
   const items = [['Duration', stats.duration == null ? '·' : durationText(stats.duration)], ['Turns', stats.turns], ['Agents', stats.agents],
-    ['Tokens', stats.tokens ? compact.format(stats.tokens) : '·'], ['Cost', stats.cost ?? 'Price unknown'], ['Approvals', stats.approvals + ' open']];
+    ['Tokens', stats.tokens ? compact.format(stats.tokens) : '·'], ['Cost', stats.cost ?? 'Price unknown'], ['Open approvals', stats.approvals]];
   return <dl className="inspector-stats" aria-label="Run summary">{items.map(([label, value]) =>
     <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }
@@ -162,13 +160,16 @@ export function RunInspector({ run, client, focusSeq, focusSpan, history, connec
   const tick = ms => total >= 120000 ? Math.round(ms / 60000) + 'm' : total >= 10000 ? Math.round(ms / 1000) + 's'
     : Math.round(ms / 100) / 10 + 's';
   const ticks = Array.from({ length: 6 }, (_, i) => tick(total * i / 5));
+  // The bottom panel's Checks tab reads the same function, so both views always report the same checks.
+  const checks = history && <div className="inspector-checks"><h3>Run checks</h3><ChecksList checks={runChecks({ run, history, connected })} /></div>;
+  // The target header has two actions; the local trace file (ADR-0006) stays one click away under the checks.
+  const save = <button className="inspector-save" disabled={!!busy} onClick={() => action('telemetry')}>Save trace</button>;
   return <section className="run-inspector" aria-label="Run Inspector">
-    <header><div className="inspector-title"><span className="muted">Runs /</span> <strong>{run.goal.split('\n')[0]}</strong>
-      <code>{run.runId}</code><Status run={run} /></div>
+    <header><div className="inspector-title"><strong>{run.goal.split('\n')[0]}</strong>
+      <code title={run.runId}>{run.runId.slice(0, 14)}</code><Status run={run} /></div>
       <div className="inspector-actions">
         <button disabled={!!busy} onClick={() => action('replay')}>Replay with fake agents</button>
-        <button data-command="run.export" disabled={!!busy} onClick={() => action('export')}>Export transcript</button>
-        <button disabled={!!busy} onClick={() => action('telemetry')}>Save trace</button></div></header>
+        <button data-command="run.export" disabled={!!busy} onClick={() => action('export')}>Export transcript</button></div></header>
     {(busy || result) && <output>{busy ? 'Working…' : result}</output>}
     <Stats stats={stats} />
     {error && <p role="alert">{error} <button onClick={() => refresh.current.request()}>Retry</button></p>}
@@ -195,10 +196,9 @@ export function RunInspector({ run, client, focusSeq, focusSpan, history, connec
               <span className="span-measure">{summary.tokens == null ? '·' : compact.format(summary.tokens)}</span>
               <span className="span-measure">{summary.cost == null ? '·' : '$' + summary.cost}</span></button>;
           })}</div></div>
+        {checks}{save}
       </div>
       <SpanDetails key={selectedSpan.spanId} span={selectedSpan} client={client} pane={pane} /></div>}
-    {/* The bottom panel's Checks tab reads the same function, so both views always report the same checks. */}
-    {history && <footer className="inspector-checks"><h3>Checks on this run</h3>
-      <ChecksList checks={runChecks({ run, history, connected })} /></footer>}
+    {!rows.length && <div>{checks}{save}</div>}
   </section>;
 }

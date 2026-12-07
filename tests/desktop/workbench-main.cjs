@@ -203,8 +203,9 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js("!!document.querySelector('.bottom-panel .run-inspector')"), false, 'The bottom panel no longer hosts the Inspector');
       await js("document.querySelectorAll('.span-list button')[1].click()");
       await until("document.querySelector('.span-details').innerText.includes('message.completed')");
-      await click('View packet'); await until("document.querySelector('.span-details pre')?.textContent === 'Approved test input'");
-      await click('View returned artifact'); await until("document.querySelector('.span-details').textContent.includes('Test artifact content')");
+      // What was sent and what came back show without a click (UI-56).
+      await until("document.querySelector('.span-details [aria-label=\"What was sent\"]')?.textContent === 'Approved test input'");
+      await until("document.querySelector('.span-details [aria-label=\"Returned\"]')?.textContent === 'Test artifact content'");
       await click('Export transcript'); await until("document.querySelector('.run-inspector output')?.textContent.includes('transcript.json')");
       await click('Replay with fake agents'); await until("document.querySelector('.run-inspector output')?.textContent.includes('Replayed 2 turns')");
       await click('Save trace'); await until("document.querySelector('.run-inspector output')?.textContent.includes('local-trace.json')");
@@ -239,7 +240,9 @@ app.once('browser-window-created', (_event, window) => {
       for (const expected of ['owner-entered test prompt','Trace sales receipts','analyst','Source is March sales','Include refunds','$0.0125','20',
         '1 of 3']) assert.ok(ledger.includes(expected), expected);
       emitEvents([event(8, 'rolecrew.ledger.updated', {section:'progress', op:'set', value:JSON.stringify({steps:[{id:'trace',status:'done'}],stallCount:2,replans:0})})]);
-      await until("document.querySelector('.ledger-stall')?.textContent.includes('2 of 3')");
+      await until("document.querySelector('#ledger-plan')?.textContent.includes('2 of 3')");
+      assert.equal(await js("document.querySelector('#ledger-plan').textContent"), 'PlanStalls 2 of 3', 'the stall count sits in the Plan heading');
+      assert.equal(await js("document.querySelector('.ledger-steps li small').textContent"), 'analyst · Done');
       assert.match(await js("document.querySelector('.ledger-stall').textContent"), /At 3 the lead re-plans/);
       assert.match(await js("document.querySelector('.ledger-decisions').textContent"), /Include refundsAuthor unknown/,
         'an entry without an agent actor names no author');
@@ -251,7 +254,8 @@ app.once('browser-window-created', (_event, window) => {
       await until("document.querySelector('.ledger-goal')?.textContent === 'Trace and reconcile sales receipts'");
       assert.match(await js("document.querySelector('.ledger-tab').innerText"), /Revised by analyst[\s\S]*Earlier goals \(1\)/);
       assert.match(await js("document.querySelector('.ledger-decisions').textContent"), /Exclude test ordersanalyst/);
-      assert.match(await js("document.querySelector('.ledger-stall').textContent"), /0 of 3.*already re-planned once; at 3 the run asks you/);
+      assert.equal(await js("document.querySelector('#ledger-plan').textContent"), 'PlanStalls 0 of 3');
+      assert.match(await js("document.querySelector('.ledger-stall').textContent"), /already re-planned once; at 3 the run asks you/);
       writeFileSync(path.join(screenshotDir, 'live-ledger-tab.png'), (await contents.capturePage()).toPNG());
       await js("document.querySelector('#Run-thread').click()");
       await click('Show ledger beside thread');

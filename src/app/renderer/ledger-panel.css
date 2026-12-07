@@ -11,12 +11,12 @@
 .ledger-body { padding: 0 var(--space-12) var(--space-12); overflow-wrap: anywhere; font-size: var(--type-label-size); }
 .ledger-body section { border-top: 1px solid var(--border-subtle); padding-block: var(--space-12); }
 .ledger-body h3, .ledger-body p, .ledger-body dl { margin: 0; }
-.ledger-body h3 { font-size: inherit; margin-bottom: var(--space-8); }
+.ledger-body h3 { font-size: inherit; margin-bottom: var(--space-8); display: flex; justify-content: space-between; }
 .ledger-body ul { padding-left: var(--space-16); margin: 0; }
 .ledger-plan { list-style: none; padding: 0; margin: 0; }
 .ledger-plan li { display: flex; align-items: baseline; gap: var(--space-8); padding-bottom: var(--space-8); }
 .ledger-body small { display: block; color: var(--text-muted); }
-.ledger-body .ledger-stalls { margin-top: var(--space-8); color: var(--text-secondary); }
+.ledger-body .ledger-stalls { font-weight: normal; }
 .ledger-body dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: var(--space-8); }
 .ledger-body dd { margin: 0; }
 @media (max-width: 900px) {

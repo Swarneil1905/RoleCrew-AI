@@ -47,6 +47,8 @@
 .span-details ol { list-style: none; padding: 0; margin: 0; }
 .span-details li { border-bottom: 1px solid var(--border-subtle); padding: var(--space-4) 0; font-size: var(--type-label-size); }
 .span-details time { color: var(--text-muted); }
+.inspector-checks { margin-top: var(--space-16); }
+.inspector-save { align-self: flex-start; margin-top: var(--space-12); }
 .inspector-checks h3 { font-size: var(--type-label-size); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em;
   margin: 0 0 var(--space-8); }
 @container (max-width: 52rem) { .inspector-columns { grid-template-columns: 1fr; } .inspector-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
