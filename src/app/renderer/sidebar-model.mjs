@@ -33,8 +33,8 @@ export function runMeta(run, now = new Date()) {
 const agentStates = { idle: ['Idle', 'idle'], awaiting_approval: ['Waiting for you', 'waiting'], running: ['Working', 'working'],
   active: ['Working', 'working'], thinking: ['Thinking', 'thinking'], working: ['Working', 'working'], waiting: ['Waiting for you', 'waiting'],
   blocked: ['Blocked', 'blocked'], completed: ['Done', 'done'], done: ['Done', 'done'], failed: ['Failed', 'failed'],
-  uncertain: ['Needs reconciliation', 'waiting'], retryable: ['Interrupted', 'blocked'], stopped: ['Stopped', 'blocked'],
-  cancelled: ['Stopped', 'blocked'] };
+  uncertain: ['Needs reconciliation', 'waiting'], retryable: ['Interrupted', 'blocked'], stopped: ['Stopped', 'stopped'],
+  cancelled: ['Stopped', 'stopped'] };
 export function agentState(state) {
   const [label, icon] = agentStates[state] || ['State unknown', 'idle'];
   return { label, icon };
