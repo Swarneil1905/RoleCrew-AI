@@ -73,3 +73,8 @@ test('the doubled budget stays valid for the protocol', () => {
   assert.equal(rerunSeed(run('budget', { maxTokens: 10, budgetUsd: '0.0000001' }), true).budget.maxUsd, '0.0000002');
   assert.equal(rerunSeed(run('budget'), true).budget, undefined, 'no recorded token budget means nothing to double');
 });
+
+test('every Stopped ending uses the stop icon, not the blocked square', () => {
+  for (const reason of ['owner_stopped', 'round_limit', 'budget', 'stalled']) assert.equal(ending(run(reason)).icon, 'stopped', reason);
+  assert.equal(runStateOf({ state: 'cancelled' }).icon, 'stopped');
+});

@@ -6,10 +6,10 @@ const finished = new Set(['completed', 'failed', 'cancelled']);
 const endings = {
   crew_finished: { label: 'Waiting for you', icon: 'waiting', tone: 'waiting', actions: ['accept', 'again'] },
   accepted: { label: 'Done', icon: 'done', tone: 'done', actions: ['again'] },
-  owner_stopped: { label: 'Stopped', icon: 'blocked', tone: 'muted', actions: ['again'] },
-  round_limit: { label: 'Stopped', icon: 'blocked', tone: 'muted', actions: ['again', 'raise'] },
-  budget: { label: 'Stopped', icon: 'blocked', tone: 'muted', actions: ['again', 'raise'] },
-  stalled: { label: 'Stopped', icon: 'blocked', tone: 'muted', actions: ['again'] },
+  owner_stopped: { label: 'Stopped', icon: 'stopped', tone: 'muted', actions: ['again'] },
+  round_limit: { label: 'Stopped', icon: 'stopped', tone: 'muted', actions: ['again', 'raise'] },
+  budget: { label: 'Stopped', icon: 'stopped', tone: 'muted', actions: ['again', 'raise'] },
+  stalled: { label: 'Stopped', icon: 'stopped', tone: 'muted', actions: ['again'] },
   failed: { label: 'Failed', icon: 'failed', tone: 'danger', actions: ['again'] }
 };
 

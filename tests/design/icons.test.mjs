@@ -38,7 +38,7 @@ test('meaningful icons have an accessible name and stay out of tab order', async
 test('navigation and run states use the same family', async () => {
   const { iconPaths } = await import(new URL('../../src/app/design/iconPaths.js', import.meta.url));
   for (const name of ['runs', 'crews', 'agents', 'review', 'connections', 'settings',
-    'idle', 'thinking', 'working', 'waiting', 'blocked', 'done', 'failed']) {
+    'idle', 'thinking', 'working', 'waiting', 'blocked', 'stopped', 'done', 'failed']) {
     assert.ok(iconPaths[name]?.length, name);
   }
 });
@@ -50,6 +50,8 @@ test('agent states retain their distinct shapes without color', () => {
   assert.match(svg('working'), /<circle[^>]*fill="currentColor"/);
   assert.match(svg('waiting'), /M13\.73 4.*l-8 14.*h16/);
   assert.match(svg('blocked'), /<rect[^>]*width="18"[^>]*height="18"/);
+  // Stopped is a stop sign in a circle, so it cannot be read as an empty checkbox.
+  assert.match(svg('stopped'), /<circle[^>]*r="10"[\s\S]*<rect[^>]*width="6"/);
 });
 
 test('application screens contain no ad hoc SVG or emoji icons', async () => {
