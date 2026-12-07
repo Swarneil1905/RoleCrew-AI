@@ -7,7 +7,8 @@
 .settings-content { padding: var(--space-24) var(--space-32); max-width: 900px; }
 .settings-nav button { text-align: left; border-color: transparent; background: transparent; border-left: 2px solid transparent; border-radius: 0; }
 .settings-nav button[aria-current='page'] { background: var(--bg-selected); border-left-color: var(--accent-solid); }
-.settings-nav p { margin: var(--space-16) var(--space-12) 0; padding-top: var(--space-16); border-top: 1px solid var(--border-subtle); font-size: var(--type-label-size); }
+.settings-nav p { margin: var(--space-16) var(--space-12) 0; padding-top: var(--space-16); border-top: 1px solid var(--border-subtle);
+  font-size: var(--type-label-size); }
 .settings-content > h2 { font-size: 18px; margin-bottom: var(--space-12); }
 .settings-content h3 { font-size: var(--type-label-size); color: var(--text-muted); font-weight: var(--type-caps-weight);
   letter-spacing: var(--type-caps-letter-spacing); text-transform: uppercase; margin: var(--space-24) 0 var(--space-4); }
