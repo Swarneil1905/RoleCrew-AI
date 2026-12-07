@@ -31,7 +31,13 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
   Object.assign(crewDelays, { support: 400, sales: 20 });
   await choose('support', 'palette-crew_support');
   await choose('sales', 'palette-crew_sales');
-  await new Promise(resolve => setTimeout(resolve, 600));
+  const loads = requests.filter(request => request.method === 'crews.get').slice(-2);
+  assert.deepEqual(loads.map(load => load.params.crewId), ['support', 'sales']);
+  for (const start = Date.now(); !loads.every(load => load.answered);) {
+    assert.ok(Date.now() - start < 5000, 'both crew loads finish');
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  await until(`${savedCrew} === 'sales' && document.activeElement.getAttribute('aria-label') === 'Saved crew'`);
   assert.equal(await js(savedCrew), 'sales', 'a slower earlier load does not replace the latest selection');
   assert.equal(await js(`document.querySelector('input[aria-label="Crew name"]').value`), 'sales');
   assert.equal(await js(`document.activeElement.getAttribute('aria-label')`), 'Saved crew');
