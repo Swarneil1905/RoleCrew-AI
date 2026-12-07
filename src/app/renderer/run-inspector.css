@@ -1,4 +1,5 @@
-.run-inspector { display: flex; flex-direction: column; gap: var(--space-12); }
+/* Columns follow the inspector's own width: the Native run detail is narrow even on a wide window. */
+.run-inspector { display: flex; flex-direction: column; gap: var(--space-12); container-type: inline-size; }
 .run-inspector > * { flex: none; }
 .run-inspector header, .inspector-actions, .run-inspector nav { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
 .run-inspector header { justify-content: space-between; }
@@ -19,7 +20,8 @@
 .span-head > span:nth-child(n+3), .span-measure { text-align: end; font-variant-numeric: tabular-nums; }
 .span-ticks { display: flex; justify-content: space-between; font: 10px var(--type-mono-font-family); }
 .span-ticks i { font-style: normal; white-space: nowrap; }
-.span-list { height: 420px; max-height: 60vh; overflow: auto; position: relative; }
+/* No height of its own: the list grows with its rows and the run pane scrolls it. */
+.span-list { position: relative; }
 .span-list button { position: absolute; left: 0; right: 0; height: 32px; text-align: start; border: 0; border-radius: 0;
   border-bottom: 1px solid var(--border-subtle); background: transparent; padding: 0 var(--space-4); }
 .span-list button[aria-selected="true"] { background: var(--bg-selected); }
@@ -47,5 +49,8 @@
 .span-details time { color: var(--text-muted); }
 .inspector-checks h3 { font-size: var(--type-label-size); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em;
   margin: 0 0 var(--space-8); }
-@media (max-width: 1100px) { .inspector-columns { grid-template-columns: 1fr; } .inspector-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 52rem) { .inspector-columns { grid-template-columns: 1fr; } .inspector-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .span-details { border-inline-start: 0; border-top: 1px solid var(--border-subtle); padding: var(--space-8) 0; } }
+/* Narrower still, the span columns shrink and the timeline keeps only its first and last tick, so the header fits its row. */
+@container (max-width: 36rem) { .span-head, .span-list button { grid-template-columns: minmax(8rem, 1.4fr) minmax(4rem, 2fr) 7ch 8ch; }
+  .span-ticks i:not(:first-child, :last-child) { display: none; } }

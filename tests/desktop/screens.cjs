@@ -58,6 +58,37 @@ async function settleThread(page) {
   });
 }
 
+// A run tab fills its area down to the bottom edge, and only one region inside it scrolls (UI-38).
+// Every open pane is checked, so split view counts too. Layout is read until it settles after a resize or tab switch.
+async function assertFills(page, label) {
+  let result;
+  for (let i = 0; i < 20; i++) {
+    result = await page.evaluate(() => [...document.querySelectorAll('.run-pane')].filter(pane => pane.offsetParent).map(pane => {
+      const area = pane.closest('.editor-main').getBoundingClientRect();
+      const scrolls = el => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1;
+      return {gap: Math.round(area.bottom - pane.getBoundingClientRect().bottom),
+        scrollers: [pane, ...pane.querySelectorAll('*')].filter(scrolls).map(el => el.className)};
+    }));
+    if (result.length && result.every(pane => pane.gap <= 1 && pane.scrollers.length <= 1)) return;
+    await page.waitForTimeout(100);
+  }
+  assert.ok(result.length, label + ': no run pane is open');
+  for (const {gap, scrollers} of result) {
+    assert.ok(gap <= 1, label + ': the tab stops ' + gap + 'px above the bottom of its area');
+    assert.ok(scrollers.length <= 1, label + ': more than one region scrolls: ' + scrollers.join(', '));
+  }
+}
+
+// The span header fits its row (in the narrow Native pane it ran under the details), and the details sit beside or below the table.
+async function assertInspectorClear(page, label) {
+  const overlap = await page.evaluate(() => {
+    const head = document.querySelector('.span-head'), details = document.querySelector('.span-details').getBoundingClientRect();
+    const table = document.querySelector('.span-table').getBoundingClientRect();
+    return head.scrollWidth > head.clientWidth + 1 || (table.right > details.left + 1 && table.bottom > details.top + 1);
+  });
+  assert.equal(overlap, false, label + ': the span details overlap the span table');
+}
+
 async function recordedState(fixture) {
   const app = await launch(fixture);
   try {
@@ -80,7 +111,7 @@ test('fresh scripted profiles produce identical run summaries, transcripts and t
 });
 
 for (const fixture of fixtures) {
-  test('Capture ' + fixture, {timeout: 120000}, async () => {
+  test('Capture ' + fixture, {timeout: 240000}, async () => {
     const desktop = await launch(fixture);
     let profile;
     try {
@@ -101,7 +132,7 @@ for (const fixture of fixtures) {
         if (await layoutSwitch.count()) await layoutSwitch.click();
         await page.getByRole('radio', {name:layout === 'native' ? 'Light' : 'Dark', exact:true}).click();
         await page.locator(layout === 'native' ? '.workbench.analyst' : '.workbench:not(.analyst)').waitFor();
-        for (const [width,height] of [[1280,800],[1920,1080]]) {
+        for (const [width,height] of [[1280,800],[1440,900],[1920,1080]]) {
           await page.setViewportSize({width,height});
           async function capture(name) {
             await page.evaluate(() => document.fonts.ready);
@@ -237,9 +268,12 @@ for (const fixture of fixtures) {
           await page.locator('#Run-ledger').click();
           await page.locator('.run-pane .ledger-tab').waitFor();
           await capture('ledger');
+          await assertFills(page, [layout, width + 'x' + height, 'ledger'].join(' '));
           await page.locator('#Run-inspector').click();
           await page.locator('.run-inspector .span-list [role=treeitem]').first().waitFor();
           await capture('inspector');
+          await assertFills(page, [layout, width + 'x' + height, 'inspector'].join(' '));
+          await assertInspectorClear(page, [layout, width + 'x' + height, 'inspector'].join(' '));
           await page.locator('#Run-thread').click();
           await page.locator('.approval-card.awaiting').waitFor();
           const panelReady = { Checks: '.run-checks li', Events: '.panel-event', Output: '.panel-host', Trace: '.panel-trace tbody tr' };
