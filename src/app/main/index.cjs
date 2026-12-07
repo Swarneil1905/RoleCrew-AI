@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, session } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, session } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const page = path.join(__dirname, '../renderer/index.html');
@@ -61,7 +61,12 @@ ipcMain.handle('rolecrew:request', (event, method, params) => {
   return protocolClient.request(method, params);
 });
 
+// The title bar holds the only menu (UI-40). These keep the zoom keys the native menu had; Chromium handles the edit keys in inputs.
+const zoomKeys = { '=': level => level + 0.5, '+': level => level + 0.5, '-': level => level - 0.5, '0': () => 0 };
+
 async function openWindow() {
+  // macOS needs its menu for the edit keys; RoleCrew ships for Windows only today.
+  if (process.platform === 'win32') Menu.setApplicationMenu(null);
   window = new BrowserWindow({
     title: 'RoleCrew AI',
     icon: path.join(__dirname, '../brand/rolecrew.png'),
@@ -80,6 +85,14 @@ async function openWindow() {
   });
   window.webContents.setWindowOpenHandler(({ url }) => require('./external-links.cjs').openAllowed(url, require('electron').shell.openExternal));
   window.webContents.on('will-navigate', event => event.preventDefault());
+  window.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.alt || input.meta) return;
+    const zoom = input.control && zoomKeys[input.key], contents = window.webContents;
+    if (zoom) contents.setZoomLevel(zoom(contents.getZoomLevel()));
+    else if (input.key === 'F11' && !input.control && !input.shift) window.setFullScreen(!window.isFullScreen());
+    else return;
+    event.preventDefault();
+  });
   // The layout chooser is for real launches. Test and development runs skip it unless ROLECREW_FIRST_LAUNCH=1.
   const firstLaunch = app.isPackaged || process.env.ROLECREW_FIRST_LAUNCH === '1';
   await window.loadFile(page, firstLaunch ? { query: { firstLaunch: '1' } } : undefined);
