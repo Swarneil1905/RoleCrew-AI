@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { parentsOf, spanTiming, traceRange, traceRefresh, traceRows, traceStats, visibleRows } from './inspector-model.mjs';
 import { ChecksList, durationText, spanSummary } from './RunPanel.jsx';
@@ -82,7 +82,16 @@ export function RunInspector({ run, client, focusSeq, focusSpan, history, connec
   const shown = useMemo(() => visibleRows(rows, collapsed), [rows, collapsed]);
   const range = useMemo(() => traceRange(spans || []), [spans]);
   const stats = useMemo(() => traceStats(spans || [], run), [spans, run]);
-  const virtual = useVirtualizer({ count: shown.length, getScrollElement: () => viewport.current, estimateSize: () => rowHeight, overscan: 12 });
+  // The run pane is the one scroller (UI-38), so the list scrolls with it and starts this far into the pane's content.
+  const [margin, setMargin] = useState(0);
+  const scroller = () => viewport.current?.closest('.run-pane') || viewport.current;
+  const virtual = useVirtualizer({ count: shown.length, getScrollElement: scroller, estimateSize: () => rowHeight, overscan: 12, scrollMargin: margin });
+  useLayoutEffect(() => {
+    const list = viewport.current, box = scroller();
+    if (!list || box === list) return;
+    const next = Math.round(list.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop);
+    if (next !== margin) setMargin(next);
+  });
   const selectedSpan = rows.find(row => row.span.spanId === selected)?.span || rows[0]?.span;
   function select(spanId, focus = true) {
     setSelected(spanId);
@@ -176,7 +185,7 @@ export function RunInspector({ run, client, focusSeq, focusSpan, history, connec
             const parent = tree.children.has(span.spanId);
             return <button key={span.spanId} role="treeitem" data-span-id={span.spanId} aria-level={depth + 1} aria-selected={span === selectedSpan}
               aria-expanded={parent ? !collapsed.has(span.spanId) : undefined} tabIndex={span === selectedSpan ? 0 : -1}
-              style={{ transform: `translateY(${item.start}px)`, '--span-depth': Math.min(depth, 8) }}
+              style={{ transform: `translateY(${item.start - margin}px)`, '--span-depth': Math.min(depth, 8) }}
               onClick={() => select(span.spanId)} onDoubleClick={() => parent && toggle(span.spanId, collapsed.has(span.spanId))}>
               <span className="span-caption">{parent ? <span className="span-twisty" aria-hidden="true">{collapsed.has(span.spanId) ? '▸' : '▾'}</span>
                 : <span className="span-twisty" />}<span className={'span-kind kind-' + summary.kind}>{summary.kind}</span>

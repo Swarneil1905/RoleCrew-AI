@@ -1,3 +1,5 @@
+/* Every run tab, not only Thread, gets the editor's full height, so its main region reaches the bottom edge. */
+.editor-main > [role="tabpanel"]:has(.run-workspace), .editor-main > [role="region"]:has(.run-workspace) { height: 100%; }
 .run-detail:has(.run-workspace) { height: 100%; min-height: 100%; display: flex; flex-direction: column; }
 .run-workspace { flex: 1 1 18rem; min-height: 14rem; display: flex; flex-direction: column; }
 .run-subtabs { flex: none; display: flex; align-items: stretch; border-bottom: 1px solid var(--border-subtle); background: var(--bg-app); }
