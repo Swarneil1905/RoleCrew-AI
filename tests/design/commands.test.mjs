@@ -22,7 +22,7 @@ test('every keyboard table action is registered once with its shortcut and is re
     assert.equal(shortcutLabel(command), shortcut, title);
     assert.ok(palette.some(item => item.command === command), title + ' is listed in the palette');
   }
-  for (const title of ['Switch to Workbench layout', 'Switch to Native layout', 'Use dark theme', 'Use light theme', 'Follow system theme'])
+  for (const title of ['Switch to Workbench layout', 'Switch to Native layout', 'Use dark theme', 'Use light theme', 'Match Windows theme'])
     assert.ok(commands.some(item => item.title === title), title);
 });
 

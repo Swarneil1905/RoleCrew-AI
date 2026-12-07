@@ -19,8 +19,10 @@ contextBridge.exposeInMainWorld('rolecrewFolders', Object.freeze({
 }));
 
 // Zoom and full screen for the View menu; main applies them to this window only.
-contextBridge.exposeInMainWorld('rolecrewWindow', Object.freeze(Object.fromEntries(['zoomIn', 'zoomOut', 'zoomReset', 'fullScreen']
-  .map(action => [action, () => ipcRenderer.invoke('rolecrew:window', action)]))));
+contextBridge.exposeInMainWorld('rolecrewWindow', Object.freeze({
+  ...Object.fromEntries(['zoomIn', 'zoomOut', 'zoomReset', 'fullScreen'].map(action => [action, () => ipcRenderer.invoke('rolecrew:window', action)])),
+  setTextSize: percent => ipcRenderer.invoke('rolecrew:window', 'textSize', percent)
+}));
 
 contextBridge.exposeInMainWorld('rolecrew', Object.freeze({
   request(method, params) {

@@ -8,7 +8,7 @@ JSON and generated CSS together. `npm test` checks that they match.
 CSS names replace dots with hyphens: `bg.surface` becomes `--bg-surface`.
 New profiles follow the operating system. The title bar switches between Workbench and Native.
 Settings saves both layout and theme in the desktop profile. Native starts in Light on its
-first visit. Either layout can use Dark, Light or Follow system. On the document root,
+first visit. Either layout can use Dark, Light or Match Windows. On the document root,
 `data-theme="system"` follows live OS changes.
 
 Use primary, secondary or muted text, accent links, and state text on any `bg.*`

@@ -404,6 +404,35 @@ app.once('browser-window-created', (_event, window) => {
       await until(`innerWidth>900`);
       await js(`document.querySelector('[aria-label="Settings"]').click()`);
       await click('Appearance');
+      // UI-51: Theme is three radio buttons that arrow keys move between; Text size sets the window zoom and Code font the
+      // mono token. Both survive a reload.
+      assert.deepEqual(await js(`[...document.querySelectorAll('[role=radiogroup][aria-label=Theme] [role=radio]')].map(r => r.textContent)`),
+        ['Dark', 'Light', 'Match Windows']);
+      await js(`document.querySelector('[role=radiogroup][aria-label=Theme] [aria-checked=true]').focus()`);
+      const themeBefore = await js(`document.activeElement.textContent`);
+      await key('ArrowRight');
+      await until(`document.activeElement.getAttribute('aria-checked') === 'true' && document.activeElement.textContent !== '${themeBefore}'`);
+      assert.equal(await js(`[...document.querySelectorAll('[role=radiogroup][aria-label=Theme] [tabindex="0"]')].length`), 1, 'one tab stop');
+      const choose = (id, value) => js(`{ const s = document.getElementById('setting-${id}');
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '${value}'); s.dispatchEvent(new Event('change', { bubbles: true })); }`);
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const zoomed = async factor => { for (let tries = 100; tries && Math.abs(contents.getZoomFactor() - factor) > 0.001; tries--) await wait(30);
+        assert.equal(Math.round(contents.getZoomFactor() * 100), Math.round(factor * 100), 'zoom factor'); };
+      const mono = `getComputedStyle(document.documentElement).getPropertyValue('--type-mono-font-family').trim()`;
+      await choose('textSize', '125'); await choose('codeFont', 'consolas');
+      await zoomed(1.25); await until(`${mono}.startsWith('Consolas')`);
+      const settingsReload = once(contents, 'did-finish-load');
+      contents.reload();
+      await settingsReload;
+      await until(`${mono}.startsWith('Consolas')`); await zoomed(1.25);
+      await js(`window.rolecrewWindow.zoomIn()`);
+      await zoomed(1.2 ** (Math.log(1.25) / Math.log(1.2) + 0.5));
+      await js(`window.rolecrewWindow.zoomReset()`);
+      await zoomed(1.25);
+      await js(`document.querySelector('[aria-label="Settings"]').click()`);
+      await click('Appearance');
+      await choose('textSize', '100'); await choose('codeFont', 'jetbrains');
+      await zoomed(1); await until(`${mono}.startsWith('"JetBrains Mono"')`);
       await click('Reset layout');
       await until(scheme + " === 'dark' && document.documentElement.dataset.theme === 'system'");
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='260'`);

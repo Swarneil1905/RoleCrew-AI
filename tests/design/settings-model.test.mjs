@@ -25,14 +25,25 @@ test('missing, malformed or hostile stored settings fall back to defaults', () =
   assert.deepEqual(readSettings('not json'), defaultSettings);
   assert.deepEqual(readSettings('{"version":9}'), defaultSettings);
   const read = readSettings(JSON.stringify({ version: 1, startView: 'nowhere', density: 'huge', confirmStop: 'yes',
-    runBudget: -5, crewBudget: 1.5, autonomy: 'rm -rf', defaultWorkspace: 7, askCloud: null }));
+    runBudget: -5, crewBudget: 1.5, autonomy: 'rm -rf', defaultWorkspace: 7, askCloud: null, textSize: 333, codeFont: 'Comic Sans' }));
   assert.deepEqual(read, defaultSettings);
 });
 
 test('valid stored settings survive a round trip', () => {
   const saved = { ...defaultSettings, startView: 'review', density: 'compact', confirmStop: false, autonomy: 'watch-only',
-    runBudget: 8000, crewBudget: 16000, askCloud: false, defaultWorkspace: 'C:\work\repo' };
+    runBudget: 8000, crewBudget: 16000, askCloud: false, defaultWorkspace: 'C:\work\repo', textSize: 125, codeFont: 'consolas' };
   assert.deepEqual(readSettings(JSON.stringify(saved)), saved);
+});
+
+test('text size and code font default to 100% and the bundled font, and accept a select value (UI-51)', () => {
+  assert.equal(defaultSettings.textSize, 100);
+  assert.equal(defaultSettings.codeFont, 'jetbrains');
+  assert.equal(readSettings(JSON.stringify({ version: 1, textSize: '110' })).textSize, 110, 'a select hands back a string');
+  assert.equal(readSettings(JSON.stringify({ version: 1, textSize: 105 })).textSize, 100, 'only the listed sizes');
+  const byId = Object.fromEntries(settingDefs.map(def => [def.id, def]));
+  assert.deepEqual(byId.textSize.options.map(option => option[1]), ['90%', '100%', '110%', '125%', '150%']);
+  assert.equal(byId.textSize.description, 'Scales the whole app.');
+  assert.equal(byId.codeFont.description, 'Used in diffs, logs and model names.');
 });
 
 test('budgets are positive whole numbers or empty', () => {
