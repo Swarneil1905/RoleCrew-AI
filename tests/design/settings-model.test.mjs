@@ -25,13 +25,13 @@ test('missing, malformed or hostile stored settings fall back to defaults', () =
   assert.deepEqual(readSettings('not json'), defaultSettings);
   assert.deepEqual(readSettings('{"version":9}'), defaultSettings);
   const read = readSettings(JSON.stringify({ version: 1, startView: 'nowhere', density: 'huge', confirmStop: 'yes',
-    runBudget: -5, crewBudget: 1.5, autonomy: 'rm -rf', updateChannel: 'x', defaultWorkspace: 7, askCloud: null }));
+    runBudget: -5, crewBudget: 1.5, autonomy: 'rm -rf', defaultWorkspace: 7, askCloud: null }));
   assert.deepEqual(read, defaultSettings);
 });
 
 test('valid stored settings survive a round trip', () => {
   const saved = { ...defaultSettings, startView: 'review', density: 'compact', confirmStop: false, autonomy: 'watch-only',
-    runBudget: 8000, crewBudget: 16000, askCloud: false, updateChannel: 'preview', defaultWorkspace: 'C:\work\repo' };
+    runBudget: 8000, crewBudget: 16000, askCloud: false, defaultWorkspace: 'C:\work\repo' };
   assert.deepEqual(readSettings(JSON.stringify(saved)), saved);
 });
 
@@ -92,4 +92,10 @@ test('the start-up view overrides the saved section, even with nothing saved', a
 
 test('the cloud setting carries no apology caption', () => {
   assert.equal(settingDefs.find(def => def.id === 'askCloud').note, undefined);
+});
+
+test('every Settings row changes real behaviour: no notes, and no update channel the build cannot use', () => {
+  assert.deepEqual(settingDefs.filter(def => def.note).map(def => def.id), []);
+  assert.equal(settingDefs.some(def => def.id === 'updateChannel'), false);
+  assert.equal('updateChannel' in defaultSettings, false);
 });

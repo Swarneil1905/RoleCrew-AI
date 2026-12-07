@@ -95,6 +95,31 @@ internal static partial class Program
             }
             finally { engine.Dispose(); Directory.Delete(root, true); }
         }
+        // The Settings default run budget arrives as the run budget. A 500-token run makes its first call inside the budget,
+        // asks once it has used it, and a call that would go over ends the run as Stopped (budget) instead of failing.
+        {
+            var (root, host, engine) = await LaunchFixture("turns: [[{usage: {tokensIn: 300, tokensOut: 200}}]]");
+            try
+            {
+                var run = (await host.RunsStartAsync(new() { CrewId = "ollama:auto", WorkspaceId = "repo", Goal = "Summarize",
+                    Budget = new() { MaxTokens = 500, MaxUsd = "0" } }, default)).RunId;
+                var preview = engine.Preview(run);
+                if (preview.EstTokensIn + preview.EstTokensOut > 500) throw new Exception("The first call of a 500-token run must fit its budget.");
+                engine.Approve(preview.PreviewId, preview.ConsentScope);
+                for (var i = 0; i < 200 && engine.PendingApprovals(run).Count == 0; ++i) await Task.Delay(25);
+                var ask = engine.PendingApprovals(run).Single();
+                if (engine.Get(run).State != "awaiting_approval" || ask.GetProperty("kind").GetString() != "budget" ||
+                    !ask.GetProperty("detail").GetString()!.Contains("500 token budget"))
+                    throw new Exception("A run with a 500-token budget must pause and ask when it reaches 500 tokens.");
+                var over = (await host.RunsStartAsync(new() { CrewId = "ollama:auto", WorkspaceId = "repo", Goal = new string('x', 600),
+                    Budget = new() { MaxTokens = 500, MaxUsd = "0" } }, default)).RunId;
+                var big = engine.Preview(over);
+                engine.Approve(big.PreviewId, big.ConsentScope);
+                if (engine.Get(over).State != "cancelled" || engine.Get(over).EndReason != "budget")
+                    throw new Exception("A call that would go over the run budget must end the run as Stopped (budget).");
+            }
+            finally { engine.Dispose(); Directory.Delete(root, true); }
+        }
         // Spawn is requested by the delegation path through one method, gated by level.
         foreach (var (name, level, _) in cases)
         {

@@ -109,12 +109,6 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
         {
             if (member.Runtime == "model" && (member.Connection == null || member.Model == null))
                 errors.Add(new(At(member, "model"), null, $"'{member.AgentId}' uses a cloud model but no model is chosen.", "Choose a model, or set the runtime to Ollama."));
-            if (member.BudgetUsd is { } usd && crew.BudgetUsd is { } crewUsd && usd > crewUsd)
-                errors.Add(new(At(member, "budgetUsd"), null, $"'{member.AgentId}' has a budget per run of ${usd}, above the crew budget of ${crewUsd}.",
-                    $"Lower it to ${crewUsd} or less, or raise the crew budget."));
-            if (member.BudgetTokens is { } tokens && crew.MaxTokens is { } crewTokens && tokens > crewTokens)
-                errors.Add(new(At(member, "budgetTokens"), null, $"'{member.AgentId}' has a token budget of {tokens}, above the crew token budget of {crewTokens}.",
-                    $"Lower it to {crewTokens} or less, or raise the crew token budget."));
         }
         // A missing connection is named with the place to fix it, so the owner is never told only that a crew is invalid.
         if (knownConnections != null)

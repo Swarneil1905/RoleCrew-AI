@@ -7,13 +7,13 @@ import { issueAgent, providersFor } from './crew/crew-fields.mjs';
 import './crew-setup.css';
 import './crew/crew-canvas.css';
 
-export function CrewSetup({ client, connected, target, onSetUp }) {
+export function CrewSetup({ client, connected, target, onSetUp, defaults }) {
   const [agents, setAgents] = useState([]);
   const [files, setFiles] = useState([]);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [file, setFile] = useState(null);
-  const [doc, setDoc] = useState(newCrew);
+  const [doc, setDoc] = useState(() => newCrew(defaults));
   const [selected, select] = useState('');
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(null);
@@ -28,6 +28,8 @@ export function CrewSetup({ client, connected, target, onSetUp }) {
   const [creating, setCreating] = useState(false);
   const [highlight, setHighlight] = useState(null);
   const savedSelect = useRef(null), focusSaved = useRef(false), latestLoad = useRef(0);
+  // A blank new crew follows Settings changed while this editor stays open in the background.
+  useEffect(() => { if (!file && !dirty) setDoc(newCrew(defaults)); }, [defaults?.autonomy, defaults?.crewBudget]);
   const loadingCrew = useRef(false), handled = useRef(null);
   const [opened, setOpened] = useState(0); // Counts completed latest loads, so focus follows the crew that won.
   useEffect(() => {
@@ -102,7 +104,7 @@ export function CrewSetup({ client, connected, target, onSetUp }) {
     try {
       const saved = id ? await client.request('crews.get', { crewId: id }) : null;
       if (load !== latestLoad.current) return;
-      const next = saved ? loadCrew(saved) : newCrew();
+      const next = saved ? loadCrew(saved) : newCrew(defaults);
       setDoc(next); setFile(saved); select(next.getIn(['main', 'agent']));
       setDirty(false); setPending(null); setNotice(''); setError(''); setResult(null); setOpened(count => count + 1);
     } catch (reason) { if (load === latestLoad.current) { setError('Could not open ' + id + '. ' + reason.message); setPending(null); } }
@@ -164,7 +166,7 @@ export function CrewSetup({ client, connected, target, onSetUp }) {
         value={data.name ?? ''} onChange={e => setValue(['name'], e.target.value)} />
       <div role="group" aria-label="Mode" className="crew-mode">{[['delegation', 'Delegation'], ['huddle', 'Huddle']].map(([id, label]) =>
         <button key={id} aria-pressed={data.mode === id} onClick={() => data.mode !== id && setMode(id)}>{label}</button>)}</div>
-      <span className="crew-saved muted">{file ? 'Saved as ' + file.crewId + '.yaml' + (dirty ? ' · unsaved changes' : '') : 'Not saved yet'}</span>
+      <span className="crew-saved muted">{file ? 'Saved as ' + file.crewId + '.yaml' + (dirty ? ' Â· unsaved changes' : '') : 'Not saved'}</span>
       <label className="crew-saved-select">Saved crew<select ref={savedSelect} aria-label="Saved crew" disabled={busy || !loaded}
         value={file?.crewId || ''} onChange={e => dirty ? setPending(e.target.value) : open(e.target.value)}>
         <option value="">New crew</option>{files.map(id => <option key={id} value={id}>{id}</option>)}</select></label>
@@ -176,7 +178,7 @@ export function CrewSetup({ client, connected, target, onSetUp }) {
         <button disabled={busy} onClick={() => setPending(null)}>Keep editing</button></div>}
     {error && <p role="alert" className="error">{error}</p>}
     {!loaded && <div role="status">{connected ? error ? <button
-      onClick={() => setAttempt(attempt + 1)}>Retry loading library</button> : 'Loading the agent library…' : 'Waiting for the local core…'}</div>}
+      onClick={() => setAttempt(attempt + 1)}>Retry loading library</button> : 'Loading the agent libraryâ€¦' : 'Waiting for the local coreâ€¦'}</div>}
     <fieldset disabled={busy || !loaded || pending !== null} className="crew-fields">
       <div className="crew-layout">
         <CrewLibrary agents={agents} members={members} highlight={highlight} onAdd={id => assign(id, false)} creating={creating}
@@ -193,6 +195,6 @@ export function CrewSetup({ client, connected, target, onSetUp }) {
         {issueAgent(issue, data) && <button onClick={() => select(issueAgent(issue, data))}>Show {issueAgent(issue, data)}</button>}</li>)}</ul></section>}
     {notice && <p role="status">{notice}</p>}
     {result && <section aria-label="Fake agent results" role="status"><h2>Fake agent test passed</h2>
-      <p>{result.map(id => id + ' · Done').join(' / ')}</p></section>}
+      <p>{result.map(id => id + ' Â· Done').join(' / ')}</p></section>}
   </div>;
 }

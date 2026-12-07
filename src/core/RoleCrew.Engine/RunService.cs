@@ -181,10 +181,10 @@ public sealed partial class RunService : IDisposable
         if (HandoffPreviewIds(store.Read(run)).Contains(preview.PreviewId))
             throw new InvalidOperationException("A handoff packet runs only inside its lead's attempt.");
         try { preview = store.ApproveDispatch(preview.PreviewId, consentScope, approval, rule, automatic, note); }
-        catch (DispatchBudgetExceededException ex) when (HuddleStrategy(store.RunCreated(run)) != null)
+        catch (DispatchBudgetExceededException ex)
         {
-            // A different run may consume the shared crew budget while this preview is open.
-            store.Transition(run, "awaiting_approval", "cancelled", ex.Message, end: "budget");
+            // The call would go over the budget, or a different run used the shared crew budget while this preview was open.
+            store.Transition(run, store.RunState(run), "cancelled", ex.Message, end: "budget");
             return;
         }
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);

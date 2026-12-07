@@ -59,7 +59,7 @@ app.whenReady().then(async () => {
     // A provider that is not set up blocks the preview and says what to do.
     await click('unready');
     await until("document.querySelector('.nr-agents .error')");
-    assert.match(await text('.nr-agents .error'), /lead uses a provider that is not set up yet\.\s*Set it up/);
+    assert.match(await text('.nr-agents .error'), /lead uses a provider that is not set up\.\s*Set it up/);
     assert.equal(await js("document.querySelector('.nr-footer .primary').disabled"), true);
     await shot('provider-not-set-up');
     await click('Set it up');

@@ -1,7 +1,9 @@
 import { Document, isMap, isSeq, parseDocument } from 'yaml';
 
 export const identifier = /^[a-z0-9][a-z0-9-]{0,63}$/;
-export const newCrew = () => new Document({ name: '', mode: 'delegation', maxTokens: 16000, main: { agent: '', access: 'write' }, subagents: [] });
+// A new crew starts from the Settings defaults for autonomy and crew budget.
+export const newCrew = ({ autonomy, crewBudget } = {}) => new Document({ name: '', mode: 'delegation', ...(autonomy && { autonomy }),
+  maxTokens: crewBudget || 16000, main: { agent: '', access: 'write' }, subagents: [] });
 
 // Parses a saved crew file into a YAML Document. The Document stays the source of truth; every edit goes through it.
 export function loadCrew(file) {
