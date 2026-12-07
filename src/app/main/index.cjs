@@ -61,8 +61,21 @@ ipcMain.handle('rolecrew:request', (event, method, params) => {
   return protocolClient.request(method, params);
 });
 
-// The title bar holds the only menu (UI-40). These keep the zoom keys the native menu had; Chromium handles the edit keys in inputs.
-const zoomKeys = { '=': level => level + 0.5, '+': level => level + 0.5, '-': level => level - 0.5, '0': () => 0 };
+// The title bar holds the only menu (UI-40). Its View items (UI-54) and these keys keep the zoom and full screen the native
+// menu had; Chromium handles the edit keys in inputs.
+const windowActions = {
+  zoomIn: contents => contents.setZoomLevel(contents.getZoomLevel() + 0.5),
+  zoomOut: contents => contents.setZoomLevel(contents.getZoomLevel() - 0.5),
+  zoomReset: contents => contents.setZoomLevel(0),
+  fullScreen: () => window.setFullScreen(!window.isFullScreen())
+};
+const zoomKeys = { '=': 'zoomIn', '+': 'zoomIn', '-': 'zoomOut', '0': 'zoomReset' };
+
+ipcMain.handle('rolecrew:window', (event, action) => {
+  requireWorkbenchFrame(event);
+  if (!Object.hasOwn(windowActions, action)) throw new Error('Unknown window action.');
+  windowActions[action](window.webContents);
+});
 
 async function openWindow() {
   // macOS needs its menu for the edit keys; RoleCrew ships for Windows only today.
@@ -87,10 +100,9 @@ async function openWindow() {
   window.webContents.on('will-navigate', event => event.preventDefault());
   window.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || input.alt || input.meta) return;
-    const zoom = input.control && zoomKeys[input.key], contents = window.webContents;
-    if (zoom) contents.setZoomLevel(zoom(contents.getZoomLevel()));
-    else if (input.key === 'F11' && !input.control && !input.shift) window.setFullScreen(!window.isFullScreen());
-    else return;
+    const action = input.control ? Object.hasOwn(zoomKeys, input.key) && zoomKeys[input.key] : input.key === 'F11' && !input.shift ? 'fullScreen' : undefined;
+    if (!action) return;
+    windowActions[action](window.webContents);
     event.preventDefault();
   });
   // The layout chooser is for real launches. Test and development runs skip it unless ROLECREW_FIRST_LAUNCH=1.
