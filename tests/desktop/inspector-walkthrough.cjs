@@ -29,10 +29,12 @@ module.exports = async function inspectorWalkthrough({ js, until, runs, bigSpans
   await until(`document.querySelectorAll('.span-list [role=treeitem]').length > 10`);
   assert.ok(Date.now() - loaded < 4000, '1,000 spans load promptly');
 
-  // Header: title, run id, state and the six stats.
-  assert.match(await js(`document.querySelector('.inspector-title').textContent`), /Thousand spans[\s\S]*big-run[\s\S]*Waiting for you/);
+  // Header: title, short run id, state, the two actions and the six stats (UI-56).
+  assert.match(await js(`document.querySelector('.inspector-title').textContent`), /^Thousand spans[\s\S]*big-run[\s\S]*Waiting for you$/);
+  assert.deepEqual(await js(`[...document.querySelectorAll('.run-inspector header button')].map(b => b.textContent)`),
+    ['Replay with fake agents', 'Export transcript']);
   assert.deepEqual(await js(`[...document.querySelectorAll('.inspector-stats > div')].map(d => d.querySelector('dt').textContent + '=' + d.querySelector('dd').textContent)`),
-    ['Duration=4m 59s', 'Turns=10', 'Agents=2', 'Tokens=1.2M', 'Cost=$0.66', 'Approvals=1 open']);
+    ['Duration=4m 59s', 'Turns=10', 'Agents=2', 'Tokens=1.2M', 'Cost=$0.66', 'Open approvals=1']);
   assert.ok(await js(`document.querySelectorAll('.span-list [role=treeitem]').length`) < 60, 'only visible spans are rendered');
 
   // Keyboard: arrows move, Left collapses and goes to the parent, Right expands and enters, End reaches the last span.
@@ -69,8 +71,8 @@ module.exports = async function inspectorWalkthrough({ js, until, runs, bigSpans
   })()`), [true, true, '1688']);
   await shot('inspector-1000.png');
 
-  // The footer's checks match the bottom panel's Checks tab exactly.
-  await until(`document.querySelectorAll('.inspector-checks .run-checks li').length === 5`);
+  // The checks under the span list match the bottom panel's Checks tab exactly.
+  await until(`document.querySelectorAll('.span-table .inspector-checks .run-checks li').length === 5`);
   const footer = await js(`[...document.querySelectorAll('.inspector-checks .run-checks li')].map(li => li.textContent)`);
   await js(`document.querySelector('#Panel-Checks').click()`);
   await until(`document.querySelectorAll('.bottom-panel .run-checks li').length === 5`);
