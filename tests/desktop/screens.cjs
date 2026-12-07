@@ -123,7 +123,7 @@ for (const fixture of fixtures) {
           }
           // The status bar has the core connected and its connection health settled.
           // The showcase seeds eight runs before the core is ready, so it gets longer than the default wait.
-          await page.locator('.status-bar > [data-status=health]:not([data-health=loading])', {hasText:'Core connected'}).waitFor({timeout:60000});
+          await page.locator('.status-bar > [data-status=health]:not([data-health=loading])', {hasText:'Core connected'}).waitFor(fixture === 'showcase' ? {timeout:60000} : {});
           if (fixture === 'empty-profile') {
             await page.getByText(/No runs yet/).first().waitFor();
             await capture('runs');
@@ -157,7 +157,8 @@ for (const fixture of fixtures) {
           if (fixture === 'showcase') {
             // A run stopped at its round limit: the Stopped word, the reason and the next step.
             await row.filter({hasText:'Draft the key rotation runbook.'}).first().click();
-            await page.getByRole('status', {name:'How this run ended'}).waitFor();
+            await page.locator('.status-bar :text-is("Stopped"):visible').first().waitFor();
+            await page.getByRole('status', {name:'How this run ended'}).getByText('The huddle reached its limit of 1 round.').waitFor();
             await page.getByText('Rotation steps drafted').first().waitFor();
             await capture('stopped');
             continue;
