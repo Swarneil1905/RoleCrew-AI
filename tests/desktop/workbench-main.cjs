@@ -73,6 +73,7 @@ transport.request = async (method, params) => {
   }
   if (method === 'crews.get') {
     await new Promise(resolve => setTimeout(resolve, crewDelays[params.crewId] ?? 0));
+    requests.findLast(request => request.params === params).answered = true; // Lets walkthroughs wait for a delayed load.
     return { crewId: params.crewId, yaml: crewFiles[params.crewId] };
   }
   if (method === 'runs.start') {
