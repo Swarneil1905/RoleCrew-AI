@@ -29,7 +29,7 @@ module.exports = async function panelWalkthrough({ js, until, runs, journals, fa
   await tab('Checks');
   await until(`document.querySelectorAll('.run-checks li').length === 5`);
   assert.deepEqual(await js(`[...document.querySelectorAll('.run-checks li')].map(li => li.querySelector('.check-status').textContent + ' ' + li.querySelector('strong').textContent)`),
-    ['pass Single writer per worktree', 'warn Budget under limit', 'warn Reviewer has not run yet', 'pass No loop or stall', 'pass Core connection']);
+    ['pass Single writer per worktree', 'warn Budget under limit', 'warn Reviewer has not run', 'pass No loop or stall', 'pass Core connection']);
 
   // A run whose journal arrives slowly, then holds 10,000 events.
   const at = '2026-11-27T16:00:00Z';

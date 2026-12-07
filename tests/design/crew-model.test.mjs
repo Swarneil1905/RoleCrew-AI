@@ -30,3 +30,11 @@ test('a crew file loads into a YAML document and a bad one is refused with a rea
   assert.equal(doc.getIn(['subagents', 0, 'agent']), 'b');
   assert.throws(() => loadCrew({ yaml: 'name: c\nmode: delegation\nmain: {agent: a}\n' }), /main agent and a list of subagents/);
 });
+
+test('a new crew opens with the default autonomy and crew budget from Settings', () => {
+  const crew = newCrew({ autonomy: 'watch-only', crewBudget: 9000 });
+  assert.equal(crew.get('autonomy'), 'watch-only');
+  assert.equal(crew.get('maxTokens'), 9000);
+  assert.equal(newCrew().get('maxTokens'), 16000);
+  assert.equal(newCrew({ autonomy: 'approve-key-steps', crewBudget: null }).get('maxTokens'), 16000);
+});

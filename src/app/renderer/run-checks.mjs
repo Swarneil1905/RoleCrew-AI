@@ -40,7 +40,7 @@ function reviewCheck(history) {
     || history.rows.some(row => row.pending && ['write', 'command'].includes(row.request?.kind));
   if (reviewed) return { id: 'review', title, status: 'pass', detail: 'A review is recorded' };
   if (!toAccept) return { id: 'review', title, status: 'pass', detail: 'Nothing to accept yet' };
-  return { id: 'review', title: 'Reviewer has not run yet', status: 'warn', detail: 'required before you can accept',
+  return { id: 'review', title: 'Reviewer has not run', status: 'warn', detail: 'required before you can accept',
     fix: 'Ask the reviewer to check the changes before you approve.' };
 }
 

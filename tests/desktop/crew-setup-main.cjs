@@ -58,20 +58,10 @@ app.once('browser-window-created', (_, window) => {
       await click('Add setup-reviewer as subagent');
       await set('Write access', 'write');
       await set('Worktree', 'review');
-      // Inspector fields: a budget above the crew budget is named beside its field and in the summary, then fixed.
+      // Inspector fields: crew settings are saved with the crew.
       await click('Edit setup-lead');
       await set('Crew budget (USD)', '5');
-      await set('Budget per run (USD)', '9');
-      await until("document.querySelector('[aria-label=\"Validation summary\"]')?.textContent.includes('above the crew budget of $5')");
-      assert.match(await js("document.querySelector('.crew-inspector label:has([aria-label=\"Budget per run (USD)\"])').textContent"),
-        /'setup-lead' has a budget per run of \$9, above the crew budget of \$5\. Lower it to \$5 or less/);
-      assert.match(await js("document.querySelector('[aria-label=\"Validation summary\"] button').textContent"), /Show setup-lead/);
-      await set('Budget per run (USD)', '3');
-      await set('Budget per run (tokens)', '8000');
-      await set('Max turns', '20');
-      await set('Ask me before', 'approve-everything');
       await set('Checks to run before accept', 'dotnet test\nnpm run lint');
-      await until("!document.querySelector('[aria-label=\"Validation summary\"]')");
       // Two writers in one worktree: the message names both agents and the fix.
       await click('Edit setup-reviewer');
       await set('Worktree', 'main');
@@ -100,8 +90,10 @@ app.once('browser-window-created', (_, window) => {
       assert.equal(await js(field('Mode') + ".querySelector('[aria-pressed=true]').textContent"), 'Huddle');
       assert.equal(await js(field('Speaker selection') + '.value'), 'rule-based');
       assert.equal(await js(field('Runtime') + '.value'), 'ollama');
-      assert.deepEqual(await Promise.all(['Budget per run (USD)', 'Budget per run (tokens)', 'Max turns', 'Ask me before', 'Crew budget (USD)', 'Checks to run before accept']
-        .map(label => js(field(label) + '.value'))), ['3', '8000', '20', 'approve-everything', '5', 'dotnet test\nnpm run lint']);
+      assert.deepEqual(await Promise.all(['Crew budget (USD)', 'Checks to run before accept'].map(label => js(field(label) + '.value'))),
+        ['5', 'dotnet test\nnpm run lint']);
+      // Per-member budgets, max turns and Ask me before are not enforced by runs, so the editor does not offer them.
+      assert.equal(await js("document.querySelector('[aria-label=\"Max turns\"], [aria-label=\"Ask me before\"]')"), null);
       await click('Edit setup-reviewer');
       assert.equal(await js(field('Write access') + '.value'), 'write');
       assert.equal(await js(field('Worktree') + '.value'), 'review');

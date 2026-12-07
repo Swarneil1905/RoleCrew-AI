@@ -17,7 +17,7 @@ test('run checks pass, warn and fail from the run summary and its recorded histo
   let checks = runChecks({ run: { budgetUsd: '1.00', spentUsd: '0.95' }, history, connected: false });
   assert.deepEqual(status(checks), { writer: 'pass', budget: 'warn', review: 'warn', stall: 'pass', core: 'fail' });
   assert.equal(checks.find(check => check.id === 'writer').detail, 'only lead holds write');
-  assert.equal(checks.find(check => check.id === 'review').title, 'Reviewer has not run yet');
+  assert.equal(checks.find(check => check.id === 'review').title, 'Reviewer has not run');
   assert.ok(checks.every(check => check.status === 'pass' || check.fix), 'every warning and failure says how to fix it');
   history.append([agent(3, 'rolecrew.workspace.lease_granted', { agentId: 'coder', branch: 'rolecrew/r/lead' }, 'coder'),
     agent(4, 'rolecrew.artifact.recorded', { artifactId: 'r1', kind: 'review', blobHash: 'h' }, 'reviewer'),

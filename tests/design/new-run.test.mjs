@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockers, cloudApproval, costRange, crewCard, effective, money, readRecent, recipients, remember, singleCard, startParams } from '../../src/app/renderer/newrun/new-run-model.mjs';
+import { blockers, cloudApproval, costRange, crewCard, defaultBudget, effective, money, readRecent, recipients, remember, singleCard, startParams } from '../../src/app/renderer/newrun/new-run-model.mjs';
 
 const yaml = `name: mixed
 mode: delegation
@@ -55,7 +55,7 @@ test('providers that receive data are the cloud ones, by name', () => {
 
 test('a provider that is not set up blocks the run and names the member', () => {
   const rows = effective(card, { reviewer: models[2] }, models[1], models);
-  assert.deepEqual(blockers(rows, providers, models[1]), [{ agent: 'reviewer', provider: 'openai', text: 'reviewer uses a provider that is not set up yet.' }]);
+  assert.deepEqual(blockers(rows, providers, models[1]), [{ agent: 'reviewer', provider: 'openai', text: 'reviewer uses a provider that is not set up.' }]);
   assert.deepEqual(blockers(effective(card, {}, models[1], models), providers, models[1]), []);
   assert.equal(blockers(effective(singleCard, {}, null, models), providers, null)[0].text, 'Choose a model for agent.');
 });
@@ -86,4 +86,16 @@ test('a run that sends data off this computer waits for one approval, unless the
   assert.equal(cloudApproval(['Anthropic', 'OpenAI'], true, ['Anthropic']).required, true, 'a new provider needs its own approval');
   assert.equal(cloudApproval(['Anthropic'], false, []).required, false);
   assert.equal(cloudApproval([], true, []).required, false);
+});
+
+test('the default run budget caps a new run, under the crew file limit when the crew sets one', () => {
+  assert.equal(defaultBudget(singleCard, null), undefined);
+  assert.deepEqual(defaultBudget(singleCard, 500), { maxTokens: 500, maxUsd: '0' });
+  const capped = crewCard('mixed', { yaml });
+  assert.equal(capped.limit, 20000);
+  assert.deepEqual(defaultBudget(capped, 50000), { maxTokens: 20000, maxUsd: '0' });
+  assert.deepEqual(defaultBudget(capped, 500), { maxTokens: 500, maxUsd: '0' });
+  const open = crewCard('open', { yaml: yaml.replace(/maxTokens: 20000\r?\n/, '') });
+  assert.ok(open.members.length > 0, 'the crew without a limit still parses');
+  assert.equal(open.limit, null);
 });

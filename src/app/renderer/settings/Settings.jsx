@@ -33,7 +33,7 @@ export function Settings(appearance) {
       <nav aria-label="Settings categories" className="settings-nav">
         {categories.map(item => <button key={item.id} aria-current={!searching && item.id === category ? 'page' : undefined}
           onClick={() => { setQuery(''); setCategory(item.id); }}>{item.label}</button>)}
-        <p className="muted">Models and providers are under <strong>Models</strong> in the activity bar.</p>
+        <p className="muted">Providers and API keys are under <strong>Models</strong>.</p>
       </nav>
       <section className="settings-content" aria-label={title}>
         <h2>{title}</h2>

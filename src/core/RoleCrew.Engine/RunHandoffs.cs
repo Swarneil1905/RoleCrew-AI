@@ -8,7 +8,7 @@ namespace RoleCrew.Engine;
 // Delegation inside a live lead attempt. The Host RPC wiring for the crew MCP delegate tool comes with #38.
 public sealed partial class RunService
 {
-    private sealed class HandoffSlot { public string? PreviewId; public readonly TaskCompletionSource<string?> Answer = new(TaskCreationOptions.RunContinuationsAsynchronously); }
+    private sealed class HandoffSlot { public string? PreviewId; public int MaxOutput; public readonly TaskCompletionSource<string?> Answer = new(TaskCreationOptions.RunContinuationsAsynchronously); }
     private readonly Dictionary<string, HandoffSlot> handoffs = new();
     private static readonly System.Text.RegularExpressions.Regex ModelName = new(@"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\z",
         System.Text.RegularExpressions.RegexOptions.CultureInvariant);
@@ -61,9 +61,10 @@ public sealed partial class RunService
         try
         {
             await using var session = new LazySession(async token =>
-                await runtimeFactory(selection).StartSessionAsync(new(agentId), token));
+                await runtimeFactory(selection with { MaxOutputTokens = slot.MaxOutput }).StartSessionAsync(new(agentId), token));
             var round = new DelegationRound(store, clock, nextId, Artifacts, policy,
-                (_, token) => slot.Answer.Task.WaitAsync(token), preview => { lock (gate) slot.PreviewId = preview.PreviewId; },
+                (_, token) => slot.Answer.Task.WaitAsync(token), // The worker runs under the output cap its approved reservation was sized for.
+                preview => { lock (gate) { slot.PreviewId = preview.PreviewId; slot.MaxOutput = preview.Request.MaxOutputTokens; } },
                 async (workerLease, preview, usage, token) =>
                 {
                     string? detail;

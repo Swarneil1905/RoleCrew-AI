@@ -25,11 +25,11 @@ export const settingDefs = [
   { id: 'resetLayout', category: 'appearance', section: 'Reset', label: 'Reset layout', store: 'layout', kind: 'action',
     description: 'Restore panel sizes and the default layout and theme.', action: 'Reset layout' },
   row('autonomy', 'runs', 'Defaults for new crews', 'Default autonomy', 'How much a new crew may do before it asks you.',
-    { kind: 'select', options: autonomies, note: 'Recorded now. The crew editor still opens new crews at Approve key steps.' }),
-  row('runBudget', 'runs', 'Defaults for new crews', 'Default run budget (tokens)', 'Token limit for one run. Empty means no default.',
-    { kind: 'number', note: 'Recorded now. Runs are not capped by it yet.' }),
-  row('crewBudget', 'runs', 'Defaults for new crews', 'Default crew budget (tokens)', 'Token limit across a crew. Empty means no default.',
-    { kind: 'number', note: 'Recorded now. The crew editor does not read it yet.' }),
+    { kind: 'select', options: autonomies }),
+  row('runBudget', 'runs', 'Defaults for new crews', 'Default run budget (tokens)',
+    'Token limit for each new run, kept under the crew’s own limit. Empty uses the crew’s limit, or 16,000 tokens.', { kind: 'number' }),
+  row('crewBudget', 'runs', 'Defaults for new crews', 'Default crew budget (tokens)',
+    'Token limit filled in for a new crew. Empty uses 16,000 tokens.', { kind: 'number' }),
   row('askCloud', 'runs', 'Cloud providers', 'Ask before calls that leave this computer',
     'Confirm before a run sends data to a cloud provider. Cloud calls are billed to your key.',
     { kind: 'toggle' }),
@@ -39,8 +39,6 @@ export const settingDefs = [
     description: 'Keys live in Windows Credential Manager. The app window never receives a saved key.' },
   { id: 'diagnostics', category: 'privacy', section: 'Diagnostics', label: 'Local reliability report', kind: 'diagnostics',
     description: 'Off by default. Counts sessions, shutdowns and reconnects, and stays on this device until you share it.' },
-  row('updateChannel', 'updates', 'Channel', 'Update channel', 'Stable gets tested releases. Preview gets changes earlier.',
-    { kind: 'select', options: [['stable', 'Stable'], ['preview', 'Preview']], note: 'Recorded now. This build does not check for updates itself.' }),
   { id: 'version', category: 'updates', section: 'Installed', label: 'Version', kind: 'version',
     description: 'The installed version. Updates arrive with the Windows installer.' },
   { id: 'about', category: 'about', section: 'RoleCrew AI', label: 'RoleCrew AI', kind: 'version',
@@ -50,7 +48,7 @@ export const settingDefs = [
 ];
 
 export const defaultSettings = { version: 1, startView: 'last', defaultWorkspace: '', confirmStop: true, density: 'comfortable',
-  autonomy: 'approve-key-steps', runBudget: null, crewBudget: null, askCloud: true, updateChannel: 'stable' };
+  autonomy: 'approve-key-steps', runBudget: null, crewBudget: null, askCloud: true };
 
 const pick = (value, allowed, fallback) => allowed.includes(value) ? value : fallback;
 const whole = value => Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -66,8 +64,7 @@ export function readSettings(text) {
     density: pick(value.density, ['comfortable', 'compact'], d.density),
     autonomy: pick(value.autonomy, autonomies.map(item => item[0]), d.autonomy),
     runBudget: whole(value.runBudget), crewBudget: whole(value.crewBudget),
-    askCloud: typeof value.askCloud === 'boolean' ? value.askCloud : d.askCloud,
-    updateChannel: pick(value.updateChannel, ['stable', 'preview'], d.updateChannel) };
+    askCloud: typeof value.askCloud === 'boolean' ? value.askCloud : d.askCloud };
 }
 
 // "Where I left off" keeps the saved section; anything else opens that section.

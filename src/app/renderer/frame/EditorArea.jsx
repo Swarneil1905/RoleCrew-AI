@@ -87,9 +87,10 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
           {showDraft && <div hidden={section !== 'runs'}>
             {!native && <Home {...homeProps} embedded />}
             <NewRun client={client} connected={props.connected} onCreated={props.onCreated} initialCrew={props.draftCrew} seed={props.draft}
-            defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud} openModels={homeProps.openModels} /></div>}
+            defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud} runBudget={appearance.settings.runBudget}
+            openModels={homeProps.openModels} /></div>}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
-            onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}
+            defaults={appearance.settings}            onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}
         </section>
       </main>
     </OutputHost.Provider>

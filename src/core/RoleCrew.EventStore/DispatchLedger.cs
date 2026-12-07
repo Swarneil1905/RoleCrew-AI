@@ -4,7 +4,7 @@ using RoleCrew.Domain;
 
 namespace RoleCrew.EventStore;
 
-public sealed class DispatchBudgetExceededException(string scope) : InvalidOperationException($"The {scope} budget would be exceeded.");
+public sealed class DispatchBudgetExceededException(string scope, string limit) : InvalidOperationException($"The next call would exceed the {scope}’s {limit} budget.");
 
 public sealed partial class SqliteEventStore : IDispatchLedger
 {
@@ -104,7 +104,8 @@ public sealed partial class SqliteEventStore : IDispatchLedger
             }
             var tokenCap = configuredTokens ?? limits.FirstOrDefault()?.MaxTokens ?? budget.MaxTokens;
             if (checked(spent + usd) > budget.MaxUsd || checked(used + tokens) > Math.Min(tokenCap, budget.MaxTokens))
-                throw new DispatchBudgetExceededException(scope);
+                throw new DispatchBudgetExceededException(scope, checked(spent + usd) > budget.MaxUsd
+                    ? budget.MaxUsd.ToString(CultureInfo.InvariantCulture) + " USD" : Math.Min(tokenCap, budget.MaxTokens) + "-token");
             if (!recordLimits) return;
             db.Execute("INSERT OR IGNORE INTO dispatch_limits(scope,id,usd,tokens) VALUES($p0,$p1,$p2,$p3)",
                 // Preserve the default for a named crew when its explicit YAML override is later removed.

@@ -3,7 +3,7 @@ import { providersFor } from '../crew/crew-fields.mjs';
 import { CrewCards } from './CrewCards.jsx';
 import { AgentsSection } from './AgentsSection.jsx';
 import { Workspace } from './Workspace.jsx';
-import { blockers, cloudApproval, costRange, crewCard, effective, money, readRecent, recentKey, recipients, remember, singleCard,
+import { blockers, cloudApproval, costRange, crewCard, defaultBudget, effective, money, readRecent, recentKey, recipients, remember, singleCard,
   startParams } from './new-run-model.mjs';
 import './new-run.css';
 
@@ -23,7 +23,8 @@ function Footer({ rows, card, providers, busy, ready, error, consent, approved, 
 
 // A stable default, so an effect that depends on the seed runs only when a new seed arrives.
 const NO_SEED = {};
-export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', seed = NO_SEED, openModels, askCloud = true }) {
+export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', seed = NO_SEED, openModels, askCloud = true,
+  runBudget = null }) {
   const [cards, setCards] = useState([]), [models, setModels] = useState([]), [connections, setConnections] = useState([]);
   const [crewId, setCrewId] = useState(initialCrew), [goal, setGoal] = useState(''), [picked, setPicked] = useState({});
   const [fallback, setFallback] = useState(null), [approved, setApproved] = useState([]);
@@ -54,6 +55,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   }, [client, connected]);
   const providers = useMemo(() => providersFor(connections), [connections]);
   const card = cards.find(item => item.id === crewId) || singleCard;
+  const runLimit = budget || defaultBudget(card, runBudget);
   const rows = useMemo(() => effective(card, picked, fallback, models), [card, picked, fallback, models]);
   const issues = blockers(rows, providers, fallback);
   const to = recipients(rows, providers), gate = cloudApproval(to, askCloud, approved);
@@ -67,7 +69,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     if (busy || !ready) return;
     setBusy(true); setError('');
     try {
-      const result = await client.request('runs.start', startParams({ card, rows, fallback, goal, workspace, picked, rounds, budget }));
+      const result = await client.request('runs.start', startParams({ card, rows, fallback, goal, workspace, picked, rounds, budget: runLimit }));
       const next = remember(recent, workspace.trim());
       localStorage.setItem(recentKey, JSON.stringify(next)); setRecent(next);
       setApproved([]); onCreated(result);
@@ -83,8 +85,8 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     <AgentsSection card={card} rows={rows} models={models} providers={providers} fallback={fallback} onFallback={setFallback}
       onPick={(agent, model) => setPicked(current => ({ ...current, [agent]: model }))} onSetUp={() => openModels?.()} issues={issues} />
     {rounds && <p className="muted">Round limit for this run: {rounds}</p>}
-    {budget && <p className="muted">Budget for this run: {budget.maxTokens.toLocaleString('en-US')} tokens
-      {Number(budget.maxUsd) > 0 && ` and $${budget.maxUsd}`}</p>}
+    {runLimit && <p className="muted">Budget for this run: {runLimit.maxTokens.toLocaleString('en-US')} tokens
+      {Number(runLimit.maxUsd) > 0 && ` and $${runLimit.maxUsd}`}</p>}
     <Workspace value={workspace} recent={places} onChange={setWorkspace} onChoose={window.rolecrewFolders ? choose : undefined} />
     <Footer rows={rows} card={card} providers={providers} busy={busy} ready={!!ready} error={error}
       consent={askCloud ? gate.text : ''} approved={!gate.required} onApprove={on => setApproved(on ? to : [])} />

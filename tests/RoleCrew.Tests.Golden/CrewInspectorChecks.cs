@@ -29,10 +29,10 @@ internal static partial class Program
             Expect(InspectorCrew.Replace("  access: read\n", "  access: write\n"), "/subagents/0/access",
                 "Two agents can write worktree 'main': lead, reviewer.", "Set reviewer to Read only");
             Expect(InspectorCrew.Replace("  access: write\n", "  access: read\n"), "/main/access", "Worktree 'main' has no writer.", "Set lead to Write");
-            Expect(InspectorCrew.Replace("budgetUsd: 3", "budgetUsd: 9"), "/main/budgetUsd",
-                "'lead' has a budget per run of $9, above the crew budget of $5.", "Lower it to $5 or less");
-            Expect(InspectorCrew.Replace("budgetTokens: 8000", "budgetTokens: 50000"), "/main/budgetTokens",
-                "'lead' has a token budget of 50000, above the crew token budget of 12000.", "raise the crew token budget");
+            // Runs do not enforce per-member budgets and the editor no longer shows them, so they never block a crew it cannot fix.
+            if (Check(InspectorCrew.Replace("budgetUsd: 3", "budgetUsd: 9").Replace("budgetTokens: 8000", "budgetTokens: 50000"))
+                    .Any(x => x.Path is "/main/budgetUsd" or "/main/budgetTokens"))
+                throw new Exception("A member budget the editor does not show blocked the crew.");
             Expect(InspectorCrew.Replace("agent: lead\n", "agent: lead\n  runtime: model\n"), "/main/model", "'lead' uses a cloud model but no model is chosen.", "Choose a model");
             Expect(InspectorCrew.Replace("agent: lead\n", "agent: lead\n  runtime: codex\n  model: x\n"), "/main/runtime", "names a connection or model but uses codex", "runtime: model");
             // Out-of-range or wrong-typed values fail the schema with a path and a fix.

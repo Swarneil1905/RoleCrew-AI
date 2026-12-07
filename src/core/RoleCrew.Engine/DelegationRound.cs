@@ -101,6 +101,7 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
         }
         DispatchPreview authorized;
         try { authorized = store.ApproveDispatch(preview.PreviewId, scope, approval, null, false, null); }
+        catch (DispatchBudgetExceededException ex) { Settle(ex.Message); throw; }
         catch { Settle("The consent did not cover this packet."); throw; }
         var sent = authorized.Request.Packet;
         if (authorized.PreviewId != preview.PreviewId || authorized.PacketHash != preview.PacketHash || Digest(sent) != preview.PacketHash || sent != packet)

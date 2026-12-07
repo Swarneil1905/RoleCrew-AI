@@ -18,6 +18,10 @@ public sealed class DispatchPolicy(IDispatchLedger ledger, Func<string>? nextId 
         request = request with { Packet = WithOwnerNotes(request) };
         // UTF-8 byte count plus message framing is a conservative text-token bound, not chars/4.
         long input = checked(Encoding.UTF8.GetByteCount(request.Packet) + 64L + request.ToolSchemaBytes);
+        // A small budget still gets its first call: the output cap and its reservation shrink to fit the whole budget after the input.
+        // Later calls are not shrunk by earlier spend; one that no longer fits ends the run as Stopped (budget).
+        var budget = Math.Min(request.RunBudget.MaxTokens, request.CrewBudget.MaxTokens);
+        if (budget - input < request.MaxOutputTokens) request = request with { MaxOutputTokens = (int)Math.Max(1, budget - input) };
         decimal? cost = request.InputUsdPerMillion.HasValue && request.OutputUsdPerMillion.HasValue
             ? checked((input * request.InputUsdPerMillion.Value + request.MaxOutputTokens * request.OutputUsdPerMillion.Value) / 1_000_000m)
             : null;

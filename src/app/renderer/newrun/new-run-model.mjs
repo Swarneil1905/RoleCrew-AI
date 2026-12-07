@@ -12,11 +12,15 @@ export function crewCard(id, file) {
     const data = loadCrew(file).toJS({ maxAliasCount: 0 });
     const members = [data.main, ...data.subagents].map((member, index) => ({
       agent: member.agent, main: index === 0, mark: cardMark(member), writer: member.access === 'write', value: pickerValue(member) }));
-    return { id, name: crewName(id), mode: data.mode, maxTokens: data.maxTokens || 16000, members };
-  } catch { return { id, name: crewName(id), mode: '', maxTokens: 16000, members: [] }; }
+    return { id, name: crewName(id), mode: data.mode, maxTokens: data.maxTokens || 16000, limit: data.maxTokens ?? null, members };
+  } catch { return { id, name: crewName(id), mode: '', maxTokens: 16000, limit: null, members: [] }; }
 }
 
-export const singleCard = { id: SINGLE, name: 'Single agent', mode: 'one agent', maxTokens: 16000,
+// The Settings default run budget, kept under the crew file's own limit, which the core enforces as a ceiling.
+export const defaultBudget = (card, runBudget) => runBudget
+  ? { maxTokens: card.limit ? Math.min(runBudget, card.limit) : runBudget, maxUsd: '0' } : undefined;
+
+export const singleCard = { id: SINGLE, name: 'Single agent', mode: 'one agent', maxTokens: 16000, limit: null,
   members: [{ agent: 'agent', main: true, mark: null, writer: false, value: null }] };
 
 export function readRecent(storage) {
@@ -67,7 +71,7 @@ export function blockers(rows, providers, fallback) {
   for (const row of rows) {
     if (!row.value && !fallback) issues.push({ agent: row.agent, text: 'Choose a model for ' + row.agent + '.' });
     else if (row.value && !ready.has(row.value.connectionId))
-      issues.push({ agent: row.agent, provider: row.value.connectionId, text: row.agent + ' uses a provider that is not set up yet.' });
+      issues.push({ agent: row.agent, provider: row.value.connectionId, text: row.agent + ' uses a provider that is not set up.' });
     else if (row.value && !row.model)
       issues.push({ agent: row.agent, text: row.value.modelId + ' is not available. Choose another model for ' + row.agent + '.' });
   }
