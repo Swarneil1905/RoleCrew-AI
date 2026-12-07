@@ -68,7 +68,7 @@ export function RunControls({ run, client, refresh, confirmStop: askFirst = true
     again: <button onClick={onAgain}>Run again</button>
   };
   return <div className="run-controls"><div className="control-buttons">
-    {headerActions(run).map(name => <React.Fragment key={name}>{buttons[name]}</React.Fragment>)}</div>
+    {headerActions(run).map(name => React.cloneElement(buttons[name], { key: name, 'data-action': name }))}</div>
     {saved && <p role="status" className="muted">{saved}</p>}
     {confirmStop && <div className="stop-confirm" role="group" aria-label="Confirm stop">
       <p>Stop this run? Work already completed will remain recorded.</p>

@@ -30,16 +30,20 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }))`);
   await until(`document.activeElement.closest('.run-menu')?.getAttribute('aria-label') === 'Actions for Second independent run'`);
   assert.deepEqual(await js(`[...document.querySelectorAll('.run-menu button')].map(b => b.textContent + (b.disabled ? ' (disabled)' : ''))`),
-    ['Pause (disabled)', 'Stop run…', 'Open Inspector', 'Export transcript']);
+    ['Open approval', 'Stop run…', 'Open Inspector']);
   await key('Escape');
   await until(`!document.querySelector('.run-menu') && document.activeElement === ${row('second-run')}`);
   await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true }))`);
   await until(`!!document.querySelector('.run-menu')`);
-  await key('End');
-  await key('Enter');
+  // Stop run… presses the run header's Stop, which asks first; Keep running leaves the run alone.
+  const stops = requests.filter(r => r.method === 'runs.stop').length;
+  await key('ArrowDown');
+  await until(`document.activeElement.textContent === 'Stop run…'`);
   await js(`document.activeElement.click()`);
-  await until(`document.querySelector('.sidebar [role=status]').textContent.includes('saved to transcript.json')`);
-  assert.deepEqual(requests.filter(r => r.method === 'runs.export').at(-1).params, { runId: 'second-run' });
+  await until(`!!document.querySelector('.run-toolbar [aria-label="Confirm stop"]')`);
+  await js(`[...document.querySelectorAll('.stop-confirm button')].find(b => b.textContent === 'Keep running').click()`);
+  await until(`!document.querySelector('.stop-confirm')`);
+  assert.equal(requests.filter(r => r.method === 'runs.stop').length, stops, 'the menu does not stop a run without the confirmation');
 
   await js(`${row('test-run')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }))`);
   await until(`document.activeElement.textContent === 'Pause'`);
@@ -47,6 +51,18 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   await until(`${groups} === 'Needs you 1: Second independent run / Paused 1: owner-entered test prompt'`);
   assert.deepEqual(requests.filter(r => r.method === 'runs.pause').at(-1).params, { runId: 'test-run' });
   assert.equal(await js(`document.querySelector('.run-heading h1').textContent`), 'Second independent run', 'Menu actions do not change the open run');
+
+  // A finished run offers Export transcript and Run again, never Pause or Stop.
+  Object.assign(owner, { state: 'completed' });
+  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await until(`${row('test-run')}?.textContent.includes('Done') || ${row('test-run')}?.textContent.includes('Stopped')`);
+  await js(`${row('test-run')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }))`);
+  await until(`document.activeElement.textContent === 'Export transcript'`);
+  assert.deepEqual(await js(`[...document.querySelectorAll('.run-menu button')].map(b => b.textContent + (b.disabled ? ' (disabled)' : ''))`),
+    ['Export transcript', 'Run again', 'Open Inspector']);
+  await js(`document.activeElement.click()`);
+  await until(`document.querySelector('.sidebar [role=status]').textContent.includes('saved to transcript.json')`);
+  assert.deepEqual(requests.filter(r => r.method === 'runs.export').at(-1).params, { runId: 'test-run' });
 
   Object.assign(owner, { state: 'running' });
   Object.assign(second, { state: 'running', pendingApprovals: 0 });
