@@ -110,11 +110,11 @@ export function Workbench({ renderThread, renderRunControls }) {
   async function runAction(run, action) {
     if (action === 'inspector') {
       openInspector(run);
-    } else if (action === 'stop') {
+    } else if (!['export', 'pause', 'resume'].includes(action)) {
       open(run);
-      // The run toolbar owns the stop confirmation; open it once the selected run renders.
-      const confirm = () => { const button = document.querySelector('.run-toolbar [data-command="run.stop"]:not(:disabled)'); button?.click(); };
-      requestAnimationFrame(() => requestAnimationFrame(confirm));
+      // The run header owns Stop's confirmation, Open approval and Run again; press its button once the selected run renders.
+      const press = () => document.querySelector(`.run-toolbar [data-action="${action}"]:not(:disabled)`)?.click();
+      requestAnimationFrame(() => requestAnimationFrame(press));
     } else {
       const label = run.goal.split('\n')[0];
       try {

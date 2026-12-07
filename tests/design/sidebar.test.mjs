@@ -52,7 +52,9 @@ test('agent states use the spec words and the context menu follows the run state
   for (const name of ['Needs you', 'Running', 'Paused', 'Done today', 'Earlier']) assert.match(groupId(name), /^run-group-[a-z0-9-]+$/, name);
   assert.equal(groupId('Needs you'), 'run-group-needs-you');
   const items = state => runMenuItems({ state }).map(item => item.label + (item.disabled ? ' (disabled)' : ''));
-  assert.deepEqual(items('running'), ['Pause', 'Stop run…', 'Open Inspector', 'Export transcript']);
-  assert.deepEqual(items('paused'), ['Resume', 'Stop run…', 'Open Inspector', 'Export transcript']);
-  assert.deepEqual(items('completed'), ['Pause (disabled)', 'Stop run… (disabled)', 'Open Inspector', 'Export transcript']);
+  // The menu offers the run header's actions for the state, then Open Inspector; nothing is disabled-but-visible (UI-53).
+  assert.deepEqual(items('running'), ['Pause', 'Stop run…', 'Open Inspector']);
+  assert.deepEqual(items('paused'), ['Resume', 'Stop run…', 'Open Inspector']);
+  assert.deepEqual(items('awaiting_approval'), ['Open approval', 'Stop run…', 'Open Inspector']);
+  for (const state of ['completed', 'failed', 'cancelled']) assert.deepEqual(items(state), ['Export transcript', 'Run again', 'Open Inspector'], state);
 });

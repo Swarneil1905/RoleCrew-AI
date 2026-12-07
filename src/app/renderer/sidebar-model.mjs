@@ -1,5 +1,5 @@
 import { summarySpendLabel } from './ledger-model.mjs';
-import { ending } from './run-end-model.mjs';
+import { ending, headerActions } from './run-end-model.mjs';
 
 const finished = new Set(['completed', 'failed', 'cancelled']);
 const groupNames = ['Needs you', 'Running', 'Paused', 'Done today', 'Earlier'];
@@ -43,12 +43,6 @@ export function agentState(state) {
 // Element ids must not contain whitespace, or aria-labelledby resolves nothing ("Needs you" became two id references).
 export const groupId = name => 'run-group-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
-export function runMenuItems(run) {
-  const paused = run.state === 'paused';
-  return [
-    { id: 'pause', label: paused ? 'Resume' : 'Pause', disabled: run.state !== 'running' && !paused },
-    { id: 'stop', label: 'Stop run…', disabled: finished.has(run.state) },
-    { id: 'inspector', label: 'Open Inspector' },
-    { id: 'export', label: 'Export transcript' }
-  ];
-}
+// The same state-fitted actions as the run header, then Open Inspector. Nothing is shown disabled.
+const menuLabels = { pause: 'Pause', resume: 'Resume', stop: 'Stop run…', approval: 'Open approval', export: 'Export transcript', again: 'Run again' };
+export const runMenuItems = run => [...headerActions(run).map(id => ({ id, label: menuLabels[id] })), { id: 'inspector', label: 'Open Inspector' }];
