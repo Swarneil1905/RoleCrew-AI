@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ending, rerunSeed, runStateOf } from '../../src/app/renderer/run-end-model.mjs';
+import { ending, headerActions, rerunSeed, runStateOf } from '../../src/app/renderer/run-end-model.mjs';
 import { statusLabel, tone, stepLabel } from '../../src/app/renderer/layouts/native-model.mjs';
 import { groupRuns } from '../../src/app/renderer/sidebar-model.mjs';
 
@@ -19,13 +19,13 @@ test('a round-limit run says why and offers Run again and a raised limit', () =>
   const end = ending(run('round_limit'));
   assert.equal(end.label, 'Stopped');
   assert.equal(end.text, 'The huddle reached its limit of 1 round.');
-  assert.deepEqual(end.actions, ['again', 'raise']);
+  assert.deepEqual(end.actions, ['raise']);
   assert.equal(tone(run('round_limit')), 'muted');
   assert.equal(stepLabel(run('round_limit')), 'Stopped');
 });
 
 test('a finished crew waits for the owner to accept, and sits under Needs you', () => {
-  assert.deepEqual(ending(run('crew_finished')).actions, ['accept', 'again']);
+  assert.deepEqual(ending(run('crew_finished')).actions, ['accept']);
   assert.equal(groupRuns([run('crew_finished')], new Date('2026-12-06T12:00:00Z'))[0].name, 'Needs you');
   assert.equal(groupRuns([run('round_limit')], new Date('2026-12-06T12:00:00Z'))[0].name, 'Done today');
 });
@@ -45,17 +45,17 @@ test('Run again seeds a new run; raising doubles the limit', () => {
 
 test('the raised limit stops at the protocol maximum, and the action disappears there', () => {
   assert.equal(rerunSeed(run('round_limit', { maxRounds: 70 }), true).rounds, 100);
-  assert.deepEqual(ending(run('round_limit', { maxRounds: 100 })).actions, ['again']);
+  assert.deepEqual(ending(run('round_limit', { maxRounds: 100 })).actions, []);
 });
 
 test('a budget stop offers a run with double the token and dollar budget', () => {
   const stopped = run('budget', { maxTokens: 16000, budgetUsd: '1.5' });
-  assert.deepEqual(ending(stopped).actions, ['again', 'raise']);
+  assert.deepEqual(ending(stopped).actions, ['raise']);
   assert.deepEqual(rerunSeed(stopped, true).budget, { maxTokens: 32000, maxUsd: '3' });
   assert.deepEqual(rerunSeed(run('budget', { maxTokens: 16000, budgetUsd: '0' }), true).budget, { maxTokens: 32000, maxUsd: '0' });
   assert.equal(rerunSeed(run('budget', { maxTokens: 16000 }), false).budget, undefined);
   assert.equal(rerunSeed(run('round_limit'), true).budget, undefined);
-  assert.deepEqual(ending(run('budget')).actions, ['again'], 'an old run without a recorded token budget cannot be raised');
+  assert.deepEqual(ending(run('budget')).actions, [], 'an old run without a recorded token budget cannot be raised');
 });
 
 test('the raised budget reaches runs.start', async () => {
@@ -77,4 +77,15 @@ test('the doubled budget stays valid for the protocol', () => {
 test('every Stopped ending uses the stop icon, not the blocked square', () => {
   for (const reason of ['owner_stopped', 'round_limit', 'budget', 'stalled']) assert.equal(ending(run(reason)).icon, 'stopped', reason);
   assert.equal(runStateOf({ state: 'cancelled' }).icon, 'stopped');
+});
+
+// The run header offers only what the run can do now, so nothing in it is shown disabled.
+test('the run header actions fit the run state', () => {
+  const actions = state => headerActions({ state, endReason: state === 'completed' ? 'accepted' : undefined });
+  assert.deepEqual(actions('running'), ['pause', 'stop']);
+  assert.deepEqual(actions('paused'), ['resume', 'stop']);
+  assert.deepEqual(actions('awaiting_approval'), ['approval', 'stop']);
+  assert.deepEqual(actions('planned'), ['stop']);
+  assert.deepEqual(actions('needs_reconciliation'), ['stop']);
+  for (const state of ['completed', 'failed', 'cancelled']) assert.deepEqual(actions(state), ['export', 'again'], state);
 });

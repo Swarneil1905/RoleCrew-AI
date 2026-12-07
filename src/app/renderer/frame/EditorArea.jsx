@@ -11,6 +11,7 @@ import { Settings } from '../settings/Settings.jsx';
 import { Home } from '../home/Home.jsx';
 import { Status } from './controls.jsx';
 import { RunEnding } from '../RunEnding.jsx';
+import { rerunSeed } from '../run-end-model.mjs';
 import { agentState } from '../sidebar-model.mjs';
 import { RunMessage } from '../layouts/RunMessage.jsx';
 import { ReconcileBanner } from '../ReconcileBanner.jsx';
@@ -50,22 +51,34 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
   </div>;
 }
 
+// Open approval goes to the thread (Workbench) or the run detail (Native) and focuses the approval's first usable button.
+// The thread and the approval preview load after the click, so it looks again for up to a second.
+function openApproval(run, native, openRunAt) {
+  if (!native) openRunAt(run.runId, { tab: 'thread' });
+  const target = native ? '.analyst-message[role=status] button:not(:disabled)' : '.approval-card.awaiting button:not(:disabled)';
+  let tries = 60;
+  const focus = () => { const button = document.querySelector(target); if (button) button.focus(); else if (--tries) requestAnimationFrame(focus); };
+  requestAnimationFrame(focus);
+}
+
 export function EditorArea({ regions, section, active, crewOpened, run, client, refresh, renderRunControls, outputHost, appearance, ...props }) {
   const { native, commands, runList, editorTabs } = regions;
   const homeProps = { client, connected: props.connected, runs: props.runs || [], onNewRun: props.onNewRun,
     openRun: item => props.openRunAt(item.runId, { tab: 'thread' }), openModels: () => props.navigateRun({ type: 'setSection', section: 'connections' }) };
   const showDraft = active === 'welcome' && (!native || props.creating);
+  // The run header belongs to a run: a Workbench run tab, or the Native Runs page with its command bar (UI-39).
+  const runView = section === 'runs' && !showDraft && active !== 'welcome';
+  const controls = run && runView && { run, client, refresh, confirmStop: appearance.settings.confirmStop,
+    onAgain: () => props.onNewRun(rerunSeed(run, false)), onApproval: () => openApproval(run, native, props.openRunAt) };
   return <>
     {editorTabs}
-    <div className="run-toolbar" aria-label={native ? 'Command bar' : 'Run controls'} role="region" data-focus-region={native || undefined}>
+    {(native ? section === 'runs' : controls) && <div className="run-toolbar" aria-label={native ? 'Command bar' : 'Run controls'} role="region"
+      data-focus-region={native || undefined}>
       {commands}
-      <span className="run-toolbar-context">{run ? <><span className="run-toolbar-goal" title={run.goal}>{run.goal}</span><Status run={run} /></>
-        : 'Select a run to control it'}</span>
-      <div key={run?.runId || 'no-run'} hidden={native && !run}>
-        {run && renderRunControls ? renderRunControls({ run, client, refresh, confirmStop: appearance.settings.confirmStop })
-        : <RunControls run={run} client={client} refresh={refresh} confirmStop={appearance.settings.confirmStop} />}</div>
-    </div>
-    {run && <RunEnding run={run} client={client} refresh={refresh} onNewRun={props.onNewRun} />}
+      {controls && <><span className="run-toolbar-context"><span className="run-toolbar-goal" title={run.goal}>{run.goal}</span><Status run={run} /></span>
+        <div key={run.runId}>{renderRunControls ? renderRunControls(controls) : <RunControls {...controls} />}</div></>}
+    </div>}
+    {run && runView && <RunEnding run={run} client={client} refresh={refresh} onNewRun={props.onNewRun} />}
     {native && props.error && <div className="analyst-message" role="alert"><Icon name="failed" />
       <span>Couldn’t refresh runs.
         {' ' + String(props.error).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}</span><button onClick={refresh}>Retry</button></div>}
@@ -90,7 +103,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
             defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud} runBudget={appearance.settings.runBudget}
             openModels={homeProps.openModels} /></div>}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
-            defaults={appearance.settings}            onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}
+            defaults={appearance.settings} onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}
         </section>
       </main>
     </OutputHost.Provider>
