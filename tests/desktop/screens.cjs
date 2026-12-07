@@ -10,7 +10,7 @@ const appRequire = createRequire(path.join(appDir, 'package.json'));
 const { _electron } = appRequire('playwright-core');
 const axeSource = require('node:fs').readFileSync(appRequire.resolve('axe-core/axe.min.js'), 'utf8');
 const output = path.resolve(__dirname, '../../artifacts/ui-screens');
-const fixtures = ['empty-profile', 'bug-fix-waiting', 'analyst-debate-done', 'core-offline'];
+const fixtures = ['empty-profile', 'bug-fix-waiting', 'analyst-debate-done', 'core-offline', 'showcase'];
 
 async function checkProfileRemoved(profile) {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -122,7 +122,8 @@ for (const fixture of fixtures) {
             continue;
           }
           // The status bar has the core connected and its connection health settled.
-          await page.locator('.status-bar > [data-status=health]:not([data-health=loading])', {hasText:'Core connected'}).waitFor();
+          // The showcase seeds eight runs before the core is ready, so it gets longer than the default wait.
+          await page.locator('.status-bar > [data-status=health]:not([data-health=loading])', {hasText:'Core connected'}).waitFor(fixture === 'showcase' ? {timeout:60000} : {});
           if (fixture === 'empty-profile') {
             await page.getByText(/No runs yet/).first().waitFor();
             await capture('runs');
@@ -153,6 +154,15 @@ for (const fixture of fixtures) {
             continue;
           }
           const row = layout === 'native' ? page.locator('.analyst-runs tbody button') : page.locator('.run-row');
+          if (fixture === 'showcase') {
+            // A run stopped at its round limit: the Stopped word, the reason and the next step.
+            await row.filter({hasText:'Draft the key rotation runbook.'}).first().click();
+            await page.locator('.status-bar :text-is("Stopped"):visible').first().waitFor();
+            await page.getByRole('status', {name:'How this run ended'}).getByText('The huddle reached its limit of 1 round.').waitFor();
+            await page.getByText('Rotation steps drafted').first().waitFor();
+            await capture('stopped');
+            continue;
+          }
           await row.first().click();
           if (fixture === 'analyst-debate-done') {
             await page.locator('.briefing-claim button').filter({hasText:'South!B2'}).first().click();

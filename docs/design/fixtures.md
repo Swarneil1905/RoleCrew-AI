@@ -12,6 +12,7 @@ npm start --prefix src/app -- --fixture bug-fix-waiting
 | `analyst-debate-done` | Open the completed warehouse analysis. The Analyst, Skeptic and Editor have all run. Select the Editor’s conclusion to see its source excerpts. |
 | `empty-profile` | The core is online with the built-in crew catalog and an empty run history. |
 | `core-offline` | The shell opens without a core connection. The run list offers a retry. |
+| `showcase` | The README captures. A mixed-model bug-fix crew waits on a write, an earlier analysis is Done, and one finished run stands for each ending: stopped at its round limit, stopped by its budget, stalled, failed and stopped by the owner. Open “Draft the key rotation runbook.” to see a Stopped run with its reason. |
 
 Each launch uses a fresh `rolecrew-ui-fixture-*` folder in the operating system’s temporary directory. The folder is removed after Electron exits. The core reads its crew library and journal from that folder. Scripted turns run through FakeRuntime, dispatch policy, SQLite and the usual IPC subscription. They use fictional data, a fixed starting time and repeatable event identifiers. The fixture runtime never dispatches to a provider. Pipe authentication and MCP session tokens still use fresh random values.
 
