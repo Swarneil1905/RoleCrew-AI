@@ -23,7 +23,7 @@ export const commands = [
   { id: 'layout.native', title: 'Switch to Native layout', menu: 'View', run: ctx => ctx.setLayout('native') },
   { id: 'theme.dark', title: 'Use dark theme', menu: 'View', run: ctx => ctx.setTheme('dark') },
   { id: 'theme.light', title: 'Use light theme', menu: 'View', run: ctx => ctx.setTheme('light') },
-  { id: 'theme.system', title: 'Follow system theme', menu: 'View', run: ctx => ctx.setTheme('system') },
+  { id: 'theme.system', title: 'Match Windows theme', menu: 'View', run: ctx => ctx.setTheme('system') },
   { id: 'approval.approve', title: 'Approve focused approval', keys: { ctrl: true, key: 'enter' }, scope: 'view', menu: 'Run',
     ...inFocusedRow('[data-approve]') },
   { id: 'approval.reject', title: 'Reject with note', keys: { ctrl: true, shift: true, key: 'backspace' }, scope: 'view', menu: 'Run',

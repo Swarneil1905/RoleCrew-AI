@@ -12,7 +12,7 @@
 .model-filters { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-bottom: var(--space-12); }
 .model-filters input { max-width: 260px; }
 .model-filters button[aria-pressed='true'] { background: var(--bg-selected); border-color: var(--accent-solid); }
-.model-name { display: inline-flex; align-items: center; gap: var(--space-8); }
+.model-name { display: inline-flex; align-items: center; gap: var(--space-8); font-family: var(--type-mono-font-family); }
 .price-form { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-4); }
 .price-form input { width: 110px; }
 .provider-sheet { width: min(520px, 92vw); color: var(--text-primary); background: var(--bg-raised); border: 1px solid var(--border-control);

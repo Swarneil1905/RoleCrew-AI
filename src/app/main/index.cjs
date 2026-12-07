@@ -66,13 +66,20 @@ ipcMain.handle('rolecrew:request', (event, method, params) => {
 const windowActions = {
   zoomIn: contents => contents.setZoomLevel(contents.getZoomLevel() + 0.5),
   zoomOut: contents => contents.setZoomLevel(contents.getZoomLevel() - 0.5),
-  zoomReset: contents => contents.setZoomLevel(0),
+  zoomReset: contents => contents.setZoomFactor(textSize / 100),
   fullScreen: () => window.setFullScreen(!window.isFullScreen())
 };
+// Settings > Text size (UI-51) is the zoom that Actual size and Ctrl+0 return to.
+let textSize = 100;
 const zoomKeys = { '=': 'zoomIn', '+': 'zoomIn', '-': 'zoomOut', '0': 'zoomReset' };
 
-ipcMain.handle('rolecrew:window', (event, action) => {
+ipcMain.handle('rolecrew:window', (event, action, value) => {
   requireWorkbenchFrame(event);
+  if (action === 'textSize') {
+    if (![90, 100, 110, 125, 150].includes(value)) throw new Error('Unknown text size.');
+    textSize = value;
+    return windowActions.zoomReset(window.webContents);
+  }
   if (!Object.hasOwn(windowActions, action)) throw new Error('Unknown window action.');
   windowActions[action](window.webContents);
 });

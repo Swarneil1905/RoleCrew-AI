@@ -27,17 +27,19 @@ export function Settings(appearance) {
     : searching ? shortcuts.filter(row => words.every(word => `${row.label} ${row.keys} keyboard shortcut`.toLowerCase().includes(word))) : [];
   const title = searching ? 'Search results' : categories.find(item => item.id === category).label;
   return <div className="settings-page">
-    <header className="settings-header"><div className="eyebrow">PREFERENCES</div><h1>Settings</h1>
-      <input type="search" aria-label="Search settings" placeholder="Search settings" value={query} onChange={event => setQuery(event.target.value)} /></header>
+    {/* The tab already names the view, so its heading is for screen readers only; search sits at the top of the categories. */}
+    <h1 className="sr-only">Settings</h1>
     <div className="settings-body">
       <nav aria-label="Settings categories" className="settings-nav">
+        <input type="search" aria-label="Search settings" placeholder="Search settings" value={query} onChange={event => setQuery(event.target.value)} />
         {categories.map(item => <button key={item.id} aria-current={!searching && item.id === category ? 'page' : undefined}
           onClick={() => { setQuery(''); setCategory(item.id); }}>{item.label}</button>)}
         <p className="muted">Providers and API keys are under <strong>Models</strong>.</p>
       </nav>
       <section className="settings-content" aria-label={title}>
         <h2>{title}</h2>
-        {groups(found).map(group => <section key={group.name} aria-label={group.name}><h3>{group.name}</h3>
+        {/* A section whose first row has the same name shows that row's label only (ANTI-SLOP rule 5). */}
+        {groups(found).map(group => <section key={group.name} aria-label={group.name}>{group.defs[0].label !== group.name && <h3>{group.name}</h3>}
           {group.defs.map(def => <SettingRow key={def.id} def={def} appearance={appearance} />)}</section>)}
         {keys.length > 0 && <Shortcuts rows={keys} />}
         {searching && found.length === 0 && keys.length === 0 && <p role="status" className="muted">No settings match “{query.trim()}”.</p>}

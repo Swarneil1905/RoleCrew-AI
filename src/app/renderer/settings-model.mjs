@@ -9,6 +9,9 @@ export const categories = [
 export const startViews = [['last', 'Where I left off'], ['runs', 'Runs'], ['review', 'Review'], ['crews', 'Crews'],
   ['agents', 'Agents'], ['connections', 'Models']];
 const autonomies = [['watch-only', 'Watch only'], ['approve-key-steps', 'Approve key steps'], ['approve-everything', 'Approve everything']];
+export const textSizes = [90, 100, 110, 125, 150];
+// Code fonts the app can count on: the bundled JetBrains Mono and Consolas, which ships with Windows.
+export const codeFonts = { jetbrains: '"JetBrains Mono", Consolas, monospace', consolas: 'Consolas, monospace' };
 const row = (id, category, section, label, description, rest) => ({ id, category, section, label, description, store: 'settings', ...rest });
 
 export const settingDefs = [
@@ -20,6 +23,10 @@ export const settingDefs = [
     description: 'Workbench keeps runs, files and panels side by side. Native is a quieter single column.' },
   { id: 'theme', category: 'appearance', section: 'Theme', label: 'Theme', store: 'layout', kind: 'theme',
     description: 'Follow the system, or always use dark or light.' },
+  row('textSize', 'appearance', 'Theme', 'Text size', 'Scales the whole app.',
+    { kind: 'select', options: textSizes.map(size => [String(size), size + '%']) }),
+  row('codeFont', 'appearance', 'Theme', 'Code font', 'Used in diffs, logs and model names.',
+    { kind: 'select', options: [['jetbrains', 'JetBrains Mono'], ['consolas', 'Consolas']] }),
   row('density', 'appearance', 'Theme', 'Density', 'Compact tightens row spacing in lists and tables.',
     { kind: 'select', options: [['comfortable', 'Comfortable'], ['compact', 'Compact']] }),
   { id: 'resetLayout', category: 'appearance', section: 'Reset', label: 'Reset layout', store: 'layout', kind: 'action',
@@ -48,7 +55,7 @@ export const settingDefs = [
 ];
 
 export const defaultSettings = { version: 1, startView: 'last', defaultWorkspace: '', confirmStop: true, density: 'comfortable',
-  autonomy: 'approve-key-steps', runBudget: null, crewBudget: null, askCloud: true };
+  autonomy: 'approve-key-steps', runBudget: null, crewBudget: null, askCloud: true, textSize: 100, codeFont: 'jetbrains' };
 
 const pick = (value, allowed, fallback) => allowed.includes(value) ? value : fallback;
 const whole = value => Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -64,7 +71,8 @@ export function readSettings(text) {
     density: pick(value.density, ['comfortable', 'compact'], d.density),
     autonomy: pick(value.autonomy, autonomies.map(item => item[0]), d.autonomy),
     runBudget: whole(value.runBudget), crewBudget: whole(value.crewBudget),
-    askCloud: typeof value.askCloud === 'boolean' ? value.askCloud : d.askCloud };
+    askCloud: typeof value.askCloud === 'boolean' ? value.askCloud : d.askCloud,
+    textSize: pick(Number(value.textSize), textSizes, d.textSize), codeFont: pick(value.codeFont, Object.keys(codeFonts), d.codeFont) };
 }
 
 // "Where I left off" keeps the saved section; anything else opens that section.
