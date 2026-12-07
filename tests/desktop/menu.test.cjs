@@ -6,7 +6,7 @@ const appDir = path.resolve(__dirname, '../../src/app');
 const { _electron } = createRequire(path.join(appDir, 'package.json'))('playwright-core');
 
 // UI-40: the title bar holds the only menu. The edit keys in inputs and the zoom and full screen keys still work.
-test('the app has no native menu and keeps its edit, zoom and full screen keys', async () => {
+test('the app has no native menu, keeps its edit, zoom and full screen keys and lists zoom in View', async () => {
   const env = {...process.env};
   delete env.ELECTRON_RUN_AS_NODE;
   const desktop = await _electron.launch({args: [appDir, '--fixture', 'bug-fix-waiting', '--disable-gpu', '--force-device-scale-factor=1'], env});
@@ -63,5 +63,17 @@ test('the app has no native menu and keeps its edit, zoom and full screen keys',
     await settle(() => window('isFullScreen'), on => on, 'F11 enters full screen');
     await key('F11');
     await settle(() => window('isFullScreen'), on => !on, 'F11 leaves full screen');
+
+    // The title bar View menu reaches the same window actions through the preload bridge (UI-54).
+    const viewItem = async name => {
+      await page.locator('.titlebar').getByRole('menuitem', {name: 'View', exact: true}).click();
+      await page.getByRole('menu', {name: 'View'}).getByRole('menuitem', {name: new RegExp('^' + name)}).click();
+    };
+    await viewItem('Zoom in');
+    await settle(zoom, level => level > 0, 'View > Zoom in');
+    await viewItem('Actual size');
+    await settle(zoom, level => level === 0, 'View > Actual size');
+    await viewItem('Full screen');
+    await settle(() => window('isFullScreen'), on => on, 'View > Full screen');
   } finally { await desktop.close(); }
 });

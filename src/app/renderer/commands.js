@@ -7,6 +7,8 @@ const runControl = id => ({ run: ctx => ctx.click(control(id)), when: ctx => ctx
 const viewCommand = (id, region) => ({ run: ctx => ctx.view(id), when: ctx => ctx.exists(region) });
 const inFocusedRow = selector => ({ run: ctx => ctx.clickIn(selector), when: ctx => ctx.existsIn(selector) });
 const thread = '.thread-viewport', diff = '.diff-review';
+// Zoom and full screen act on the window through the preload bridge; main also handles their keys before the page sees them.
+const windowCommand = action => ({ run: () => globalThis.rolecrewWindow[action](), when: () => !!globalThis.rolecrewWindow });
 // Per-run sub-tab and split actions go through the navigation reducer for the open run.
 const runView = (action, extra = () => true) => ({ run: ctx => ctx.navigateRun(action(ctx)), when: ctx => !!ctx.runView && extra(ctx) });
 
@@ -43,6 +45,9 @@ export const commands = [
     ...runView(() => ({ type: 'toggleSplit' }), ctx => ctx.runView.tab !== 'inspector') },
   ...['Thread', 'Diff', 'Ledger', 'Inspector'].map(name => ({ id: 'subtab.' + name.toLowerCase(), title: 'Show ' + name,
     ...runView(() => ({ type: 'selectTab', tab: name.toLowerCase() })) })),
+  ...[['zoomIn', 'Zoom in', '='], ['zoomOut', 'Zoom out', '-'], ['zoomReset', 'Actual size', '0']].map(([action, title, key]) =>
+    ({ id: 'view.' + action, title, keys: { ctrl: true, key }, menu: 'View', ...windowCommand(action) })),
+  { id: 'view.fullScreen', title: 'Full screen', keys: { key: 'f11' }, menu: 'View', ...windowCommand('fullScreen') },
   { id: 'help.shortcuts', title: 'Keyboard shortcuts', menu: 'Help', run: ctx => ctx.openPalette('>') }
 ];
 

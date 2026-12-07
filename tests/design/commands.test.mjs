@@ -71,6 +71,23 @@ test('the menu bar is built from the same registry entries', () => {
   assert.ok(menus.find(menu => menu.name === 'Help').items.some(command => command.id === 'help.shortcuts'));
 });
 
+test('View lists zoom and full screen with their keys and runs them through the window bridge (UI-54)', () => {
+  const view = menus.find(menu => menu.name === 'View').items.map(command => command.title + ' ' + shortcutLabel(command));
+  for (const item of ['Zoom in Ctrl+=', 'Zoom out Ctrl+-', 'Actual size Ctrl+0', 'Full screen F11']) assert.ok(view.includes(item), item);
+  const titles = searchPalette('>zoom', { commands }).map(item => item.label);
+  assert.deepEqual(titles.filter(title => title.startsWith('Zoom')).sort(), ['Zoom in', 'Zoom out']);
+  const all = searchPalette('>', { commands }).map(item => item.label);
+  for (const title of ['Zoom in', 'Zoom out', 'Actual size', 'Full screen']) assert.ok(all.includes(title), 'palette lists ' + title);
+  const byId = id => commands.find(command => command.id === id);
+  assert.equal(byId('view.zoomIn').when({}), !!globalThis.rolecrewWindow, 'unavailable without the bridge');
+  const calls = [];
+  globalThis.rolecrewWindow = Object.fromEntries(['zoomIn', 'zoomOut', 'zoomReset', 'fullScreen'].map(action => [action, () => calls.push(action)]));
+  try {
+    for (const id of ['view.zoomIn', 'view.zoomOut', 'view.zoomReset', 'view.fullScreen']) { assert.equal(byId(id).when({}), true); byId(id).run({}); }
+    assert.deepEqual(calls, ['zoomIn', 'zoomOut', 'zoomReset', 'fullScreen']);
+  } finally { delete globalThis.rolecrewWindow; }
+});
+
 test('run sub-tab commands go through the navigation reducer and need an open run', () => {
   const sent = [];
   const ctx = view => ({ runView: view, navigateRun: action => sent.push(action) });
