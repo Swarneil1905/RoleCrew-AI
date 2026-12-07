@@ -311,13 +311,15 @@ app.once('browser-window-created', (_event, window) => {
       for (const [section, view] of [['settings', 'Settings'], ['connections', 'Models']]) {
         await js(`document.querySelector('[data-section="${section}"]').click()`);
         await until(`document.querySelector('main h1')?.textContent==='${view}'`);
-        assert.equal(await js(`document.querySelector('.run-toolbar').textContent.includes('owner-entered test prompt')`), true);
-        assert.equal(await js(`[...document.querySelectorAll('.run-toolbar button')].find(b=>b.textContent==='Stop run').disabled`), false, 'Run controls remain available in ' + view);
+        // The run header belongs to the run tab (UI-39): other views have none.
+        assert.equal(await js(`!!document.querySelector('.run-toolbar')`), false, 'No run header in ' + view);
       }
       await js(`document.querySelector('[aria-label="Runs"]').click()`);
       await click('Stop run'); await click('Keep running');
       assert.equal(requests.some(request => request.method === 'runs.stop'), false);
       await click('Stop run'); await click('Confirm stop'); await until(`document.querySelector('.run-heading').textContent.includes('Stopped')`);
+      // A finished run's header offers Export transcript and Run again, never a disabled Pause or Stop.
+      await until(`[...document.querySelectorAll('.run-toolbar button')].map(b => b.textContent).join('|') === 'Export transcript|Run again'`);
       await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
       await key('w', true);
       await until(`document.querySelector('.run-heading')?.textContent.includes('Second independent run')`);

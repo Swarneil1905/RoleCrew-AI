@@ -22,7 +22,8 @@ test('a run stopped by its round limit says Stopped, gives the reason and offers
     await row.click();
     const banner = page.getByRole('status', {name: 'How this run ended'});
     await banner.getByText('The huddle reached its limit of 1 round.').waitFor();
-    await banner.getByRole('button', {name: 'Run again', exact: true}).waitFor();
+    // Plain Run again sits in the run header; the banner adds the raised limit (UI-39).
+    await page.getByRole('region', {name: 'Run controls'}).getByRole('button', {name: 'Run again', exact: true}).waitFor();
     await banner.getByRole('button', {name: 'Run again with more rounds'}).waitFor();
   } finally { await desktop.close(); }
 });

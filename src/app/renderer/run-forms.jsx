@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../design/Icon.js';
+import { headerActions } from './run-end-model.mjs';
 
 const errorText = error => error?.message || 'The request could not be completed.';
 export function RunPreview({ run, client, refresh }) {
@@ -42,24 +43,33 @@ export function RunPreview({ run, client, refresh }) {
           disabled={busy || !preview.packet || !preview.consentScope} aria-busy={busy}>Approve and start</button></>}
   </section>;
 }
-export function RunControls({ run, client, refresh, confirmStop: askFirst = true }) {
+export function RunControls({ run, client, refresh, confirmStop: askFirst = true, onAgain, onApproval }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [saved, setSaved] = useState('');
   const [confirmStop, setConfirmStop] = useState(false);
   async function act(method) {
     if (busy) return;
-    setBusy(true); setError('');
-    try { await client.request(method, { runId: run.runId }); setConfirmStop(false); await refresh(); }
-    catch (error) { setError(errorText(error)); }
+    setBusy(true); setError(''); setSaved('');
+    try {
+      const result = await client.request(method, { runId: run.runId });
+      if (method === 'runs.export') setSaved('Transcript saved to ' + result.artifactId);
+      else { setConfirmStop(false); await refresh(); }
+    } catch (error) { setError(errorText(error)); }
     finally { setBusy(false); }
   }
-  const paused = run?.state === 'paused';
-  const canPause = run?.state === 'running' || paused;
-  const canStop = run && !['completed', 'failed', 'cancelled'].includes(run.state);
+  // The actions fit the run state; a button is disabled only while a request is in flight.
+  const buttons = {
+    pause: <button data-command="run.pause" disabled={busy} aria-busy={busy} onClick={() => act('runs.pause')}>Pause</button>,
+    resume: <button data-command="run.pause" disabled={busy} aria-busy={busy} onClick={() => act('runs.resume')}>Resume</button>,
+    stop: <button data-command="run.stop" disabled={busy} onClick={() => askFirst ? setConfirmStop(true) : act('runs.stop')}>Stop run</button>,
+    approval: <button className="primary" onClick={onApproval}>Open approval</button>,
+    export: <button data-command="run.export" disabled={busy} aria-busy={busy} onClick={() => act('runs.export')}>Export transcript</button>,
+    again: <button onClick={onAgain}>Run again</button>
+  };
   return <div className="run-controls"><div className="control-buttons">
-    <button data-command="run.pause" disabled={busy || !canPause} aria-busy={busy}
-      onClick={() => act(paused ? 'runs.resume' : 'runs.pause')}>{paused ? 'Resume' : 'Pause'}</button>
-      <button data-command="run.stop" disabled={busy || !canStop} onClick={() => askFirst ? setConfirmStop(true) : act('runs.stop')}>Stop run</button></div>
+    {headerActions(run).map(name => <React.Fragment key={name}>{buttons[name]}</React.Fragment>)}</div>
+    {saved && <p role="status" className="muted">{saved}</p>}
     {confirmStop && <div className="stop-confirm" role="group" aria-label="Confirm stop">
       <p>Stop this run? Work already completed will remain recorded.</p>
         <button className="danger" disabled={busy} onClick={() => act('runs.stop')}>Confirm stop</button>

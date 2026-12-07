@@ -212,6 +212,9 @@ for (const fixture of fixtures) {
           await row.first().click();
           await page.locator('.approval-card.awaiting').waitFor();
           await capture('thread');
+          // Open approval in the run header lands on the waiting approval's first usable button (UI-39).
+          await page.getByRole('region', {name: layout === 'native' ? 'Command bar' : 'Run controls'}).getByRole('button', {name: 'Open approval'}).click();
+          await page.waitForFunction(native => document.activeElement?.closest(native ? '.analyst-message' : '.approval-card.awaiting'), layout === 'native');
           if (layout === 'workbench') {
             const ledgerToggle = page.getByRole('button',{name:'Show ledger beside thread',exact:true});
             if (await ledgerToggle.getAttribute('aria-pressed') === 'false') await ledgerToggle.click();

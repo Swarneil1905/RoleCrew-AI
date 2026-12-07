@@ -3,14 +3,15 @@ import { runState } from './workbench-state.js';
 const MAX_ROUNDS = 100;
 const finished = new Set(['completed', 'failed', 'cancelled']);
 // How a finished run ended. Only an accepted run is Done; a crew that says it is finished waits for the owner.
+// Plain Run again sits in the run header (headerActions), so the ending offers only what the header does not.
 const endings = {
-  crew_finished: { label: 'Waiting for you', icon: 'waiting', tone: 'waiting', actions: ['accept', 'again'] },
-  accepted: { label: 'Done', icon: 'done', tone: 'done', actions: ['again'] },
-  owner_stopped: { label: 'Stopped', icon: 'stopped', tone: 'muted', actions: ['again'] },
-  round_limit: { label: 'Stopped', icon: 'stopped', tone: 'muted', actions: ['again', 'raise'] },
-  budget: { label: 'Stopped', icon: 'stopped', tone: 'muted', actions: ['again', 'raise'] },
-  stalled: { label: 'Stopped', icon: 'stopped', tone: 'muted', actions: ['again'] },
-  failed: { label: 'Failed', icon: 'failed', tone: 'danger', actions: ['again'] }
+  crew_finished: { label: 'Waiting for you', icon: 'waiting', tone: 'waiting', actions: ['accept'] },
+  accepted: { label: 'Done', icon: 'done', tone: 'done', actions: [] },
+  owner_stopped: { label: 'Stopped', icon: 'stopped', tone: 'muted', actions: [] },
+  round_limit: { label: 'Stopped', icon: 'stopped', tone: 'muted', actions: ['raise'] },
+  budget: { label: 'Stopped', icon: 'stopped', tone: 'muted', actions: ['raise'] },
+  stalled: { label: 'Stopped', icon: 'stopped', tone: 'muted', actions: [] },
+  failed: { label: 'Failed', icon: 'failed', tone: 'danger', actions: [] }
 };
 
 // Null while the run is live, and for runs recorded before end reasons existed (they keep their state word).
@@ -25,6 +26,12 @@ export function ending(run) {
 }
 
 export const runStateOf = run => ending(run) || runState(run.state);
+
+// The run header offers only what the run can do now (UI-39), so no control is shown disabled.
+// Keyed on the run state, the same word the header's status shows beside these actions.
+export const headerActions = run => finished.has(run.state) ? ['export', 'again']
+  : run.state === 'awaiting_approval' ? ['approval', 'stop']
+  : run.state === 'running' ? ['pause', 'stop'] : run.state === 'paused' ? ['resume', 'stop'] : ['stop'];
 
 // toFixed keeps the dollar amount in plain decimal form; String() would write tiny values as 2e-7, which the protocol rejects.
 const usd = value => (Number(value || 0) * 2).toFixed(9).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
