@@ -71,6 +71,10 @@ try {
             $skipName = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Skip')
             $skip = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $skipName)
             if ($skip) { $skip.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+            # The crew cards live in the New run tab, which Welcome's New run button opens.
+            $newRunName = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'New run')
+            $newRun = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $newRunName)
+            if ($newRun) { try { $newRun.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() } catch {} }
         }
         if ($preset) { break }
     } while ([DateTime]::UtcNow -lt $deadline)
