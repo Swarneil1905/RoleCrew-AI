@@ -1,9 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ProviderMark } from '../../design/ProviderMark.js';
-import { cardFor, edgeLabel, rulesText } from './crew-model.mjs';
+import { cardFor, edgeLabel, fitView, rulesText, zoomBy } from './crew-model.mjs';
 
 function Card({ card, selected, onSelect, onMakeMain, onRemove }) {
-  return <div className="crew-card" data-main={card.isMain || undefined} data-card={card.agent} aria-current={selected || undefined}>
+  return <div className="crew-card" role="group" aria-label={card.agent + (card.isMain ? ', main agent' : ', subagent')} data-main={card.isMain || undefined}
+    data-card={card.agent} aria-current={selected || undefined}>
     <button className="crew-card-edit" aria-label={'Edit ' + card.agent} aria-pressed={selected} onClick={() => onSelect(card.agent)}>
       <span className="crew-card-head">{card.mark && <ProviderMark provider={card.mark} size={24} decorative />}
         <strong>{card.agent}</strong></span>
@@ -16,12 +17,41 @@ function Card({ card, selected, onSelect, onMakeMain, onRemove }) {
   </div>;
 }
 
-// The crew drawn with positioned elements: the main agent on top, subagents below, a labelled edge to each.
+const step = 40;
+// The crew on a canvas the owner can pan (drag empty space, arrow keys) and zoom (Ctrl + wheel, buttons, Fit).
+// Clicking empty canvas, or Crew settings, selects the crew itself.
 export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onDrop }) {
-  const root = useRef(null);
+  const root = useRef(null), viewport = useRef(null), stage = useRef(null), drag = useRef(null);
   const [over, setOver] = useState(false);
+  const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
   const workers = data.subagents;
+  // A native listener, so Ctrl + wheel can stop the window from zooming instead.
+  useEffect(() => {
+    const box = viewport.current;
+    const wheel = event => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      setView(v => ({ ...v, scale: zoomBy(v.scale, event.deltaY < 0 ? 1 : -1) }));
+    };
+    box.addEventListener('wheel', wheel, { passive: false });
+    return () => box.removeEventListener('wheel', wheel);
+  }, []);
+  const zoom = direction => setView(v => ({ ...v, scale: zoomBy(v.scale, direction) }));
+  // Fit measures the crew itself (the stage spans the whole canvas), then offsets for where the crew sits inside the stage.
+  const fit = () => {
+    const at = stage.current.getBoundingClientRect(), parts = [...stage.current.children].map(e => e.getBoundingClientRect());
+    if (!parts.length) return;
+    const left = Math.min(...parts.map(r => r.left)), top = Math.min(...parts.map(r => r.top));
+    const width = (Math.max(...parts.map(r => r.right)) - left) / view.scale, height = (Math.max(...parts.map(r => r.bottom)) - top) / view.scale;
+    const next = fitView({ width, height }, { width: viewport.current.clientWidth, height: viewport.current.clientHeight });
+    setView({ scale: next.scale, x: next.x - (left - at.left) / view.scale * next.scale, y: next.y - (top - at.top) / view.scale * next.scale });
+  };
   const move = event => {
+    if (event.target === viewport.current) {
+      const by = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[event.key];
+      if (by) { event.preventDefault(); setView(v => ({ ...v, x: v.x + by[0], y: v.y + by[1] })); }
+      return;
+    }
     const edits = [...root.current.querySelectorAll('.crew-card-edit')];
     const at = edits.indexOf(document.activeElement);
     if (at < 0) return;
@@ -30,17 +60,44 @@ export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onD
     event.preventDefault();
     edits[target]?.focus();
   };
+  const empty = event => event.target === viewport.current || event.target === stage.current;
+  const down = event => {
+    if (!empty(event) || event.button !== 0) return;
+    drag.current = { x: event.clientX - view.x, y: event.clientY - view.y, startX: event.clientX, startY: event.clientY, moved: false };
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* a synthetic pointer has nothing to capture */ }
+  };
+  const pan = event => {
+    if (!drag.current) return;
+    // A few pixels of jitter is still a click, which selects the crew.
+    if (Math.hypot(event.clientX - drag.current.startX, event.clientY - drag.current.startY) > 4) drag.current.moved = true;
+    if (!drag.current.moved) return;
+    setView(v => ({ ...v, x: event.clientX - drag.current.x, y: event.clientY - drag.current.y }));
+  };
+  const up = () => { if (drag.current && !drag.current.moved) onSelect(''); drag.current = null; };
+  const main = data.main.agent;
+  const crewSelected = ![data.main, ...workers].some(member => member.agent && member.agent === selected);
   return <section className="crew-canvas" aria-label="Crew canvas" ref={root} onKeyDown={move} data-over={over || undefined}
     onDragOver={event => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
     onDrop={event => { event.preventDefault(); setOver(false); const id = event.dataTransfer.getData('text/plain'); if (id) onDrop(id); }}>
-    <div className="crew-tree">
-      {data.main.agent ? <Card card={cardFor(data.main, true)} selected={selected === data.main.agent} onSelect={onSelect} />
-        : <p className="muted crew-empty">Add an agent from the library to be the main agent.</p>}
-      {workers.length > 0 && <ul className="crew-workers">{workers.map(member => <li key={member.agent}>
-        <span className="crew-edge">{edgeLabel(data.mode, member)}</span>
-        <Card card={cardFor(member, false)} selected={selected === member.agent} onSelect={onSelect} onMakeMain={onMakeMain} onRemove={onRemove} />
-      </li>)}</ul>}
-      {data.main.agent && workers.length === 0 && <p className="muted crew-empty">Add a subagent from the library.</p>}
+    <div className="crew-viewport" ref={viewport} tabIndex={0} role="group" aria-label="Canvas. Arrow keys pan, Ctrl and wheel zoom"
+      onPointerDown={down} onPointerMove={pan} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}
+      onClick={event => { if (event.detail === 0 && empty(event)) onSelect(''); }}>
+      <div className="crew-stage crew-tree" ref={stage} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
+        {main ? <Card card={cardFor(data.main, true)} selected={selected === main} onSelect={onSelect} />
+          : <p className="muted crew-empty">Add an agent from the library to be the main agent.</p>}
+        {workers.length > 0 && <ul className="crew-workers">{workers.map(member => <li key={member.agent}>
+          <span className="crew-edge" role="img"
+            aria-label={main + ' to ' + member.agent + ': ' + edgeLabel(data.mode, member)}>{edgeLabel(data.mode, member)}</span>
+          <Card card={cardFor(member, false)} selected={selected === member.agent} onSelect={onSelect} onMakeMain={onMakeMain} onRemove={onRemove} />
+        </li>)}</ul>}
+        {main && workers.length === 0 && <p className="muted crew-empty">Add a subagent from the library.</p>}
+      </div>
+      <div className="crew-canvas-tools" role="group" aria-label="Canvas view">
+        <button aria-label="Crew settings" aria-pressed={crewSelected} onClick={() => onSelect('')}>Crew settings</button>
+        <span className="crew-zoom"><button aria-label="Zoom out" onClick={() => zoom(-1)}>−</button>
+          <output aria-label="Zoom level">{Math.round(view.scale * 100)}%</output>
+          <button aria-label="Zoom in" onClick={() => zoom(1)}>+</button><button aria-label="Fit" onClick={fit}>Fit</button></span>
+      </div>
     </div>
     <p className="crew-rules"><strong>Rules for this crew</strong>{rulesText(data)}</p>
   </section>;

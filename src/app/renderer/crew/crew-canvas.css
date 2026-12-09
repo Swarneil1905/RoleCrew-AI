@@ -16,9 +16,20 @@
 .crew-library-row strong { flex: 1; min-width: 6rem; overflow-wrap: anywhere; }
 .crew-library-row button { flex-basis: 100%; }
 .crew-hint { margin-top: var(--space-16); font-size: var(--type-label-size); }
-.crew-canvas { display: flex; flex-direction: column; gap: var(--space-24); padding: var(--space-24) !important; }
+.crew-canvas { display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-24) !important; }
 .crew-canvas[data-over] { outline: 2px dashed var(--accent-solid); outline-offset: calc(-1 * var(--space-8)); }
 .crew-tree { display: flex; flex-direction: column; align-items: center; gap: var(--space-24); }
+.crew-viewport { touch-action: none; position: relative; flex: 1 1 20rem; min-height: 20rem; overflow: hidden; cursor: grab;
+  border: 1px solid var(--border-subtle);
+  background-image: radial-gradient(var(--border-subtle) 1px, transparent 1px); background-size: var(--space-16) var(--space-16); }
+.crew-viewport:active { cursor: grabbing; }
+.crew-viewport:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: calc(-1 * var(--focus-width)); }
+.crew-stage { width: 100%; padding: calc(var(--space-24) * 3) 0 var(--space-24); transform-origin: 0 0; }
+.crew-stage .crew-card { cursor: auto; }
+.crew-canvas-tools { z-index: 1; position: absolute; inset: var(--space-12) var(--space-12) auto;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.crew-zoom { display: inline-flex; align-items: center; gap: var(--space-4); }
+.crew-zoom output { min-width: 5ch; text-align: center; font-variant-numeric: tabular-nums; }
 .crew-empty { text-align: center; }
 .crew-card { display: flex; flex-direction: column; gap: var(--space-4); min-width: 12rem; max-width: 18rem; padding: var(--space-12);
   background: var(--bg-raised); border: 1px solid var(--border-control); border-radius: var(--radius-popover); }

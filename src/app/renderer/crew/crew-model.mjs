@@ -42,10 +42,21 @@ export function cardFor(member, isMain) {
     badges: [writer ? 'writes' : 'read only', 'worktree ' + (member.worktree || 'main')] };
 }
 
-// shortcut: no roles exist in the crew YAML yet, so a read-only member named like a reviewer is shown as one. Replace when roles land.
+// What flows along each edge. shortcut: no roles exist in the crew YAML yet, so a read-only member named like a reviewer reviews the diff.
+// Replace when roles land.
 export function edgeLabel(mode, member) {
-  if (mode === 'huddle') return 'huddle';
-  return member.access !== 'write' && /review/.test(member.agent) ? 'reviews diff' : 'delegates';
+  if (mode === 'huddle') return 'takes turns';
+  if (member.access === 'write') return 'delegates';
+  return /review/.test(member.agent) ? 'reviews diff' : 'delegates research';
+}
+
+// Canvas zoom moves in 10% steps between 50% and 200%.
+export const zoomBy = (scale, direction) => Math.min(2, Math.max(0.5, Math.round(scale * 10 + direction) / 10));
+
+// Fit centres the crew in the canvas, shrinking it to fit but never past 100%.
+export function fitView(content, box) {
+  const scale = Math.min(1, box.width / content.width, box.height / content.height);
+  return { x: Math.round((box.width - content.width * scale) / 2), y: Math.round((box.height - content.height * scale) / 2), scale };
 }
 
 export function rulesText(data) {
