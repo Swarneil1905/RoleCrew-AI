@@ -1,7 +1,8 @@
 .nr { max-width: 880px; margin: 0 auto; padding: var(--space-24); display: grid; gap: var(--space-24); }
 .nr h2 { font-size: var(--text-sm, 13px); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: var(--space-8); }
 .nr-goal { display: grid; gap: var(--space-8); }
-.nr-title { font-size: 22px; font-weight: 600; color: var(--text-primary); }
+.nr h1 { font-size: 22px; font-weight: 600; margin: 0; }
+.nr-title { color: var(--text-secondary); }
 .nr-goal textarea { font-size: 16px; padding: var(--space-12); }
 .nr-cards, .nr-workspaces { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .nr-card { display: grid; gap: var(--space-4); text-align: left; min-width: 180px; padding: var(--space-12);

@@ -25,17 +25,17 @@ function stored(key) {
 }
 
 export function Workbench({ renderThread, renderRunControls }) {
+  const [creating, setCreating] = useState(false), [draftOpen, setDraftOpen] = useState(false);
   const [layout, setLayout] = useState(() => clampLayout(readLayout(stored(layoutKey)), innerHeight));
   const [settings, updateSettings] = useSettings();
   const [navigation, dispatch] = useReducer(navigate, null, () => restoreNavigation(stored(navigationKey), settings.startView));
   const { activeRunId, panelTab } = navigation, section = navigation.section === 'home' && layout.layout !== 'native' ? 'runs' : navigation.section;
-  const active = activeRunId ?? 'welcome';
+  const active = activeRunId ?? (creating ? 'new' : 'welcome'); // draftOpen keeps the New run tab and its draft while another tab is in front.
   const [runs, setRuns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [connected, setConnected] = useState(false);
   const health = useConnectionHealth(client, connected);
-  const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState({});
   const [crewOpened, setCrewOpened] = useState(section === 'crews');
   const [outputHost, setOutputHost] = useState(null);
@@ -80,13 +80,12 @@ export function Workbench({ renderThread, renderRunControls }) {
   }, []);
   const updateLayout = patch => setLayout(previous => ({ ...previous, ...patch }));
   function changeLayout(value) {
-    if (layout.layout === 'workbench' && active === 'welcome') setCreating(true);
     setLayout(previous => selectLayout(previous, value));
   }
   const setPanel = panelTab => dispatch({ type: 'selectPanel', panelTab });
   const setSection = section => { if (section === 'crews') setCrewOpened(true); dispatch({ type: 'setSection', section }); };
   function close(runId) {
-    dispatch({ type: 'closeRun', runId });
+    if (runId === 'new') { setDraftOpen(false); setCreating(false); setDraft({}); } else dispatch({ type: 'closeRun', runId });
     requestAnimationFrame(() => {
       const next = document.querySelector('.editor-tabs [aria-selected=true], .analyst-runs [aria-current=true]')
         || document.querySelector('.analyst-runs input');
@@ -130,11 +129,11 @@ export function Workbench({ renderThread, renderRunControls }) {
     }
   }
   function newRun(crew) {
-    setDraft(typeof crew === 'string' ? { crew } : crew?.goal ? crew : {});
-    setCreating(true);
+    if (crew || !draftOpen) setDraft(typeof crew === 'string' ? { crew } : crew?.goal ? crew : {}); // A plain New run keeps the open draft.
+    setCreating(true); setDraftOpen(true);
     dispatch({ type: 'welcome' });
   }
-  const api = { activeRunId, newRun, closeTab: () => { if (section === 'runs' && activeRunId) close(activeRunId); },
+  const api = { activeRunId, newRun, closeTab: () => { if (section === 'runs' && active !== 'welcome') close(active); },
     openPalette, toggleSidebar: () => setLayout(previous => ({ ...previous, sidebarOpen: !previous.sidebarOpen })),
     togglePanel: () => setLayout(previous => ({ ...previous, panelOpen: !previous.panelOpen })),
     setLayout: changeLayout, setTheme: theme => updateLayout({ theme }),
@@ -210,15 +209,15 @@ export function Workbench({ renderThread, renderRunControls }) {
   const native = layout.layout === 'native';
   const compose = native ? nativeLayout : workbenchLayout;
   const regions = compose({ layout, updateLayout, active, navigation, section, visibleRuns, runs, open, newRun,
-    refresh, loading, error, query, setQuery, close, runAction, notice, agentTarget,
-    selectEditor: runId => dispatch(runId === 'welcome' ? { type: 'welcome' } : { type: 'openRun', runId }) });
+    refresh, loading, error, query, setQuery, close, runAction, notice, agentTarget, draftOpen,
+    selectEditor: id => { setCreating(id === 'new'); dispatch(id === 'welcome' || id === 'new' ? { type: 'welcome' } : { type: 'openRun', runId: id }); } });
   // Review badge and inbox follow the run summaries, which refresh on every approval event.
   const waiting = runs.reduce((sum, item) => sum + (item.pendingApprovals || 0), 0);
   const inboxVersion = runs.map(item => item.runId + ':' + item.pendingApprovals + ':' + item.lastSeq).join();
-  const openRunAt = (runId, target) => { dispatch({ type: 'openRun', runId }); dispatch({ type: 'selectTab', ...target }); };
+  const openRunAt = (runId, target) => { setCreating(false); dispatch({ type: 'openRun', runId }); dispatch({ type: 'selectTab', ...target }); };
   function onCreated(created) {
     setRuns(previous => [...previous.filter(item => item.runId !== created.runId), created]);
-    open(created); setDraft({});
+    open(created); setDraft({}); setDraftOpen(false);
     refresh();
   }
   const appearance = { layout, updateLayout, changeLayout, settings, updateSettings, resetLayout: () => setLayout(clampLayout({}, height)) };
@@ -237,7 +236,7 @@ export function Workbench({ renderThread, renderRunControls }) {
           refresh={refresh} renderThread={renderThread} renderRunControls={renderRunControls}
           outputHost={outputHost && { host: outputHost, panel: panelTab, connected }}
           crewOpened={crewOpened} crewTarget={crewTarget} appearance={appearance} connected={connected} loading={loading} error={error}
-          creating={creating} onCreated={onCreated} agentTarget={agentTarget} clearAgentTarget={() => setAgentTarget(null)}
+          draftOpen={draftOpen} onCreated={onCreated} agentTarget={agentTarget} clearAgentTarget={() => setAgentTarget(null)}
           runs={runs} inboxVersion={inboxVersion} openRunAt={openRunAt} draftCrew={draft.crew || ''} draft={draft} onNewRun={newRun}
           runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch}
           ledgerBeside={ledgerBeside(layout, width)} setLedgerBeside={value => updateLayout({ ledgerBeside: value })} />

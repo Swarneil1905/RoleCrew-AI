@@ -28,6 +28,7 @@ app.once('browser-window-created', (_, window) => {
     const focused = () => js("document.activeElement.getAttribute('aria-label')");
     try {
       await until("document.querySelector('.status-bar')?.textContent.includes('Core connected')");
+      await js("document.querySelector('.new-run-button').click()");
       await until("[...document.querySelectorAll('.nr-cards button')].some(card => card.textContent.startsWith('Analyst debate'))");
       await click('Crews');
       await until(savedCrewOption);

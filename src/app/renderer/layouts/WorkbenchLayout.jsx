@@ -3,9 +3,10 @@ import { RunsSidebar } from '../frame/RunsSidebar.jsx';
 import { Tabs } from '../frame/controls.jsx';
 
 export function workbenchLayout(props) {
-  const { section, active, runs, navigation, selectEditor, close } = props;
+  const { section, active, runs, navigation, selectEditor, close, draftOpen } = props;
   const items = section === 'runs' ? [
     { id: 'welcome', label: 'Welcome', icon: 'crews' },
+    ...draftOpen ? [{ id: 'new', label: 'New run', icon: 'runs', closable: true }] : [],
     ...navigation.openRuns.map(({ runId }) => ({
       id: runId, label: runs.find(run => run.runId === runId)?.goal || runId, icon: 'runs', closable: true
     }))
