@@ -1,6 +1,6 @@
 import React from 'react';
 import { ProviderMark } from '../../design/ProviderMark.js';
-import { singleCard } from './new-run-model.mjs';
+import { modeLabel, singleCard } from './new-run-model.mjs';
 
 // One card per way to start: a single agent, then every saved crew. Each shows who is in it and how they work together.
 export function CrewCards({ cards, selected, onSelect }) {
@@ -9,9 +9,10 @@ export function CrewCards({ cards, selected, onSelect }) {
       className="nr-card" onClick={() => onSelect(card.id)}>
       <strong>{card.name}</strong>
       {card.description && <span className="nr-card-desc">{card.description}</span>}
-      <span className="nr-marks" aria-hidden="true">
-        {card.members.filter(m => m.mark).map(m => <ProviderMark key={m.agent} provider={m.mark} size={16} decorative />)}</span>
-      <small>{card.members.length > 1 ? `${card.members.length} agents · ${card.mode}` : card.mode || 'Crew file needs fixing'}</small>
+      <span className="nr-meta">
+        {card.members.some(m => m.mark) && <span className="nr-marks" aria-hidden="true">
+          {card.members.filter(m => m.mark).map(m => <ProviderMark key={m.agent} provider={m.mark} size={16} decorative />)}</span>}
+        <small>{modeLabel(card.mode) || 'Crew file needs fixing'}</small></span>
     </button>)}
   </div>;
 }

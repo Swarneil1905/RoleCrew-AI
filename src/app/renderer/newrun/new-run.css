@@ -10,6 +10,7 @@
   border: 1px solid var(--border-subtle); border-radius: var(--radius-md, 6px); }
 .nr-card[aria-checked=true] { border-color: var(--accent); background: var(--bg-selected); }
 .nr-card small { color: var(--text-muted); overflow-wrap: anywhere; }
+.nr-meta { display: flex; align-items: center; gap: var(--space-8); }
 .nr-marks { display: flex; gap: var(--space-4); min-height: 16px; }
 .nr-agents { list-style: none; padding: 0; display: grid; gap: var(--space-12); }
 .nr-agents li { display: grid; gap: var(--space-4); }

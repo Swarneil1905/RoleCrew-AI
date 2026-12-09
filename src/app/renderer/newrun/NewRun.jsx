@@ -4,7 +4,7 @@ import { CrewCards } from './CrewCards.jsx';
 import { AgentsSection } from './AgentsSection.jsx';
 import { Workspace } from './Workspace.jsx';
 import { blockers, cloudApproval, costRange, crewCard, defaultBudget, effective, money, readRecent, recentKey, recipients, remember, singleCard,
-  startParams } from './new-run-model.mjs';
+  startParams, dataNote } from './new-run-model.mjs';
 import './new-run.css';
 
 const errorText = error => error?.message || 'The request could not be completed.';
@@ -16,7 +16,7 @@ function Footer({ rows, card, providers, busy, ready, error, consent, approved, 
       <input type="checkbox" checked={approved} onChange={event => onApprove(event.target.checked)} /> {consent}</label>}
     <p>{{ local: 'No charge. ', account: 'Billed by the CLI account. ', unknown: 'Price unknown. ' }[cost.kind]
       ?? `About ${money(cost.low)}–${money(cost.high)}. `}
-      {to.length ? `Sent to ${to.join(', ')}. Billed to your key.` : 'Runs on this computer. Nothing is sent.'}</p>
+      {dataNote(rows, to)}</p>
     {error && <p className="error" role="alert">{error}</p>}
     <button className="primary" disabled={!ready || busy} aria-busy={busy}>Preview run <span aria-hidden="true">→</span></button>
   </footer>;

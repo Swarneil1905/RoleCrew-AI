@@ -20,7 +20,8 @@ test('Electron new run starts a mixed cloud and local crew without typing a mode
       import './workbench.css';
       const mixed = 'name: mixed\\nmode: delegation\\nmaxTokens: 20000\\nmain: { agent: lead, runtime: model, connection: anthropic, model: claude-opus, access: write }\\nsubagents:\\n  - { agent: researcher, runtime: ollama, model: qwen3, access: read }\\n';
       const unready = 'name: unready\\nmode: huddle\\nmain: { agent: lead, runtime: model, connection: openai, model: gpt-x, access: write }\\nsubagents:\\n  - { agent: skeptic, runtime: ollama, model: qwen3, access: read }\\n';
-      const files = {mixed, unready};
+      const codexed = 'name: codexed\\nmode: delegation\\nmain: { agent: lead, runtime: ollama, model: qwen3, access: write }\\nsubagents:\\n  - { agent: coder, runtime: codex, access: read }\\n';
+      const files = {mixed, unready, codexed};
       const models = [
         {connectionId:'anthropic',modelId:'claude-opus',name:'Claude Opus',provider:'Anthropic',location:'cloud',inputPerMillion:'15',outputPerMillion:'75',enabled:true},
         {connectionId:'ollama',modelId:'qwen3',name:'qwen3',provider:'Ollama',location:'local',inputPerMillion:null,outputPerMillion:null,enabled:true},
@@ -28,7 +29,7 @@ test('Electron new run starts a mixed cloud and local crew without typing a mode
       window.log = [];
       window.rolecrewFolders = { choose: async () => 'C:\\\\Work\\\\ledger' };
       const client = { async request(method, params) {
-        if (method === 'crews.catalog') return {crewIds:['mixed','unready'],agentIds:[]};
+        if (method === 'crews.catalog') return {crewIds:['mixed','unready','codexed'],agentIds:[]};
         if (method === 'crews.get') return {crewId:params.crewId, yaml:files[params.crewId]};
         if (method === 'models.list') return {models};
         if (method === 'connections.list') return {connections:[{connectionId:'ollama',credentialStored:false},{connectionId:'anthropic',credentialStored:true}]};
