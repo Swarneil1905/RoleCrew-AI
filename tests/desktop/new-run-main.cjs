@@ -27,11 +27,13 @@ app.whenReady().then(async () => {
   const text = selector => js(`document.querySelector(${JSON.stringify(selector)}).innerText`);
   try {
     await win.loadURL(pathToFileURL(page).href);
-    await until("document.querySelectorAll('.nr-card[role=radio]').length === 3");
+    await until("document.querySelectorAll('.nr-card[role=radio]').length === 4");
     // Empty: goal first, Single agent selected, nothing to preview yet.
     assert.equal(await js("document.querySelector('.new-run h1').textContent"), 'New run');
     assert.equal(await js("document.querySelector('.nr-title').textContent"), 'Goal');
-    assert.deepEqual(await js("[...document.querySelectorAll('.nr-cards strong')].map(s => s.textContent)"), ['Single agent', 'mixed', 'unready']);
+    assert.deepEqual(await js("[...document.querySelectorAll('.nr-cards strong')].map(s => s.textContent)"), ['Single agent', 'mixed', 'unready', 'codexed']);
+    // UI-57: each card names its mode after the provider marks, as the target does.
+    assert.deepEqual(await js("[...document.querySelectorAll('.nr-card .nr-meta small')].map(s => s.textContent)"), ['Direct', 'Delegation', 'Huddle', 'Delegation']);
     assert.equal(await js("document.querySelector('.nr-footer .primary').disabled"), true);
     await shot('empty');
 
@@ -48,6 +50,13 @@ app.whenReady().then(async () => {
     await js('window.log.length = 0');
     assert.deepEqual(await js("[...document.querySelectorAll('.nr-agents input')].map(i => i.value)"), ['Claude Opus', 'qwen3']);
     assert.match(await text('.nr-footer'), /About \$[\d.]+–\$[\d.]+\. Sent to Anthropic\. Billed to your key\./);
+    // A Codex member sends data to OpenAI even on a local model, so the footer and the approval name it.
+    await click('codexed');
+    await until("document.querySelector('.nr-footer p').textContent.includes('OpenAI')");
+    assert.match(await text('.nr-footer p'), /^Billed by the CLI account\. Sent to OpenAI\.$/);
+    assert.match(await text('.nr-consent'), /Send this run’s data to OpenAI/);
+    await click('mixed');
+    await until("document.querySelectorAll('.nr-agents li').length === 2");
     // No typed model or path field exists.
     assert.equal(await js("document.querySelectorAll('input[type=text], input:not([type])').length - document.querySelectorAll('.model-picker input').length"), 0);
     await type('Fix the returns total');

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentCost, agentKind, blockers, cloudApproval, costRange, crewCard, defaultBudget, effective, money, readRecent, recipients, remember, singleCard, startParams } from '../../src/app/renderer/newrun/new-run-model.mjs';
+import { agentCost, agentKind, blockers, cloudApproval, costRange, crewCard, defaultBudget, effective, dataNote, modeLabel, money, readRecent, recipients, remember, singleCard, startParams } from '../../src/app/renderer/newrun/new-run-model.mjs';
 
 const yaml = `name: mixed
 description: Lead writes, Researcher reads.
@@ -71,8 +71,28 @@ test('each agent row says its kind and access, and its own estimate on the foote
   assert.equal(agentCost({ model: { ...models[0], inputPerMillion: '' } }, 1000, 1), 'Price unknown');
 });
 
-test('providers that receive data are the cloud ones, by name', () => {
-  assert.deepEqual(recipients(effective(card, {}, models[1], models), providers), ['Anthropic']);
+test('providers that receive data are the cloud ones and the provider behind each CLI agent, by name', () => {
+  const rows = effective(card, {}, models[1], models);
+  assert.deepEqual(recipients(rows, providers), ['Anthropic', 'OpenAI'], 'a Codex member sends data to OpenAI even on a local fallback model');
+  assert.deepEqual(recipients(rows.slice(1, 3), providers), [], 'a local crew sends nothing');
+  const withOpenAi = effective(card, { reviewer: models[2] }, models[1], models);
+  assert.deepEqual(recipients(withOpenAi, providers), ['Anthropic', 'OpenAI'], 'OpenAI is named once, whether by an API model or by Codex');
+  assert.deepEqual(recipients([{ agent: 'x', runtime: 'acp', model: models[1] }], providers), ['the ACP agent’s provider']);
+  assert.equal(cloudApproval(recipients(rows, providers), true, ['Anthropic']).required, true, 'approving Anthropic does not cover the Codex member');
+  assert.equal(cloudApproval(recipients(rows, providers), true, ['Anthropic', 'OpenAI']).required, false);
+});
+
+test('the footer names who gets the data and who bills it', () => {
+  const rows = effective(card, {}, models[1], models);
+  assert.equal(dataNote(rows, recipients(rows, providers)), 'Sent to Anthropic, OpenAI. API models are billed to your key and CLI agents to their own accounts.');
+  const codexOnly = rows.slice(3);
+  assert.equal(dataNote(codexOnly, recipients(codexOnly, providers)), 'Sent to OpenAI.');
+  assert.deepEqual(recipients([{ agent: 'x', runtime: 'constructor', model: models[1] }], providers), [], 'a runtime named like an object property is not a CLI agent');
+  assert.equal(dataNote(rows.slice(1, 3), []), 'Runs on this computer. Nothing is sent.');
+});
+
+test('a crew card names its mode the way the target does', () => {
+  assert.deepEqual(['delegation', 'huddle', 'one agent', ''].map(modeLabel), ['Delegation', 'Huddle', 'Direct', '']);
 });
 
 test('a provider that is not set up blocks the run and names the member', () => {

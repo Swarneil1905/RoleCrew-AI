@@ -44,15 +44,19 @@ export function effective(card, picked, fallback, models) {
 // shortcut: a run's real token use is unknown before it starts. Assume the crew's token cap, split evenly, 3 parts input to 1 part output,
 // and show 0.5x to 2x of that. Replace when the core can estimate a plan.
 // A CLI member (Codex, or another ACP agent) runs on its own account, so it adds nothing to the API estimate.
-const cliBilling = { codex: 'Billed by OpenAI', acp: 'Billed by its CLI account' };
+// A CLI agent sends its data to its own provider and is billed by its own account, whatever model its row falls back to.
+// Codex is OpenAI's. An ACP agent could be anyone's. Own-property lookup, so a runtime of "constructor" in a crew file matches nothing.
+const cliAgents = new Map([['codex', { provider: 'OpenAI', billing: 'Billed by OpenAI' }],
+  ['acp', { provider: 'the ACP agent’s provider', billing: 'Billed by its CLI account' }]]);
+const cli = row => cliAgents.get(row.runtime);
 const lowEstimate = (model, tokens) => {
   const input = Number(model.inputPerMillion), output = Number(model.outputPerMillion);
   if ([model.inputPerMillion, model.outputPerMillion].some(price => price == null || price === '') || Number.isNaN(input + output)) return null;
   return tokens * (0.75 * input + 0.25 * output) / 1e6 * 0.5;
 };
 export function costRange(rows, maxTokens) {
-  const cloud = rows.filter(row => row.model && row.model.location !== 'local' && !cliBilling[row.runtime]);
-  if (!cloud.length) return { kind: rows.some(row => cliBilling[row.runtime]) ? 'account' : 'local' };
+  const cloud = rows.filter(row => row.model && row.model.location !== 'local' && !cli(row));
+  if (!cloud.length) return { kind: rows.some(cli) ? 'account' : 'local' };
   let low = 0;
   for (const row of cloud) {
     const part = lowEstimate(row.model, maxTokens / rows.length);
@@ -67,17 +71,30 @@ export const agentKind = row => (row.main ? 'Main agent' : 'Subagent') + ' · ' 
 
 // One row's share of the footer estimate: the crew's tokens split evenly across its members.
 export function agentCost(row, maxTokens, count) {
-  if (cliBilling[row.runtime]) return cliBilling[row.runtime];
+  if (cli(row)) return cli(row).billing;
   if (!row.model) return '';
   if (row.model.location === 'local') return 'Free, local';
   const low = lowEstimate(row.model, maxTokens / count);
   return low === null ? 'Price unknown' : `${money(low)} to ${money(low * 4)}`;
 }
 
+const usesKey = row => !cli(row) && row.model && row.model.location !== 'local';
 export function recipients(rows, providers) {
   const names = new Map(providers.map(p => [p.id, p.name]));
-  return [...new Set(rows.filter(r => r.model && r.model.location !== 'local').map(r => names.get(r.model.connectionId) || r.model.provider))];
+  return [...new Set(rows.flatMap(r => cli(r) ? [cli(r).provider]
+    : usesKey(r) ? [names.get(r.model.connectionId) || r.model.provider] : []))];
 }
+
+// The footer's sentence on where the data goes and whose key pays for it. With only CLI agents, the cost sentence before it already says
+// they bill their own accounts.
+export function dataNote(rows, to) {
+  if (!to.length) return 'Runs on this computer. Nothing is sent.';
+  const key = rows.some(usesKey), accounts = rows.some(cli);
+  return `Sent to ${to.join(', ')}.` + (key ? (accounts
+    ? ' API models are billed to your key and CLI agents to their own accounts.' : ' Billed to your key.') : '');
+}
+
+export const modeLabel = mode => new Map([['delegation', 'Delegation'], ['huddle', 'Huddle'], ['one agent', 'Direct']]).get(mode) || '';
 
 // One approval per run before data leaves this computer, unless the owner turned the setting off.
 export function cloudApproval(to, askCloud, approved = []) {
