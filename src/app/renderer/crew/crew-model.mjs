@@ -59,6 +59,26 @@ export function fitView(content, box) {
   return { x: Math.round((box.width - content.width * scale) / 2), y: Math.round((box.height - content.height * scale) / 2), scale };
 }
 
+// An edge leaves the bottom of one card and enters the top of the next on a smooth S-curve. mid is where its label sits.
+export function curve(from, to) {
+  const bend = Math.round((from.y + to.y) / 2);
+  return { d: `M ${from.x} ${from.y} C ${from.x} ${bend}, ${to.x} ${bend}, ${to.x} ${to.y}`, mid: { x: Math.round((from.x + to.x) / 2), y: bend } };
+}
+
+// How an agent runs, as one word for the library: a cloud model is API, Ollama is Local, Codex or another ACP agent is CLI.
+export const runtimeChip = member => member.runtime === 'model' ? 'API' : member.runtime === 'codex' || member.runtime === 'acp' ? 'CLI' : 'Local';
+
+// The strip above the canvas: how the agents work together, who may write, and the run limit.
+export function crewSummary(data) {
+  const lead = data.main?.agent || 'the main agent';
+  const writers = [data.main, ...data.subagents].filter(member => member?.agent && member.access === 'write').map(member => member.agent);
+  const budget = [data.budgetUsd && '$' + Number(data.budgetUsd).toFixed(2), data.maxTokens && Number(data.maxTokens).toLocaleString('en-US') + ' tokens']
+    .filter(Boolean).join(' or ');
+  return [data.mode === 'huddle' ? 'Huddle: agents take turns on one thread.' : `Delegation: ${lead} decides who works next and hands off tasks.`,
+    writers.length === 0 ? 'No writer yet' : writers.length === 1 ? 'One writer: ' + writers[0] : 'Writers: ' + writers.join(', '),
+    ...budget ? ['Run budget ' + budget] : []];
+}
+
 export function rulesText(data) {
   const stop = data.mode === 'huddle' ? `Stop after ${data.maxRounds ?? 1} ${(data.maxRounds ?? 1) === 1 ? 'round' : 'rounds'}` : 'Stop when the lead is done';
   const budget = data.maxTokens ? ` or ${Number(data.maxTokens).toLocaleString('en-US')} tokens, whichever comes first` : '';

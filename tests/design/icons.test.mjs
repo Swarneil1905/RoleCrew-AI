@@ -55,13 +55,18 @@ test('agent states retain their distinct shapes without color', () => {
 });
 
 test('application screens contain no ad hoc SVG or emoji icons', async () => {
+  // The crew canvas draws its edges as SVG paths between cards. They are connectors, not icons, and carry no glyphs.
+  const connectors = new Set(['src/app/renderer/crew/CrewCanvas.jsx']);
   async function check(dir) {
     for (const entry of await readdir(new URL(dir, root), { withFileTypes: true })) {
       const path = `${dir}/${entry.name}`;
       if (entry.isDirectory()) await check(path);
       else if (/\.[cm]?[jt]sx?$/.test(entry.name)) {
         const source = await read(path);
-        assert.doesNotMatch(source, /<svg\b|createElement\(['"]svg['"]/i, path);
+        if (connectors.has(path)) {
+          assert.equal(source.match(/<svg\b/g).length, 1, path + ' draws one SVG, the edges');
+          assert.match(source, /<svg className="crew-edges" aria-hidden="true">/, path);
+        } else assert.doesNotMatch(source, /<svg\b|createElement\(['"]svg['"]/i, path);
         assert.doesNotMatch(source, /\p{Extended_Pictographic}/u, path);
       }
     }
