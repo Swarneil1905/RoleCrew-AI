@@ -56,6 +56,7 @@ public sealed class CrewRegistry(string userHome, string repositoryRoot)
          "required":["name","mode","main","subagents"],"properties":{
           "name":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
           "mode":{"enum":["delegation","huddle"]},
+          "description":{"type":"string","maxLength":160},
           "speakerSelection":{"enum":["round-robin","rule-based","model-selected"]},
           "completionAgent":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,63}\\z"},
           "maxRounds":{"type":"integer","minimum":1,"maximum":100},

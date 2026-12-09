@@ -84,6 +84,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   }
   const setPanel = panelTab => dispatch({ type: 'selectPanel', panelTab });
   const setSection = section => { if (section === 'crews') setCrewOpened(true); dispatch({ type: 'setSection', section }); };
+  const openCrew = crewId => { setCrewTarget({ crewId }); setSection('crews'); }; // New run's Edit crew.
   function close(runId) {
     if (runId === 'new') { setDraftOpen(false); setCreating(false); setDraft({}); } else dispatch({ type: 'closeRun', runId });
     requestAnimationFrame(() => {
@@ -235,7 +236,7 @@ export function Workbench({ renderThread, renderRunControls }) {
         <EditorArea regions={regions} section={section} active={active} run={run} client={client}
           refresh={refresh} renderThread={renderThread} renderRunControls={renderRunControls}
           outputHost={outputHost && { host: outputHost, panel: panelTab, connected }}
-          crewOpened={crewOpened} crewTarget={crewTarget} appearance={appearance} connected={connected} loading={loading} error={error}
+          crewOpened={crewOpened} crewTarget={crewTarget} openCrew={openCrew} appearance={appearance} connected={connected} loading={loading} error={error}
           draftOpen={draftOpen} onCreated={onCreated} agentTarget={agentTarget} clearAgentTarget={() => setAgentTarget(null)}
           runs={runs} inboxVersion={inboxVersion} openRunAt={openRunAt} draftCrew={draft.crew || ''} draft={draft} onNewRun={newRun}
           runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch}

@@ -1,4 +1,5 @@
 name: writer-critic
+description: A draft and a critique against your sources.
 mode: huddle
 speakerSelection: round-robin
 completionAgent: draft-critic

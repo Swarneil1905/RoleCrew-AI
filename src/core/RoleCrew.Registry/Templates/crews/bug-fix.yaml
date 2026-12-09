@@ -1,4 +1,5 @@
 name: bug-fix
+description: One agent writes the patch and a test, another reviews it.
 mode: huddle
 speakerSelection: round-robin
 completionAgent: patch-reviewer

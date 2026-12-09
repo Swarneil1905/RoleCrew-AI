@@ -8,6 +8,7 @@ export function CrewCards({ cards, selected, onSelect }) {
     {[singleCard, ...cards].map(card => <button type="button" role="radio" key={card.id || 'single'} aria-checked={card.id === selected}
       className="nr-card" onClick={() => onSelect(card.id)}>
       <strong>{card.name}</strong>
+      {card.description && <span className="nr-card-desc">{card.description}</span>}
       <span className="nr-marks" aria-hidden="true">
         {card.members.filter(m => m.mark).map(m => <ProviderMark key={m.agent} provider={m.mark} size={16} decorative />)}</span>
       <small>{card.members.length > 1 ? `${card.members.length} agents · ${card.mode}` : card.mode || 'Crew file needs fixing'}</small>

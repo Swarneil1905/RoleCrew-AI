@@ -14,7 +14,8 @@ function Footer({ rows, card, providers, busy, ready, error, consent, approved, 
   return <footer className="nr-footer">
     {consent && <label className="nr-consent">
       <input type="checkbox" checked={approved} onChange={event => onApprove(event.target.checked)} /> {consent}</label>}
-    <p>{cost.kind === 'local' ? 'No charge. ' : cost.kind === 'unknown' ? 'Price unknown. ' : `About ${money(cost.low)}–${money(cost.high)}. `}
+    <p>{{ local: 'No charge. ', account: 'Billed by the CLI account. ', unknown: 'Price unknown. ' }[cost.kind]
+      ?? `About ${money(cost.low)}–${money(cost.high)}. `}
       {to.length ? `Sent to ${to.join(', ')}. Billed to your key.` : 'Runs on this computer. Nothing is sent.'}</p>
     {error && <p className="error" role="alert">{error}</p>}
     <button className="primary" disabled={!ready || busy} aria-busy={busy}>Preview run <span aria-hidden="true">→</span></button>
@@ -24,7 +25,7 @@ function Footer({ rows, card, providers, busy, ready, error, consent, approved, 
 // A stable default, so an effect that depends on the seed runs only when a new seed arrives.
 const NO_SEED = {};
 export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', seed = NO_SEED, openModels, askCloud = true,
-  runBudget = null }) {
+  runBudget = null, openCrew }) {
   const [cards, setCards] = useState([]), [models, setModels] = useState([]), [connections, setConnections] = useState([]);
   const [crewId, setCrewId] = useState(initialCrew), [goal, setGoal] = useState(''), [picked, setPicked] = useState({});
   const [fallback, setFallback] = useState(null), [approved, setApproved] = useState([]);
@@ -83,7 +84,8 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     {loadError && <p role="alert" className="error">Couldn’t load crews and models. {loadError}</p>}
     <section aria-labelledby="nr-crew"><h2 id="nr-crew">Crew</h2><CrewCards cards={cards} selected={crewId} onSelect={setCrewId} /></section>
     <AgentsSection card={card} rows={rows} models={models} providers={providers} fallback={fallback} onFallback={setFallback}
-      onPick={(agent, model) => setPicked(current => ({ ...current, [agent]: model }))} onSetUp={() => openModels?.()} issues={issues} />
+      onPick={(agent, model) => setPicked(current => ({ ...current, [agent]: model }))} onSetUp={() => openModels?.()} issues={issues}
+      onEditCrew={card.id && openCrew ? () => openCrew(card.id) : undefined} />
     {rounds && <p className="muted">Round limit for this run: {rounds}</p>}
     {runLimit && <p className="muted">Budget for this run: {runLimit.maxTokens.toLocaleString('en-US')} tokens
       {Number(runLimit.maxUsd) > 0 && ` and $${runLimit.maxUsd}`}</p>}

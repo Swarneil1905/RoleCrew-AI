@@ -11,16 +11,19 @@ export function crewCard(id, file) {
   try {
     const data = loadCrew(file).toJS({ maxAliasCount: 0 });
     const members = [data.main, ...data.subagents].map((member, index) => ({
-      agent: member.agent, main: index === 0, mark: cardMark(member), writer: member.access === 'write', value: pickerValue(member) }));
-    return { id, name: crewName(id), mode: data.mode, maxTokens: data.maxTokens || 16000, limit: data.maxTokens ?? null, members };
-  } catch { return { id, name: crewName(id), mode: '', maxTokens: 16000, limit: null, members: [] }; }
+      agent: member.agent, main: index === 0, mark: cardMark(member), writer: member.access === 'write', value: pickerValue(member),
+      runtime: member.runtime }));
+    return { id, name: crewName(id), description: typeof data.description === 'string' ? data.description : '',
+      mode: data.mode, maxTokens: data.maxTokens || 16000, limit: data.maxTokens ?? null, members };
+  } catch { return { id, name: crewName(id), description: '', mode: '', maxTokens: 16000, limit: null,
+    members: [] }; }
 }
 
 // The Settings default run budget, kept under the crew file's own limit, which the core enforces as a ceiling.
 export const defaultBudget = (card, runBudget) => runBudget
   ? { maxTokens: card.limit ? Math.min(runBudget, card.limit) : runBudget, maxUsd: '0' } : undefined;
 
-export const singleCard = { id: SINGLE, name: 'Single agent', mode: 'one agent', maxTokens: 16000, limit: null,
+export const singleCard = { id: SINGLE, name: 'Single agent', description: 'One model works on the goal.', mode: 'one agent', maxTokens: 16000, limit: null,
   members: [{ agent: 'agent', main: true, mark: null, writer: false, value: null }] };
 
 export function readRecent(storage) {
@@ -40,18 +43,36 @@ export function effective(card, picked, fallback, models) {
 
 // shortcut: a run's real token use is unknown before it starts. Assume the crew's token cap, split evenly, 3 parts input to 1 part output,
 // and show 0.5x to 2x of that. Replace when the core can estimate a plan.
+// A CLI member (Codex, or another ACP agent) runs on its own account, so it adds nothing to the API estimate.
+const cliBilling = { codex: 'Billed by OpenAI', acp: 'Billed by its CLI account' };
+const lowEstimate = (model, tokens) => {
+  const input = Number(model.inputPerMillion), output = Number(model.outputPerMillion);
+  if ([model.inputPerMillion, model.outputPerMillion].some(price => price == null || price === '') || Number.isNaN(input + output)) return null;
+  return tokens * (0.75 * input + 0.25 * output) / 1e6 * 0.5;
+};
 export function costRange(rows, maxTokens) {
-  const cloud = rows.filter(row => row.model && row.model.location !== 'local');
-  if (!cloud.length) return { kind: 'local' };
+  const cloud = rows.filter(row => row.model && row.model.location !== 'local' && !cliBilling[row.runtime]);
+  if (!cloud.length) return { kind: rows.some(row => cliBilling[row.runtime]) ? 'account' : 'local' };
   let low = 0;
   for (const row of cloud) {
-    const input = Number(row.model.inputPerMillion), output = Number(row.model.outputPerMillion);
-    if (row.model.inputPerMillion == null || row.model.outputPerMillion == null || Number.isNaN(input + output)) return { kind: 'unknown' };
-    low += (maxTokens / rows.length) * (0.75 * input + 0.25 * output) / 1e6 * 0.5;
+    const part = lowEstimate(row.model, maxTokens / rows.length);
+    if (part === null) return { kind: 'unknown' };
+    low += part;
   }
   return { kind: 'range', low, high: low * 4 };
 }
 export const money = value => value < 0.01 ? '<$0.01' : '$' + value.toFixed(2);
+
+export const agentKind = row => (row.main ? 'Main agent' : 'Subagent') + ' · ' + (row.writer ? 'writes' : 'read only');
+
+// One row's share of the footer estimate: the crew's tokens split evenly across its members.
+export function agentCost(row, maxTokens, count) {
+  if (cliBilling[row.runtime]) return cliBilling[row.runtime];
+  if (!row.model) return '';
+  if (row.model.location === 'local') return 'Free, local';
+  const low = lowEstimate(row.model, maxTokens / count);
+  return low === null ? 'Price unknown' : `${money(low)} to ${money(low * 4)}`;
+}
 
 export function recipients(rows, providers) {
   const names = new Map(providers.map(p => [p.id, p.name]));

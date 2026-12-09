@@ -1,4 +1,5 @@
 name: analyst-debate
+description: Analyst, Skeptic and Editor argue toward a cited brief.
 mode: huddle
 speakerSelection: round-robin
 completionAgent: debate-editor

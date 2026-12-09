@@ -38,7 +38,14 @@ app.whenReady().then(async () => {
     // A mixed crew: members, their models, and where data goes.
     await click('mixed');
     await until("document.querySelectorAll('.nr-agents li').length === 2");
-    assert.match(await text('.nr-agents'), /lead[\s\S]*main agent[\s\S]*researcher[\s\S]*read only/);
+    assert.match(await text('.nr-agents'), /lead[\s\S]*Main agent · writes[\s\S]*researcher[\s\S]*Subagent · read only/);
+    // UI-57: each row prices itself, and the field names the provider.
+    assert.deepEqual(await js("[...document.querySelectorAll('.nr-agent-cost')].map(e => e.textContent)").then(c => c.map(x => /^\$[\d.]+ to \$[\d.]+$/.test(x) || x)),
+      [true, 'Free, local']);
+    assert.deepEqual(await js("[...document.querySelectorAll('.nr-agents .model-picker-provider')].map(e => e.textContent)"), ['Anthropic', 'Local']);
+    await click('Edit crew');
+    assert.equal(await js('window.log.at(-1)'), 'crew mixed');
+    await js('window.log.length = 0');
     assert.deepEqual(await js("[...document.querySelectorAll('.nr-agents input')].map(i => i.value)"), ['Claude Opus', 'qwen3']);
     assert.match(await text('.nr-footer'), /About \$[\d.]+–\$[\d.]+\. Sent to Anthropic\. Billed to your key\./);
     // No typed model or path field exists.

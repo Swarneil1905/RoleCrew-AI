@@ -24,6 +24,7 @@ Format reference: https://code.claude.com/docs/en/sub-agents
 ```yaml
 name: sales
 mode: delegation            # delegation | huddle
+description: Lead writes, Reviewer checks.  # Optional one line for the New run card, up to 160 characters
 autonomy: approve-key-steps # watch-only | approve-key-steps | approve-everything (default approve-key-steps)
 maxTokens: 12000            # Optional limit across crew dispatches
 main: { agent: lead, access: write, runtime: ollama }                 # access: read (default) | write; worktree defaults to main

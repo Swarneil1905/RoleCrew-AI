@@ -4,7 +4,7 @@ import { announce, buildOptions, moveActive } from './model-picker.js';
 import './model-picker.css';
 
 // A combobox for choosing one model. `value` is { connectionId, modelId } or null; onChange receives the model row.
-export function ModelPicker({ models, providers, value, onChange, onSetUp, label = 'Model', disabled = false }) {
+export function ModelPicker({ models, providers, value, onChange, onSetUp, label = 'Model', disabled = false, showProvider = false }) {
   const id = useId();
   const input = useRef(null), list = useRef(null);
   const [open, setOpen] = useState(false);
@@ -44,6 +44,8 @@ export function ModelPicker({ models, providers, value, onChange, onSetUp, label
         value={open ? query : chosen ? chosen.name : ''}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={event => { if (!event.currentTarget.closest('.model-picker').contains(event.relatedTarget)) close(); }}
         onChange={event => { setQuery(event.target.value); setOpen(true); }} onKeyDown={onKeyDown} />
+      {showProvider && chosen && !open && <span className="model-picker-provider">{chosen.location === 'local' ? 'Local'
+        : providers.find(p => p.id === chosen.connectionId)?.name || chosen.provider}</span>}
     </div>
     <div role="status" className="sr-only">{open ? announce(result) : ''}</div>
     {open && <div id={id + '-list'} role="listbox" aria-label={label + ' options'} ref={list} className="model-picker-list"

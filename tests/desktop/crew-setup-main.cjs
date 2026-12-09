@@ -30,7 +30,10 @@ app.once('browser-window-created', (_, window) => {
       await until("document.querySelector('.status-bar')?.textContent.includes('Core connected')");
       await js("document.querySelector('.new-run-button').click()");
       await until("[...document.querySelectorAll('.nr-cards button')].some(card => card.textContent.startsWith('Analyst debate'))");
-      await click('Crews');
+      // UI-57: Edit crew opens the chosen crew in Crew setup.
+      await js("[...document.querySelectorAll('.nr-cards button')].find(card => card.textContent.startsWith('Analyst debate')).click()");
+      await js("[...document.querySelectorAll('.new-run button')].find(b => b.textContent === 'Edit crew').click()");
+      await until("document.querySelector('[aria-label=\"Crew name\"]')?.value === 'analyst-debate'");
       await until(savedCrewOption);
       await set('Saved crew', 'setup-test');
       await until(field('Edit setup-lead'));

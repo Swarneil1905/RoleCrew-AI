@@ -19,3 +19,4 @@
 .model-picker-option.setup .model-picker-price { margin-left: auto; }
 .model-picker-empty { padding: var(--space-8); margin: 0; }
 .model-picker .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.model-picker-provider { flex: none; width: 6rem; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--type-label-size); }
