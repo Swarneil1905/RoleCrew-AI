@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cardFor, cardMark, crewSummary, curve, edgeLabel, fitView, loadCrew, newCrew, rulesText, runtimeChip, zoomBy } from '../../src/app/renderer/crew/crew-model.mjs';
+import { cardFor, cardMark, crewSummary, curve, edgeLabel, fitView, libraryRow, loadCrew, newCrew, rulesText, runtimeChip, zoomBy } from '../../src/app/renderer/crew/crew-model.mjs';
 
 test('a card shows the mark, runtime, access and worktree of its member', () => {
   const lead = cardFor({ agent: 'lead', access: 'write', worktree: 'main', runtime: 'codex' }, true);
@@ -63,4 +63,17 @@ test('the header strip states the mode, the writers and the run budget from the 
 
 test('a library chip says how the agent runs: API, Local or CLI', () => {
   assert.deepEqual([{ runtime: 'model' }, {}, { runtime: 'ollama' }, { runtime: 'codex' }, { runtime: 'acp' }].map(runtimeChip), ['API', 'Local', 'Local', 'CLI', 'CLI']);
+});
+
+test('a library row shows the agent file model for an agent outside the crew, and only guesses nothing', () => {
+  const models = [{ connectionId: 'anthropic', modelId: 'claude-sonnet-5-5', location: 'cloud' }, { connectionId: 'ollama', modelId: 'qwen3:14b', location: 'local' }];
+  assert.deepEqual(libraryRow(undefined, 'claude-sonnet-5-5', models), { mark: 'anthropic', chip: 'API', model: 'claude-sonnet-5-5' });
+  assert.deepEqual(libraryRow(undefined, 'ollama:qwen3:14b', models), { mark: 'ollama', chip: 'Local', model: 'ollama:qwen3:14b' });
+  assert.deepEqual(libraryRow(undefined, 'qwen3:14b', models), { mark: 'ollama', chip: 'Local', model: 'qwen3:14b' });
+  assert.deepEqual(libraryRow(undefined, 'anthropic:future-model', models), { mark: 'anthropic', chip: 'API', model: 'anthropic:future-model' }, 'a known connection prefix decides, as a run reads it');
+  const twice = [...models, { connectionId: 'other', modelId: 'claude-sonnet-5-5', location: 'cloud' }];
+  assert.deepEqual(libraryRow(undefined, 'claude-sonnet-5-5', twice), { mark: null, chip: '', model: 'claude-sonnet-5-5' }, 'two connections offer it, so no provider is named');
+  assert.deepEqual(libraryRow(undefined, 'mystery-1', models), { mark: null, chip: '', model: 'mystery-1' }, 'an unknown model shows its text alone');
+  for (const none of [null, '', undefined, 'inherit']) assert.deepEqual(libraryRow(undefined, none, models), { mark: null, chip: '', model: '' });
+  assert.deepEqual(libraryRow({ agent: 'a', runtime: 'codex', model: 'gpt-x' }, 'ignored', models), { mark: 'codex', chip: 'CLI', model: 'gpt-x' }, 'a crew member keeps its own values');
 });

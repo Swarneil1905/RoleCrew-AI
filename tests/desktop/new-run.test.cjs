@@ -29,7 +29,7 @@ test('Electron new run starts a mixed cloud and local crew without typing a mode
       window.log = [];
       window.rolecrewFolders = { choose: async () => 'C:\\\\Work\\\\ledger' };
       const client = { async request(method, params) {
-        if (method === 'crews.catalog') return {crewIds:['mixed','unready','codexed'],agentIds:[]};
+        if (method === 'crews.catalog') return {crewIds:['mixed','unready','codexed'],agentIds:[],agentModels:[]};
         if (method === 'crews.get') return {crewId:params.crewId, yaml:files[params.crewId]};
         if (method === 'models.list') return {models};
         if (method === 'connections.list') return {connections:[{connectionId:'ollama',credentialStored:false},{connectionId:'anthropic',credentialStored:true}]};
