@@ -28,6 +28,9 @@ internal static partial class Program
             var agents = (await host.AgentsListAsync(new(), default)).Agents;
             if (agents.Count != 9 || !agents.Single(x => x.AgentId == "analyst").Markdown.Contains("Check project sales") ||
                 agents.Single(x => x.AgentId == "reviewer").Markdown != imported) throw new Exception("Import or precedence mismatch");
+            var catalogModels = (await host.CrewsCatalogAsync(new(), default)).AgentModels;
+            if (catalogModels.Count != agents.Count || catalogModels.Single(x => x.AgentId == "reviewer").Model != "sonnet" ||
+                catalogModels.Single(x => x.AgentId == "analyst").Model != null) throw new Exception("Catalog did not carry each agent's model line");
             foreach (var bad in new[] { "description: test", "name: analyst\ndescription: [wrong]", "name: analyst\nname: other\ndescription: value" })
             {
                 var invalid = file with { Markdown = "---\n" + bad + "\n---\nInstructions." };

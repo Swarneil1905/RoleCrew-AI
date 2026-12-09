@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 // Palette results keep their identity: each saved crew opens itself, each agent is shown in the library,
 // and the focused thread row expands through the registry.
 module.exports = async function paletteIdentityWalkthrough({ js, until, key, requests, runs, crewDelays, setCatalog, emit, shot }) {
-  setCatalog({ crewIds: ['sales', 'support'], agentIds: ['analyst', 'writer'] });
+  setCatalog({ crewIds: ['sales', 'support'], agentIds: ['analyst', 'writer'], agentModels: [] });
   const type = text => js(`(() => { const input = document.activeElement;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(text)});
     input.dispatchEvent(new Event('input', { bubbles: true })); })()`);

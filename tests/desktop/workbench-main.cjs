@@ -20,7 +20,7 @@ const preview = { previewId: 'preview-1', agentId: 'Analyst', provider: 'ollama'
   endpoint: 'http://localhost:11434', packet: '  owner-entered test prompt\nsecond line <&>',
   consentScope: 'exact-test-consent', estTokensIn: 6, estTokensOut: 10, estUsd: null };
 const event = (seq, type, payload) => ({ seq, type, payload, actor: { kind: 'system' }, at: '2026-11-27T14:00:00Z' });
-let catalog = { crewIds: ['sales'], agentIds: [] };
+let catalog = { crewIds: ['sales'], agentIds: [], agentModels: [] };
 const crewFiles = {
   sales: 'name: sales\nmode: delegation\nmain: {agent: analyst, access: write}\nsubagents: []\n',
   support: 'name: support\nmode: delegation\nmain: {agent: writer, access: write}\nsubagents: [{agent: analyst}]\n'

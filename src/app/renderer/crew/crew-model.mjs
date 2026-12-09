@@ -68,6 +68,18 @@ export function curve(from, to) {
 // How an agent runs, as one word for the library: a cloud model is API, Ollama is Local, Codex or another ACP agent is CLI.
 export const runtimeChip = member => member.runtime === 'model' ? 'API' : member.runtime === 'codex' || member.runtime === 'acp' ? 'CLI' : 'Local';
 
+// What a library row shows. An agent in the crew uses its member. Any other uses the model line in its agent file, which names a model
+// with or without its connection ("ollama:qwen3:14b"), as a run reads it. A bare model gets a mark only when one connection offers it,
+// and a model no connection offers shows as text, so the row never guesses a provider.
+export function libraryRow(member, fileModel, models) {
+  if (member) return { mark: cardMark(member), chip: runtimeChip(member), model: member.model || '' };
+  const want = fileModel && fileModel !== 'inherit' ? fileModel : '';
+  const cut = want.indexOf(':'), prefixed = cut > 0 && models.find(m => m.connectionId === want.slice(0, cut));
+  const offers = models.filter(m => m.modelId === want);
+  const found = prefixed || (offers.length === 1 ? offers[0] : null);
+  return { mark: found ? found.connectionId : null, chip: found ? (found.location === 'local' ? 'Local' : 'API') : '', model: want };
+}
+
 // The strip above the canvas: how the agents work together, who may write, and the run limit.
 export function crewSummary(data) {
   const lead = data.main?.agent || 'the main agent';

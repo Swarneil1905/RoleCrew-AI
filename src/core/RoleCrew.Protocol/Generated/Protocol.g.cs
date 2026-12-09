@@ -1226,8 +1226,18 @@ public sealed record CrewCatalog
 {
     [JsonPropertyName("agentIds")]
     public required IReadOnlyList<string> AgentIds { get; init; }
+    [JsonPropertyName("agentModels")]
+    public required IReadOnlyList<AgentModel> AgentModels { get; init; }
     [JsonPropertyName("crewIds")]
     public required IReadOnlyList<string> CrewIds { get; init; }
+}
+
+public sealed record AgentModel
+{
+    [JsonPropertyName("agentId")]
+    public required string AgentId { get; init; }
+    [JsonPropertyName("model")]
+    public required string? Model { get; init; }
 }
 
 public sealed record CrewTestResult

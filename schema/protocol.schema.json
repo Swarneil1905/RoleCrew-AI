@@ -845,9 +845,16 @@
       "type": "object",
       "properties": {
         "agentIds": {"type": "array", "items": {"type": "string"}},
+        "agentModels": {"type": "array", "items": {"$ref": "#/$defs/AgentModel"}},
         "crewIds": {"type": "array", "items": {"type": "string"}}
       },
-      "required": ["agentIds", "crewIds"],
+      "required": ["agentIds", "agentModels", "crewIds"],
+      "additionalProperties": false
+    },
+    "AgentModel": {
+      "type": "object",
+      "properties": {"agentId": {"type": "string"}, "model": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
+      "required": ["agentId", "model"],
       "additionalProperties": false
     },
     "CrewTestResult": {

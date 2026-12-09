@@ -15,7 +15,7 @@ const events = [
 ].map(([type,actor,payload],i)=>({runId:run.runId,seq:i+1,type,actor,payload,at:'2026-11-28T12:00:00Z'}));
 transport.request = async (method,params) => {
   if(method==='runs.list') return {runs:[run]};
-  if(method==='crews.catalog') return {agentIds:[],crewIds:[]};
+  if(method==='crews.catalog') return {agentIds:[],agentModels:[],crewIds:[]};
   if(method==='inspector.spans') return {spans:[]};
   if(method==='events.unsubscribe') return {};
   if(method==='events.subscribe') {
