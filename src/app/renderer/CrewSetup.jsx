@@ -159,7 +159,7 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults }) {
     next.set('mode', mode);
     if (mode === 'delegation') { next.delete('speakerSelection'); next.delete('maxRounds'); next.delete('completionAgent'); }
   });
-  const remove = id => { change(next => next.deleteIn(['subagents', workers.findIndex(x => x.agent === id)])); select(data.main.agent); };
+  const remove = id => { change(next => next.deleteIn(['subagents', workers.findIndex(x => x.agent === id)])); select(''); };
   return <div className="crew-setup">
     <header><h1>Crew setup</h1>
       <input className="crew-name" aria-label="Crew name" readOnly={!!file} placeholder="e.g. research-crew"

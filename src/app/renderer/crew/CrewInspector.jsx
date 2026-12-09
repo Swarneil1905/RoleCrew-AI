@@ -7,7 +7,11 @@ export function CrewInspector({ data, member, path, members, models, providers, 
   const saved = (data.checks || []).join('\n');
   useEffect(() => { if (checksFromText(checks).join('\n') !== saved) setChecks(saved); }, [saved]);
   const crewNumber = (field, text, integer) => { const value = numberValue(text, integer); if (value !== null) setValue([field], value ?? ''); };
-  return <section className="crew-inspector" aria-label="Inspector"><h2>Crew</h2>
+  // One subject at a time: the selected agent, or the crew when nothing on the canvas is selected (UI-42).
+  if (member) return <section className="crew-inspector" aria-label="Inspector">
+    <h2>{member.agent}{path[0] === 'main' && <span className="crew-kind">main agent</span>}</h2>
+    <MemberFields member={member} path={path} models={models} providers={providers} issues={issues} patch={patch} onSetUp={onSetUp} /></section>;
+  return <section className="crew-inspector" aria-label="Inspector"><h2>Crew settings</h2>
     {data.mode === 'huddle' && <>
       <label>Speaker selection<select aria-label="Speaker selection"
         value={data.speakerSelection ?? ''} onChange={e => setValue(['speakerSelection'], e.target.value)}>
@@ -36,7 +40,5 @@ export function CrewInspector({ data, member, path, members, models, providers, 
       placeholder="One command per line, like dotnet test" value={checks}
       onChange={e => { setChecks(e.target.value); const lines = checksFromText(e.target.value); setValue(['checks'], lines.length ? lines : ''); }} />
       {fieldIssues(issues, [], 'checks').map(issue => <p key={issue.message} role="alert" className="error crew-issue">{issue.message} {issue.fix}</p>)}</label>
-    {member && <><h3>{member.agent}{path[0] === 'main' && <span className="crew-kind">main agent</span>}</h3>
-      <MemberFields member={member} path={path} models={models} providers={providers} issues={issues} patch={patch} onSetUp={onSetUp} /></>}
   </section>;
 }

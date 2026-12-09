@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cardFor, cardMark, edgeLabel, loadCrew, newCrew, rulesText } from '../../src/app/renderer/crew/crew-model.mjs';
+import { cardFor, cardMark, edgeLabel, fitView, loadCrew, newCrew, rulesText, zoomBy } from '../../src/app/renderer/crew/crew-model.mjs';
 
 test('a card shows the mark, runtime, access and worktree of its member', () => {
   const lead = cardFor({ agent: 'lead', access: 'write', worktree: 'main', runtime: 'codex' }, true);
@@ -11,11 +11,20 @@ test('a card shows the mark, runtime, access and worktree of its member', () => 
   assert.equal(cardMark({ agent: 'a', runtime: 'acp' }), null);
 });
 
-test('edges say huddle in a huddle, and a read-only reviewer reviews the diff', () => {
-  assert.equal(edgeLabel('huddle', { agent: 'x' }), 'huddle');
-  assert.equal(edgeLabel('delegation', { agent: 'researcher', access: 'read' }), 'delegates');
+test('edges say what flows: turns in a huddle, research to a reader, the diff to a reviewer, work to a writer (UI-42)', () => {
+  assert.equal(edgeLabel('huddle', { agent: 'x' }), 'takes turns');
+  assert.equal(edgeLabel('delegation', { agent: 'researcher', access: 'read' }), 'delegates research');
   assert.equal(edgeLabel('delegation', { agent: 'reviewer', access: 'read' }), 'reviews diff');
   assert.equal(edgeLabel('delegation', { agent: 'reviewer', access: 'write' }), 'delegates');
+});
+
+test('zoom moves in 10% steps between 50% and 200%, and Fit centres the crew at no more than 100% (UI-42)', () => {
+  assert.equal(zoomBy(1, 1), 1.1);
+  assert.equal(zoomBy(0.5, -1), 0.5);
+  assert.equal(zoomBy(2, 1), 2);
+  assert.equal(zoomBy(1.3, -1), 1.2);
+  assert.deepEqual(fitView({ width: 400, height: 200 }, { width: 800, height: 600 }), { x: 200, y: 200, scale: 1 });
+  assert.deepEqual(fitView({ width: 1600, height: 400 }, { width: 800, height: 600 }), { x: 0, y: 200, scale: 0.5 });
 });
 
 test('the rules strip follows the mode, rounds and token budget', () => {
