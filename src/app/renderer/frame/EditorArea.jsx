@@ -65,7 +65,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
   const { native, commands, runList, editorTabs } = regions;
   const homeProps = { client, connected: props.connected, runs: props.runs || [], onNewRun: props.onNewRun,
     openRun: item => props.openRunAt(item.runId, { tab: 'thread' }), openModels: () => props.navigateRun({ type: 'setSection', section: 'connections' }) };
-  const showDraft = active === 'welcome' && (!native || props.creating);
+  const showDraft = active === 'new';
   // The run header belongs to a run: a Workbench run tab, or the Native Runs page with its command bar (UI-39).
   const runView = section === 'runs' && !showDraft && active !== 'welcome';
   const controls = run && runView && { run, client, refresh, confirmStop: appearance.settings.confirmStop,
@@ -96,14 +96,16 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
             refresh={refresh} />}
           {section === 'agents' && <AgentsScreen client={client} runs={props.runs || []} refresh={refresh} onNewRun={props.onNewRun}
             openRun={(item, tab) => props.openRunAt(item.runId, { tab })} />}
-          {section === 'runs' && !showDraft && <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh} />}
-          {showDraft && <div hidden={section !== 'runs'}>
-            {!native && <Home {...homeProps} embedded />}
+          {section === 'runs' && active === 'welcome' && !native && <Home {...homeProps} embedded />}
+          {runView || (native && section === 'runs' && active === 'welcome')
+            ? <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh} /> : null}
+          {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
+            defaults={appearance.settings} onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}
+          {/* Last, so a kept draft's heading never comes before the open section's. */}
+          {(showDraft || props.draftOpen) && <div hidden={section !== 'runs' || !showDraft}>
             <NewRun client={client} connected={props.connected} onCreated={props.onCreated} initialCrew={props.draftCrew} seed={props.draft}
             defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud} runBudget={appearance.settings.runBudget}
             openModels={homeProps.openModels} /></div>}
-          {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
-            defaults={appearance.settings} onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}
         </section>
       </main>
     </OutputHost.Provider>

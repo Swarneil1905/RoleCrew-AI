@@ -29,7 +29,8 @@ app.whenReady().then(async () => {
     await win.loadURL(pathToFileURL(page).href);
     await until("document.querySelectorAll('.nr-card[role=radio]').length === 3");
     // Empty: goal first, Single agent selected, nothing to preview yet.
-    assert.equal(await js("document.querySelector('.nr-title').textContent"), 'What should the crew do?');
+    assert.equal(await js("document.querySelector('.new-run h1').textContent"), 'New run');
+    assert.equal(await js("document.querySelector('.nr-title').textContent"), 'Goal');
     assert.deepEqual(await js("[...document.querySelectorAll('.nr-cards strong')].map(s => s.textContent)"), ['Single agent', 'mixed', 'unready']);
     assert.equal(await js("document.querySelector('.nr-footer .primary').disabled"), true);
     await shot('empty');

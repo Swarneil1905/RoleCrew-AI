@@ -83,8 +83,7 @@ export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, 
   else if (error && !runs.length) content = <div className="sidebar-note" role="alert">
     <p className="error">Couldn’t load runs. The local core is not responding.</p>
     <button onClick={refresh}>Retry</button></div>;
-  else if (!runs.length) content = <div className="sidebar-note"><p>No runs yet. Start one from a crew template.</p>
-    <button onClick={newRun}>New run</button></div>;
+  else if (!runs.length) content = <p className="sidebar-note">No runs yet. Start one with New run.</p>;
   else if (!groups.length) content = <p className="sidebar-note">No matching runs.</p>;
   else content = groups.map(group => <section key={group.name} className="run-group" aria-labelledby={groupId(group.name)}>
     <h3 className="sidebar-section" id={groupId(group.name)}>

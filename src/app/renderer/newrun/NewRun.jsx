@@ -77,8 +77,8 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   }
   const places = recent.includes(workspace) || !workspace ? recent : [workspace, ...recent];
   return <form className="new-run nr" onSubmit={preview} aria-label="New run">
-    <h1 className="sr-only">RoleCrew AI</h1>
-    <label className="nr-goal"><span className="nr-title">What should the crew do?</span>
+    <h1>New run</h1>
+    <label className="nr-goal"><span className="nr-title">Goal</span>
       <textarea required rows={3} value={goal} onChange={event => setGoal(event.target.value)} placeholder="Describe the goal in a sentence or two." /></label>
     {loadError && <p role="alert" className="error">Couldn’t load crews and models. {loadError}</p>}
     <section aria-labelledby="nr-crew"><h2 id="nr-crew">Crew</h2><CrewCards cards={cards} selected={crewId} onSelect={setCrewId} /></section>

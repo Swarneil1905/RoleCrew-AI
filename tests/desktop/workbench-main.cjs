@@ -174,7 +174,18 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('.activity-bar button').focus()`);
       await key('F6');
       assert.equal(await js(`document.activeElement.closest('[data-focus-region]').getAttribute('aria-label')`), 'Runs sidebar');
+      // UI-41: Welcome holds setup and recent runs with one New run button; New run opens its own tab with only the form.
+      assert.equal(await js("!!document.querySelector('#Editor-body .home') && !document.querySelector('.new-run') && !document.querySelector('.home-crews')"), true);
+      assert.equal(await js("[...document.querySelectorAll('#Editor-body button')].filter(b => b.textContent.trim() === 'New run').length"), 1);
+      await key('n', true);
+      await until("document.querySelector('.editor-tabs [aria-selected=true]')?.textContent.trim() === 'New run'");
+      assert.deepEqual(await js("Array.from(document.querySelectorAll('.editor-tabs [role=tab]'), tab => tab.textContent.trim())"), ['Welcome', 'New run']);
+      assert.equal(await js("!!document.querySelector('.new-run') && !document.querySelector('#Editor-body .home')"), true);
       await js(`for (const [selector,value] of [['textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
+      await js("document.querySelector('#Editor-welcome').click()");
+      await until("!!document.querySelector('#Editor-body .home')");
+      await js("document.querySelector('#Editor-new').click()");
+      await until("document.querySelector('.new-run textarea')?.value === 'owner-entered test prompt'");
       await click('Native');
       await until("document.querySelector('.analyst .new-run textarea')?.value === 'owner-entered test prompt'");
       await js('document.querySelector("nav button[aria-label=Settings]").click()');
@@ -188,7 +199,7 @@ app.once('browser-window-created', (_event, window) => {
       await js('document.querySelector("nav button[aria-label=Runs]").click()');
       assert.equal(await js("document.querySelector('.new-run textarea').value"), 'owner-entered test prompt');
       assert.match(await js("document.querySelector('.nr-workspaces [aria-checked=true]').textContent"), /test workspace/);
-      await js(`document.querySelector('textarea').focus()`);
+      await js(`document.querySelector('.new-run textarea').focus()`);
       await key('b', true);
       assert.equal(await js(`!!document.querySelector('.sidebar')`), true, 'Typing must not trigger Workbench shortcuts');
       await until(`[...document.querySelectorAll('.nr-cards button')].some(card => card.textContent.startsWith('sales'))`);
