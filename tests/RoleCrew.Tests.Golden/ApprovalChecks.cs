@@ -46,7 +46,7 @@ internal static partial class Program
                 throw new Exception("Stopped runs still appear in the inbox.");
             async Task<PendingApproval> Pending(string run, bool runtime = false)
             {
-                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                using var limit = new CancellationTokenSource(Patience);
                 while (true)
                 {
                     var rows = (await host.ApprovalsListAsync(new() { RunId = run }, limit.Token)).Approvals;
@@ -82,7 +82,7 @@ internal static partial class Program
                 throw new Exception("Runtime request lacks its action, files, or associated packet.");
             await MustFail(() => Decide(operation, ApprovalDecision.Approve, rule: revised.SavableRuleId));
             await Decide(operation, ApprovalDecision.Approve);
-            await engine.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
+            await engine.WaitAsync(run).WaitAsync(Patience);
             if (engine.Get(run).State != "completed" || store.Snapshot(run).Thread.Last().Text != "Saved" ||
                 !store.Read(run).Any(x => x.Data.Type == "tool.completed"))
                 throw new Exception("Explicit operation approval was not delivered to the runtime.");
@@ -91,12 +91,12 @@ internal static partial class Program
             // packet/destination/workspace may match; the runtime still asks about its own operation.
             using var restarted = Open();
             var repeated = restarted.Start(crew, "repo", "Send the revised packet", 200000);
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var deadline = new CancellationTokenSource(Patience);
             while (!restarted.PendingApprovals(repeated.RunId).Any(x => x.TryGetProperty("turnId", out _)))
                 await Task.Delay(10, deadline.Token);
             var pending = restarted.PendingApprovals(repeated.RunId).Single().GetProperty("approvalId").GetString()!;
             restarted.Decide(pending, "edit", "Do a read-only summary", null, null);
-            await restarted.WaitAsync(repeated.RunId).WaitAsync(TimeSpan.FromSeconds(10));
+            await restarted.WaitAsync(repeated.RunId).WaitAsync(Patience);
             var edited = restarted.Preview(repeated.RunId);
             if (edited.Request.Packet != "Do a read-only summary" || restarted.Get(repeated.RunId).State != "awaiting_approval")
                 throw new Exception("Runtime edit executed the old operation or skipped fresh approval.");
@@ -105,7 +105,7 @@ internal static partial class Program
                 await Task.Delay(10, deadline.Token);
             var reject = restarted.PendingApprovals(repeated.RunId).Single().GetProperty("approvalId").GetString()!;
             restarted.Decide(reject, "reject", "Leave report.md untouched", null, null);
-            await restarted.WaitAsync(repeated.RunId).WaitAsync(TimeSpan.FromSeconds(10));
+            await restarted.WaitAsync(repeated.RunId).WaitAsync(Patience);
             var snapshot = store.Snapshot(repeated.RunId);
             if (snapshot.State != "cancelled" || snapshot.Approvals.Last().Note != "Leave report.md untouched" ||
                 store.Read(repeated.RunId).First(x => x.Data.Type == "rolecrew.approval.decided").Data.Actor.Kind != "system")

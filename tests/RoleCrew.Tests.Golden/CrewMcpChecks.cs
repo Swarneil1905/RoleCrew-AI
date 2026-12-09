@@ -77,7 +77,7 @@ internal static partial class Program
         var run = StartFixtureCrew(engine, folder, goal, level);
         var preview = engine.Preview(run);
         engine.Approve(preview.PreviewId, preview.ConsentScope);
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var limit = new CancellationTokenSource(Patience);
         while (engine.CrewToken(run) == null) await Task.Delay(10, limit.Token);
         return (run, engine.CrewToken(run)!);
     }
@@ -149,7 +149,7 @@ internal static partial class Program
         int Requested() => store.Read(b.Run).Count(e => e.Data.Type == "rolecrew.approval.requested");
         var asked = Requested();
         var delegating = Send(b.Token, "delegate", new { agent = "analyst", task = "Explain D8.", inputs = new[] { "seed-artifact" } });
-        using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var wait = new CancellationTokenSource(Patience);
         while (engine.PendingApprovals(b.Run).Count == 0) await Task.Delay(10, wait.Token);
         var packet = engine.PendingApprovals(b.Run).Single();
         var shown = engine.PreviewJson(packet.GetProperty("approvalId").GetString()!);
@@ -157,7 +157,7 @@ internal static partial class Program
             shown.GetProperty("previewId").GetString() == packet.GetProperty("approvalId").GetString() && !delegating.IsCompleted,
             "The owner was not shown the exact packet with its attachment.");
         engine.Decide(packet.GetProperty("approvalId").GetString()!, "approve", null, shown.GetProperty("consentScope").GetString(), null);
-        var delegated = await delegating.WaitAsync(TimeSpan.FromSeconds(10));
+        var delegated = await delegating.WaitAsync(Patience);
         Expect(!McpFailed(delegated) && McpText(delegated).Contains("D8 is a refund."), "Delegation did not return the worker's reply.");
         Expect(Requested() - asked == 1 && engine.PendingApprovals(b.Run).Count == 0 &&
             packet.GetProperty("kind").GetString() == "spawn",
@@ -170,7 +170,7 @@ internal static partial class Program
         engine.Resume(a.Run);
         var relaunch = engine.Preview(a.Run);
         engine.Approve(relaunch.PreviewId, relaunch.ConsentScope);
-        using var again = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var again = new CancellationTokenSource(Patience);
         while (engine.CrewToken(a.Run) == null) await Task.Delay(10, again.Token);
         Expect(engine.CrewToken(a.Run) != old && McpFailed(await Send(old, "post_message", new { text = "late" })) &&
             !McpFailed(await Send(engine.CrewToken(a.Run)!, "post_message", new { text = "relaunched" })), "A relaunch did not get its own token.");
@@ -210,7 +210,7 @@ internal static partial class Program
             var sent = await McpSend(first.Crew, live.Token, McpCall("ask_human", new { question = "Ship it?" }));
             Expect(!McpFailed(sent) && first.Get(run).State == "awaiting_approval", "The question did not pause the run for the owner.");
             Expect(McpFailed(await McpSend(first.Crew, live.Token, McpCall("ask_human", new { question = "Again?" }))), "A second open question was accepted.");
-            await first.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
+            await first.WaitAsync(run).WaitAsync(Patience);
             var row = first.PendingApprovals(run).Single();
             question = row.GetProperty("approvalId").GetString()!;
             Expect(row.GetProperty("kind").GetString() == "ask_human" && row.GetProperty("detail").GetString()!.Contains("Ship it?") &&
@@ -222,7 +222,7 @@ internal static partial class Program
         restarted.Decide(question, "approve", "Yes, ship", null, null);
         var next = restarted.Preview(run);
         restarted.Decide(next.PreviewId, "approve", null, next.ConsentScope, null);
-        await restarted.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
+        await restarted.WaitAsync(run).WaitAsync(Patience);
         Expect(restarted.Get(run).State == "completed" && inputs.Count == 2 && inputs[1].Contains("Yes, ship"), "The answer did not reach the lead's next turn.");
 
         // A host shutdown after the owner answers must resume from that answer, with fresh packet consent.
@@ -245,7 +245,7 @@ internal static partial class Program
             Expect(continuation.Request.Packet.Contains("West only") && replay.Get(crashRun).State == "awaiting_approval",
                 "Resume after restart dropped the owner answer or skipped new packet consent.");
             replay.Approve(continuation.PreviewId, continuation.ConsentScope);
-            await replay.WaitAsync(crashRun).WaitAsync(TimeSpan.FromSeconds(10));
+            await replay.WaitAsync(crashRun).WaitAsync(Patience);
             Expect(replay.Get(crashRun).State == "completed" && crashInputs.Last().Contains("West only"),
                 "The restarted lead did not receive the owner answer exactly once.");
         }
@@ -257,10 +257,10 @@ internal static partial class Program
         await McpSend(quick.Crew, live2.Token, McpCall("request_review", new { summary = "Check this", files = new[] { "a.md" } }));
         var open = quick.PendingApprovals(live2.Run).Single();
         quick.Decide(open.GetProperty("approvalId").GetString()!, "approve", "Looks fine", null, null);
-        await quick.WaitAsync(live2.Run).WaitAsync(TimeSpan.FromSeconds(15));
+        await quick.WaitAsync(live2.Run).WaitAsync(Patience);
         var quickNext = quick.Preview(live2.Run);
         quick.Decide(quickNext.PreviewId, "approve", null, quickNext.ConsentScope, null);
-        await quick.WaitAsync(live2.Run).WaitAsync(TimeSpan.FromSeconds(15));
+        await quick.WaitAsync(live2.Run).WaitAsync(Patience);
         Expect(quick.Get(live2.Run).State == "completed" && quickInputs.Count == 2 && quickInputs[1].Contains("Looks fine"), "A mid-turn answer was lost.");
     }
 
@@ -301,7 +301,7 @@ internal static partial class Program
         var run = StartFixtureCrew(engine, folder, "use tools", AutonomyLevel.ApproveKeySteps);
         var preview = engine.Preview(run);
         engine.Approve(preview.PreviewId, preview.ConsentScope);
-        await engine.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
+        await engine.WaitAsync(run).WaitAsync(Patience);
         var store = new SqliteEventStore(Path.Combine(folder, "events.db"));
         Expect(engine.Get(run).State == "completed" && names.Order().SequenceEqual(["ask_human", "delegate", "post_message", "request_review", "update_ledger"]),
             "The model was not offered the five crew tools in-process.");
@@ -409,7 +409,7 @@ internal static partial class Program
             {
                 await writer.WriteLineAsync(first);
                 await writer.WriteLineAsync(line);
-                return await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                return await reader.ReadLineAsync().WaitAsync(Patience);
             }
             catch (IOException) { return null; } // the core hung up
         }
@@ -427,7 +427,7 @@ internal static partial class Program
         relayStart.Environment["ROLECREW_MCP_PIPE"] = pipeName;
         relayStart.Environment["ROLECREW_MCP_TOKEN"] = token;
         using (var relay = System.Diagnostics.Process.Start(relayStart)!)
-        using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
+        using (var deadline = new CancellationTokenSource(Patience))
         {
             try
             {
@@ -455,13 +455,13 @@ internal static partial class Program
             var writer = Writer(client);
             await writer.WriteLineAsync(token);
             await writer.WriteLineAsync(McpCall("post_message", new { text = "boom" }));
-            var failure = JsonDocument.Parse((await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)))!).RootElement.GetProperty("error");
+            var failure = JsonDocument.Parse((await reader.ReadLineAsync().WaitAsync(Patience))!).RootElement.GetProperty("error");
             Expect(failure.GetProperty("code").GetInt32() == -32603 && !failure.GetProperty("message").GetString()!.Contains("secret") &&
                 !failure.GetProperty("message").GetString()!.Contains(token), "An unexpected failure leaked internals.");
             await writer.WriteLineAsync("not json");
-            Expect((await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)))!.Contains("-32600"), "Malformed input was not answered.");
+            Expect((await reader.ReadLineAsync().WaitAsync(Patience))!.Contains("-32600"), "Malformed input was not answered.");
             await writer.WriteLineAsync(McpCall("update_ledger", new { section = "facts", op = "append", value = "x" }));
-            Expect((await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)))!.Contains("Ledger updated"), "The connection died after a failure.");
+            Expect((await reader.ReadLineAsync().WaitAsync(Patience))!.Contains("Ledger updated"), "The connection died after a failure.");
         }
 
         // The token line is capped at 64 characters. With a long auth timeout, only the cap can end this connection quickly.
@@ -473,7 +473,7 @@ internal static partial class Program
             using var reader = new StreamReader(cap, new UTF8Encoding(false));
             var writer = Writer(cap);
             await writer.WriteAsync(token + new string('x', 64)); // a valid token plus more, no newline
-            Expect(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)) == null, "An oversized token line was not refused at the cap.");
+            Expect(await reader.ReadLineAsync().WaitAsync(Patience) == null, "An oversized token line was not refused at the cap.");
         }
         Expect(await Once(token + new string('x', 200), McpCall("update_ledger", new { section = "facts", op = "append", value = "x" })) == null, "A long token line was accepted.");
 
@@ -481,7 +481,7 @@ internal static partial class Program
         using (var silent = await Connect())
         {
             using var reader = new StreamReader(silent, new UTF8Encoding(false));
-            Expect(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)) == null, "A silent client was answered.");
+            Expect(await reader.ReadLineAsync().WaitAsync(Patience) == null, "A silent client was answered.");
         }
 
         // A vanished shim cancels the call it was waiting on.
@@ -492,7 +492,7 @@ internal static partial class Program
             await writer.WriteLineAsync(McpCall("delegate", new { agent = "ollama:x", task = "t" }));
             await Task.Delay(200);
         }
-        await host.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await host.Cancelled.Task.WaitAsync(Patience);
         serve.Cancel();
 
         // Overlapping grants for one run: the newer turn replaces the older and survives its revoke.

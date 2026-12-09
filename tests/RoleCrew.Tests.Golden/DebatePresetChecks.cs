@@ -32,7 +32,7 @@ internal static partial class Program
                 if (!preview.Request.Packet.Contains(instruction))
                     throw new Exception($"The approved packet gave {speaker} the wrong completion instructions.");
                 runs.Approve(preview.PreviewId, preview.ConsentScope);
-                await runs.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
+                await runs.WaitAsync(run).WaitAsync(Patience);
                 if (provider.Calls.Last().Packet != preview.Request.Packet) throw new Exception("The debate dispatched a different instruction.");
                 if (speaker == "debate-analyst")
                 {
@@ -67,7 +67,7 @@ internal static partial class Program
                 if (preview.Request.AgentId != member || (member == reviewer && !preview.Request.Packet.Contains(draft)))
                     throw new Exception($"{id} lost the approved author-to-reviewer handoff.");
                 runs.Approve(preview.PreviewId, preview.ConsentScope);
-                await runs.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
+                await runs.WaitAsync(run).WaitAsync(Patience);
             }
             if (runs.Get(run).State != "completed" || provider.Calls.Count != 2)
                 throw new Exception($"{id} did not finish its two approved turns.");

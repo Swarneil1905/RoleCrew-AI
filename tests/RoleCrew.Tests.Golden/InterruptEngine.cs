@@ -22,12 +22,12 @@ internal static partial class Program
                 var run = engine.Start("ollama:test", "workspace", "Continue", 50000);
                 var preview = engine.Preview(run.RunId);
                 engine.Approve(preview.PreviewId, preview.ConsentScope);
-                await runtime.Streaming.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await runtime.Streaming.Task.WaitAsync(Patience);
                 var store = new SqliteEventStore(Path.Combine(folder, "events.db"));
                 using var hostStop = new CancellationTokenSource();
                 var host = new HostMethods(hostStop, new ProfileCredentials(folder), engine);
                 var timer = System.Diagnostics.Stopwatch.StartNew();
-                await host.RunsPauseAsync(new() { RunId = run.RunId }, default).WaitAsync(TimeSpan.FromSeconds(4));
+                await host.RunsPauseAsync(new() { RunId = run.RunId }, default).WaitAsync(Patience);
                 if (timer.Elapsed > TimeSpan.FromSeconds(3) || !runtime.Token.IsCancellationRequested)
                     throw new Exception("Pause did not cancel provider within deadline");
                 var paused = store.Snapshot(run.RunId);
@@ -41,10 +41,10 @@ internal static partial class Program
                 catch (InvalidOperationException) { }
                 var seq = store.LastSequence(run.RunId);
                 runtime.Release.TrySetResult();
-                await engine.WaitAsync(run.RunId).WaitAsync(TimeSpan.FromSeconds(4));
+                await engine.WaitAsync(run.RunId).WaitAsync(Patience);
                 if (store.LastSequence(run.RunId) != seq) throw new Exception("Late provider output changed resumed run");
                 engine.Approve(retry.PreviewId, retry.ConsentScope);
-                await engine.WaitAsync(run.RunId).WaitAsync(TimeSpan.FromSeconds(4));
+                await engine.WaitAsync(run.RunId).WaitAsync(Patience);
                 if (engine.Get(run.RunId).State != "completed") throw new Exception("Fresh retry approval did not dispatch");
                 var stoppedRun = engine.Start("ollama:test", "workspace", "Stop before dispatch");
                 await host.RunsStopAsync(new() { RunId = stoppedRun.RunId }, default);
@@ -78,12 +78,12 @@ internal static partial class Program
             var id = engine.Start("ollama:test", "workspace", "Expire").RunId;
             var preview = engine.Preview(id);
             engine.Approve(preview.PreviewId, preview.ConsentScope);
-            await ttlRuntime.Streaming.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await ttlRuntime.Streaming.Task.WaitAsync(Patience);
             await Task.Delay(350);
             if (engine.Get(id).State != "paused" || !ttlRuntime.Token.IsCancellationRequested)
                 throw new Exception("Unresponsive provider survived TTL");
             ttlRuntime.Release.TrySetResult();
-            await engine.WaitAsync(id).WaitAsync(TimeSpan.FromSeconds(3));
+            await engine.WaitAsync(id).WaitAsync(Patience);
             for (var i = 0; i < 12; i++)
             {
                 ttlRuntime = new InterruptRuntime(true);

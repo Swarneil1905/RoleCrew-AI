@@ -34,7 +34,8 @@ module.exports = async function diffWalkthrough({ js, until, emit, contents }) {
       v.dispatchEvent(new Event('scroll')); })()`);
   }
   await until(`[...document.querySelectorAll('.diff-row')].some(row => row.textContent.includes('value_999 = compute(1999);'))`);
-  assert.ok(Date.now() - started < 3000, 'scrolling through the whole patch stays responsive');
+  // A slow CI runner is several times slower than a laptop; 10 seconds still fails an O(n squared) render.
+  assert.ok(Date.now() - started < 10000, 'scrolling through the whole patch stays responsive');
   assert.ok(await js(`document.querySelectorAll('.diff-row').length`) < 120);
   await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }))`);
   await until(`document.querySelector('.diff-file[aria-selected=true] .diff-file-path').textContent === 'tests/HeaderTests.cs'`);

@@ -39,7 +39,7 @@ internal static partial class Program
                 var preview = engine.Preview(run);
                 engine.Approve(preview.PreviewId, preview.ConsentScope);
                 var seen = new List<string>();
-                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                using var limit = new CancellationTokenSource(Patience);
                 while (engine.Get(run).State is not ("completed" or "failed" or "cancelled"))
                 {
                     var row = engine.PendingApprovals(run).FirstOrDefault(x => x.TryGetProperty("turnId", out _));
@@ -93,7 +93,7 @@ internal static partial class Program
             var preview = engine.Preview(run);
             engine.Approve(preview.PreviewId, preview.ConsentScope);
             var seen = new List<string>();
-            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var limit = new CancellationTokenSource(Patience);
             while (engine.Get(run).State is not ("completed" or "failed" or "cancelled"))
             {
                 var row = engine.PendingApprovals(run).FirstOrDefault(x => x.TryGetProperty("turnId", out _));

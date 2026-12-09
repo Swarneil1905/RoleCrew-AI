@@ -134,7 +134,7 @@ internal static partial class Program
                     var request = await Retry(() => engine.RequestSpawnAsync(run, "analyst", "hash-" + answer, default));
                     if (level == AutonomyLevel.WatchOnly)
                     {
-                        if (!await request.WaitAsync(TimeSpan.FromSeconds(5))) throw new Exception("watch-only spawn must proceed.");
+                        if (!await request.WaitAsync(Patience)) throw new Exception("watch-only spawn must proceed.");
                         continue;
                     }
                     JsonElement row;
@@ -143,7 +143,7 @@ internal static partial class Program
                     if (row.GetProperty("kind").GetString() != "spawn" || !row.GetProperty("detail").GetString()!.Contains("analyst"))
                         throw new Exception($"{name}: spawn approval has the wrong kind or detail.");
                     engine.Decide(row.GetProperty("approvalId").GetString()!, answer, null, null, null);
-                    if (await request.WaitAsync(TimeSpan.FromSeconds(5)) != (answer == "approve")) throw new Exception($"{name}: spawn answer {answer} not returned.");
+                    if (await request.WaitAsync(Patience) != (answer == "approve")) throw new Exception($"{name}: spawn answer {answer} not returned.");
                 }
                 // Ungated owner question for escalations: asks even at watch-only and resolves through Decide.
                 var ask = await Retry(() => engine.RequestOwnerAsync(run, "every_step", "Need a decision", ["x"], default));
@@ -151,7 +151,7 @@ internal static partial class Program
                 try { pending = await NextRuntimeApproval(engine, run); }
                 catch (OperationCanceledException) { throw new Exception($"{name}: owner question never appeared; run state {engine.Get(run).State}."); }
                 engine.Decide(pending.GetProperty("approvalId").GetString()!, "approve", null, null, null);
-                if (!await ask.WaitAsync(TimeSpan.FromSeconds(5))) throw new Exception("Owner question was not approved.");
+                if (!await ask.WaitAsync(Patience)) throw new Exception("Owner question was not approved.");
                 await engine.StopAsync(run);
             }
             finally { engine.Dispose(); Directory.Delete(root, true); }
@@ -161,7 +161,7 @@ internal static partial class Program
 
     private static async Task<JsonElement> NextRuntimeApproval(RunService engine, string run)
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var limit = new CancellationTokenSource(Patience);
         while (true)
         {
             var row = engine.PendingApprovals(run).FirstOrDefault(x => x.TryGetProperty("turnId", out _));
@@ -184,7 +184,7 @@ internal static partial class Program
     private static async Task<List<string>> AnswerAll(RunService engine, string run, string decision)
     {
         var seen = new List<string>();
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(Patience);
         while (engine.Get(run).State is not ("completed" or "failed" or "cancelled"))
         {
             var row = engine.PendingApprovals(run).FirstOrDefault(x => x.TryGetProperty("turnId", out _));
