@@ -15,6 +15,7 @@
 .crew-library-row { flex-wrap: wrap; }
 .crew-library-row strong { flex: 1; min-width: 6rem; overflow-wrap: anywhere; }
 .crew-library-row button { flex-basis: 100%; }
+.crew-library-row small { flex-basis: 100%; overflow-wrap: anywhere; }
 .crew-hint { margin-top: var(--space-16); font-size: var(--type-label-size); }
 .crew-canvas { display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-24) !important; }
 .crew-canvas[data-over] { outline: 2px dashed var(--accent-solid); outline-offset: calc(-1 * var(--space-8)); }

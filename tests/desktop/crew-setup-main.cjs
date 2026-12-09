@@ -42,6 +42,11 @@ app.once('browser-window-created', (_, window) => {
       assert.match(await js("document.querySelector('.crew-strip').textContent"), /Delegation: setup-lead decides[\s\S]*One writer: setup-lead/);
       assert.equal(await js("document.querySelectorAll('.crew-edges path').length"), 1);
       assert.match(await js("document.querySelector('[data-agent-id=\"setup-lead\"]').textContent"), /setup-lead[\s\S]*Local/);
+      // UI-43: a row outside the crew shows the model from its agent file, or says none is set. Neither guesses a provider.
+      const row = id => js(`document.querySelector('[data-agent-id="${id}"]').textContent`);
+      assert.match(await row('setup-reviewer'), /custom-model/);
+      assert.match(await row('setup-reference-0'), /No model set/);
+      assert.doesNotMatch(await row('setup-reviewer'), /Local|API|CLI/);
       assert.equal(await js(field('Use in new run') + '.disabled'), false);
       await click('Use in new run');
       await until("document.querySelector('.new-run .nr-cards [aria-checked=true]')?.textContent.startsWith('setup-test')");

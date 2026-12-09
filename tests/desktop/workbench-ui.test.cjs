@@ -24,7 +24,7 @@ test('crew setup rehearses a draft and saves the project definition through the 
     fs.mkdirSync(path.join(library, 'agents'), { recursive: true });
     fs.mkdirSync(path.join(library, 'crews'));
     for (const id of ['setup-lead', 'setup-analyst', 'setup-reviewer']) {
-      fs.writeFileSync(path.join(library, 'agents', id + '.md'), `---\nname: ${id}\ndescription: Test participant\n---\n`);
+      fs.writeFileSync(path.join(library, 'agents', id + '.md'), `---\nname: ${id}\ndescription: Test participant\n${id === 'setup-reviewer' ? 'model: custom-model\n' : ''}---\n`);
     }
     // The complete Markdown library exceeds one pipe frame. Setup only needs its identifiers.
     for (let index = 0; index < 5; index++) {

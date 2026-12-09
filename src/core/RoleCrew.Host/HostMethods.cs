@@ -31,9 +31,18 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public override Task<CrewKey> CrewsSaveAsync(CrewFile p, CancellationToken ct) { Crews.Save(p.CrewId, p.Yaml, ct, p.CreateOnly == true, p.ExpectedYaml); return Task.FromResult(new CrewKey { CrewId = p.CrewId }); }
     public override Task<ValidationResult> CrewsValidateAsync(CrewFile p, CancellationToken ct) =>
         Task.FromResult(new ValidationResult { Errors = Crews.Validate(p.CrewId, p.Yaml, ct).Select(x => new ValidationError { Path = x.Path, Line = x.Line, Message = x.Message, Fix = x.Fix }).ToArray() });
-    public override Task<CrewCatalog> CrewsCatalogAsync(Empty p, CancellationToken ct) =>
-        Task.FromResult(new CrewCatalog { AgentIds = Agents.List(ct).Select(agent => agent.AgentId).ToArray(),
+    public override Task<CrewCatalog> CrewsCatalogAsync(Empty p, CancellationToken ct)
+    {
+        var agents = Agents.List(ct);
+        return Task.FromResult(new CrewCatalog { AgentIds = agents.Select(agent => agent.AgentId).ToArray(),
+            AgentModels = agents.Select(agent => new AgentModel { AgentId = agent.AgentId, Model = ModelOrNull(agent) }).ToArray(),
             CrewIds = Crews.List(ct).Select(crew => crew.CrewId).ToArray() });
+    }
+    // The library lists every file, so one with a broken definition shows no model instead of failing the catalog.
+    private static string? ModelOrNull(LibraryAgent agent)
+    {
+        try { return RoleCrew.Registry.AgentRegistry.ModelOf(new RoleCrew.Registry.AgentDefinition(agent.AgentId, agent.Markdown)); } catch (InvalidDataException) { return null; }
+    }
     public override async Task<CrewTestResult> CrewsTestAsync(CrewFile p, CancellationToken ct)
     {
         var members = Crews.RehearsalMembers(p.CrewId, p.Yaml, ct);

@@ -758,7 +758,13 @@ export interface CrewFile {
 
 export interface CrewCatalog {
   agentIds: Array<string>;
+  agentModels: Array<AgentModel>;
   crewIds: Array<string>;
+}
+
+export interface AgentModel {
+  agentId: string;
+  model: string | null;
 }
 
 export interface CrewTestResult {

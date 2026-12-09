@@ -27,7 +27,7 @@ test('Electron first launch chooser stores the layout, and Home lists setup, rec
       window.log = [];
       const client = { async request(method) {
         if (method === 'system.checks') return {checks};
-        if (method === 'crews.catalog') return {crewIds:['bug-fix','analyst-debate'],agentIds:[]};
+        if (method === 'crews.catalog') return {crewIds:['bug-fix','analyst-debate'],agentIds:[],agentModels:[]};
         throw new Error('Unexpected ' + method);
       } };
       createRoot(document.getElementById('root')).render(<FirstLaunch><Home client={client} connected={true} runs={runs}

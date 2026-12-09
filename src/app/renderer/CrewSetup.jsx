@@ -8,7 +8,7 @@ import './crew-setup.css';
 import './crew/crew-canvas.css';
 
 export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseInRun }) {
-  const [agents, setAgents] = useState([]);
+  const [agents, setAgents] = useState([]), [agentModels, setAgentModels] = useState({});
   const [files, setFiles] = useState([]);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -37,7 +37,8 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseI
     setLoaded(false);
     if (!connected) return;
     client.request('crews.catalog', {}).then(catalog => {
-      if (active) { setAgents(catalog.agentIds); setFiles(catalog.crewIds); setLoaded(true); setError(''); }
+      if (active) { setAgents(catalog.agentIds); setAgentModels(Object.fromEntries(catalog.agentModels.map(x => [x.agentId, x.model])));
+        setFiles(catalog.crewIds); setLoaded(true); setError(''); }
     }, reason => { if (active) setError(reason.message); });
     return () => { active = false; };
   }, [attempt, client, connected]);
@@ -183,7 +184,8 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseI
       onClick={() => setAttempt(attempt + 1)}>Retry loading library</button> : 'Loading the agent library…' : 'Waiting for the local core…'}</div>}
     <fieldset disabled={busy || !loaded || pending !== null} className="crew-fields">
       <div className="crew-layout">
-        <CrewLibrary agents={agents} members={members} highlight={highlight} onAdd={id => assign(id, false)} creating={creating}
+        <CrewLibrary agents={agents} members={members} agentModels={agentModels} models={models}
+          highlight={highlight} onAdd={id => assign(id, false)} creating={creating}
           setCreating={setCreating} agentName={agentName} setAgentName={setAgentName} onCreate={createAgent} />
         <CrewCanvas data={data} selected={selected} onSelect={select} onMakeMain={id => assign(id, true)} onRemove={remove}
           onDrop={id => !members.some(x => x.agent === id) && assign(id, false)} />
