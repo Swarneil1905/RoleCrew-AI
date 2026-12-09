@@ -35,13 +35,8 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     {
         var agents = Agents.List(ct);
         return Task.FromResult(new CrewCatalog { AgentIds = agents.Select(agent => agent.AgentId).ToArray(),
-            AgentModels = agents.Select(agent => new AgentModel { AgentId = agent.AgentId, Model = ModelOrNull(agent) }).ToArray(),
+            AgentModels = agents.Select(agent => new AgentModel { AgentId = agent.AgentId, Model = Agents.ModelOf(agent) }).ToArray(),
             CrewIds = Crews.List(ct).Select(crew => crew.CrewId).ToArray() });
-    }
-    // The library lists every file, so one with a broken definition shows no model instead of failing the catalog.
-    private static string? ModelOrNull(LibraryAgent agent)
-    {
-        try { return RoleCrew.Registry.AgentRegistry.ModelOf(new RoleCrew.Registry.AgentDefinition(agent.AgentId, agent.Markdown)); } catch (InvalidDataException) { return null; }
     }
     public override async Task<CrewTestResult> CrewsTestAsync(CrewFile p, CancellationToken ct)
     {
