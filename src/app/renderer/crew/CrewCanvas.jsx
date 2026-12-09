@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ProviderMark } from '../../design/ProviderMark.js';
-import { cardFor, edgeLabel, fitView, rulesText, zoomBy } from './crew-model.mjs';
+import { cardFor, crewSummary, curve, edgeLabel, fitView, rulesText, zoomBy } from './crew-model.mjs';
 
 function Card({ card, selected, onSelect, onMakeMain, onRemove }) {
   return <div className="crew-card" role="group" aria-label={card.agent + (card.isMain ? ', main agent' : ', subagent')} data-main={card.isMain || undefined}
@@ -23,8 +23,27 @@ const step = 40;
 export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onDrop }) {
   const root = useRef(null), viewport = useRef(null), stage = useRef(null), drag = useRef(null);
   const [over, setOver] = useState(false);
-  const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
+  const [view, setView] = useState({ x: 0, y: 0, scale: 1 }), [lines, setLines] = useState({});
   const workers = data.subagents;
+  // Each edge runs from the main card's bottom to a subagent's top, measured from the laid-out cards (undoing the zoom).
+  useLayoutEffect(() => {
+    const box = stage.current;
+    const measure = () => {
+      const at = box.getBoundingClientRect(), k = at.width / box.offsetWidth || 1, lead = box.querySelector('[data-main]')?.getBoundingClientRect();
+      const point = (r, y) => ({ x: Math.round((r.left + r.width / 2 - at.left) / k), y: Math.round((y - at.top) / k) });
+      const next = {};
+      if (lead) for (const member of workers) {
+        const card = box.querySelector(`[data-card="${CSS.escape(member.agent)}"]`)?.getBoundingClientRect();
+        if (card) next[member.agent] = curve(point(lead, lead.bottom), point(card, card.top));
+      }
+      setLines(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    box.querySelectorAll('[data-card]').forEach(card => watch.observe(card)); // A card that changes size moves its neighbours.
+    return () => watch.disconnect();
+  }, [data]);
   // A native listener, so Ctrl + wheel can stop the window from zooming instead.
   useEffect(() => {
     const box = viewport.current;
@@ -79,15 +98,19 @@ export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onD
   return <section className="crew-canvas" aria-label="Crew canvas" ref={root} onKeyDown={move} data-over={over || undefined}
     onDragOver={event => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
     onDrop={event => { event.preventDefault(); setOver(false); const id = event.dataTransfer.getData('text/plain'); if (id) onDrop(id); }}>
+    <p className="crew-strip">{crewSummary(data).map(text => <span key={text}>{text}</span>)}</p>
     <div className="crew-viewport" ref={viewport} tabIndex={0} role="group" aria-label="Canvas. Arrow keys pan, Ctrl and wheel zoom"
       onPointerDown={down} onPointerMove={pan} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}
       onClick={event => { if (event.detail === 0 && empty(event)) onSelect(''); }}>
       <div className="crew-stage crew-tree" ref={stage} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
         {main ? <Card card={cardFor(data.main, true)} selected={selected === main} onSelect={onSelect} />
           : <p className="muted crew-empty">Add an agent from the library to be the main agent.</p>}
+        <svg className="crew-edges" aria-hidden="true">
+          {workers.map(member => lines[member.agent] && <path key={member.agent} d={lines[member.agent].d} />)}</svg>
+        {workers.map(member => lines[member.agent] && <span key={member.agent} className="crew-edge" role="img"
+          style={{ left: lines[member.agent].mid.x, top: lines[member.agent].mid.y }}
+          aria-label={main + ' to ' + member.agent + ': ' + edgeLabel(data.mode, member)}>{edgeLabel(data.mode, member)}</span>)}
         {workers.length > 0 && <ul className="crew-workers">{workers.map(member => <li key={member.agent}>
-          <span className="crew-edge" role="img"
-            aria-label={main + ' to ' + member.agent + ': ' + edgeLabel(data.mode, member)}>{edgeLabel(data.mode, member)}</span>
           <Card card={cardFor(member, false)} selected={selected === member.agent} onSelect={onSelect} onMakeMain={onMakeMain} onRemove={onRemove} />
         </li>)}</ul>}
         {main && workers.length === 0 && <p className="muted crew-empty">Add a subagent from the library.</p>}

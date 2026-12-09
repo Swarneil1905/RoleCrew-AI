@@ -7,7 +7,7 @@ import { issueAgent, providersFor } from './crew/crew-fields.mjs';
 import './crew-setup.css';
 import './crew/crew-canvas.css';
 
-export function CrewSetup({ client, connected, target, onSetUp, defaults }) {
+export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseInRun }) {
   const [agents, setAgents] = useState([]);
   const [files, setFiles] = useState([]);
   const [attempt, setAttempt] = useState(0);
@@ -171,6 +171,8 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults }) {
         value={file?.crewId || ''} onChange={e => dirty ? setPending(e.target.value) : open(e.target.value)}>
         <option value="">New crew</option>{files.map(id => <option key={id} value={id}>{id}</option>)}</select></label>
       <button aria-label="Test with fake agents" disabled={busy || !loaded} onClick={() => submit(true)}>Test with fake agents</button>
+ <button aria-label="Use in new run" title="Starts a run with the saved crew" disabled={busy || !loaded || !file || dirty}
+        onClick={() => onUseInRun?.(file.crewId)}>Use in new run</button>
       <button className="primary" aria-label="Save crew" disabled={busy || !loaded} onClick={() => submit(false)}>Save crew</button></header>
     {dirty && pending === null && <button disabled={busy} onClick={() => setPending(file?.crewId || '')}>Reset draft</button>}
     {pending !== null && <div className="crew-actions" role="group" aria-label="Unsaved changes">Discard edits to this crew?

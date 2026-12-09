@@ -38,6 +38,15 @@ app.once('browser-window-created', (_, window) => {
       await set('Saved crew', 'setup-test');
       await until(field('Edit setup-lead'));
       await click('Edit setup-lead');
+      // UI-43: the header strip, library rows and curved edges come from the crew.
+      assert.match(await js("document.querySelector('.crew-strip').textContent"), /Delegation: setup-lead decides[\s\S]*One writer: setup-lead/);
+      assert.equal(await js("document.querySelectorAll('.crew-edges path').length"), 1);
+      assert.match(await js("document.querySelector('[data-agent-id=\"setup-lead\"]').textContent"), /setup-lead[\s\S]*Local/);
+      assert.equal(await js(field('Use in new run') + '.disabled'), false);
+      await click('Use in new run');
+      await until("document.querySelector('.new-run .nr-cards [aria-checked=true]')?.textContent.startsWith('setup-test')");
+      await click('Crews');
+      await until(field('Edit setup-lead'));
       // UI-42: a card shows only its agent's settings; empty canvas or Crew settings shows only the crew's.
       assert.equal(await js(field('Crew token budget') + ' === null'), true);
       await set('Instructions', 'Check the data.');

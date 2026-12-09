@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { ProviderMark } from '../../design/ProviderMark.js';
+import { cardMark, runtimeChip } from './crew-model.mjs';
 
 export function CrewLibrary({ agents, members, highlight, onAdd, creating, setCreating, agentName, setAgentName, onCreate }) {
   const [query, setQuery] = useState('');
@@ -8,12 +10,14 @@ export function CrewLibrary({ agents, members, highlight, onAdd, creating, setCr
     {agents.length === 0 && <p className="muted">Create an agent to start your crew.</p>}
     {agents.length > 0 && shown.length === 0 && <p role="status" className="muted">No agents match.</p>}
     <ul>{shown.map(id => {
-      const inCrew = members.some(x => x.agent === id);
+      const member = members.find(x => x.agent === id), inCrew = !!member, mark = member && cardMark(member);
       return <li className="crew-library-row" key={id} data-agent-id={id} tabIndex={0} aria-current={highlight === id || undefined}
         onKeyDown={event => { if (event.key === 'Enter' && event.target === event.currentTarget && !inCrew) { event.preventDefault(); onAdd(id); } }}
         draggable={!inCrew} onDragStart={event => { event.dataTransfer.setData('text/plain', id); event.dataTransfer.effectAllowed = 'copy'; }}>
-        <strong>{id}</strong><span className="crew-kind">agent</span>
-        {inCrew ? <small>In this crew</small> : <button tabIndex={-1} aria-label={'Add ' + id + ' as subagent'} onClick={() => onAdd(id)}>Add to crew</button>}
+        {mark && <ProviderMark provider={mark} size={20} decorative />}
+        <strong>{id}</strong><span className="crew-kind">{inCrew ? runtimeChip(member) : 'agent'}</span>
+        {inCrew ? <small>{[member.model, 'In this crew'].filter(Boolean).join(' · ')}</small>
+          : <button tabIndex={-1} aria-label={'Add ' + id + ' as subagent'} onClick={() => onAdd(id)}>Add to crew</button>}
       </li>;
     })}</ul>
     {creating ? <form onSubmit={onCreate}>

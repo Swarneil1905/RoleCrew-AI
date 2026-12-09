@@ -100,7 +100,8 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
           {runView || (native && section === 'runs' && active === 'welcome')
             ? <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh} /> : null}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
-            defaults={appearance.settings} onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}
+            defaults={appearance.settings} onUseInRun={props.onNewRun}
+            onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}
           {/* Last, so a kept draft's heading never comes before the open section's. */}
           {(showDraft || props.draftOpen) && <div hidden={section !== 'runs' || !showDraft}>
             <NewRun client={client} connected={props.connected} onCreated={props.onCreated} initialCrew={props.draftCrew} seed={props.draft}
