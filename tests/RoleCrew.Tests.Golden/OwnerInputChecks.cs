@@ -20,7 +20,7 @@ internal static partial class Program
             var run = engine.Start("ollama:test", "workspace", "Continue", 50000);
             var preview = engine.Preview(run.RunId);
             engine.Approve(preview.PreviewId, preview.ConsentScope);
-            await runtime.Streaming.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await runtime.Streaming.Task.WaitAsync(Patience);
             var lead = engine.Get(run.RunId).Agents[0].AgentId;
             var key = await host.RunsPostMessageAsync(new() { RunId = run.RunId, To = JsonSerializer.SerializeToElement("all"),
                 Text = "Keep it under a page." }, default);

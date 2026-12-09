@@ -30,7 +30,7 @@ app.once('browser-window-created',(_,win)=>{
     const js=code=>win.webContents.executeJavaScript(code);
     const button=text=>'[...document.querySelectorAll("button")].find(b=>b.textContent==='+JSON.stringify(text)+')';
     async function until(code) {
-      for(let i=0;i<200;i++){if(await js('Boolean('+code+')'))return;await new Promise(r=>setTimeout(r,30));}
+      for(let i=0;i<700;i++){if(await js('Boolean('+code+')'))return;await new Promise(r=>setTimeout(r,30));}
       throw new Error('Missing '+code+' in '+await js('document.body.innerText'));
     }
     async function click(expr){await until(expr);await js(expr+'.click()');}

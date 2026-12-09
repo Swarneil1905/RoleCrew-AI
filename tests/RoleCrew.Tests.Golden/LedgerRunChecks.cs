@@ -79,7 +79,7 @@ internal static partial class Program
 
     private static async Task<JsonElement> WaitForOwnerQuestion(RunService engine, string run)
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var limit = new CancellationTokenSource(Patience);
         while (true)
         {
             var row = engine.PendingApprovals(run).FirstOrDefault(x => x.TryGetProperty("kind", out var k) && k.GetString() == "ask_human");
@@ -97,7 +97,7 @@ internal static partial class Program
 
     private static async Task WaitForState(RunService engine, string run, string want)
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var limit = new CancellationTokenSource(Patience);
         while (engine.Get(run).State != want) await Task.Delay(20, limit.Token);
     }
 }

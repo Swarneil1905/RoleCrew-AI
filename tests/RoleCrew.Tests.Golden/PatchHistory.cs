@@ -18,7 +18,7 @@ internal sealed class PatchHistory : IAgentRuntime, IAgentSession
             var run = engine.Start("ollama:test", "workspace", "Review the patch");
             var preview = engine.Preview(run.RunId);
             engine.Approve(preview.PreviewId, preview.ConsentScope);
-            using (var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+            using (var limit = new CancellationTokenSource(Program.Patience))
             {
                 JsonElement ask;
                 while ((ask = engine.PendingApprovals(run.RunId).SingleOrDefault(r => r.GetProperty("kind").GetString() == "write")).ValueKind

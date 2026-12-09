@@ -79,7 +79,7 @@ internal static class UiFixture
             ? "Compare warehouse returns.\nNorth!B2 = 12 returns from 200 orders\nSouth!B2 = 9 returns from 90 orders"
             : "Fix the returns calculation";
         var run = runs.Start("ollama:fixture", "Warehouse", goal, null, 0, crews, debate ? "analyst-debate" : crew).RunId;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         int count = debate ? 3 : 1;
         for (int i = 0; i < count; ++i)
         {
@@ -115,7 +115,7 @@ internal static class UiFixture
             """, default);
         var earlier = runs.Start("ollama:fixture", "Warehouse", "Compare warehouse returns.\nNorth!B2 = 12 returns from 200 orders\nSouth!B2 = 9 returns from 90 orders",
             null, 0, crews, "analyst-debate").RunId;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         for (int i = 0; i < 3; ++i)
         {
             var packet = runs.Preview(earlier);

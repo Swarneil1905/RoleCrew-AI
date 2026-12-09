@@ -152,7 +152,7 @@ internal static partial class Program
                     runs.Decide(preview.PreviewId, "approve", null, preview.ConsentScope, rule);
                 }
                 else runs.Approve(preview.PreviewId, preview.ConsentScope);
-                await runs.WaitAsync(run).WaitAsync(TimeSpan.FromSeconds(10));
+                await runs.WaitAsync(run).WaitAsync(Patience);
                 if (i == 1 && repeated)
                 {
                     var question = runs.PendingApprovals(run).Single();
@@ -220,15 +220,15 @@ internal static partial class Program
                 var opening = runs.Preview(again);
                 runs.Approve(opening.PreviewId, opening.ConsentScope);
                 // The saved worker grant can schedule its own supervised task as the lead's task finishes.
-                await runs.WaitAsync(again).WaitAsync(TimeSpan.FromSeconds(10));
-                await runs.WaitAsync(again).WaitAsync(TimeSpan.FromSeconds(10));
+                await runs.WaitAsync(again).WaitAsync(Patience);
+                await runs.WaitAsync(again).WaitAsync(Patience);
                 if (calls.Count != expected.Length + 2 || runs.Preview(again).Request.AgentId != expected[2])
                     throw new Exception("The exact saved worker grant was not honored, or covered a different speaker.");
                 runs.Reject(runs.Preview(again).PreviewId);
                 var changed = runs.Start("ollama:default", "repo", "Discuss a different report.", budget, 0, crews, "sales").RunId;
                 var newOpening = runs.Preview(changed);
                 runs.Approve(newOpening.PreviewId, newOpening.ConsentScope);
-                await runs.WaitAsync(changed).WaitAsync(TimeSpan.FromSeconds(10));
+                await runs.WaitAsync(changed).WaitAsync(Patience);
                 if (runs.Preview(changed).Request.AgentId != expected[1] || calls.Count != expected.Length + 3)
                     throw new Exception("A saved worker grant authorized a different shared thread.");
                 runs.Reject(runs.Preview(changed).PreviewId);

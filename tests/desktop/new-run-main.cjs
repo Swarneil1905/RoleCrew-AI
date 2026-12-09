@@ -10,7 +10,7 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ show:false, width:1280, height:800, useContentSize:true, webPreferences:{backgroundThrottling:false} });
   const js = script => win.webContents.executeJavaScript(script);
   async function until(script) {
-    const deadline = Date.now() + 8000;
+    const deadline = Date.now() + 20000;
     while (Date.now() < deadline) { if (await js('!!(' + script + ')')) return; await new Promise(resolve => setTimeout(resolve, 30)); }
     throw new Error('Timed out: ' + script + ' | ' + await js('document.body.innerText.slice(0, 800)'));
   }

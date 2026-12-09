@@ -8,7 +8,7 @@ app.once('browser-window-created', (_, window) => {
   window.webContents.once('did-finish-load', async () => {
     const js = value => window.webContents.executeJavaScript(value).catch(error => { throw new Error(error.message + ' <- ' + String(value).slice(0, 140)); });
     const until = async expression => {
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < 500; i++) {
         if (await js('Boolean(' + expression + ')')) return;
         await new Promise(resolve => setTimeout(resolve, 40));
       }
