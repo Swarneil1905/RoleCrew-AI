@@ -105,7 +105,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
           {(showDraft || props.draftOpen) && <div hidden={section !== 'runs' || !showDraft}>
             <NewRun client={client} connected={props.connected} onCreated={props.onCreated} initialCrew={props.draftCrew} seed={props.draft}
             defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud} runBudget={appearance.settings.runBudget}
-            openModels={homeProps.openModels} /></div>}
+            openModels={homeProps.openModels} openCrew={props.openCrew} /></div>}
         </section>
       </main>
     </OutputHost.Provider>

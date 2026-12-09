@@ -35,7 +35,7 @@ test('Electron new run starts a mixed cloud and local crew without typing a mode
         if (method === 'runs.start') { window.log.push(params); return {runId:'r1'}; }
         throw new Error('Unexpected ' + method);
       } };
-      createRoot(document.getElementById('root')).render(<NewRun client={client} connected={true} onCreated={run => window.log.push('created ' + run.runId)} openModels={() => window.log.push('models')} />);
+      createRoot(document.getElementById('root')).render(<NewRun client={client} connected={true} onCreated={run => window.log.push('created ' + run.runId)} openModels={() => window.log.push('models')} openCrew={id => window.log.push('crew ' + id)} />);
     `, loader:'jsx', resolveDir:renderer }, bundle:true, outfile:path.join(folder,'fixture.js'), loader:{'.woff2':'file','.svg':'file','.png':'file','.ico':'file'} });
     writeFileSync(path.join(folder,'index.html'), '<link href="fixture.css" rel="stylesheet"><div id="root"></div><script src="fixture.js"></script>');
     const shots = path.resolve(__dirname, '../../artifacts/ui-screens/new-run');

@@ -41,6 +41,11 @@ internal static partial class Program
                 InspectorCrew.Replace("  - dotnet test\n", "  - \"\"\n"), InspectorCrew.Replace("budgetTokens: 8000", "budgetTokens: 1.5") })
                 if (Check(bad) is not { Count: > 0 } found || found.Any(x => string.IsNullOrWhiteSpace(x.Path) || string.IsNullOrWhiteSpace(x.Fix)))
                     throw new Exception("Expected a diagnostic for:\n" + bad);
+            // A crew may carry a one-line description for its card; a long one fails with a path.
+            if (Check(InspectorCrew.Replace("mode: delegation\n", "mode: delegation\ndescription: Lead writes, Reviewer checks.\n")).Count != 0)
+                throw new Exception("A crew description was rejected.");
+            if (Check(InspectorCrew.Replace("mode: delegation\n", "mode: delegation\ndescription: " + new string('x', 161) + "\n")) is not { Count: > 0 })
+                throw new Exception("A crew description over 160 characters was accepted.");
             Console.WriteLine("PASS crew inspector fields parse, and each validation rule names its field and fix");
         }
         finally { Directory.Delete(root, true); }

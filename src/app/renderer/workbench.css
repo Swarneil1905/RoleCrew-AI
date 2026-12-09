@@ -142,7 +142,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflo
 .budget-danger { color: var(--state-danger); }
 .status-more { position: relative; display: flex; }
 .status-menu { top: auto; bottom: calc(100% + var(--space-2)); left: auto; right: 0; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sr-only, .nr-agents .model-picker-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 1050px) { .welcome-content { padding: var(--space-24); } .field-grid { grid-template-columns: 1fr; } .run-heading { flex-wrap: wrap; } }
 
 .resize-handle.horizontal::after { left: 0; right: 0; }
