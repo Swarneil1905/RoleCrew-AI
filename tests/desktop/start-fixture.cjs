@@ -23,7 +23,11 @@ function startFixture(app, args) {
   cleanup.unref();
   app.setPath('userData', profile);
   app.setPath('sessionData', profile);
-  startShell(name === 'core-offline' ? undefined : desktopSupervisor(app, setProtocolClient,
-    executable => spawnCore(executable, ['--fixture', name])));
+  const supervisor = name === 'core-offline' ? undefined : desktopSupervisor(app, setProtocolClient,
+    executable => spawnCore(executable, ['--fixture', name]));
+  // A fixture core seeds its runs before it says READY. The app's 10 s wait would kill it half way on a slow runner,
+  // and the restart then keeps the half-seeded profile.
+  if (supervisor) supervisor.timeoutMs = 120000;
+  startShell(supervisor);
 }
 module.exports = { startFixture };
