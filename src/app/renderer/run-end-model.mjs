@@ -3,7 +3,7 @@ import { runState } from './workbench-state.js';
 const MAX_ROUNDS = 100;
 const finished = new Set(['completed', 'failed', 'cancelled']);
 // How a finished run ended. Only an accepted run is Done; a crew that says it is finished waits for the owner.
-// Plain Run again sits in the run header (headerActions), so the ending offers only what the header does not.
+// Plain Run again sits under the thread (Composer), so the ending offers only a raised limit.
 const endings = {
   crew_finished: { label: 'Waiting for you', icon: 'waiting', tone: 'waiting', actions: ['accept'] },
   accepted: { label: 'Done', icon: 'done', tone: 'done', actions: [] },
@@ -29,7 +29,7 @@ export const runStateOf = run => ending(run) || runState(run.state);
 
 // The run header offers only what the run can do now (UI-39), so no control is shown disabled.
 // Keyed on the run state, the same word the header's status shows beside these actions.
-export const headerActions = run => finished.has(run.state) ? ['export', 'again']
+export const headerActions = run => finished.has(run.state) ? ['export']
   : run.state === 'awaiting_approval' ? ['approval', 'stop']
   : run.state === 'running' ? ['pause', 'stop'] : run.state === 'paused' ? ['resume', 'stop'] : ['stop'];
 

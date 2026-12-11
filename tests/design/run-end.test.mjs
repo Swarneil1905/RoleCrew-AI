@@ -87,5 +87,5 @@ test('the run header actions fit the run state', () => {
   assert.deepEqual(actions('awaiting_approval'), ['approval', 'stop']);
   assert.deepEqual(actions('planned'), ['stop']);
   assert.deepEqual(actions('needs_reconciliation'), ['stop']);
-  for (const state of ['completed', 'failed', 'cancelled']) assert.deepEqual(actions(state), ['export', 'again'], state);
+  for (const state of ['completed', 'failed', 'cancelled']) assert.deepEqual(actions(state), ['export'], state);
 });
