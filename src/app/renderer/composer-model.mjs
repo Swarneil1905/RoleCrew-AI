@@ -6,6 +6,9 @@ export function recipients(agents) {
     value: agent.agentId, label: index === 0 ? `Lead · ${agent.name}` : agent.name }))];
 }
 
+// The main agent is addressed unless the owner picks someone else.
+export const defaultRecipient = agents => agents[0]?.agentId ?? 'all';
+
 export function hintFor(value, agents) {
   if (value === 'all') return 'Everyone reads this before their next step.';
   const index = agents.findIndex(agent => agent.agentId === value);

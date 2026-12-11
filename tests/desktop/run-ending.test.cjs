@@ -25,5 +25,10 @@ test('a run stopped by its round limit says Stopped, gives the reason and offers
     // Plain Run again sits in the run header; the banner adds the raised limit (UI-39).
     await page.getByRole('region', {name: 'Run controls'}).getByRole('button', {name: 'Run again', exact: true}).waitFor();
     await banner.getByRole('button', {name: 'Run again with more rounds'}).waitFor();
+    // UI-44: the thread's message box gives way to Run again, which opens New run with the same goal.
+    assert.equal(await page.locator('.composer textarea').count(), 0);
+    const goal = (await page.locator('.run-heading h1').textContent()).trim();
+    await page.getByRole('button', {name: 'Run again with this goal'}).click();
+    assert.equal(await page.locator('.new-run textarea').inputValue(), goal);
   } finally { await desktop.close(); }
 });

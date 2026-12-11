@@ -33,10 +33,14 @@ app.whenReady().then(async () => {
     await win.loadURL(pathToFileURL(page).href);
     await until("document.querySelector('#live textarea')");
     assert.deepEqual(await js("[...document.querySelectorAll('#live select option')].map(o => o.textContent)"), ['Everyone', 'Lead · Analyst', 'Reviewer']);
-    assert.equal(await js("document.querySelector('#live .composer-hint').textContent"), 'Everyone reads this before their next step.');
-    await js(`{ const s = document.querySelector('#live select');
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'analyst'); s.dispatchEvent(new Event('change', { bubbles:true })); }`);
+    // UI-44: the main agent is addressed by default; Everyone and each subagent are options.
+    assert.equal(await js("document.querySelector('#live select').value"), 'analyst');
     assert.equal(await js("document.querySelector('#live .composer-hint').textContent"), 'Lead reads this before its next step.');
+    const pick = value => js(`{ const s = document.querySelector('#live select');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '${value}'); s.dispatchEvent(new Event('change', { bubbles:true })); }`);
+    await pick('all');
+    assert.equal(await js("document.querySelector('#live .composer-hint').textContent"), 'Everyone reads this before their next step.');
+    await pick('analyst');
     assert.equal(await js("document.querySelector('#live button.primary').disabled"), true, 'Send waits for text');
 
     await type('Skip the appendix.');
@@ -49,8 +53,15 @@ app.whenReady().then(async () => {
     await until("document.querySelector('#live textarea').value === ''");
     assert.match(await js("document.querySelector('#live .composer-hint').textContent"), /^Sent\./);
 
-    assert.equal(await js("document.querySelector('#done textarea').disabled"), true);
-    assert.equal(await js("document.querySelector('#done .composer-hint').textContent"), 'Messages are closed.');
+    // UI-44: a finished run has no composer, only Run again with the same goal.
+    assert.equal(await js("!!document.querySelector('#done textarea, #done select')"), false);
+    await js("[...document.querySelectorAll('#done button')].find(b => b.textContent === 'Run again with this goal').click()");
+    assert.equal(await js('window.seed.goal'), 'Summarize returns');
+
+    await js(`{ const el = document.querySelector('#ending textarea');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'Check the totals'); el.dispatchEvent(new Event('input', { bubbles:true })); }`);
+    await js('window.endRun()');
+    await until("document.querySelector('#ending .composer-hint')?.textContent === 'The run ended before this was sent: Check the totals'");
 
     assert.match(await js("document.querySelector('#stuck').textContent"), /Analyst may have been changing files/);
     await js("[...document.querySelectorAll('#stuck button')].find(b => b.textContent === 'Review changes').click()");
