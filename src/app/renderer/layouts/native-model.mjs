@@ -49,11 +49,27 @@ export function nativeMeta(run) {
   return crewLabel(run) + ' crew' + time;
 }
 
+const asks = new Map([['command', 'wants to run a command.'], ['spawn', 'wants to start a subagent.'], ['budget', 'wants to go past the budget.'],
+  ['every_step', 'wants to take the next step.'], ['ask_human', 'has a question for you.']]);
+// Only a write is described by its files, every one named because Allow writes them. A command keeps its own text, so Allow never runs one unseen.
+const listed = files => files.length > 1 ? files.slice(0, -1).join(', ') + ' and ' + files.at(-1) : files[0];
+
+export const allowedMessage = who => ({ kind: 'done', title: 'Allowed.', detail: who + ' has your approval.' });
+
+// What the bar shows. The confirmation replaces only the approval it answered, or nothing at all. An approval that has not loaded, a new one
+// or an error always wins, so a request is never hidden behind "Allowed."
+export const barMessage = (open, item, allowed) => allowed && (!open || (open.kind === 'approval' && item?.approvalId === allowed.approvalId))
+  ? allowedMessage(allowed.who) : open;
+
 // A pending approval row in the bar above the detail: who asks and what, in the owner's words.
 export function messageFor(run, approval) {
   if (run.state === 'failed') return { kind: 'error', title: 'This run failed.', detail: 'Review its recorded events in Trace.' };
   if (run.state === 'needs_reconciliation') return { kind: 'error', title: 'This run needs reconciliation.', detail: 'Review its recorded events in Trace.' };
   if (!approval && !(run.pendingApprovals > 0) && run.state !== 'awaiting_approval') return null;
   const who = run.agents?.find(agent => agent.agentId === approval?.agentId)?.name || approval?.agentId || 'An agent';
-  return { kind: 'approval', title: who + ' is waiting for you', detail: approval?.detail || 'Review the request in the conversation.' };
+  const files = approval?.kind === 'write' ? approval.files || [] : [];
+  const wants = approval?.kind === 'write'
+    ? `wants to write ${files.length === 0 ? 'files' : files.length === 1 ? '1 file' : files.length + ' files'}.` : asks.get(approval?.kind);
+  return { kind: 'approval', who, title: who + ' ' + (wants || 'is waiting for you'),
+    detail: (files.length && listed(files)) || approval?.detail || 'Review the request in the conversation.' };
 }
