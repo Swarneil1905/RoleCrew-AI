@@ -34,43 +34,53 @@ app.whenReady().then(async () => {
     await shot('loading');
     await js('window.release()');
     // Unreachable Ollama, every cloud provider not set up.
-    await until("document.querySelector('[data-provider-row=ollama] .provider-status').textContent.includes('Unreachable')");
+    await until("document.querySelector('[data-provider-row=ollama] .provider-status')?.textContent.includes('Unreachable')");
     assert.equal(await js(`[...document.querySelectorAll('[data-provider-row]')].filter(r => r.textContent.includes('Not set up')).length`), 6);
     await shot('unreachable');
 
-    // Set up OpenAI: the sheet says calls leave the computer, the key field is a password field.
-    await click('Set up OpenAI');
-    await until("document.querySelector('dialog[open]')");
-    assert.match(await js("document.querySelector('dialog').innerText"), /Calls to OpenAI leave this computer and are billed to your key\./);
-    assert.equal(await js("document.querySelector('dialog input[type=password]').autocomplete"), 'off');
-    await type('dialog input[type=password]', secret);
+    // Set up OpenAI beside the list, not in a dialog: it says calls leave the computer and the key field is a password field.
+    const row = id => js(`document.querySelector('[data-provider-row=${id}]').click()`);
+    const detail = "document.querySelector('.provider-detail')";
+    const line = text => until(`document.querySelector('.provider-detail .test-line')?.textContent.includes(${JSON.stringify(text)})`);
+    await row('openai');
+    await until(`${detail}?.querySelector('h2').textContent === 'OpenAI'`);
+    assert.equal(await js("!!document.querySelector('dialog')"), false);
+    assert.match(await js(detail + '.innerText'), /Calls to OpenAI leave this computer and are billed to your key\./);
+    assert.equal(await js("document.querySelector('.provider-detail input[type=password]').autocomplete"), 'off');
+    await type('.provider-detail input[type=password]', secret);
     await click('Save and test');
-    await until("document.querySelector('dialog [role=status]')?.textContent.includes('rejected the key')");
+    await line('rejected the key');
+    assert.equal(await js("document.querySelector('.provider-detail .test-line').classList.contains('error')"), true);
     assert.equal((await log('connections.add')).length, 1);
     const sent = await log('connections.setKey');
     assert.equal(sent.length, 1);
     assert.equal(sent[0].params.key, secret);
     // After submit the key is gone from the field and the page, and no later response carried it.
-    assert.equal(await js("document.querySelector('dialog input[type=password]')?.value ?? ''"), '');
+    assert.equal(await js("document.querySelector('.provider-detail input[type=password]')?.value ?? ''"), '');
     assert.equal(await js(`document.documentElement.outerHTML.includes(${JSON.stringify(secret)})`), false);
-    assert.match(await js("document.querySelector('dialog').innerText"), /Saved in Windows Credential Manager, changed 5 Dec 2026/);
+    assert.match(await js(detail + '.innerText'), /Saved in Windows Credential Manager, changed 5 Dec 2026/);
     await shot('key-rejected');
 
-    // Replace the key; this time the provider accepts it.
-    await js('window.fixture.acceptKey = true');
+    // Replace the key; this time the provider accepts it. The line says it is testing, then what it found.
+    await js('window.fixture.acceptKey = true; window.fixture.testHold = new Promise(resolve => { window.releaseTest = resolve; }); true');
     await click('Replace key');
-    await type('dialog input[type=password]', secret + '2');
+    await type('.provider-detail input[type=password]', secret + '2');
     await click('Save key');
-    await until("document.querySelector('dialog [role=status]')?.textContent.includes('reachable with 2 models')");
+    await line('Testing…');
+    await js('window.fixture.testHold = null; window.releaseTest()');
+    await until(`/Connected in \\d+ ms\\. 2 models\\./.test(document.querySelector('.provider-detail .test-line').textContent)`);
     assert.equal((await log('connections.setKey')).length, 2);
     assert.equal(await js(`document.documentElement.outerHTML.includes(${JSON.stringify(secret)})`), false);
-    await click('Close');
-    await until("!document.querySelector('dialog[open]')");
     await until("document.querySelector('[data-provider-row=openai]').textContent.includes('Connected')");
-    assert.match(await js("document.querySelector('[data-provider-row=openai]').innerText"), /2/);
+    // A provider saved earlier and not tested since the app opened.
+    await js("window.fixture.connections.push({connectionId:'kimi',provider:'kimi',endpoint:'https://api.moonshot.ai/v1',credentialStored:true,credentialChangedAt:null}); true");
+    await click('Test connection');
+    await line('Connected');
+    await row('kimi');
+    await line('Not tested in this session');
+    await row('openai');
 
     // Models table: a known price with its source, an unknown price that can be set, enable and filters.
-    await js("document.querySelector('[data-provider-row=openai] .provider-name').click()");
     await until("document.querySelector('.models-table table')");
     const table = await js("document.querySelector('.models-table').innerText");
     assert.match(table, /Bundled table, as of 2026-11-01/);
@@ -92,12 +102,11 @@ app.whenReady().then(async () => {
     await until("document.querySelector('.models-table [role=status]')?.textContent.includes('No models match')");
     await shot('models-empty-filter');
 
-    // Remove the provider and its key.
-    await click('Manage OpenAI');
-    await until("document.querySelector('dialog[open]')");
+    // Remove asks once and names the crews that use the provider.
     await click('Remove');
+    await until(`${detail}.innerText.includes('Crews that use it: returns-review.')`);
     await click('Confirm remove');
-    await until("!document.querySelector('dialog[open]') && document.querySelector('[data-provider-row=openai]').textContent.includes('Not set up')");
+    await until("document.querySelector('[data-provider-row=openai]').textContent.includes('Not set up')");
     assert.equal((await log('connections.remove')).length, 1);
     // Local models: Ollama stopped, then running with installed models; a recorded pull stream, cancel, failure and remove.
     await click('Local models');

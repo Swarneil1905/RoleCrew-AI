@@ -1,12 +1,16 @@
 // Pure logic for the Models screen: provider catalog, status, labels and filters.
+import { loadCrew } from '../crew/crew-model.mjs';
+
 export const providerCatalog = [
-  { id: 'ollama', name: 'Ollama', company: 'Ollama', location: 'local', endpoint: 'http://localhost:11434' },
-  { id: 'openrouter', name: 'OpenRouter', company: 'OpenRouter', location: 'cloud', endpoint: 'https://openrouter.ai/api/v1' },
-  { id: 'openai', name: 'OpenAI', company: 'OpenAI', location: 'cloud', endpoint: 'https://api.openai.com/v1' },
-  { id: 'anthropic', name: 'Anthropic', company: 'Anthropic', location: 'cloud', endpoint: 'https://api.anthropic.com/v1' },
-  { id: 'gemini', name: 'Gemini', company: 'Google', location: 'cloud', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai' },
-  { id: 'deepseek', name: 'DeepSeek', company: 'DeepSeek', location: 'cloud', endpoint: 'https://api.deepseek.com' },
-  { id: 'kimi', name: 'Kimi', company: 'Moonshot AI', location: 'cloud', endpoint: 'https://api.moonshot.ai/v1' }
+  { id: 'ollama', about: 'Models on this computer', name: 'Ollama', company: 'Ollama', location: 'local', endpoint: 'http://localhost:11434' },
+  { id: 'openrouter', about: 'One key for many model makers', name: 'OpenRouter', company: 'OpenRouter',
+    location: 'cloud', endpoint: 'https://openrouter.ai/api/v1' },
+  { id: 'openai', about: 'GPT models by API key', name: 'OpenAI', company: 'OpenAI', location: 'cloud', endpoint: 'https://api.openai.com/v1' },
+  { id: 'anthropic', about: 'Claude models by API key', name: 'Anthropic', company: 'Anthropic', location: 'cloud', endpoint: 'https://api.anthropic.com/v1' },
+  { id: 'gemini', about: 'Google models by API key', name: 'Gemini', company: 'Google',
+    location: 'cloud', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+  { id: 'deepseek', about: 'OpenAI compatible endpoint', name: 'DeepSeek', company: 'DeepSeek', location: 'cloud', endpoint: 'https://api.deepseek.com' },
+  { id: 'kimi', about: 'OpenAI compatible endpoint', name: 'Kimi', company: 'Moonshot AI', location: 'cloud', endpoint: 'https://api.moonshot.ai/v1' }
 ];
 
 const state = (id, label) => ({ id, label });
@@ -48,3 +52,35 @@ export function priceLabel(m) {
 }
 
 export const parsePrice = text => /^\d+(\.\d{1,6})?$/.test(text.trim()) ? text.trim() : null;
+
+export function testLine(testing, result) {
+  if (testing) return 'Testing…';
+  if (!result) return 'Not tested in this session';
+  if (!result.reachable) return result.message;
+  const models = result.modelCount === 1 ? '1 model' : `${result.modelCount} models`;
+  return `Connected${result.ms == null ? '' : ` in ${result.ms} ms`}. ${models}.`;
+}
+
+// Same order as the core: the crew file's connection, else Ollama when the runtime says so, else the agent file's "connection:model".
+// A crew that cannot be read is named, never counted as unused.
+export function crewsUsing(providerId, crews, agentModels = []) {
+  const bound = new Set(agentModels.filter(agent => agent.model?.startsWith(providerId + ':')).map(agent => agent.agentId));
+  const uses = member => !['acp', 'codex'].includes(member.runtime)
+    && (member.connection ? member.connection === providerId : member.runtime !== 'ollama' && bound.has(member.agent));
+  const names = [], unread = [];
+  for (const crew of crews) {
+    try {
+      const data = loadCrew(crew).toJS();
+      if ([data.main, ...data.subagents].some(uses)) names.push(data.name);
+    } catch { unread.push(crew.crewId); }
+  }
+  return { names, unread };
+}
+
+export function removeQuestion(name, using) {
+  const ask = `Remove ${name} and its saved key?`;
+  if (!using) return `${ask} Couldn’t check which crews use it.`;
+  const unread = using.unread.length ? ` Couldn’t read these crews to check: ${using.unread.join(', ')}.` : '';
+  if (using.names.length) return `${ask} Crews that use it: ${using.names.join(', ')}.${unread}`;
+  return ask + (unread || ' No crew uses it.');
+}
