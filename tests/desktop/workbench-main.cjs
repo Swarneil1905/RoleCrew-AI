@@ -406,6 +406,22 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
       await until(`document.querySelector('.approval-form')?.innerText.includes('Your answer')`);
       assert.match(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), /waiting for you/i);
+      // UI-43: the bar states the request, Allow resolves it, and the confirmation can be dismissed.
+      const bar = `document.querySelector('.analyst-message[role="status"]')`;
+      inbox.push({ approvalId: 'bar-write', runId: 'second-run', agentId: 'lead', kind: 'write', previewId: 'bar-preview',
+        files: ['Sales.cs', 'SalesChecks.cs'], detail: 'The first write in this run.' });
+      Object.assign(runs[1], { state: 'running', pendingApprovals: 1 });
+      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+      await until(`${bar}?.innerText.includes('wants to write 2 files.') && !${bar}.querySelector('button.primary').disabled`);
+      assert.match(await js(`${bar}.innerText`), /Sales\.cs and SalesChecks\.cs[\s\S]*Review changes[\s\S]*Allow/);
+      await js(`${bar}.querySelector('button.primary').click()`);
+      await until(`${bar}?.innerText.includes('Allowed.')`);
+      assert.deepEqual(requests.filter(request => request.method === 'approvals.decide').at(-1).params, { approvalId: 'bar-write', decision: 'approve' });
+      await click('Dismiss');
+      await until(`!${bar}`);
+      Object.assign(runs[1], { state: 'awaiting_approval', pendingApprovals: 0 });
+      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+      await until(`${bar}?.innerText.includes('waiting for you')`);
       operation = 'capture Native light screenshot';
       writeFileSync(path.join(screenshotDir, 'light-1920.png'), (await contents.capturePage()).toPNG());
       await require('./capture-layouts.cjs')({ contents, js, until, click });

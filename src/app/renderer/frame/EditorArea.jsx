@@ -43,7 +43,7 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
       <h1>{run.goal}</h1><Status run={run} /></div></div>
     {agentTarget?.runId === run.runId && <Participant run={run} target={agentTarget} close={clearAgentTarget} />}
     <ReconcileBanner run={run} client={client} refresh={refresh} navigate={navigateRun} />
-    {native && <RunMessage run={run} client={client} refresh={refresh} navigate={navigateRun} />}
+    {native && <RunMessage key={run.runId} run={run} client={client} refresh={refresh} navigate={navigateRun} />}
     {!renderThread && <RunPreview key={run.runId} run={run} client={client} refresh={refresh} />}
     {renderThread ? renderThread({ run, client, refresh, view: runView, navigate: navigateRun,
       ledgerBeside, setLedgerBeside, connected, native }) : <div className="detail-content"><h2>Run details</h2>

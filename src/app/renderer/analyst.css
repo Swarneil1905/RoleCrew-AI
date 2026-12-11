@@ -84,6 +84,8 @@
 .analyst-message > svg { color: var(--state-waiting); }
 .analyst-message[role="alert"] { border-inline-start-color: var(--state-danger); }
 .analyst-message[role="alert"] > svg { color: var(--state-danger); }
+.analyst-message[data-kind="done"] { border-inline-start-color: var(--state-success); }
+.analyst-message[data-kind="done"] > svg { color: var(--state-success); }
 .analyst-message-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .analyst-message-text span { color: var(--text-secondary); }
 .analyst-message button:first-of-type { margin-inline-start: auto; }
