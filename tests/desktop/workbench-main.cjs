@@ -333,8 +333,8 @@ app.once('browser-window-created', (_event, window) => {
       await click('Stop run'); await click('Keep running');
       assert.equal(requests.some(request => request.method === 'runs.stop'), false);
       await click('Stop run'); await click('Confirm stop'); await until(`document.querySelector('.run-heading').textContent.includes('Stopped')`);
-      // A finished run's header offers Export transcript and Run again, never a disabled Pause or Stop.
-      await until(`[...document.querySelectorAll('.run-toolbar button')].map(b => b.textContent).join('|') === 'Export transcript|Run again'`);
+      // A finished run's header offers Export transcript, never a disabled Pause or Stop. Run again sits under the thread.
+      await until(`[...document.querySelectorAll('.run-toolbar button')].map(b => b.textContent).join('|') === 'Export transcript'`);
       await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
       await key('w', true);
       await until(`document.querySelector('.run-heading')?.textContent.includes('Second independent run')`);

@@ -43,7 +43,7 @@ export function RunPreview({ run, client, refresh }) {
           disabled={busy || !preview.packet || !preview.consentScope} aria-busy={busy}>Approve and start</button></>}
   </section>;
 }
-export function RunControls({ run, client, refresh, confirmStop: askFirst = true, onAgain, onApproval }) {
+export function RunControls({ run, client, refresh, confirmStop: askFirst = true, onApproval }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
@@ -64,8 +64,7 @@ export function RunControls({ run, client, refresh, confirmStop: askFirst = true
     resume: <button data-command="run.pause" disabled={busy} aria-busy={busy} onClick={() => act('runs.resume')}>Resume</button>,
     stop: <button data-command="run.stop" disabled={busy} onClick={() => askFirst ? setConfirmStop(true) : act('runs.stop')}>Stop run</button>,
     approval: <button className="primary" onClick={onApproval}>Open approval</button>,
-    export: <button data-command="run.export" disabled={busy} aria-busy={busy} onClick={() => act('runs.export')}>Export transcript</button>,
-    again: <button onClick={onAgain}>Run again</button>
+    export: <button data-command="run.export" disabled={busy} aria-busy={busy} onClick={() => act('runs.export')}>Export transcript</button>
   };
   return <div className="run-controls"><div className="control-buttons">
     {headerActions(run).map(name => React.cloneElement(buttons[name], { key: name, 'data-action': name }))}</div>

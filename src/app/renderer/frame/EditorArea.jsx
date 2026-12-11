@@ -11,7 +11,6 @@ import { Settings } from '../settings/Settings.jsx';
 import { Home } from '../home/Home.jsx';
 import { Status } from './controls.jsx';
 import { RunEnding } from '../RunEnding.jsx';
-import { rerunSeed } from '../run-end-model.mjs';
 import { agentState } from '../sidebar-model.mjs';
 import { RunMessage } from '../layouts/RunMessage.jsx';
 import { ReconcileBanner } from '../ReconcileBanner.jsx';
@@ -69,7 +68,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
   // The run header belongs to a run: a Workbench run tab, or the Native Runs page with its command bar (UI-39).
   const runView = section === 'runs' && !showDraft && active !== 'welcome';
   const controls = run && runView && { run, client, refresh, confirmStop: appearance.settings.confirmStop,
-    onAgain: () => props.onNewRun(rerunSeed(run, false)), onApproval: () => openApproval(run, native, props.openRunAt) };
+    onApproval: () => openApproval(run, native, props.openRunAt) };
   return <>
     {editorTabs}
     {(native ? section === 'runs' : controls) && <div className="run-toolbar" aria-label={native ? 'Command bar' : 'Run controls'} role="region"

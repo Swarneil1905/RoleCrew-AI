@@ -63,6 +63,13 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   await js(`document.activeElement.click()`);
   await until(`document.querySelector('.sidebar [role=status]').textContent.includes('saved to transcript.json')`);
   assert.deepEqual(requests.filter(r => r.method === 'runs.export').at(-1).params, { runId: 'test-run' });
+  // The menu's Run again opens New run with that goal, with no header button behind it.
+  await js(`${row('test-run')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }))`);
+  await until(`document.activeElement.textContent === 'Export transcript'`);
+  await js(`[...document.querySelectorAll('.run-menu button')].find(b => b.textContent === 'Run again').click()`);
+  await until(`document.querySelector('.new-run textarea')?.value === 'owner-entered test prompt'`);
+  await js(`${row('second-run')}.click()`);
+  await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);
 
   Object.assign(owner, { state: 'running' });
   Object.assign(second, { state: 'running', pendingApprovals: 0 });

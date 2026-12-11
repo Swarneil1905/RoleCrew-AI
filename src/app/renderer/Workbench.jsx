@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { RpcClient } from '../protocol/generated/client.ts';
 import { clampLayout, ledgerBeside, readLayout, selectLayout } from './workbench-state.js';
+import { rerunSeed } from './run-end-model.mjs';
 import { navigate, restoreNavigation } from './navigation.js';
 import { useSettings } from './settings/use-settings.js';
 import { TitleBar } from './frame/TitleBar.jsx';
@@ -103,16 +104,12 @@ export function Workbench({ renderThread, renderRunControls }) {
     open(run);
     dispatch({ type: 'selectTab', tab: target, ...(target === 'ledger' ? { ledgerSection: 'spend-by-agent' } : {}) });
   }
-  function openInspector(target) {
-    open(target);
-    dispatch({ type: 'selectTab', tab: 'inspector' });
-  }
   async function runAction(run, action) {
-    if (action === 'inspector') {
-      openInspector(run);
-    } else if (!['export', 'pause', 'resume'].includes(action)) {
+    if (action === 'inspector') { open(run); dispatch({ type: 'selectTab', tab: 'inspector' }); }
+    else if (action === 'again') newRun(rerunSeed(run, false));
+    else if (!['export', 'pause', 'resume'].includes(action)) {
       open(run);
-      // The run header owns Stop's confirmation, Open approval and Run again; press its button once the selected run renders.
+      // The run header owns Stop's confirmation and Open approval; press its button once the selected run renders.
       const press = () => document.querySelector(`.run-toolbar [data-action="${action}"]:not(:disabled)`)?.click();
       requestAnimationFrame(() => requestAnimationFrame(press));
     } else {

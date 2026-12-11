@@ -22,8 +22,8 @@ test('a run stopped by its round limit says Stopped, gives the reason and offers
     await row.click();
     const banner = page.getByRole('status', {name: 'How this run ended'});
     await banner.getByText('The huddle reached its limit of 1 round.').waitFor();
-    // Plain Run again sits in the run header; the banner adds the raised limit (UI-39).
-    await page.getByRole('region', {name: 'Run controls'}).getByRole('button', {name: 'Run again', exact: true}).waitFor();
+    // Plain Run again sits under the thread (UI-44), so the header does not repeat it; the banner adds the raised limit.
+    assert.equal(await page.getByRole('region', {name: 'Run controls'}).getByRole('button', {name: 'Run again', exact: true}).count(), 0);
     await banner.getByRole('button', {name: 'Run again with more rounds'}).waitFor();
     // UI-44: the thread's message box gives way to Run again, which opens New run with the same goal.
     assert.equal(await page.locator('.composer textarea').count(), 0);

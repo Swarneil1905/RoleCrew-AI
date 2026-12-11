@@ -45,4 +45,6 @@ export const groupId = name => 'run-group-' + name.toLowerCase().replace(/[^a-z0
 
 // The same state-fitted actions as the run header, then Open Inspector. Nothing is shown disabled.
 const menuLabels = { pause: 'Pause', resume: 'Resume', stop: 'Stop run…', approval: 'Open approval', export: 'Export transcript', again: 'Run again' };
-export const runMenuItems = run => [...headerActions(run).map(id => ({ id, label: menuLabels[id] })), { id: 'inspector', label: 'Open Inspector' }];
+// A finished run, the only kind that can export, can also run again. The menu starts it itself; the header has no button for it.
+export const runMenuItems = run => [...headerActions(run).flatMap(id => id === 'export' ? [id, 'again'] : [id]).map(id => ({ id, label: menuLabels[id] })),
+  { id: 'inspector', label: 'Open Inspector' }];
