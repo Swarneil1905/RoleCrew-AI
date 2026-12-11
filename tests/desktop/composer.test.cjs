@@ -24,12 +24,18 @@ test('the composer sends to a chosen agent and the banner reconciles an interrup
       const client = { async request(method, params) { window.log.push({method, params}); return {messageId:'m1'}; } };
       const live = {runId:'r1', state:'running', agents};
       const stuck = {runId:'r2', state:'needs_reconciliation', agents};
-      const done = {runId:'r3', state:'completed', agents};
+      const done = {runId:'r3', state:'completed', agents, goal:'Summarize returns'};
       window.opened = [];
+      function Ending() {
+        const [state, setState] = React.useState('running');
+        window.endRun = () => setState('completed');
+        return <Composer run={{runId:'r4', state, agents, goal:'Summarize returns'}} client={client} />;
+      }
       createRoot(document.getElementById('root')).render(<main style={{padding:16,display:'grid',gap:16,maxWidth:760}}>
         <section id="live"><Composer run={live} client={client} refresh={async () => {}} /></section>
         <section id="stuck"><ReconcileBanner run={stuck} client={client} refresh={async () => {}} navigate={a => window.opened.push(a.tab)} /></section>
-        <section id="done"><Composer run={done} client={client} /></section></main>);
+        <section id="ending"><Ending /></section>
+        <section id="done"><Composer run={done} client={client} onNewRun={seed => { window.seed = seed; }} /></section></main>);
     `, loader:'jsx', resolveDir:renderer }, bundle:true, outfile:path.join(folder,'fixture.js'), loader:{'.woff2':'file','.svg':'file','.png':'file','.ico':'file'} });
     writeFileSync(path.join(folder,'index.html'), '<link href="fixture.css" rel="stylesheet"><div id="root"></div><script src="fixture.js"></script>');
     const shots = path.resolve(__dirname, '../../artifacts/ui-screens/composer');

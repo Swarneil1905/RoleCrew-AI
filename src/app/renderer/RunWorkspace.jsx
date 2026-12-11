@@ -55,7 +55,7 @@ export function RunWorkspace(props) {
 }
 
 function Workspace({ run, client, refresh, view = { tab: 'thread', split: false, pair: 'diff' }, navigate, ledgerBeside = true, setLedgerBeside,
-  connected, native }) {
+  connected, native, onNewRun }) {
   const { history, revision, error, retry } = useRunHistory(run.runId, client);
   const [briefing, setBriefing] = useState(null);
   const readArtifact = useCallback(hash => client.request('inspector.blob', { hash }), [client]);
@@ -77,7 +77,7 @@ function Workspace({ run, client, refresh, view = { tab: 'thread', split: false,
       history={history} connected={connected} />;
     if (briefing ?? (run.state === 'completed' && run.crewId === 'crew:analyst-debate')) return <Briefing history={history} revision={revision}
       runId={run.runId} ready={!error && run.state === 'completed' && history.lastSeq >= run.lastSeq} close={() => setBriefing(false)} />;
-    const composer = <Composer run={run} client={client} refresh={refresh} />;
+    const composer = <Composer run={run} client={client} refresh={refresh} onNewRun={onNewRun} />;
     const log = <ThreadLog runId={run.runId} composer={composer} openBriefing={() => setBriefing(true)}
       history={history} revision={revision} error={error} retry={retry}
       readArtifact={readArtifact} openSpan={spanSeq => select('inspector', { spanSeq })}
