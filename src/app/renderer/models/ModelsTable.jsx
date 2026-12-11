@@ -33,15 +33,12 @@ export function ModelsTable({ models, onToggle, onPrice }) {
     </div>
     {shown.length === 0 ? <p role="status" className="muted">
       {models.length ? 'No models match these filters.' : 'No models listed yet. Test the connection to load them.'}</p> :
-    <table><thead><tr><th>Model</th><th>Context</th><th>Tools</th><th>Vision</th><th>Input $/M</th><th>Output $/M</th><th>Price source</th>
-      <th>Enabled</th></tr></thead>
+    <table><thead><tr><th>Model</th><th>Context</th><th>Price in / out per Mtok</th><th>Price source</th><th>On</th></tr></thead>
       <tbody>{shown.map(model => {
         const mark = markFor(model.connectionId, model.modelId), price = priceLabel(model);
         return <tr key={model.connectionId + model.modelId}>
           <td><span className="model-name">{mark && <ProviderMark provider={mark.provider} via={mark.via} size={16} decorative />}{model.name}</span></td>
-          <td>{contextLabel(model.contextWindow)}</td><td>{model.supportsTools == null ? '—' : model.supportsTools ? 'Yes' : 'No'}</td>
-          <td>{model.supportsVision == null ? '—' : model.supportsVision ? 'Yes' : 'No'}</td>
-          <td>{price.input}</td><td>{price.output}</td>
+          <td>{contextLabel(model.contextWindow)}</td><td>{price.known ? `${price.input} / ${price.output}` : price.input}</td>
           <td>{price.source}{' '}{(!price.known || model.priceSource === 'user') && <button onClick={() => setPricing(model.modelId)}>Set price</button>}
             {pricing === model.modelId && <PriceForm model={model} onSave={async (m, a, b) => { await onPrice(m, a, b); setPricing(null); }} />}</td>
           <td><input type="checkbox" role="switch" aria-label={'Enable ' + model.name} checked={model.enabled}

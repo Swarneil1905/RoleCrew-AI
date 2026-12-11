@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { providerCatalog, providerStatus, keyNote, cloudNotice, filterModels, contextLabel, priceLabel, parsePrice } from '../../src/app/renderer/models/models-model.mjs';
+import { providerCatalog, providerStatus, keyNote, cloudNotice, filterModels, contextLabel, priceLabel, parsePrice, testLine, crewsUsing, removeQuestion } from '../../src/app/renderer/models/models-model.mjs';
 import { providerMarks } from '../../src/app/design/ProviderMark.js';
 
 const model = (over = {}) => ({ modelId: 'm', name: 'M', connectionId: 'openai', provider: 'openai', location: 'cloud', contextWindow: 128000,
@@ -73,4 +73,27 @@ test('a user price is a non-negative decimal with at most six places', () => {
   assert.equal(parsePrice(' 3 '), '3');
   assert.equal(parsePrice('0'), '0');
   for (const bad of ['', '-1', '1e3', 'abc', '1.1234567', '1,5', '$2']) assert.equal(parsePrice(bad), null, bad);
+});
+
+test('the connection test line covers untested, testing, connected and failed (UI-45)', () => {
+  assert.equal(testLine(false, null), 'Not tested in this session');
+  assert.equal(testLine(true, null), 'Testing…');
+  assert.equal(testLine(true, { reachable: true, modelCount: 2 }), 'Testing…', 'a retest does not show the old result');
+  assert.equal(testLine(false, { reachable: true, modelCount: 2, ms: 420 }), 'Connected in 420 ms. 2 models.');
+  assert.equal(testLine(false, { reachable: true, modelCount: 1 }), 'Connected. 1 model.');
+  assert.equal(testLine(false, { reachable: false, message: 'OpenAI rejected the key. Replace it in Models.' }), 'OpenAI rejected the key. Replace it in Models.');
+});
+
+test('removing a provider names the saved crews that use it (UI-45)', () => {
+  const crew = (name, member) => ({ crewId: name, yaml: `name: ${name}\nmode: huddle\nmain: { agent: a${member} }\nsubagents: []\n` });
+  const crews = [crew('review', ', runtime: model, connection: openai'), crew('local', ''), { crewId: 'broken', yaml: ': nope' }];
+  assert.deepEqual(crewsUsing('openai', crews), { names: ['review'], unread: ['broken'] });
+  // The core also takes the connection from the agent file's "connection:model" when the crew sets none.
+  const bound = [{ agentId: 'a', model: 'openai:gpt-4o-mini' }];
+  assert.deepEqual(crewsUsing('openai', [crew('from-agent', '')], bound).names, ['from-agent']);
+  assert.deepEqual(crewsUsing('openai', [crew('pinned', ', runtime: ollama'), crew('cli', ', runtime: codex')], bound).names, []);
+  assert.equal(removeQuestion('OpenAI', { names: ['review'], unread: [] }), 'Remove OpenAI and its saved key? Crews that use it: review.');
+  assert.equal(removeQuestion('OpenAI', { names: [], unread: [] }), 'Remove OpenAI and its saved key? No crew uses it.');
+  assert.equal(removeQuestion('OpenAI', { names: [], unread: ['broken'] }), 'Remove OpenAI and its saved key? Couldn’t read these crews to check: broken.');
+  assert.equal(removeQuestion('OpenAI', null), 'Remove OpenAI and its saved key? Couldn’t check which crews use it.');
 });

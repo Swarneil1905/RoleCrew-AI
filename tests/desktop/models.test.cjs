@@ -44,7 +44,10 @@ test('Electron Models screen: add, test, replace and remove a key; unreachable, 
           case 'connections.add': state.connections.push({connectionId:params.provider,provider:params.provider,endpoint:params.endpoint,credentialStored:false,credentialChangedAt:null}); return {};
           case 'connections.setKey': state.secret = params.key; Object.assign(find(params.connectionId), {credentialStored:true,credentialChangedAt:'2026-12-05T09:30:00Z'}); return {};
           case 'connections.remove': state.connections = state.connections.filter(c => c.connectionId !== params.connectionId); state.models = state.models.filter(m => m.connectionId !== params.connectionId); state.secret = null; return {};
+          case 'crews.catalog': return {agentIds:['a'],agentModels:[{agentId:'a',model:null}],crewIds:['returns-review']};
+          case 'crews.list': return {crews:[{crewId:'returns-review',yaml:'name: returns-review\\nmode: huddle\\nmain: { agent: a, runtime: model, connection: openai }\\nsubagents: []'}]};
           case 'connections.test':
+            if (state.testHold) await state.testHold;
             if (params.connectionId === 'ollama') return {connectionId:'ollama',reachable:false,modelCount:0,code:'provider.unreachable',message:'Ollama is not running at http://localhost:11434. Start Ollama, then test again.'};
             if (!state.acceptKey) return {reachable:false,modelCount:0,code:'provider.auth',message:'OpenAI rejected the key. Replace it in Models.'};
             state.models = [model('gpt-4o-mini'), model('gpt-5-preview',{inputPerMillion:null,outputPerMillion:null,priceSource:'unknown',priceAsOf:null,supportsVision:true})];

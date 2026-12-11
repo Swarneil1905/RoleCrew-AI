@@ -50,7 +50,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
       const files = await Promise.all(catalog.crewIds.map(load));
       if (!active) return;
       setCards(files); setModels(list.models); setConnections(conns.connections); setLoadError('');
-      setFallback(current => current || list.models.find(m => m.connectionId === 'ollama') || null);
+      setFallback(current => current || list.models.find(m => m.connectionId === 'ollama' && m.enabled !== false) || null);
     }, reason => { if (active) setLoadError(errorText(reason)); });
     return () => { active = false; };
   }, [client, connected]);
