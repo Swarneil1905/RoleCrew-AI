@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { providerCatalog, providerStatus, keyNote, cloudNotice, filterModels, contextLabel, priceLabel, parsePrice, testLine, crewsUsing, removeQuestion } from '../../src/app/renderer/models/models-model.mjs';
+import { providerCatalog, providerStatus, keyNote, cloudNotice, filterModels, contextLabel, priceLabel, parsePrice, testLine, crewsUsing, removeQuestion, checkedLabel, checkLine } from '../../src/app/renderer/models/models-model.mjs';
 import { providerMarks } from '../../src/app/design/ProviderMark.js';
 
 const model = (over = {}) => ({ modelId: 'm', name: 'M', connectionId: 'openai', provider: 'openai', location: 'cloud', contextWindow: 128000,
@@ -96,4 +96,19 @@ test('removing a provider names the saved crews that use it (UI-45)', () => {
   assert.equal(removeQuestion('OpenAI', { names: [], unread: [] }), 'Remove OpenAI and its saved key? No crew uses it.');
   assert.equal(removeQuestion('OpenAI', { names: [], unread: ['broken'] }), 'Remove OpenAI and its saved key? Couldn’t read these crews to check: broken.');
   assert.equal(removeQuestion('OpenAI', null), 'Remove OpenAI and its saved key? Couldn’t check which crews use it.');
+});
+
+test('a cached check says how old it is (UI-46)', () => {
+  const now = Date.parse('2026-12-12T10:00:00Z');
+  const ago = seconds => checkedLabel(new Date(now - seconds * 1000).toISOString(), now);
+  assert.equal(checkedLabel(null, now), '');
+  assert.equal(ago(20), 'Checked just now');
+  assert.equal(ago(60), 'Checked 1 minute ago');
+  assert.equal(ago(5 * 60 + 40), 'Checked 5 minutes ago');
+  assert.equal(ago(3 * 3600), 'Checked 3 hours ago');
+  assert.equal(ago(2 * 86400), 'Checked 2 days ago');
+  assert.equal(checkLine(new Date(now - 300000).toISOString(), true, now), 'Checked 5 minutes ago · Refreshing…');
+  assert.equal(checkLine(null, true), 'Refreshing…');
+  assert.equal(checkLine(null, false), '');
+  assert.equal(ago(-30), 'Checked just now', 'a clock a little behind the core does not show a negative age');
 });

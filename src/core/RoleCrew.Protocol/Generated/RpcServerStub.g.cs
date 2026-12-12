@@ -11,6 +11,7 @@ public abstract class RpcServerStub
         SystemPingRequest r => await SystemPingAsync(r.Params, ct),
         SystemShutdownRequest r => await SystemShutdownAsync(r.Params, ct),
         SystemChecksRequest r => await SystemChecksAsync(r.Params, ct),
+        SystemLastChecksRequest r => await SystemLastChecksAsync(r.Params, ct),
         ConnectionsListRequest r => await ConnectionsListAsync(r.Params, ct),
         ConnectionsAddRequest r => await ConnectionsAddAsync(r.Params, ct),
         ConnectionsTestRequest r => await ConnectionsTestAsync(r.Params, ct),
@@ -23,6 +24,7 @@ public abstract class RpcServerStub
         OllamaRemoveRequest r => await OllamaRemoveAsync(r.Params, ct),
         OllamaCancelPullRequest r => await OllamaCancelPullAsync(r.Params, ct),
         OllamaListRequest r => await OllamaListAsync(r.Params, ct),
+        OllamaLastRequest r => await OllamaLastAsync(r.Params, ct),
         AgentsListRequest r => await AgentsListAsync(r.Params, ct),
         AgentsGetRequest r => await AgentsGetAsync(r.Params, ct),
         AgentsSaveRequest r => await AgentsSaveAsync(r.Params, ct),
@@ -59,6 +61,7 @@ public abstract class RpcServerStub
     public virtual Task<Empty> SystemPingAsync(Empty parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<Empty> SystemShutdownAsync(Empty parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<SetupChecks> SystemChecksAsync(Empty parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
+    public virtual Task<SetupChecks> SystemLastChecksAsync(Empty parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<ConnectionList> ConnectionsListAsync(Empty parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<ConnectionSummary> ConnectionsAddAsync(AddConnection parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<ConnectionTest> ConnectionsTestAsync(ConnectionKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
@@ -71,6 +74,7 @@ public abstract class RpcServerStub
     public virtual Task<Empty> OllamaRemoveAsync(OllamaModel parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<Empty> OllamaCancelPullAsync(OllamaModel parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<OllamaStatus> OllamaListAsync(Empty parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
+    public virtual Task<OllamaStatus> OllamaLastAsync(Empty parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<AgentList> AgentsListAsync(Empty parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<AgentFile> AgentsGetAsync(AgentKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<AgentKey> AgentsSaveAsync(AgentFile parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");

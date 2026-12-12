@@ -108,6 +108,21 @@ app.whenReady().then(async () => {
     await click('Confirm remove');
     await until("document.querySelector('[data-provider-row=openai]').textContent.includes('Not set up')");
     assert.equal((await log('connections.remove')).length, 1);
+    // UI-46: a tab shows the core's kept result at once, says how old it is, and updates in place when the live check lands.
+    const hold = () => js('window.fixture.holdLive = new Promise(resolve => { window.releaseLive = resolve; }); true');
+    const release = () => js('window.fixture.holdLive = null; window.releaseLive(); true');
+    const minutesAgo = n => `new Date(Date.now() - ${n} * 60000).toISOString()`;
+    await hold();
+    await js(`window.fixture.lastOllama = { running: true, version: '0.5.6', endpoint: 'http://localhost:11434', message: 'Ollama is running.', checkedAt: ${minutesAgo(5)},
+      models: [window.installed('cached:1b')] }; true`);
+    await click('Local models');
+    await until("document.querySelector('[data-installed=\"cached:1b\"]')");
+    assert.match(await js("document.querySelector('.local-models').innerText"), /Ollama is running/);
+    await until("document.querySelector('.local-models .check-age')?.textContent === 'Checked 5 minutes ago · Refreshing…'");
+    await shot('ollama-cached');
+    await release();
+    await until("document.querySelector('.ollama-status.stopped') && !document.querySelector('[data-installed=\"cached:1b\"]')");
+    await until("document.querySelector('.local-models .check-age')?.textContent === 'Checked just now'");
     // Local models: Ollama stopped, then running with installed models; a recorded pull stream, cancel, failure and remove.
     await click('Local models');
     await until("document.querySelector('.ollama-status.stopped')");
@@ -155,7 +170,16 @@ app.whenReady().then(async () => {
     await until("document.querySelector('.local-models [role=alert]')?.textContent.includes('Use a model name')");
     assert.equal((await log('ollama.pull')).length, 2);
     // CLI agents: one ready, one missing, one signed out; Recheck picks up a change without a restart.
+    await hold();
+    await js(`window.fixture.lastChecks = { checks: window.fixture.checks.map(c => c.name === 'Codex' ? { ...c, available: true, detail: '0.40.0', status: 'found' } : c),
+      checkedAt: ${minutesAgo(12)} }; true`);
     await click('CLI agents');
+    await until("document.querySelector('[data-cli=codex]')?.dataset.state === 'ready'");
+    await until("document.querySelector('.cli-agents .check-age')?.textContent === 'Checked 12 minutes ago · Refreshing…'");
+    await release();
+    await until("document.querySelector('[data-cli=codex]').dataset.state === 'missing'");
+    await until("document.querySelector('.cli-agents .check-age')?.textContent === 'Checked just now'");
+    await js('window.fixture.lastChecks = null; true');
     await until("document.querySelectorAll('[data-cli]').length === 3");
     assert.deepEqual(await js("[...document.querySelectorAll('[data-cli]')].map(r => r.dataset.cli + ':' + r.dataset.state)"),
       ['claude-code:ready', 'codex:missing', 'gemini-cli:needs-sign-in']);

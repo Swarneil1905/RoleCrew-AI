@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ProviderMark } from '../../design/ProviderMark.js';
+import { checkLine } from './models-model.mjs';
 import { applyPullEvents, formatBytes, formatDate, isInstalled, percent, validModelName } from './local-model.mjs';
 import recommended from './recommended.json';
 
@@ -25,11 +26,20 @@ export function LocalModels({ client, connected, onChanged }) {
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const loads = useRef(0); // loads in flight: an early finish must not clear the note while a later one runs
   const since = useRef(new Date().toISOString());
   const load = useCallback(async () => {
+    loads.current++; setRefreshing(true);
     try { setStatus(await client.request('ollama.list', {})); setError(''); } catch (reason) { setError(errorText(reason)); }
+    finally { setRefreshing(--loads.current > 0); }
   }, [client]);
-  useEffect(() => { if (connected) load(); }, [connected, load]);
+  // The core keeps its last Ollama result, so the tab shows it at once while the live check runs.
+  useEffect(() => {
+    if (!connected) return;
+    client.request('ollama.last', {}).then(last => { if (last.checkedAt) setStatus(current => current ?? last); }, () => {});
+    load();
+  }, [connected, load]);
   // Download progress arrives as events on the profile stream; only this session's events count.
   useEffect(() => {
     let active = true, subscription;
@@ -62,6 +72,7 @@ export function LocalModels({ client, connected, onChanged }) {
   const busy = model => pulls[model]?.phase === 'downloading';
   return <section className="local-models" aria-label="Local models">
     {status === null && !error && <p role="status" className="muted">Checking Ollama…</p>}
+    {status && <p role="status" className="muted check-age">{checkLine(status.checkedAt, refreshing)}</p>}
     {status && <div className={'ollama-status ' + (status.running ? 'running' : 'stopped')} role="status">
       <ProviderMark provider="ollama" size={24} decorative />
       <div><strong>{status.running ? 'Ollama is running' : 'Ollama is not running'}</strong>

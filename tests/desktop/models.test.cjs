@@ -54,8 +54,10 @@ test('Electron Models screen: add, test, replace and remove a key; unreachable, 
             return {reachable:true,modelCount:2,message:'OpenAI is reachable with 2 models.'};
           case 'models.setEnabled': state.models.forEach(m => { if (m.modelId === params.modelId) m.enabled = params.enabled; }); return {};
           case 'prices.set': state.models.forEach(m => { if (m.modelId === params.modelId) Object.assign(m, {inputPerMillion:params.inputPerMillion,outputPerMillion:params.outputPerMillion,priceSource:'user'}); }); return {};
-          case 'system.checks': return {checks:JSON.parse(JSON.stringify(state.checks))};
-          case 'ollama.list': return JSON.parse(JSON.stringify(state.ollama));
+          case 'system.checks': if (state.holdLive) await state.holdLive; return {checks:JSON.parse(JSON.stringify(state.checks)),checkedAt:new Date().toISOString()};
+          case 'system.lastChecks': return state.lastChecks ? JSON.parse(JSON.stringify(state.lastChecks)) : {checks:[]};
+          case 'ollama.list': if (state.holdLive) await state.holdLive; return {...JSON.parse(JSON.stringify(state.ollama)),checkedAt:new Date().toISOString()};
+          case 'ollama.last': return state.lastOllama ? JSON.parse(JSON.stringify(state.lastOllama)) : {running:false,version:null,endpoint:'',message:'',models:[]};
           case 'events.subscribe': return { subscriptionId: 'profile-sub' };
           case 'events.unsubscribe': return {};
           case 'ollama.pull': return new Promise((resolve, reject) => { state.pulling = { resolve, reject, model: params.model }; });

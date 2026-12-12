@@ -152,6 +152,7 @@ export interface OllamaStatus {
   endpoint: string;
   message: string;
   models: Array<OllamaInstalledModel>;
+  checkedAt?: string | null;
 }
 
 export interface ModelPullProgress {
@@ -836,6 +837,7 @@ export interface SetupCheck {
 
 export interface SetupChecks {
   checks: Array<SetupCheck>;
+  checkedAt?: string | null;
 }
 
 export interface ConnectionList {
@@ -1022,6 +1024,11 @@ export interface SystemChecksRequest extends RpcRequestFields {
   params: Empty;
 }
 
+export interface SystemLastChecksRequest extends RpcRequestFields {
+  method: "system.lastChecks";
+  params: Empty;
+}
+
 export interface ConnectionsListRequest extends RpcRequestFields {
   method: "connections.list";
   params: Empty;
@@ -1079,6 +1086,11 @@ export interface OllamaCancelPullRequest extends RpcRequestFields {
 
 export interface OllamaListRequest extends RpcRequestFields {
   method: "ollama.list";
+  params: Empty;
+}
+
+export interface OllamaLastRequest extends RpcRequestFields {
+  method: "ollama.last";
   params: Empty;
 }
 
@@ -1233,6 +1245,7 @@ export type RpcRequest =
   | SystemPingRequest
   | SystemShutdownRequest
   | SystemChecksRequest
+  | SystemLastChecksRequest
   | ConnectionsListRequest
   | ConnectionsAddRequest
   | ConnectionsTestRequest
@@ -1245,6 +1258,7 @@ export type RpcRequest =
   | OllamaRemoveRequest
   | OllamaCancelPullRequest
   | OllamaListRequest
+  | OllamaLastRequest
   | AgentsListRequest
   | AgentsGetRequest
   | AgentsSaveRequest
@@ -1282,6 +1296,7 @@ export const resultSchemas = {
   "system.ping": "#/$defs/Empty",
   "system.shutdown": "#/$defs/Empty",
   "system.checks": "#/$defs/SetupChecks",
+  "system.lastChecks": "#/$defs/SetupChecks",
   "connections.list": "#/$defs/ConnectionList",
   "connections.add": "#/$defs/ConnectionSummary",
   "connections.test": "#/$defs/ConnectionTest",
@@ -1294,6 +1309,7 @@ export const resultSchemas = {
   "ollama.remove": "#/$defs/Empty",
   "ollama.cancelPull": "#/$defs/Empty",
   "ollama.list": "#/$defs/OllamaStatus",
+  "ollama.last": "#/$defs/OllamaStatus",
   "agents.list": "#/$defs/AgentList",
   "agents.get": "#/$defs/AgentFile",
   "agents.save": "#/$defs/AgentKey",
@@ -1331,6 +1347,7 @@ export interface MethodResults {
   "system.ping": Empty;
   "system.shutdown": Empty;
   "system.checks": SetupChecks;
+  "system.lastChecks": SetupChecks;
   "connections.list": ConnectionList;
   "connections.add": ConnectionSummary;
   "connections.test": ConnectionTest;
@@ -1343,6 +1360,7 @@ export interface MethodResults {
   "ollama.remove": Empty;
   "ollama.cancelPull": Empty;
   "ollama.list": OllamaStatus;
+  "ollama.last": OllamaStatus;
   "agents.list": AgentList;
   "agents.get": AgentFile;
   "agents.save": AgentKey;

@@ -2,28 +2,39 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ProviderMark } from '../../design/ProviderMark.js';
 import { Icon } from '../../design/Icon.js';
 import { accountNote, cliRows } from './cli-agents-model.mjs';
+import { checkLine } from './models-model.mjs';
 
 const stateIcon = { ready: 'done', missing: 'failed', 'needs-sign-in': 'idle', unknown: 'idle' };
 
 export function CliAgents({ client, connected }) {
   const [checks, setChecks] = useState(null);
+  const [checkedAt, setCheckedAt] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
   const check = useCallback(async () => {
     setBusy(true);
-    try { setChecks((await client.request('system.checks', {})).checks); setError(''); }
+    try { const result = await client.request('system.checks', {}); setChecks(result.checks); setCheckedAt(result.checkedAt); setError(''); }
     catch (reason) { setError(reason?.message || 'Could not reach the core.'); }
     finally { setBusy(false); }
   }, [client]);
-  useEffect(() => { if (connected) check(); }, [connected, check]);
+  // The core keeps its last result, so the tab shows it at once while the live check runs.
+  useEffect(() => {
+    if (!connected) return;
+    client.request('system.lastChecks', {}).then(last => {
+      if (!last.checkedAt) return;
+      setChecks(current => current ?? last.checks); setCheckedAt(current => current ?? last.checkedAt);
+    }, () => {});
+    check();
+  }, [connected, check]);
   const copy = async command => {
     try { await navigator.clipboard.writeText(command); setCopied(command); }
     catch { setError('Could not copy. Select the command and copy it.'); }
   };
   return <section className="cli-agents" aria-label="CLI agents">
     <p className="muted">{accountNote}</p>
-    <div className="cli-toolbar"><button onClick={check} disabled={busy}>{busy ? 'Checking…' : 'Recheck'}</button></div>
+    <div className="cli-toolbar"><button onClick={check} disabled={busy}>Recheck</button>
+      {checks && <span role="status" className="muted check-age">{checkLine(checkedAt, busy)}</span>}</div>
     {error && <div role="alert" className="error">{error}</div>}
     {checks === null && !error && <p role="status" className="muted">Checking the CLIs on this computer…</p>}
     {checks && <ul className="cli-list">{cliRows(checks).map(row => <li key={row.id} data-cli={row.id} data-state={row.state}>
