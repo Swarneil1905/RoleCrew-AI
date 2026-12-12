@@ -115,7 +115,12 @@ internal static partial class Program
             RefusesAppend(() => store.Append("profile", store.LastSequence("profile"), Ev("x", "turn.started", new { })));
             RefusesAppend(() => store.Append("sales", 0, Ev("y", "connection.added", new { connectionId = "z", provider = "ollama", endpoint = "e", label = "l" })));
 
-            var checks = (await host.SystemChecksAsync(new(), default)).Checks;
+            var none = await host.SystemLastChecksAsync(new(), default);
+            Expect(none.Checks.Count == 0 && none.CheckedAt == null, "before any check there is no last result");
+            var fresh = await host.SystemChecksAsync(new(), default);
+            var checks = fresh.Checks;
+            var last = await host.SystemLastChecksAsync(new(), default);
+            Expect(fresh.CheckedAt != null && last.CheckedAt == fresh.CheckedAt && last.Checks.Count == checks.Count, "the last check result is kept with its time");
             Expect(checks.Select(c => c.Name).SequenceEqual(["Ollama", "Git", "Claude Code", "Codex", "Gemini CLI"]), "system checks list every tool");
             Expect(checks.All(c => (c.Status == SetupStatus.Found) == (c.Fix.Length == 0) && c.Available == (c.Status != SetupStatus.Missing)), "found rows have no fix and others name one");
 

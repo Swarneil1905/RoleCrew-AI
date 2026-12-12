@@ -53,6 +53,19 @@ export function priceLabel(m) {
 
 export const parsePrice = text => /^\d+(\.\d{1,6})?$/.test(text.trim()) ? text.trim() : null;
 
+// How old a kept check result is, for the line beside a screen that refreshes it in the background.
+export function checkedLabel(checkedAt, now = Date.now()) {
+  const at = Date.parse(checkedAt ?? '');
+  if (Number.isNaN(at)) return '';
+  const minutes = Math.max(0, Math.floor((now - at) / 60000));
+  const [count, unit] = minutes < 1 ? [0, ''] : minutes < 60 ? [minutes, 'minute']
+    : minutes < 1440 ? [Math.floor(minutes / 60), 'hour'] : [Math.floor(minutes / 1440), 'day'];
+  return count ? `Checked ${count} ${unit}${count === 1 ? '' : 's'} ago` : 'Checked just now';
+}
+
+// The line beside a refreshing screen: how old the shown result is, and that a newer one is on its way.
+export const checkLine = (checkedAt, refreshing, now) => [checkedLabel(checkedAt, now), refreshing && 'Refreshing…'].filter(Boolean).join(' · ');
+
 export function testLine(testing, result) {
   if (testing) return 'Testing…';
   if (!result) return 'Not tested in this session';

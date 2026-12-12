@@ -288,6 +288,8 @@ public sealed record OllamaStatus
     public required string Message { get; init; }
     [JsonPropertyName("models")]
     public required IReadOnlyList<OllamaInstalledModel> Models { get; init; }
+    [JsonPropertyName("checkedAt")]
+    public string? CheckedAt { get; init; }
 }
 
 public sealed record ModelPullProgress
@@ -1365,6 +1367,8 @@ public sealed record SetupChecks
 {
     [JsonPropertyName("checks")]
     public required IReadOnlyList<SetupCheck> Checks { get; init; }
+    [JsonPropertyName("checkedAt")]
+    public string? CheckedAt { get; init; }
 }
 
 public sealed record ConnectionList
@@ -1630,6 +1634,7 @@ public sealed record CancelRequest
 [JsonDerivedType(typeof(SystemPingRequest), "system.ping")]
 [JsonDerivedType(typeof(SystemShutdownRequest), "system.shutdown")]
 [JsonDerivedType(typeof(SystemChecksRequest), "system.checks")]
+[JsonDerivedType(typeof(SystemLastChecksRequest), "system.lastChecks")]
 [JsonDerivedType(typeof(ConnectionsListRequest), "connections.list")]
 [JsonDerivedType(typeof(ConnectionsAddRequest), "connections.add")]
 [JsonDerivedType(typeof(ConnectionsTestRequest), "connections.test")]
@@ -1642,6 +1647,7 @@ public sealed record CancelRequest
 [JsonDerivedType(typeof(OllamaRemoveRequest), "ollama.remove")]
 [JsonDerivedType(typeof(OllamaCancelPullRequest), "ollama.cancelPull")]
 [JsonDerivedType(typeof(OllamaListRequest), "ollama.list")]
+[JsonDerivedType(typeof(OllamaLastRequest), "ollama.last")]
 [JsonDerivedType(typeof(AgentsListRequest), "agents.list")]
 [JsonDerivedType(typeof(AgentsGetRequest), "agents.get")]
 [JsonDerivedType(typeof(AgentsSaveRequest), "agents.save")]
@@ -1704,6 +1710,12 @@ public sealed record SystemShutdownRequest : RpcRequest
 }
 
 public sealed record SystemChecksRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required Empty Params { get; init; }
+}
+
+public sealed record SystemLastChecksRequest : RpcRequest
 {
     [JsonPropertyName("params")]
     public required Empty Params { get; init; }
@@ -1776,6 +1788,12 @@ public sealed record OllamaCancelPullRequest : RpcRequest
 }
 
 public sealed record OllamaListRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required Empty Params { get; init; }
+}
+
+public sealed record OllamaLastRequest : RpcRequest
 {
     [JsonPropertyName("params")]
     public required Empty Params { get; init; }
@@ -1964,6 +1982,7 @@ public static class RpcMethods
         SystemPingRequest => ("#/$defs/Empty", typeof(Empty)),
         SystemShutdownRequest => ("#/$defs/Empty", typeof(Empty)),
         SystemChecksRequest => ("#/$defs/SetupChecks", typeof(SetupChecks)),
+        SystemLastChecksRequest => ("#/$defs/SetupChecks", typeof(SetupChecks)),
         ConnectionsListRequest => ("#/$defs/ConnectionList", typeof(ConnectionList)),
         ConnectionsAddRequest => ("#/$defs/ConnectionSummary", typeof(ConnectionSummary)),
         ConnectionsTestRequest => ("#/$defs/ConnectionTest", typeof(ConnectionTest)),
@@ -1976,6 +1995,7 @@ public static class RpcMethods
         OllamaRemoveRequest => ("#/$defs/Empty", typeof(Empty)),
         OllamaCancelPullRequest => ("#/$defs/Empty", typeof(Empty)),
         OllamaListRequest => ("#/$defs/OllamaStatus", typeof(OllamaStatus)),
+        OllamaLastRequest => ("#/$defs/OllamaStatus", typeof(OllamaStatus)),
         AgentsListRequest => ("#/$defs/AgentList", typeof(AgentList)),
         AgentsGetRequest => ("#/$defs/AgentFile", typeof(AgentFile)),
         AgentsSaveRequest => ("#/$defs/AgentKey", typeof(AgentKey)),

@@ -139,7 +139,10 @@ internal static partial class Program
             await ExpectThrows<OperationCanceledException>(() => retry, "second cancel did not stop the pull");
 
             // The Local models screen: status, version and installed models with their details.
+            Expect((await host.OllamaLastAsync(new(), default)).CheckedAt == null, "before any check there is no last Ollama status");
             var status = await host.OllamaListAsync(new(), default);
+            var kept = await host.OllamaLastAsync(new(), default);
+            Expect(status.CheckedAt != null && kept.CheckedAt == status.CheckedAt && kept.Models.Count == status.Models.Count, "the last Ollama status is kept with its time");
             Expect(status.Running && status.Version == "0.5.7" && status.Endpoint == "http://localhost:11434", "Ollama status reports the version and endpoint");
             var tiny = status.Models.Single(m => m.Model == "tiny:1b");
             Expect(tiny.Family == "llama" && tiny.ParameterSize == "1B" && tiny.Quantization == "Q4_0" && tiny.SizeBytes == 1234567 && tiny.ModifiedAt == "2026-12-01T10:00:00Z", "installed model details come through");

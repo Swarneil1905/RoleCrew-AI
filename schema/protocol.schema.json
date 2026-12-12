@@ -215,7 +215,8 @@
         "version": {"anyOf": [{"type": "string"}, {"type": "null"}]},
         "endpoint": {"type": "string"},
         "message": {"type": "string"},
-        "models": {"type": "array", "items": {"$ref": "#/$defs/OllamaInstalledModel"}}
+        "models": {"type": "array", "items": {"$ref": "#/$defs/OllamaInstalledModel"}},
+        "checkedAt": {"anyOf": [{"type": "string"}, {"type": "null"}]}
       },
       "required": ["running", "version", "endpoint", "message", "models"],
       "additionalProperties": false
@@ -957,7 +958,7 @@
     },
     "SetupChecks": {
       "type": "object",
-      "properties": {"checks": {"type": "array", "items": {"$ref": "#/$defs/SetupCheck"}}},
+      "properties": {"checks": {"type": "array", "items": {"$ref": "#/$defs/SetupCheck"}}, "checkedAt": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
       "required": ["checks"],
       "additionalProperties": false
     },
@@ -1216,6 +1217,10 @@
           "x-result": {"$ref": "#/$defs/SetupChecks"}
         },
         {
+          "properties": {"method": {"const": "system.lastChecks"}, "params": {"$ref": "#/$defs/Empty"}},
+          "x-result": {"$ref": "#/$defs/SetupChecks"}
+        },
+        {
           "properties": {"method": {"const": "connections.list"}, "params": {"$ref": "#/$defs/Empty"}},
           "x-result": {"$ref": "#/$defs/ConnectionList"}
         },
@@ -1261,6 +1266,10 @@
         },
         {
           "properties": {"method": {"const": "ollama.list"}, "params": {"$ref": "#/$defs/Empty"}},
+          "x-result": {"$ref": "#/$defs/OllamaStatus"}
+        },
+        {
+          "properties": {"method": {"const": "ollama.last"}, "params": {"$ref": "#/$defs/Empty"}},
           "x-result": {"$ref": "#/$defs/OllamaStatus"}
         },
         {

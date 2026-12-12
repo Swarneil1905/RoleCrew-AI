@@ -196,6 +196,7 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public override async Task<Empty> OllamaPullAsync(OllamaModel p, CancellationToken ct)
     {
         await (Ollama ?? throw new NotSupportedException()).PullAsync(p.Model, ct);
+        lastOllama = null; // the kept list no longer matches what is installed
         return new Empty();
     }
     public override Task<Empty> OllamaCancelPullAsync(OllamaModel p, CancellationToken ct)
@@ -203,10 +204,10 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         (Ollama ?? throw new NotSupportedException()).CancelPull(p.Model);
         return Task.FromResult(new Empty());
     }
-    public override Task<OllamaStatus> OllamaListAsync(Empty p, CancellationToken ct) => (Ollama ?? throw new NotSupportedException()).ListAsync(ct);
     public override async Task<Empty> OllamaRemoveAsync(OllamaModel p, CancellationToken ct)
     {
         await (Ollama ?? throw new NotSupportedException()).RemoveAsync(p.Model, ct);
+        lastOllama = null;
         return new Empty();
     }
     public override Task<ModelList> ModelsListAsync(ModelsQuery p, CancellationToken ct) =>
@@ -230,7 +231,30 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public override Task<ConnectionSummary> ConnectionsAddAsync(AddConnection p, CancellationToken ct) { ct.ThrowIfCancellationRequested(); return Task.FromResult(Service.Add(p)); }
     public override Task<ConnectionTest> ConnectionsTestAsync(ConnectionKey p, CancellationToken ct) => Service.TestAsync(p.ConnectionId, ct);
     public override Task<Empty> ConnectionsRemoveAsync(ConnectionKey p, CancellationToken ct) { ct.ThrowIfCancellationRequested(); Service.Remove(p.ConnectionId); return Task.FromResult(new Empty()); }
-    public override Task<SetupChecks> SystemChecksAsync(Empty p, CancellationToken ct) => SetupProbe.RunAsync(RoleCrew.Runtimes.Model.ModelProviders.All[0].Endpoint, SetupHttp, ct);
+    // The screens that wait on a slow check show the last result first. Only this core's memory holds it; a new core has none until a check runs.
+    private SetupChecks? lastChecks;
+    private OllamaStatus? lastOllama;
+    // Stamped when the check starts, so a slow older check never replaces a newer one.
+    private static readonly object cacheLock = new();
+    private static T Keep<T>(ref T? slot, T fresh, Func<T, string?> at) where T : class
+    {
+        lock (cacheLock) { if (slot == null || string.CompareOrdinal(at(fresh), at(slot)) >= 0) slot = fresh; }
+        return fresh;
+    }
+    private static string Now() => DateTimeOffset.UtcNow.ToString("O");
+    public override async Task<SetupChecks> SystemChecksAsync(Empty p, CancellationToken ct)
+    {
+        var started = Now();
+        return Keep(ref lastChecks, (await SetupProbe.RunAsync(RoleCrew.Runtimes.Model.ModelProviders.All[0].Endpoint, SetupHttp, ct)) with { CheckedAt = started }, c => c.CheckedAt);
+    }
+    public override Task<SetupChecks> SystemLastChecksAsync(Empty p, CancellationToken ct) => Task.FromResult(lastChecks ?? new SetupChecks { Checks = [] });
+    public override async Task<OllamaStatus> OllamaListAsync(Empty p, CancellationToken ct)
+    {
+        var started = Now();
+        return Keep(ref lastOllama, (await (Ollama ?? throw new NotSupportedException()).ListAsync(ct)) with { CheckedAt = started }, s => s.CheckedAt);
+    }
+    public override Task<OllamaStatus> OllamaLastAsync(Empty p, CancellationToken ct) =>
+        Task.FromResult(lastOllama ?? new OllamaStatus { Running = false, Version = null, Endpoint = "", Message = "", Models = [] });
     public override Task<WorkspaceStatus> WorkspacesOpenAsync(OpenWorkspace p, CancellationToken ct) => Workspaces.OpenAsync(p.Path, ct);
     public override Task<WorkspaceStatus> WorkspacesStatusAsync(WorkspaceKey p, CancellationToken ct) => Workspaces.StatusAsync(p.WorkspaceId, ct);
     public override Task<Empty> ConnectionsSetKeyAsync(SetConnectionKey p, CancellationToken ct)
