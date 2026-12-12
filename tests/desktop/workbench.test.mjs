@@ -32,8 +32,8 @@ test('invalid v2 layout, theme and first-visit flag recover independently', () =
   assert.equal(selectLayout(selectLayout(restored, 'workbench'), 'native').theme, 'dark');
 });
 
-test('a fresh or invalid profile follows the system, explicit saved themes survive', () => {
-  assert.equal(readLayout(null).theme, 'system');
+test('a fresh profile starts dark in Workbench, an invalid theme follows the system, explicit saved themes survive', () => {
+  assert.equal(readLayout(null).theme, 'dark');
   assert.equal(clampLayout({ theme: 'unknown' }).theme, 'system');
   for (const theme of ['dark', 'light', 'system']) {
     assert.equal(readLayout(JSON.stringify({ version: 1, theme })).theme, theme);

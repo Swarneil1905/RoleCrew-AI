@@ -19,8 +19,8 @@ Every run, model, price, token count, timing and version in these screens is sam
 
 ## How to compare
 
-1. Run the app in fixture mode at 1440 x 900 (`docs/design/fixtures.md`).
-2. Screenshot the same screen and state.
+1. Run `npm run test:screens --prefix src/app -- --compare`. It writes an `app | target` image for each screen to `artifacts/screens/compare/`.
+2. Or run the app in fixture mode at 1440 x 900 (`docs/design/fixtures.md`) and screenshot the same state.
 3. Put the two images side by side in the PR description, then list every difference as fixed, kept on purpose (with the reason), or moved to a new issue.
 
 Provider tiles in these screens are two-letter placeholders. The app may use official marks only where the source and licence are recorded (UI-48).

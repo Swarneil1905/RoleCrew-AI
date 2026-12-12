@@ -37,3 +37,9 @@ jobs:
           name: ui-screens
           path: artifacts/ui-screens/
           if-no-files-found: error
+      - name: Upload screen comparisons
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: screen-compare
+          path: artifacts/screens/compare/
+          if-no-files-found: error

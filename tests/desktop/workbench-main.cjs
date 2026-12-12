@@ -143,7 +143,12 @@ app.once('browser-window-created', (_event, window) => {
     try {
       await until(`document.querySelector('.sidebar-note')?.textContent.includes('No runs yet')`);
       const scheme = "getComputedStyle(document.documentElement).colorScheme";
-      assert.equal(await js("document.documentElement.dataset.theme"), "system");
+      assert.equal(await js("document.documentElement.dataset.theme"), "dark", "a fresh Workbench profile starts dark");
+      await js(`document.querySelector('[aria-label="Settings"]').click()`);
+      await click('Appearance');
+      await js(`document.querySelector('[data-choice="system"]').click()`);
+      await until("document.documentElement.dataset.theme === 'system'");
+      await js(`document.querySelector('[data-section="runs"]').click()`);
       nativeTheme.themeSource = "light";
       await until(scheme + " === 'light'");
       nativeTheme.themeSource = "dark";
@@ -465,7 +470,7 @@ app.once('browser-window-created', (_event, window) => {
       await choose('textSize', '100'); await choose('codeFont', 'jetbrains');
       await zoomed(1); await until(`${mono}.startsWith('"JetBrains Mono"')`);
       await click('Reset layout');
-      await until(scheme + " === 'dark' && document.documentElement.dataset.theme === 'system'");
+      await until(scheme + " === 'dark' && document.documentElement.dataset.theme === 'dark'");
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='260'`);
       await js(`document.querySelector('[data-section="connections"]').click()`);
       await until(`document.querySelector('main h1')?.textContent==='Models' && document.querySelector('[data-provider-row=ollama]')`);

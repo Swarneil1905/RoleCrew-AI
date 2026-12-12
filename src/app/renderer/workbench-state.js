@@ -1,5 +1,6 @@
 export const defaultLayout = {
-  version: 2, layout: 'workbench', theme: 'system', nativeVisited: false,
+  // Workbench is dark by default; Native turns light on its first visit (selectLayout).
+  version: 2, layout: 'workbench', theme: 'dark', nativeVisited: false,
   sidebarOpen: true, panelOpen: true, sidebarWidth: 260, panelHeight: 200, ledgerBeside: null
 };
 const clamp = (value, min, max, fallback) => Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
@@ -11,7 +12,7 @@ export function clampLayout(layout, height = 1080) {
     panelOpen: typeof layout.panelOpen === 'boolean' ? layout.panelOpen : true,
     sidebarWidth: clamp(layout.sidebarWidth, 200, 420, 260),
     panelHeight: clamp(layout.panelHeight, 120, Math.max(120, height / 2), 200),
-    theme: ['dark', 'light'].includes(layout.theme) ? layout.theme : 'system',
+    theme: layout.theme === undefined ? defaultLayout.theme : ['dark', 'light'].includes(layout.theme) ? layout.theme : 'system',
     ledgerBeside: typeof layout.ledgerBeside === 'boolean' ? layout.ledgerBeside : null };
 }
 // The compact ledger column defaults to off below 1440px; an explicit choice wins at any width.
