@@ -11,10 +11,18 @@ const tones = { awaiting_approval: 'waiting', needs_reconciliation: 'waiting', f
 
 export const columns = [['status', 'Status'], ['goal', 'Run'], ['crew', 'Crew'], ['step', 'Step'], ['spend', 'Spend'], ['updated', 'Updated']];
 
-export const firstLine = run => (run.goal || '').split('\n')[0];
+// A run's title: the first non-blank line of its goal, in sentence case, at most 80 characters.
+// A first word that already has a capital inside it (iPhone, macOS) is left alone.
+export function runTitle(goal) {
+  const line = (goal || '').split('\n').map(text => text.trim()).find(Boolean) || '';
+  const cased = /^\S+[A-Z]/.test(line) ? line : line.charAt(0).toUpperCase() + line.slice(1);
+  const letters = Array.from(cased); // code points, so an emoji is never cut in half
+  return letters.length > 80 ? letters.slice(0, 79).join('').trimEnd() + '…' : cased;
+}
+export const firstLine = run => runTitle(run.goal);
 export const tone = run => run.pendingApprovals > 0 ? 'waiting' : ending(run)?.tone || tones[run.state] || 'muted';
 export const statusLabel = run => run.pendingApprovals > 0 && run.state !== 'awaiting_approval' ? 'Waiting for you'
-  : ending(run)?.label || statusText[run.state] || 'Unknown';
+  : ending(run)?.label || statusText[run.state] || 'Status unknown';
 export const crewLabel = run => run.crewName || run.crewId.replace(/^crew:/, '');
 export const stepLabel = run => run.stepLabel || (finished.has(run.state) ? ending(run)?.label || 'Done' : '');
 export const spendCell = run => run.spentUsd == null ? '—' : summarySpendLabel(run.spentUsd);

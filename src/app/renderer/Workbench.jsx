@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useReducer, useRef, useState } from 'rea
 import { RpcClient } from '../protocol/generated/client.ts';
 import { clampLayout, ledgerBeside, readLayout, selectLayout } from './workbench-state.js';
 import { rerunSeed } from './run-end-model.mjs';
+import { runTitle } from './layouts/native-model.mjs';
 import { navigate, restoreNavigation } from './navigation.js';
 import { useSettings } from './settings/use-settings.js';
 import { TitleBar } from './frame/TitleBar.jsx';
@@ -113,7 +114,7 @@ export function Workbench({ renderThread, renderRunControls }) {
       const press = () => document.querySelector(`.run-toolbar [data-action="${action}"]:not(:disabled)`)?.click();
       requestAnimationFrame(() => requestAnimationFrame(press));
     } else {
-      const label = run.goal.split('\n')[0];
+      const label = runTitle(run.goal);
       try {
         if (action === 'export') {
           const { artifactId } = await client.request('runs.export', { runId: run.runId });

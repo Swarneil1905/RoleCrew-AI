@@ -292,7 +292,7 @@ app.once('browser-window-created', (_event, window) => {
       await navigationReload;
       await until("document.querySelector('.run-heading h1')?.textContent === 'Second independent run'");
       assert.deepEqual(await js("Array.from(document.querySelectorAll('.editor-tabs [role=tab]'), tab => tab.textContent.trim())"),
-        ['Welcome', 'owner-entered test prompt', 'Second independent run']);
+        ['Welcome', 'Owner-entered test prompt', 'Second independent run']);
       assert.equal(await js("document.querySelector('.bottom-panel [role=tab][aria-selected=true]').textContent.trim()"), 'Output');
       await require('./palette-walkthrough.cjs')({ contents, js, until, key, requests });
       await require('./palette-identity-walkthrough.cjs')({ js, until, key, requests, runs, crewDelays, setCatalog: next => { catalog = next; },
@@ -319,7 +319,7 @@ app.once('browser-window-created', (_event, window) => {
       await require('./inspector-walkthrough.cjs')({ js, until, runs, bigSpans, contents,
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await js(`document.querySelector('.run-row').click()`);
-      await until(`document.querySelector('.run-heading').textContent.includes('owner-entered test prompt')`);
+      await until(`document.querySelector('.run-heading').textContent.includes('Owner-entered test prompt')`);
       assert.equal(await js(`!!document.querySelector('.stop-confirm')`), false);
       await js(`const filler=document.createElement('div');filler.style.height='2000px';document.querySelector('.run-detail').append(filler);document.querySelector('.editor-main').scrollTop=2000`);
       assert.equal(await js(`(()=>{const b=[...document.querySelectorAll('.run-toolbar button')].find(b=>b.textContent==='Stop run');const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b})()`), true, 'Stop remains visible and usable while run content scrolls');
@@ -387,7 +387,7 @@ app.once('browser-window-created', (_event, window) => {
       await until(`document.querySelector('thead th:nth-child(2)').getAttribute('aria-sort') === 'descending'`);
       await js(`document.querySelector('thead th:nth-child(2) button').click()`);
       await until(`document.querySelector('thead th:nth-child(2)').getAttribute('aria-sort') === 'ascending'`);
-      assert.equal(await js(`document.querySelector('.run-heading h1').innerText`), runs[0].goal);
+      assert.equal(await js(`document.querySelector('.run-heading h1').innerText`), 'Owner-entered test prompt');
       await click('Show what will be sent');
       await until(`document.querySelector('dialog[open] pre')?.textContent === ${JSON.stringify(preview.packet)}`);
       await click('Close');

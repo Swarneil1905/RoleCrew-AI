@@ -14,8 +14,15 @@ export function setupSummary(checks) {
 
 export const recentRuns = (runs, limit = 5) => [...runs].sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0)).slice(0, limit);
 
-const names = new Map([['analyst-debate', 'Analyst debate'], ['bug-fix', 'Bug fix'], ['writer-critic', 'Writer + critic']]);
-const blurbs = new Map([['analyst-debate', 'Analysts argue a question and hand you a briefing.'],
-  ['bug-fix', 'A lead, a researcher and a writer fix a bug with a test.'], ['writer-critic', 'One agent drafts, another critiques.']]);
-export const templates = crewIds => crewIds.map(id => ({ id, name: names.get(id) || id, blurb: blurbs.get(id) || 'A saved crew.' }));
+import { loadCrew } from '../crew/crew-model.mjs';
 
+const names = new Map([['analyst-debate', 'Analyst debate'], ['bug-fix', 'Bug fix'], ['writer-critic', 'Writer + critic']]);
+// A template card is read from the crew file, so its description and agent count cannot drift from the crew.
+export function templateCard(id, file) {
+  const name = names.get(id) || id;
+  try {
+    const crew = loadCrew(file).toJS();
+    const blurb = typeof crew.description === 'string' && crew.description ? crew.description : 'A saved crew.';
+    return { id, name, blurb, agents: 1 + crew.subagents.length };
+  } catch { return { id, name, blurb: 'A saved crew.', agents: 0 }; }
+}

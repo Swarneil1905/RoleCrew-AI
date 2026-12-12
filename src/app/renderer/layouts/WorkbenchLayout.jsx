@@ -1,6 +1,7 @@
 import React from 'react';
 import { RunsSidebar } from '../frame/RunsSidebar.jsx';
 import { Tabs } from '../frame/controls.jsx';
+import { runTitle } from './native-model.mjs';
 
 export function workbenchLayout(props) {
   const { section, active, runs, navigation, selectEditor, close, draftOpen } = props;
@@ -8,7 +9,7 @@ export function workbenchLayout(props) {
     { id: 'welcome', label: 'Welcome', icon: 'crews' },
     ...draftOpen ? [{ id: 'new', label: 'New run', icon: 'runs', closable: true }] : [],
     ...navigation.openRuns.map(({ runId }) => ({
-      id: runId, label: runs.find(run => run.runId === runId)?.goal || runId, icon: 'runs', closable: true
+      id: runId, label: runTitle(runs.find(run => run.runId === runId)?.goal) || runId, icon: 'runs', closable: true
     }))
   ] : [{ id: section, icon: section,
     label: { settings: 'Settings', connections: 'Models', crews: 'Crew setup', review: 'Review', agents: 'Agents' }[section] }];

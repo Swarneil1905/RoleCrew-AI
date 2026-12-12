@@ -14,7 +14,7 @@ import { RunEnding } from '../RunEnding.jsx';
 import { agentState } from '../sidebar-model.mjs';
 import { RunMessage } from '../layouts/RunMessage.jsx';
 import { ReconcileBanner } from '../ReconcileBanner.jsx';
-import { nativeMeta } from '../layouts/native-model.mjs';
+import { nativeMeta, runTitle } from '../layouts/native-model.mjs';
 
 // A run participant chosen from the palette that is not a saved agent: shown by name in the run itself, in both layouts.
 function Participant({ run, target, close }) {
@@ -39,7 +39,7 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
     <button onClick={refresh}>Refresh runs</button></div>;
   return <div className="run-detail">
     <div className={native ? 'run-heading' : 'run-heading sr-only'}><div><div className="eyebrow">{native ? nativeMeta(run) : 'RUN · ' + run.runId}</div>
-      <h1>{run.goal}</h1><Status run={run} /></div></div>
+      <h1>{runTitle(run.goal)}</h1><Status run={run} /></div></div>
     {agentTarget?.runId === run.runId && <Participant run={run} target={agentTarget} close={clearAgentTarget} />}
     <ReconcileBanner run={run} client={client} refresh={refresh} navigate={navigateRun} />
     {native && <RunMessage key={run.runId} run={run} client={client} refresh={refresh} navigate={navigateRun} />}
@@ -74,7 +74,8 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
     {(native ? section === 'runs' : controls) && <div className="run-toolbar" aria-label={native ? 'Command bar' : 'Run controls'} role="region"
       data-focus-region={native || undefined}>
       {commands}
-      {controls && <><span className="run-toolbar-context"><span className="run-toolbar-goal" title={run.goal}>{run.goal}</span><Status run={run} /></span>
+      {controls && <><span className="run-toolbar-context">
+        <span className="run-toolbar-goal" title={run.goal}>{runTitle(run.goal)}</span><Status run={run} /></span>
         <div key={run.runId}>{renderRunControls ? renderRunControls(controls) : <RunControls {...controls} />}</div></>}
     </div>}
     {run && runView && <RunEnding run={run} client={client} refresh={refresh} onNewRun={props.onNewRun} />}

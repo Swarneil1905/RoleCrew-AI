@@ -15,10 +15,10 @@ module.exports = async function paletteWalkthrough({ contents, js, until, key })
   await openPalette();
   await until(`[...document.querySelectorAll('.palette-group')].map(g => g.textContent).join() === 'Runs,Crews,Commands'`);
   await type('owner entered');
-  await until(`${status} === '1 result. owner-entered test prompt, run, Running.'`);
+  await until(`${status} === '1 result. Owner-entered test prompt, run, Running.'`);
   assert.equal(await js(`document.activeElement.getAttribute('aria-activedescendant')`), await js(`document.querySelector('[role=option][aria-selected=true]').id`));
   await key('Enter');
-  await until(`!document.querySelector('dialog[open]') && document.querySelector('.run-heading h1')?.textContent === 'owner-entered test prompt'`);
+  await until(`!document.querySelector('dialog[open]') && document.querySelector('.run-heading h1')?.textContent === 'Owner-entered test prompt'`);
   assert.equal(await js(`!!document.activeElement.closest('.editor-tabs')`), true, 'Choosing a result returns focus to the opener: ' + await js('document.activeElement.outerHTML.slice(0,120)'));
 
   await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
@@ -40,7 +40,7 @@ module.exports = async function paletteWalkthrough({ contents, js, until, key })
   await until(`${status}.startsWith('1 result. Second independent run')`);
   press('Escape');
   await until(`!document.querySelector('dialog[open]') && document.activeElement === ${opener}`);
-  assert.equal(await js(`document.querySelector('.run-heading h1').textContent`), 'owner-entered test prompt', 'Escape does not run the result');
+  assert.equal(await js(`document.querySelector('.run-heading h1').textContent`), 'Owner-entered test prompt', 'Escape does not run the result');
 
   await js(`document.querySelector('.menu-bar [role=menubar] > li:nth-child(3) > button').focus()`);
   await key('ArrowDown');

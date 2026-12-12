@@ -4,6 +4,7 @@ import { parentsOf, spanTiming, traceRange, traceRefresh, traceRows, traceStats,
 import { ChecksList, durationText, spanSummary } from './RunPanel.jsx';
 import { runChecks } from './run-checks.mjs';
 import { Status } from './frame/controls.jsx';
+import { runTitle } from './layouts/native-model.mjs';
 import './run-inspector.css';
 
 const spanNames = { invoke_agent: 'Agent turn', chat: 'Model call', execute_tool: 'Tool call', handoff: 'Handoff', approval: 'Approval' };
@@ -165,7 +166,7 @@ export function RunInspector({ run, client, focusSeq, focusSpan, history, connec
   // The target header has two actions; the local trace file (ADR-0006) stays one click away under the checks.
   const save = <button className="inspector-save" disabled={!!busy} onClick={() => action('telemetry')}>Save trace</button>;
   return <section className="run-inspector" aria-label="Run Inspector">
-    <header><div className="inspector-title"><strong>{run.goal.split('\n')[0]}</strong>
+    <header><div className="inspector-title"><strong>{runTitle(run.goal)}</strong>
       <code title={run.runId}>{run.runId.slice(0, 14)}</code><Status run={run} /></div>
       <div className="inspector-actions">
         <button disabled={!!busy} onClick={() => action('replay')}>Replay with fake agents</button>

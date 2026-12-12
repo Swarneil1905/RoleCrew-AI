@@ -25,8 +25,9 @@ test('Electron first launch chooser stores the layout, and Home lists setup, rec
       const runs = [{runId:'a',crewId:'crew:bug-fix',goal:'Older run',state:'completed',lastSeq:1,updatedAt:'2026-12-04T10:00:00Z'},
         {runId:'b',crewId:'crew:bug-fix',goal:'Newest run',state:'running',lastSeq:1,updatedAt:'2026-12-05T10:00:00Z'}];
       window.log = [];
-      const client = { async request(method) {
+      const client = { async request(method, params) {
         if (method === 'system.checks') return {checks};
+        if (method === 'crews.get') return {crewId:params.crewId,yaml:'name: x\\ndescription: Checked against the crew file.\\nmode: huddle\\nmain: { agent: a }\\nsubagents: [{ agent: b }]'};
         if (method === 'crews.catalog') return {crewIds:['bug-fix','analyst-debate'],agentIds:[],agentModels:[]};
         throw new Error('Unexpected ' + method);
       } };
