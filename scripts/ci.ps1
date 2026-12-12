@@ -62,6 +62,8 @@ try {
     Invoke-Check node @('--test', 'tests/desktop/workbench-ui.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/sidecar.test.cjs', 'tests/desktop/lifecycle.test.cjs')
     Invoke-Check npm @('run', 'test:screens', '--prefix', 'src/app')
+    # app | target images for review, uploaded as an artifact; not a pixel gate.
+    Invoke-Check node @('tests/desktop/screens-cli.cjs', '--compare')
     # Needs the fixture core that test:screens builds.
     Invoke-Check node @('--test', 'tests/desktop/run-ending.test.cjs', 'tests/desktop/menu.test.cjs')
     Invoke-Check npm @('test', '--prefix', 'schema')

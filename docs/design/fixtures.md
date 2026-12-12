@@ -22,6 +22,12 @@ Each launch uses a fresh `rolecrew-ui-fixture-*` folder in the operating system�
 npm run test:screens --prefix src/app
 ```
 
+To compare with the v0.2 targets, add `-- --compare`. It captures each of the eight target screens at 1440×900 and writes `app | target` images to `artifacts/screens/compare/` (CI uploads them as the `screen-compare` artifact). They are for a person to read, not a pixel gate.
+
+```powershell
+npm run test:screens --prefix src/app -- --compare
+```
+
 Playwright drives the installed Electron development binary at 1280×800 and 1920×1080 CSS pixels. It selects Workbench and Native and exercises the empty, waiting, completed and offline states. The tests check that each capture has the requested pixel dimensions. They clean up their temporary profiles after closing Electron. PNGs go under `artifacts/ui-screens/`. In a PR, link the **ui-screens** artifact from its Windows checks run and name the relevant files. Compare the arrangement and content with the matching mockup.
 
 ## Extend a fixture
