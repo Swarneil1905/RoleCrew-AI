@@ -46,10 +46,10 @@ Most multi-agent tools either run several coding agents side by side without let
 
 | | |
 |---|---|
-| Version | 0.2 release candidate |
+| Version | 0.3 |
 | Platform | Windows 10 and 11, x64 |
 | Installer | Unsigned until the owner signs it; download from [Releases](https://github.com/Swarneil1905/RoleCrew-AI/releases) or build from source |
-| Next | v0.2 ships the Workbench and Native layouts, Crew canvas, Run Inspector and local model downloads ([release notes](docs/release/v0.2-notes.md)) |
+| Latest | v0.3 makes runs end honestly, gives agents a workspace, and rebuilds New run, the Crew canvas, Models and the Diff tab ([release notes](docs/release/v0.3-notes.md)) |
 
 ## How it works
 
@@ -86,7 +86,7 @@ flowchart LR
 
 ### Install
 
-Download `RoleCrew-AI-<version>-x64.exe` from [Releases](https://github.com/Swarneil1905/RoleCrew-AI/releases) and run it. It installs per user and includes the .NET core. See the [v0.2 notes](docs/release/v0.2-notes.md) for what changed.
+Download `RoleCrew-AI-<version>-x64.exe` from [Releases](https://github.com/Swarneil1905/RoleCrew-AI/releases) and run it. It installs per user and includes the .NET core. See the [v0.3 notes](docs/release/v0.3-notes.md) for what changed.
 
 The installer is unsigned for now, so Windows SmartScreen will warn about an unknown publisher. Compare the file's SHA-256 with the `.sha256` file on the release (`Get-FileHash <installer>`) before you choose **Run anyway**.
 
@@ -172,6 +172,7 @@ Contributors and coding agents start with [AGENTS.md](AGENTS.md): roles, hard ru
 ## Roadmap
 
 - **v0.2:** complete Workbench, Native layout, Crew canvas and Run Inspector; command palette; review inbox.
+- **v0.3:** honest run endings, workspace tools for agents, cloud providers end to end, one menu bar, New run as its own view.
 - **Later:** macOS build, team sharing of transcripts and crews, more agent runtimes.
 
 ## License
