@@ -40,3 +40,6 @@
 .diff-del { background: var(--diff-del-bg); color: var(--diff-del-text); }
 @media (max-width: 900px) { .diff-review { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(4rem, 30%) minmax(0, 1fr); }
   .diff-files { border-inline-end: 0; border-bottom: 1px solid var(--border-subtle); } }
+.diff-actions { display: inline-flex; gap: var(--space-8); }
+.diff-reject { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-8); flex-basis: 100%; }
+.diff-reject label { display: grid; gap: var(--space-4); flex: 1; min-width: 240px; }

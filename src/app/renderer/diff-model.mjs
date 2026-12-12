@@ -70,3 +70,16 @@ export function resolveRevision(files, path, proposalId, proposals, beforeSeq) {
 export function longestLine(rows) {
   return rows.reduce((longest, row) => Math.max(longest, row.text.length), 0);
 }
+
+// The pending write approval that asks about this file, so the diff can offer Approve write and Reject right where the change is read.
+// An approval that names a proposal matches only that proposal; one that names none matches by path.
+export function writeApproval(rows, shown) {
+  if (!shown) return undefined;
+  if (shown.asRecorded) return undefined; // an earlier version of the file: the decision would not be about what is on screen
+  return rows.find(row => row.pending && row.request?.kind === 'write' && row.request.files?.includes(shown.path)
+    && (row.request.proposalId == null || row.request.proposalId === shown.proposalId));
+}
+
+// The layout the owner chose last time; anything else is unified.
+export const readMode = text => text === 'split' ? 'split' : 'unified';
+

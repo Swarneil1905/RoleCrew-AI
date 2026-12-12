@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 
 // Diff tab: file list with states, unified and side-by-side views, keyboard-only review and a 2,000-line patch.
-module.exports = async function diffWalkthrough({ js, until, emit, contents }) {
+module.exports = async function diffWalkthrough({ js, until, emit, contents, requests }) {
   const at = new Date().toISOString();
   const event = (seq, type, payload) => ({ seq, type, payload, actor: { kind: 'agent', id: 'lead' }, at, runId: 'second-run' });
   const large = '@@ -1,1000 +1,1000 @@\n' + Array.from({ length: 2000 }, (_, i) => (i % 2 ? '+' : '-') + 'value_' + Math.floor(i / 2) + ' = compute(' + i + ');').join('\n');
@@ -63,6 +63,45 @@ module.exports = async function diffWalkthrough({ js, until, emit, contents }) {
   assert.equal(await js(`document.querySelector('.diff-viewport').scrollTop`), 0, 'a new file starts at its top');
   press('PageDown');
   await until(`document.querySelector(".diff-viewport").scrollTop >= document.querySelector(".diff-viewport").clientHeight / 2`);
+  // UI-50: a pending write that names the open file puts Approve write and Reject with note in the Diff header.
+  const write = (seq, id) => [event(seq, 'rolecrew.dispatch.previewed', { previewId: id, agentId: 'lead', provider: 'ollama', model: 'm',
+    endpoint: 'http://localhost:11434', packet: 'packet', consentScope: 'scope-' + id, estTokensIn: 1, estTokensOut: 1, estUsd: null }),
+  event(seq + 1, 'rolecrew.approval.requested', { approvalId: id, previewId: id, kind: 'write', detail: 'Write src/Parser.cs',
+    files: ['src/Parser.cs'], proposalId: 'parser-1', agentId: 'lead' })];
+  const actions = `[...document.querySelectorAll('.diff-actions button')].map(b => b.textContent).join()`;
+  const decisions = () => requests.filter(request => request.method === 'approvals.decide');
+  emit({ runId: 'second-run', events: write(40, 'write-1') });
+  await until(`${actions} === 'Approve write,Reject with note'`);
+  await js(`document.querySelector('.diff-file[data-path="tests/HeaderTests.cs"]').click()`);
+  await until(`!document.querySelector('.diff-actions')`);
+  await js(`document.querySelector('.diff-file[data-path="src/Parser.cs"]').click()`);
+  await until(`${actions} === 'Approve write,Reject with note'`);
+  // The layout choice is remembered.
+  await js(`[...document.querySelectorAll('.diff-modes button')].find(b => b.textContent === 'Side by side').click()`);
+  assert.equal(await js(`localStorage.getItem('rolecrew.diff.mode')`), 'split');
+  await js(`[...document.querySelectorAll('.diff-modes button')].find(b => b.textContent === 'Unified').click()`);
+  assert.equal(await js(`localStorage.getItem('rolecrew.diff.mode')`), 'unified');
+  // Approve write sends the decision the thread card would send, and the recorded decision removes the buttons.
+  await js(`[...document.querySelectorAll('.diff-actions button')].find(b => b.textContent === 'Approve write').click()`);
+  await until(`document.querySelector('.diff-toolbar small[role=status]')?.textContent.includes('Waiting for the recorded decision')`);
+  assert.deepEqual(decisions().at(-1).params, { approvalId: 'write-1', decision: 'approve', consentScope: 'scope-write-1' });
+  emit({ runId: 'second-run', events: [event(42, 'rolecrew.approval.decided', { approvalId: 'write-1', decision: 'approved' })] });
+  await until(`!document.querySelector('.diff-actions')`);
+  // Reject with note needs a note, then sends it.
+  emit({ runId: 'second-run', events: write(43, 'write-2') });
+  await until(`${actions} === 'Approve write,Reject with note'`);
+  await js(`[...document.querySelectorAll('.diff-actions button')].find(b => b.textContent === 'Reject with note').click()`);
+  await until(`document.activeElement?.matches('.diff-reject textarea')`);
+  assert.equal(await js(`document.querySelector('.diff-reject button[type=submit]').disabled`), true, 'a rejection needs a note');
+  await js(`{ const box = document.querySelector('.diff-reject textarea');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'Keep the parser as it is.');
+    box.dispatchEvent(new Event('input', { bubbles: true })); } true`);
+  await js(`document.querySelector('.diff-reject button[type=submit]').click()`);
+  await until(`document.querySelector('.diff-toolbar small[role=status]')?.textContent.includes('Waiting for the recorded decision')`);
+  assert.deepEqual(decisions().at(-1).params, { approvalId: 'write-2', decision: 'reject', note: 'Keep the parser as it is.' });
+  emit({ runId: 'second-run', events: [event(45, 'rolecrew.approval.decided', { approvalId: 'write-2', decision: 'rejected', note: 'Keep the parser as it is.' })] });
+  await until(`!document.querySelector('.diff-actions') && !document.querySelector('.diff-reject')`);
   await js(`document.querySelector('#Run-thread').click()`);
   await until(`!!document.querySelector('.thread-viewport')`);
+  assert.match(await js(`document.querySelector('.thread-viewport').textContent`), /Keep the parser as it is\./);
 };

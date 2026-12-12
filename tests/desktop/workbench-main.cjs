@@ -302,7 +302,7 @@ app.once('browser-window-created', (_event, window) => {
       await require('./run-tabs-walkthrough.cjs')({ js, until, key, emit: events => transport.emit('batch', { params: events }) });
       await require('./keyboard-walkthrough.cjs')({ js, until, runs, journals, requests, contents,
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
-      await require('./diff-walkthrough.cjs')({ js, until, contents, emit: events => transport.emit('batch', { params: events }) });
+      await require('./diff-walkthrough.cjs')({ js, until, contents, requests, emit: events => transport.emit('batch', { params: events }) });
       await require('./panel-walkthrough.cjs')({ js, until, runs, journals, faults, requests, emit: events => transport.emit('batch', { params: events }),
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./review-agents-walkthrough.cjs')({ js, until, runs, inbox, library, crewFiles, requests,

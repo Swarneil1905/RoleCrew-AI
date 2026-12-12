@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diffFiles, longestLine, parsePatch, resolveRevision, splitLines } from '../../src/app/renderer/diff-model.mjs';
+import { diffFiles, longestLine, parsePatch, readMode, resolveRevision, splitLines, writeApproval } from '../../src/app/renderer/diff-model.mjs';
 import { ThreadHistory } from '../../src/app/renderer/thread-model.mjs';
 
 test('diff hunks keep real line numbers, blank lines and literal patch markers', () => {
@@ -112,3 +112,29 @@ test('a counts-only or null patch recorded for an approval never inherits a late
     assert.equal(resolveRevision(files, 'b', 't/item', history.diffs).revision.patch, 'ONLY AFTER', 'ordinary Diff shows the applied text');
   }
 });
+
+test('a file shows Approve write and Reject only for the pending write that names it (UI-50)', () => {
+  const rows = [
+    { approvalId: 'a', pending: false, request: { kind: 'write', files: ['src/A.cs'] } },
+    { approvalId: 'b', pending: true, request: { kind: 'write', files: ['src/A.cs', 'src/B.cs'], proposalId: 'p1' } },
+    { approvalId: 'c', pending: true, request: { kind: 'write', files: ['src/C.cs'] } },
+    { approvalId: 'e', pending: true, request: { kind: 'ask_human', files: ['src/E.cs'] } },
+    { approvalId: 'd', pending: true, preview: {} },
+  ];
+  assert.equal(writeApproval(rows, { path: 'src/B.cs', proposalId: 'p1' }).approvalId, 'b');
+  assert.equal(writeApproval(rows, { path: 'src/A.cs', proposalId: 'p1' }).approvalId, 'b');
+  assert.equal(writeApproval(rows, { path: 'src/A.cs', proposalId: 'p0' }), undefined, 'another proposal for the same file');
+  assert.equal(writeApproval(rows, { path: 'src/C.cs', proposalId: 'p9' }).approvalId, 'c', 'an approval that cites no proposal matches by path');
+  assert.equal(writeApproval(rows, { path: 'src/Z.cs', proposalId: 'p1' }), undefined);
+  assert.equal(writeApproval(rows, { path: 'src/E.cs', proposalId: 'p1' }), undefined, 'only a write approval gets Approve write');
+  assert.equal(writeApproval(rows, { path: 'src/A.cs', proposalId: 'p1', asRecorded: true }), undefined, 'not on an earlier version of the file');
+  assert.equal(writeApproval(rows, null), undefined);
+});
+
+test('the chosen diff layout is read back, and anything unknown means unified (UI-50)', () => {
+  assert.equal(readMode('split'), 'split');
+  assert.equal(readMode('unified'), 'unified');
+  assert.equal(readMode(null), 'unified');
+  assert.equal(readMode('sideways'), 'unified');
+});
+
