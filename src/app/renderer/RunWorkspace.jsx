@@ -70,7 +70,8 @@ function Workspace({ run, client, refresh, view = { tab: 'thread', split: false,
   function pane(tab) {
     if (tab === 'diff') return <DiffReview proposals={history.diffs} revision={revision} focusPath={view.diffPath}
       focusProposal={view.diffProposal} focusSeq={view.diffSeq} onPath={(diffPath, diffProposal) => select(view.tab, { diffPath, diffProposal })}
-      runState={run.state} runBranch={run.worktreeBranch} />;
+      runState={run.state} runBranch={run.worktreeBranch} rows={history.rows}
+      decide={async params => { await client.request('approvals.decide', params); refresh?.(); }} />;
     if (tab === 'ledger') return <LedgerTab model={history.ledger} revision={history.ledger.revision} goal={run.goal}
       focusSection={view.ledgerSection} />;
     if (tab === 'inspector') return <RunInspector run={run} client={client} focusSeq={view.spanSeq} focusSpan={view.spanId}

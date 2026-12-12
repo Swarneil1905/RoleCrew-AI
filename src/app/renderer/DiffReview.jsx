@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Icon } from '../design/Icon.js';
-import { diffFiles, longestLine, parsePatch, resolveRevision, splitLines } from './diff-model.mjs';
+import { diffFiles, longestLine, parsePatch, readMode, resolveRevision, splitLines, writeApproval } from './diff-model.mjs';
+import { DiffActions } from './DiffActions.jsx';
 import './diff.css';
 
 const states = { proposed: ['Proposed', 'waiting'], applied: ['Applied', 'done'], rejected: ['Rejected', 'blocked'], failed: ['Failed', 'failed'],
@@ -10,6 +11,7 @@ const sign = { add: '+', del: '−', context: ' ' };
 const describe = { add: 'Added', del: 'Removed', context: 'Unchanged' };
 const finished = new Set(['completed', 'failed', 'cancelled']);
 const rowHeight = 20;
+const modeKey = 'rolecrew.diff.mode';
 
 function Side({ row, number }) {
   if (!row) return <><span className="line-no" role="cell" /><span className="diff-cell diff-blank" role="cell" /></>;
@@ -59,10 +61,11 @@ function Revisions({ file, shown, choose }) {
 
 // The Diff sub-tab: changed files on the left, the selected file's patch on the right. Alt+Down and Alt+Up change file.
 // A link may name a proposal (an approval's Show changes); that exact revision is shown or reported unavailable.
-export function DiffReview({ proposals, revision, focusPath, focusProposal, focusSeq, onPath, runState, runBranch }) {
+export function DiffReview({ proposals, revision, focusPath, focusProposal, focusSeq, onPath, runState, runBranch, rows = [], decide }) {
   const files = useMemo(() => diffFiles(proposals), [proposals, revision, proposals.size]);
   const [target, setTarget] = useState({ path: focusPath ?? null, proposalId: focusProposal, beforeSeq: focusSeq });
-  const [mode, setMode] = useState('unified');
+  const [mode, setModeState] = useState(() => { try { return readMode(localStorage.getItem(modeKey)); } catch { return 'unified'; } });
+  const setMode = next => { setModeState(next); try { localStorage.setItem(modeKey, next); } catch { /* the choice just is not kept */ } };
   const list = useRef(null);
   useEffect(() => { if (focusPath) setTarget({ path: focusPath, proposalId: focusProposal, beforeSeq: focusSeq }); }, [focusPath, focusProposal, focusSeq]);
   const wanted = target.path == null ? { missing: 'file' } : resolveRevision(files, target.path, target.proposalId, proposals, target.beforeSeq);
@@ -104,6 +107,7 @@ export function DiffReview({ proposals, revision, focusPath, focusProposal, focu
   if (!files.length && !missing) return <section className="diff-review" aria-label="File changes">
     <p className="diff-empty">No file changes recorded for this run. Changes appear here when an agent proposes them.</p></section>;
   const branch = shown?.branch ?? runBranch;
+  const waiting = decide ? writeApproval(rows, shown) : undefined;
   const [stateLabel, stateIcon] = states[shown?.state] || states.recorded;
   return <section className="diff-review" aria-label="File changes" onKeyDown={keyDown}>
     <div className="diff-files" role="listbox" aria-label="Changed files" tabIndex={0} ref={list} onKeyDown={listKey}
@@ -131,6 +135,7 @@ export function DiffReview({ proposals, revision, focusPath, focusProposal, focu
         <Revisions file={listed} shown={shown} choose={item => show(item.path, item.proposalId)} />
         <div role="group" aria-label="Diff layout" className="diff-modes">{[['unified', 'Unified'], ['split', 'Side by side']].map(([id, label]) =>
           <button key={id} aria-pressed={mode === id} disabled={shown.patch == null} onClick={() => setMode(id)}>{label}</button>)}</div>
+        {waiting && <DiffActions key={[waiting.approvalId, shown.path, shown.proposalId].join('|')} row={waiting} decide={decide} />}
       </header>
       {shown.asRecorded && <p className="diff-note">Shown as recorded when this approval was requested. This change was updated
         afterwards; choose the file in the list to see its latest version.</p>}
