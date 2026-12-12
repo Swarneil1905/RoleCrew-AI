@@ -39,7 +39,7 @@ module.exports = async function runTabsWalkthrough({ js, until, emit }) {
   await until(`${selected} === 'Ledger' && ${panes} === 'Thread + Ledger'`);
 
   await js(`document.querySelector('[data-run-id="test-run"]').click()`);
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'owner-entered test prompt' && ${selected} === 'Thread'`);
+  await until(`document.querySelector('.run-heading h1')?.textContent === 'Owner-entered test prompt' && ${selected} === 'Thread'`);
   assert.equal(await js(panes), 'Thread', 'Split is remembered per run');
   await press('Tab');
   await until(`${selected} === 'Diff' && document.querySelector('.diff-review').textContent.includes('No file changes recorded')`);

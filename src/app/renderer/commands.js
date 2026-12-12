@@ -1,4 +1,5 @@
 import { runStateOf } from './run-end-model.mjs';
+import { runTitle } from './layouts/native-model.mjs';
 // One definition per action. The title bar menu, the command palette and window shortcuts all read this list.
 // `scope: 'view'` shortcuts are handled by the focused view (thread, diff); the palette sends them the same command id.
 // `when` says whether the action can run now; the palette lists unavailable commands as disabled.
@@ -109,7 +110,7 @@ export function searchPalette(text, { runs = [], crews = [], agents = [], comman
       agentItems.set(agent.agentId, { label: agent.name || agent.agentId, detail: agent.runtime || '', agentId: agent.agentId, runId: run.runId });
   for (const agentId of agents) if (!agentItems.has(agentId)) agentItems.set(agentId, { label: agentId, detail: 'Saved agent', agentId });
   const groups = commandsOnly ? [] : [
-    ['Runs', runs.map(run => ({ id: 'run:' + run.runId, label: run.goal.split('\n')[0], detail: runStateOf(run).label,
+    ['Runs', runs.map(run => ({ id: 'run:' + run.runId, label: runTitle(run.goal), detail: runStateOf(run).label,
       keywords: run.runId, run }))],
     ['Crews', crews.map(crewId => ({ id: 'crew:' + crewId, label: crewId, detail: 'Crew', crewId }))],
     ['Agents', [...agentItems.values()].map(item => ({ ...item, id: 'agent:' + item.agentId }))]

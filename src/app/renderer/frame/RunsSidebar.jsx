@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../design/Icon.js';
 import { ResizeHandle } from './controls.jsx';
 import { runStateOf } from '../run-end-model.mjs';
+import { runTitle } from '../layouts/native-model.mjs';
 import { agentState, groupId, groupRuns, runMenuItems, runMeta } from '../sidebar-model.mjs';
 import '../sidebar.css';
 
@@ -21,7 +22,7 @@ function RunMenu({ menu, close, onAction }) {
     if (next != null) { event.preventDefault(); items[(next + items.length) % items.length]?.focus(); }
     if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); close(true); }
   }
-  return <ul role="menu" aria-label={'Actions for ' + menu.run.goal.split('\n')[0]} className="run-menu menu-popup" ref={list}
+  return <ul role="menu" aria-label={'Actions for ' + runTitle(menu.run.goal)} className="run-menu menu-popup" ref={list}
     style={{ left: menu.x, top: menu.y }} onKeyDown={keyDown}>
     {runMenuItems(menu.run).map(item => <li role="none" key={item.id}>
       <button role="menuitem" tabIndex={-1} disabled={item.disabled} onClick={() => { close(true); onAction(menu.run, item.id); }}>{item.label}</button>
@@ -39,7 +40,7 @@ function RunRow({ run, selected, open, openMenu }) {
       if ((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu') { event.preventDefault(); openMenu(run, event.currentTarget); }
     }}>
     <span className={'run-row-state state-' + icon}><Icon name={icon} /></span>
-    <span className="run-row-title">{run.goal.split('\n')[0]}</span><span className="sr-only">, {label}</span>
+    <span className="run-row-title">{runTitle(run.goal)}</span><span className="sr-only">, {label}</span>
     {meta && <span className="run-row-meta"><span className="sr-only">, </span>{meta}</span>}
   </button>;
 }

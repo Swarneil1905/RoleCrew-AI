@@ -60,7 +60,7 @@ export function AgentsView({ client }) {
       kinds: [...new Set(uses.map(use => use.kind))], runtimes, uses };
   }), [agents, usage]);
   return <div className="detail-content agents-view">
-    <div className="eyebrow">LIBRARY</div><h1>Agents</h1>
+    <h1>Agents</h1>
     <p className="muted">Agent files from your user folder and this repository. A repository file wins over a user file with the same name.</p>
     {error && <div role="alert"><p>Couldn’t load agents. {error}</p><button onClick={load}>Retry</button></div>}
     {!error && agents === null && <p role="status" className="muted">Loading agents…</p>}

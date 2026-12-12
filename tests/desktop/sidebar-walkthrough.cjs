@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 module.exports = async function sidebarWalkthrough({ js, until, key, requests, runs, emit }) {
   const groups = `[...document.querySelectorAll('.run-group')].map(g => [...g.querySelector('h3').children].map(c => c.textContent).join(' ') + ': '
     + [...g.querySelectorAll('.run-row-title')].map(t => t.textContent).join(' | ')).join(' / ')`;
-  await until(`${groups} === 'Running 2: owner-entered test prompt | Second independent run'`);
+  await until(`${groups} === 'Running 2: Owner-entered test prompt | Second independent run'`);
   const [owner, second] = runs;
   Object.assign(second, { state: 'awaiting_approval', pendingApprovals: 1, crewName: 'Sales crew', agents: [
     { agentId: 'lead', name: 'Lead', runtime: 'ollama', model: 'llama3.2:3b', kind: 'model', state: 'awaiting_approval', writes: true },
@@ -12,7 +12,7 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
     { agentId: 'reviewer', name: 'Reviewer', runtime: 'codex', kind: 'cli', state: 'idle', writes: false }] });
   emit({ runId: 'second-run', events: [{ seq: 5, type: 'run.state_changed', payload: { from: 'running', to: 'awaiting_approval', reason: 'Approval needed' },
     actor: { kind: 'system' }, at: new Date().toISOString() }] });
-  await until(`${groups} === 'Needs you 1: Second independent run / Running 1: owner-entered test prompt'`);
+  await until(`${groups} === 'Needs you 1: Second independent run / Running 1: Owner-entered test prompt'`);
   const crew = await js(`document.querySelector('.sidebar-crew').textContent`);
   assert.match(crew, /Crew · Sales crew/);
   // Two agents on one provider show their own models; an interrupted write awaits reconciliation instead of reading Idle.
@@ -48,7 +48,7 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   await js(`${row('test-run')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }))`);
   await until(`document.activeElement.textContent === 'Pause'`);
   await js(`document.activeElement.click()`);
-  await until(`${groups} === 'Needs you 1: Second independent run / Paused 1: owner-entered test prompt'`);
+  await until(`${groups} === 'Needs you 1: Second independent run / Paused 1: Owner-entered test prompt'`);
   assert.deepEqual(requests.filter(r => r.method === 'runs.pause').at(-1).params, { runId: 'test-run' });
   assert.equal(await js(`document.querySelector('.run-heading h1').textContent`), 'Second independent run', 'Menu actions do not change the open run');
 
@@ -74,5 +74,5 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   Object.assign(owner, { state: 'running' });
   Object.assign(second, { state: 'running', pendingApprovals: 0 });
   await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
-  await until(`${groups} === 'Running 2: owner-entered test prompt | Second independent run'`);
+  await until(`${groups} === 'Running 2: Owner-entered test prompt | Second independent run'`);
 };

@@ -22,7 +22,7 @@ export function buildOptions(models, providers, query = '') {
 function optionFor(model) {
   const price = priceLabel(model);
   return { kind: 'model', key: model.connectionId + '/' + model.modelId, model, label: model.name,
-    context: contextLabel(model.contextWindow), tools: model.supportsTools === true, vision: model.supportsVision === true,
+    context: model.contextWindow > 0 ? contextLabel(model.contextWindow) : 'Context unknown', tools: model.supportsTools === true, vision: model.supportsVision === true,
     price: price.known ? `${price.input} in, ${price.output} out per million` : 'Price unknown' };
 }
 
