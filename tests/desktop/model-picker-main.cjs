@@ -40,7 +40,7 @@ app.whenReady().then(async () => {
     assert.deepEqual(await js("[...document.querySelectorAll('[role=group] > .model-picker-group')].map(g => g.lastChild.textContent)"), ['Ollama', 'OpenAI', 'OpenRouter', 'Not set up']);
     assert.equal(await js("document.querySelectorAll('[role=option]').length"), 100 + 2, 'the first 100 of 503 models render, plus the two Set up rows');
     assert.match(await js("document.querySelector('[role=status]').textContent"), /503 models, showing the first 100/);
-    assert.match(await js("document.querySelectorAll('[role=option]')[0].textContent"), /llama3\.2:3b128K.*\$0 in, \$0 out/);
+    assert.match(await js("document.querySelectorAll('[role=option]')[0].textContent"), /llama3\.2:3b128K.*Free, local/);
     assert.match(await js("document.querySelectorAll('[role=option]')[2].textContent"), /gpt-5-preview.*128K.*Tools.*Vision.*Price unknown/s);
     await shot('open');
     // Arrow keys move, Enter chooses, the closed field shows the choice with its mark.
