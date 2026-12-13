@@ -31,9 +31,9 @@ internal static class UiFixture
             throw new ArgumentException("UI fixtures require a new temporary desktop profile.");
     }
 
-    internal static FakeRuntime Runtime(Timeline timeline)
+    internal static FakeRuntime Runtime(Timeline timeline, string fixture)
     {
-        return new(new Dictionary<string,string> {
+        var scripts = new Dictionary<string,string> {
             ["patch-author"] = """
                 turns:
                 - - text: Include refunded units once per receipt.
@@ -57,13 +57,27 @@ internal static class UiFixture
             ["debate-editor"] = """turns: [[{text: "South returned 10% (South!B2), compared with 6% at North (North!B2).\nHuddle complete"}]]""",
             ["assistant"] = "turns: [[{text: Working on the checklist.}]]",
             ["flaky"] = "turns: [[{error: malformed_tool_call}]]"
-        }, timeline, timeline.NextId);
+        };
+        if (fixture == "mockup-v02") // The v0.2 mockups name the crew Lead, Researcher and Reviewer.
+            foreach (var (id, script) in new Dictionary<string,string> {
+                ["lead"] = """
+                    turns:
+                    - - text: "Decision: strip the byte-order mark once at file open. I added a failing test first."
+                      - patch: {id: bom, path: Sales.cs, added: 8, removed: 3, unified: "@@ -129 +129 @@\n-var header = reader.ReadLine();\n+var header = StripBom(reader.ReadLine());"}
+                      - patch: {id: bom-test, path: SalesChecks.cs, added: 6, removed: 0, unified: "@@ -20,0 +21,6 @@\n+[Fact]\n+public void ImportKeepsFirstRow() =>\n+    Assert.Equal(3, Import(\"id\\n1\\n2\\n3\").Rows);"}
+                      - permission: {kind: Write, detail: Write Sales.cs and SalesChecks.cs, paths: [Sales.cs, SalesChecks.cs], proposal: bom}
+                    """,
+                ["researcher"] = "turns: [[{text: 'Report: Sales.cs:131 and Sales.cs:418 read the header without stripping U+FEFF.'}]]",
+                ["reviewer"] = "turns: [[{text: Review completed.}]]"
+            }) scripts[id] = script;
+        return new(scripts, timeline, timeline.NextId);
     }
 
     internal static async Task SeedAsync(string name, RunService runs, CrewLibrary crews, ProfileConnections? connections = null, string? profile = null)
     {
         if (name == "empty-profile" || runs.List().Count != 0) return;
         if (name == "showcase") { await SeedShowcaseAsync(runs, crews, connections!, profile!); return; }
+        if (name == "mockup-v02") { await SeedMockupAsync(runs, crews, connections!, profile!); return; }
         var debate = name == "analyst-debate-done";
         const string crew = "bug-fix-fixture";
         if (!debate)
@@ -141,6 +155,57 @@ internal static class UiFixture
                 await Task.Delay(20, timeout.Token);
         }
         if (runs.Get(run).State != "awaiting_approval") throw new InvalidDataException("Showcase run did not reach its expected state.");
+    }
+
+    // The sample data of the v0.2 mockups (UI-51): the Bug fix crew, two connected providers, and the runs the sidebar lists.
+    private static async Task SeedMockupAsync(RunService runs, CrewLibrary crews, ProfileConnections connections, string profile)
+    {
+        connections.Add("anthropic", "https://api.anthropic.com", "Anthropic");
+        connections.Add("openrouter", "https://openrouter.ai/api/v1", "OpenRouter");
+        var agents = Directory.CreateDirectory(Path.Combine(profile, ".rolecrew", "agents")).FullName;
+        foreach (var (id, text) in new[] { ("lead", "Plan the fix, hand research to Researcher, write a failing test first, keep the patch small."),
+            ("researcher", "Find every place the bug can come from. Read only."), ("reviewer", "Review the diff and run the checks.") })
+            File.WriteAllText(Path.Combine(agents, id + ".md"), $"---\nname: {id}\ndescription: {text}\nmodel: inherit\n---\n{text}\n");
+        crews.Save("bug-fix", """
+            name: bug-fix
+            mode: delegation
+            autonomy: approve-key-steps
+            main: {agent: lead, access: write, connection: anthropic, model: claude-sonnet-5-5}
+            subagents:
+            - {agent: researcher, access: read, connection: ollama, model: "qwen3:14b"}
+            - {agent: reviewer, access: read, connection: ollama, model: "llama3.1:8b"}
+            """, default);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        // The debate crew's editor cites these cells, so the goal carries them under its title line.
+        var done = runs.Start("ollama:fixture", "Runbooks", "Vault key rotation docs\nNorth!B2 = 12 returns from 200 orders\nSouth!B2 = 9 returns from 90 orders",
+            null, 0, crews, "analyst-debate").RunId;
+        for (int i = 0; i < 3; ++i)
+        {
+            var packet = runs.Preview(done);
+            runs.Approve(packet.PreviewId, packet.ConsentScope);
+            await runs.WaitAsync(done).WaitAsync(timeout.Token);
+        }
+        if (runs.Get(done).State != "completed") throw new InvalidDataException("Mockup debate run did not complete.");
+        runs.Accept(done);
+        var lease = runs.Start("ollama:fixture", "Leases", "Flaky lease test", null, 0, crews, null).RunId;
+        var single = runs.Preview(lease);
+        runs.Approve(single.PreviewId, single.ConsentScope);
+        await runs.WaitAsync(lease).WaitAsync(timeout.Token);
+        runs.Accept(lease);
+        var repo = Directory.CreateDirectory(Path.Combine(profile, "sales-import")).FullName;
+        File.WriteAllText(Path.Combine(repo, "Sales.cs"), "var header = reader.ReadLine();\n");
+        File.WriteAllText(Path.Combine(repo, "SalesChecks.cs"), "// checks\n");
+        foreach (var args in new[] { "init -q", "add -A", "-c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -q -m seed" })
+            using (var git = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("git", args) { WorkingDirectory = repo, CreateNoWindow = true })!)
+                git.WaitForExit();
+        using var writing = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var run = runs.Start("ollama:fixture", repo, "CSV import drops the first row\nExcel CSV imports drop the first row. Fix it with a test and keep the change small.", 5_000_000, 5m, crews, "bug-fix").RunId;
+        var first = runs.Preview(run);
+        runs.Approve(first.PreviewId, first.ConsentScope);
+        while (!runs.PendingApprovals(run).Any(row => row.GetProperty("kind").GetString() == "write")
+            && runs.Get(run).State is not ("completed" or "failed" or "cancelled"))
+            await Task.Delay(20, writing.Token);
+        if (runs.Get(run).State != "awaiting_approval") throw new InvalidDataException("Mockup run did not reach its expected state.");
     }
 
     // One finished run for each way a run can stop or fail, so the screenshots show every ending.

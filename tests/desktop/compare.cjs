@@ -13,19 +13,19 @@ const output = path.resolve(__dirname, '../../artifacts/screens/compare');
 const native = page => page.locator('.titlebar').getByRole('button', { name: 'Native', exact: true }).click()
   .then(() => page.locator('.workbench.analyst').waitFor());
 const nav = (page, name) => page.locator('nav').getByRole('button', { name }).click();
-const run = page => page.locator('.run-row').first().click().then(() => page.locator('.approval-card.awaiting').waitFor());
+const run = page => page.locator('.run-row', { hasText: 'CSV import drops' }).click().then(() => page.locator('.approval-card.awaiting').waitFor());
 const tab = (page, id, ready) => run(page).then(() => page.locator('#Run-' + id).click()).then(() => page.locator(ready).first().waitFor());
 
 // target file, fixture, steps that put the app in the same state as the target.
 const screens = [
-  ['01-main', 'bug-fix-waiting', page => run(page)],
-  ['02-diff', 'bug-fix-waiting', page => tab(page, 'diff', '.diff-file')],
-  ['03-inspector', 'bug-fix-waiting', page => tab(page, 'inspector', '.run-inspector .span-list [role=treeitem]')],
-  ['04-new-run', 'empty-profile', page => page.getByRole('button', { name: /^[＋+\s]*New run$/ }).first().click().then(() => page.getByRole('radio', { name: /Analyst debate/ }).waitFor())],
-  ['05-crew', 'empty-profile', page => nav(page, 'Crews').then(() => page.getByRole('button', { name: 'Test with fake agents' }).waitFor())],
-  ['06-models', 'empty-profile', page => nav(page, 'Models').then(() => page.locator('[data-provider-row=ollama] .provider-status').waitFor())],
-  ['07-settings', 'empty-profile', page => nav(page, 'Settings').then(() => page.getByRole('heading', { name: 'Settings', exact: true }).waitFor())],
-  ['08-native', 'bug-fix-waiting', async page => { await native(page); await page.locator('.analyst-runs tbody button').first().click(); }],
+  ['01-main', 'mockup-v02', page => run(page)],
+  ['02-diff', 'mockup-v02', page => tab(page, 'diff', '.diff-file')],
+  ['03-inspector', 'mockup-v02', page => tab(page, 'inspector', '.run-inspector .span-list [role=treeitem]')],
+  ['04-new-run', 'mockup-v02', page => page.getByRole('button', { name: /^[＋+\s]*New run$/ }).first().click().then(() => page.getByRole('radio', { name: /Analyst debate/ }).waitFor())],
+  ['05-crew', 'mockup-v02', page => nav(page, 'Crews').then(() => page.getByRole('button', { name: 'Test with fake agents' }).waitFor())],
+  ['06-models', 'mockup-v02', page => nav(page, 'Models').then(() => page.locator('[data-provider-row=ollama] .provider-status').waitFor())],
+  ['07-settings', 'mockup-v02', page => nav(page, 'Settings').then(() => page.getByRole('heading', { name: 'Settings', exact: true }).waitFor())],
+  ['08-native', 'mockup-v02', async page => { await native(page); await page.locator('.analyst-runs tbody button', { hasText: 'CSV import drops' }).click(); }],
 ];
 
 async function sideBySide(desktop, app, target, file) {
@@ -44,7 +44,7 @@ async function sideBySide(desktop, app, target, file) {
 }
 
 for (const [name, fixture, steps] of screens) {
-  test('Compare ' + name, { timeout: 120000 }, async () => {
+  test('Compare ' + name, { timeout: 240000 }, async () => {
     const env = { ...process.env };
     delete env.ELECTRON_RUN_AS_NODE;
     const desktop = await _electron.launch({ args: [appDir, '--fixture', fixture, '--disable-gpu', '--force-device-scale-factor=1'], env });
@@ -53,7 +53,7 @@ for (const [name, fixture, steps] of screens) {
       await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => w.setPosition(-4000, -4000)));
       page.setDefaultTimeout(30000);
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.locator('.status-bar > [data-status=health]:not([data-health=loading])', { hasText: 'Core connected' }).waitFor();
+      await page.locator('.status-bar > [data-status=health]:not([data-health=loading])', { hasText: 'Core connected' }).waitFor({ timeout: 180000 }); // the fixture core seeds its runs first
       await steps(page);
       await page.evaluate(() => document.fonts.ready);
       await mkdir(output, { recursive: true });

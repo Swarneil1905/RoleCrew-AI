@@ -9,7 +9,7 @@ using RoleCrew.Runtimes.Model;
 if (args is ["--crew-mcp"]) return await RoleCrew.McpShim.StdioRelay.RunAsync();
 if (args is ["--check-crew-mcp"]) return await CrewMcpCheck.RunAsync();
 #if ROLECREW_DEV_FIXTURES
-string? fixture = args is ["--fixture", "analyst-debate-done" or "bug-fix-waiting" or "empty-profile" or "showcase"] ? args[1] : null;
+string? fixture = args is ["--fixture", "analyst-debate-done" or "bug-fix-waiting" or "empty-profile" or "showcase" or "mockup-v02"] ? args[1] : null;
 if (args.Length != 0 && fixture == null) return 64;
 #else
 if (args.Length != 0) return 64;
@@ -55,7 +55,7 @@ try
     if (fixture != null)
     {
         repo = user = bootstrap.profilePath;
-        var scripted = UiFixture.Runtime(timeline!);
+        var scripted = UiFixture.Runtime(timeline!, fixture);
         runtimeFactory = _ => scripted;
     }
 #endif
