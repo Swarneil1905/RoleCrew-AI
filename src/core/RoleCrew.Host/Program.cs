@@ -72,7 +72,7 @@ try
     var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken,
         new HostMethods(stop, credentials, runs) { Crews = crews, Agents = agents,
             Connections = new ConnectionService(profile, credentials, catalog: catalog), Profile = profile, Catalog = catalog,
-            Ollama = new OllamaService(profile, catalog) }, Read, journal.LastSequence);
+            Ollama = new OllamaService(profile, catalog) }, Read, journal.LastSequence, new CoreLog(bootstrap.profilePath, credentials.Scrub));
     var serving = server.RunAsync(stop.Token, () => Console.WriteLine("READY"));
     var eof = Task.Run(async () => { while (await Console.In.ReadLineAsync() != null) { } await stop.CancelAsync(); });
     try { await await Task.WhenAny(serving, crewServing); }

@@ -73,6 +73,16 @@ app.whenReady().then(async () => {
     assert.deepEqual(await js('window.log'), [{ crewId:'anthropic:claude-opus', crewFile:'mixed', workspaceId:'C:\\Work\\ledger', goal:'Fix the returns total', connectionId:'anthropic', model:'claude-opus' }, 'created r1']);
     assert.deepEqual(await js("JSON.parse(localStorage.getItem('rolecrew.workspaces.recent.v1'))"), ['C:\\Work\\ledger']);
 
+    // QA-01: a refused start shows the core's own sentence, and editing the form clears it.
+    await js('window.failNext = true; window.log.length = 0');
+    await js("document.querySelector('.nr-consent input').click()");
+    await until("!document.querySelector('.nr-footer .primary').disabled");
+    await click('Preview run');
+    await until("document.querySelector('.nr-footer .error')");
+    assert.equal(await text('.nr-footer .error'), 'Choose a folder that is a git repository.');
+    await type('Fix the returns total today');
+    await until("!document.querySelector('.nr-footer .error')");
+
     // A provider that is not set up blocks the preview and says what to do.
     await click('unready');
     await until("document.querySelector('.nr-agents .error')");

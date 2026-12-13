@@ -11,6 +11,9 @@ const { mkdtemp, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const root = path.resolve(__dirname, '../..');
 async function launch(t, real = false) {
+  return launchWith(t, real).then(({ child, pipePath }) => ({ child, pipePath }));
+}
+async function launchWith(t, real = false) {
   const pipeName = 'rolecrew-test-' + randomUUID();
   const file = real ? 'src/core/RoleCrew.Host/bin/Release/net10.0/RoleCrew.Core.dll' : 'tests/RoleCrew.Tests.Transport/bin/Release/net10.0/RoleCrew.Tests.Transport.dll';
   const profilePath = await mkdtemp(path.join(tmpdir(), 'rolecrew-pipe-'));
@@ -21,7 +24,7 @@ async function launch(t, real = false) {
     child.stdin.write(JSON.stringify({ pipeName, launchToken: 'x'.repeat(64), profilePath }) + '\n');
   }
   await Promise.race([once(child.stdout, 'data'), once(child, 'exit').then(() => { throw new Error(errors || 'Core exited before READY'); })]);
-  return { child, pipePath: '\\\\.\\pipe\\' + pipeName };
+  return { child, pipePath: '\\\\.\\pipe\\' + pipeName, profilePath };
 }
 const options = { skip: process.platform !== 'win32', timeout: 20000 };
 test('named pipe authenticates, requests, streams, resumes and cancels', options, async t => {
@@ -115,4 +118,31 @@ test('hello negotiates legacy summaries and creation events without changing jou
   delete expected.lead.writes;
   for (const member of expected.workers) delete member.writes;
   assert.deepEqual(await creation(legacy), expected);
+});
+
+test('owner-facing errors pass through; unexpected ones are logged and summarised', options, async t => {
+  const { pipePath, profilePath } = await launchWith(t);
+  const client = await PipeClient.connect(pipePath, 'fixture-token');
+  t.after(() => client.close());
+  await assert.rejects(client.request('runs.start', { crewId: 'ollama:local', workspaceId: 'repo', goal: 'Check' }),
+    error => error.code === -32010 && error.message === 'Choose a folder that is a git repository.');
+  await assert.rejects(client.request('runs.get', { runId: 'run' }),
+    error => error.code === -32603 && error.message === 'Something went wrong while loading the run. Details are in the log.');
+  const { readdir, readFile } = require('node:fs/promises');
+  const logs = await readdir(path.join(profilePath, 'logs'));
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /^core-\d{8}\.log$/);
+  const text = await readFile(path.join(profilePath, 'logs', logs[0]), 'utf8');
+  assert.match(text, /runs\.get failed/);
+  assert.match(text, /internal-detail/);
+  assert.doesNotMatch(text, /fixture-secret/);
+});
+test('real Host says why a plain folder cannot start a run', options, async t => {
+  const { pipePath } = await launch(t, true);
+  const client = await PipeClient.connect(pipePath, 'x'.repeat(64));
+  t.after(() => client.close());
+  const plain = await mkdtemp(path.join(tmpdir(), 'rolecrew-plain-'));
+  t.after(() => rm(plain, { recursive: true, force: true }));
+  await assert.rejects(client.request('runs.start', { crewId: 'ollama:local', workspaceId: plain, goal: 'Check' }),
+    error => error.code === -32010 && error.message === 'Choose a folder that is a git repository.');
 });

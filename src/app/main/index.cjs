@@ -37,6 +37,14 @@ ipcMain.handle('rolecrew:diagnostics', async (event, action, value) => {
   requireWorkbenchFrame(event);
   if (action === 'read') return diagnostics.snapshot();
   if (action === 'consent') return diagnostics.setEnabled(value);
+  // The core writes unexpected failures here (QA-01); opening the folder needs no diagnostics consent.
+  if (action === 'logs') {
+    const logs = require('node:path').join(app.getPath('userData'), 'logs');
+    require('node:fs').mkdirSync(logs, { recursive: true });
+    const problem = await require('electron').shell.openPath(logs);
+    if (problem) throw new Error('Could not open the logs folder: ' + problem);
+    return { path: logs };
+  }
   const current = diagnostics.snapshot();
   if (!current.enabled) throw new Error('Enable diagnostics first.');
   if (action === 'copy') require('electron').clipboard.writeText(JSON.stringify(current.report,null,2));

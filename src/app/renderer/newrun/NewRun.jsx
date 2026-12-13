@@ -40,6 +40,8 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     if (seed.goal) { setGoal(seed.goal); if (seed.workspace) setWorkspace(seed.workspace); }
   }, [seed]);
   useEffect(() => { setPicked({}); }, [crewId]);
+  // An error describes the form as it was sent; once the owner changes it, the old message no longer applies.
+  useEffect(() => { setError(''); }, [crewId, workspace, goal, picked, fallback]);
   useEffect(() => { if (defaultWorkspace) setWorkspace(current => current || defaultWorkspace); }, [defaultWorkspace]);
   useEffect(() => {
     if (!connected) return;

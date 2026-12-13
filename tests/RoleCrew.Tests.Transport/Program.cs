@@ -23,7 +23,7 @@ store.Append("run", 0,
     Event("run.state_changed", new { from = "running", to = "paused", reason = "paused" }));
 var journal = new CommittedEvents(args[1]);
 using var stop = new CancellationTokenSource();
-var server = new PipeRpcServer(name, "fixture-token", new Fixture(), Read, journal.LastSequence);
+var server = new PipeRpcServer(name, "fixture-token", new Fixture(), Read, journal.LastSequence, new CoreLog(args[1], text => text.Replace("fixture-secret", "[redacted]")));
 await server.RunAsync(stop.Token, () => Console.WriteLine("READY"));
 async IAsyncEnumerable<WireEvent> Read(string run, long after, [EnumeratorCancellation] CancellationToken ct)
 {
@@ -35,6 +35,11 @@ async IAsyncEnumerable<WireEvent> Read(string run, long after, [EnumeratorCancel
 }
 sealed class Fixture : RpcServerStub
 {
+    // An engine validation message reaches the owner as written; an unexpected failure is logged and summarised.
+    public override Task<RunSummary> RunsStartAsync(StartRun parameters, CancellationToken ct) =>
+        throw new ArgumentException("Choose a folder that is a git repository.", nameof(parameters));
+    public override Task<RunSummary> RunsGetAsync(RunKey parameters, CancellationToken ct) =>
+        throw new InvalidOperationException("Command failed with exit 128: internal-detail fixture-secret");
     public override async Task<SpanList> InspectorSpansAsync(TraceRequest parameters, CancellationToken ct)
     {
         await Task.Delay(Timeout.Infinite, ct);
