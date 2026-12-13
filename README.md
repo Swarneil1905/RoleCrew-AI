@@ -1,12 +1,20 @@
 <p align="center">
-  <img src="src/app/brand/rolecrew.png" alt="RoleCrew AI logo" width="72">
+  <img src="src/app/brand/rolecrew.png" alt="RoleCrew AI" width="72">
 </p>
 
 <h1 align="center">RoleCrew AI</h1>
 
 <p align="center">
-  A Windows desktop app for running a crew of AI agents on one piece of work,<br>
-  where you watch the agents talk to each other and approve the steps that matter.
+  Run a crew of AI agents on one piece of work. Watch them hand tasks to each other,<br>
+  and approve every step that touches your files or spends your money.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Swarneil1905/RoleCrew-AI/releases/latest"><b>Download for Windows</b></a>
+  &nbsp;·&nbsp;
+  <a href="docs/release/v0.3-notes.md">Release notes</a>
+  &nbsp;·&nbsp;
+  <a href="docs/guide/index.html">User guide</a>
 </p>
 
 <p align="center">
@@ -17,80 +25,52 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/screens/workbench-split.png" alt="Workbench: the thread beside the proposed diff while a write waits for approval" width="100%">
+  <img src="docs/assets/screens/workbench-split.png" alt="The thread beside a proposed diff while a write waits for approval" width="100%">
 </p>
-<p align="center">
-  <img src="docs/assets/screens/agents.png" alt="Agents: each crew member's model, role and state, with the approval waiting" width="49%">
-  <img src="docs/assets/screens/crews.png" alt="Crews: one crew with a different model per member" width="49%">
-</p>
-<p align="center">
-  <img src="docs/assets/screens/models.png" alt="Models: connections and their status" width="49%">
-  <img src="docs/assets/screens/new-run.png" alt="New run: pick a crew, a workspace and a goal" width="49%">
-</p>
-<p align="center">
-  <img src="docs/assets/screens/native.png" alt="Native layout: the Runs table and a finished run's briefing" width="100%">
-</p>
-<p align="center"><sub>Sample data from the built-in showcase profile.</sub></p>
 
-## Why RoleCrew
+## Overview
 
-Most multi-agent tools either run several coding agents side by side without letting them talk, or give you a framework to script conversations in code. RoleCrew sits between the two:
+RoleCrew AI is a desktop app for working with several AI agents at once. You pick a crew, give it a goal, and read the whole conversation as it happens: messages, handoffs, tool calls and approvals in one thread. Nothing is sent to a model, and nothing is written to your project, until you have seen it and said yes.
 
-- **Mixed crews.** Put API models (Ollama, OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Kimi) and coding CLIs (Claude Code, Codex, Gemini CLI) in the same crew.
-- **One main agent, many subagents.** Pick who leads. The lead plans and delegates; subagents research, review or argue, and hand back typed results.
-- **The conversation is the product.** Every message, handoff, tool call and approval appears in one thread you can read, filter and replay.
-- **Nothing leaves your computer unseen.** Before any call, RoleCrew shows what will be sent, to which provider, and what it will cost. Budgets stop runs instead of just warning.
-- **One writer at a time.** Only one agent may change a workspace. Writers work in their own Git worktree; advisors are read only.
+## Features
 
-## Status
+- **Mixed crews.** Put API models (Ollama, OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Kimi) and coding CLIs (Claude Code, Codex, Gemini CLI) in one crew.
+- **A lead and its subagents.** The lead plans and delegates. Subagents research, review or argue, and return typed results.
+- **Approval before action.** Every model call shows its exact packet, provider and estimated cost first. Writes show a diff you approve or reject with a note.
+- **One writer at a time.** A writer works in its own Git worktree. Advisors are read only.
+- **Budgets that stop runs.** A token or cost limit ends the run instead of only warning you.
+- **Honest endings.** A run says why it stopped: finished, round limit, budget, stalled, failed or stopped by you.
+- **Local first.** Runs and settings stay in your Windows profile. Keys are held in Windows Credential Manager and never reach the UI.
 
-| | |
-|---|---|
-| Version | 0.3 |
-| Platform | Windows 10 and 11, x64 |
-| Installer | Unsigned until the owner signs it; download from [Releases](https://github.com/Swarneil1905/RoleCrew-AI/releases) or build from source |
-| Latest | v0.3 makes runs end honestly, gives agents a workspace, and rebuilds New run, the Crew canvas, Models and the Diff tab ([release notes](docs/release/v0.3-notes.md)) |
+## Download
 
-## How it works
+Get `RoleCrew-AI-<version>-x64.exe` from the [latest release](https://github.com/Swarneil1905/RoleCrew-AI/releases/latest) and run it. It installs per user and includes the .NET core. Windows 10 or 11, x64.
 
-```mermaid
-flowchart LR
-  ui["Desktop UI<br/>Electron + React<br/>(no file, network or secret access)"]
-  core[".NET 10 core<br/>runs, policy, budgets,<br/>event log, worktrees, vault"]
-  models["API models<br/>Ollama and cloud providers"]
-  clis["Coding CLIs<br/>Claude Code, Codex, Gemini CLI"]
-  repo[("Your repo<br/>one worktree per writer")]
-  ui <-- "named pipe<br/>JSON-RPC" --> core
-  core -- "after preview<br/>and approval" --> models
-  core -- "supervised<br/>child processes" --> clis
-  clis --> repo
+The installer is not code-signed yet, so SmartScreen will warn about an unknown publisher. Compare the file with the `.sha256` on the release before you choose **Run anyway**:
+
+```powershell
+Get-FileHash .\RoleCrew-AI-<version>-x64.exe -Algorithm SHA256
 ```
 
-| Concept | Meaning |
-|---|---|
-| **Crew** | A saved team: one main agent, its subagents, a mode, an autonomy level and a budget. Stored as YAML you can keep in Git. |
-| **Agent** | A Markdown file with settings: runtime, model, write access, budget and instructions. |
-| **Handoff** | The main agent delegating a task to a subagent and receiving a typed result (plan, report, diff or review). |
-| **Ledger** | The run's shared plan, facts, decisions and spend, kept outside any model's context. |
-| **Approval** | A pause for your decision: approve, reject with a note, edit the instruction, or always allow that step for this crew. |
-| **Modes** | *Delegation* (the main agent delegates through a tool) or *Huddle* (a shared thread where a selector picks who speaks next). |
+You also need one model source: [Ollama](https://ollama.com/download/windows) with a chat model pulled, or an API key for a cloud provider. Claude Code or Codex CLI, signed in, are optional.
 
-## Quick start
+## First run
 
-### Requirements
+1. Choose **New run**, pick the **Analyst debate** crew and your model.
+2. Paste a goal:
+   ```text
+   Which warehouse has the higher return rate? Cite North!B2 and South!B2.
+   North!B2 = 12 returns from 200 orders
+   South!B2 = 9 returns from 90 orders
+   ```
+3. Choose **Preview run**, check what will be sent, and approve each step.
+4. Select the Editor's claim to see its evidence. South has the higher rate: 10% against 6%.
 
-- Windows 10 or 11, x64
-- [Ollama for Windows](https://ollama.com/download/windows) with at least one chat model (`ollama list` shows the exact name), or an API key for a cloud provider
-- Optional: Claude Code or Codex CLI, signed in, to use them as agents
-- To build from source: .NET 10 SDK and Node.js 22 LTS (22.12 or newer)
+Built-in crews: **Bug fix** (a lead drafts a patch, a reviewer checks it), **Analyst debate** (a briefing where each claim links to its evidence) and **Writer + critic**. Build your own in **Crews**.
 
-### Install
+## Build from source
 
-Download `RoleCrew-AI-<version>-x64.exe` from [Releases](https://github.com/Swarneil1905/RoleCrew-AI/releases) and run it. It installs per user and includes the .NET core. See the [v0.3 notes](docs/release/v0.3-notes.md) for what changed.
-
-The installer is unsigned for now, so Windows SmartScreen will warn about an unknown publisher. Compare the file's SHA-256 with the `.sha256` file on the release (`Get-FileHash <installer>`) before you choose **Run anyway**.
-
-To build from source instead:
+Requires the .NET 10 SDK and Node.js 22 LTS (22.12 or newer).
 
 ```powershell
 dotnet build src/core/RoleCrew.sln -c Release
@@ -98,82 +78,35 @@ npm ci --prefix src/app
 npm start --prefix src/app
 ```
 
-### Your first run
+Run the same gate as CI with `pwsh -File scripts/ci.ps1` ([details](scripts/README.md)). Contributors and coding agents start with [AGENTS.md](AGENTS.md).
 
-1. Open RoleCrew AI and choose **New run**.
-2. Pick the **Analyst debate** crew and your Ollama model.
-3. Paste this goal:
-   ```text
-   Which warehouse has the higher return rate? Show your calculation and cite
-   North!B2 and South!B2 exactly as written next to each result.
-   North!B2 = 12 returns from 200 orders
-   South!B2 = 9 returns from 90 orders
-   ```
-4. Choose **Preview run**, check what will be sent, and approve each step. The Analyst answers, the Skeptic checks, and the Editor writes the briefing.
-5. Select the Editor's claim to see its evidence and any objections. The right answer: North had more returns, but South had the higher rate (10% versus 6%).
+## Architecture
 
-## Crew templates
-
-| Template | What it does |
-|---|---|
-| **Bug fix** | A lead drafts a patch from the code you provide; a reviewer checks it before you accept. |
-| **Analyst debate** | Analyst, Skeptic and Editor produce a briefing where each claim links to its evidence. |
-| **Writer + critic** | A draft and a critique against your audience and sources. |
-
-Build your own in **Crews**: choose the main agent, add subagents, and set each one's runtime, write access, budget and when it must ask you.
-
-## Safety and privacy
-
-- **Local first.** Runs, transcripts and settings stay in your Windows profile. Local models never send anything off your machine.
-- **Previews and consent.** The first call to a cloud model asks for your consent, and every call shows its exact packet and estimated cost first.
-- **Keys** are stored in Windows Credential Manager and read only by the core at call time; they never reach the UI, and the core removes known key values from exports. Anything you type into a goal is stored with the run, so check exports before sharing them.
-- **Agents are contained.** CLI agents run as supervised child processes in their own worktree, and close with the app. Model or file text can never authorize a command or a write; only your rules and approvals can.
-- **Diagnostics are off by default.** If you turn them on, you can read the local report before sharing it.
-
-The threat model is in [docs/security/windows-beta.md](docs/security/windows-beta.md).
-
-## Repository layout
+The desktop UI (Electron and React) has no file, network or secret access. It talks over a named pipe to a .NET 10 core that owns runs, policy, budgets, the event log, worktrees and the key vault. The core calls models only after a preview and approval, and supervises coding CLIs as child processes.
 
 ```
-src/app/        Electron shell, preload bridge and React renderer
-src/core/       .NET 10 core: Domain, Engine, EventStore, Policy, Registry,
-                Runtimes (Model, Codex, Acp, Fake), Workspaces, Vault, CrewMcp, Host
-schema/         Protocol schema; C# and TypeScript types are generated from it
-tests/          Architecture, contract, golden transcript, event store, policy,
-                transport, workspace, design and desktop tests
-evals/          Ten scored crew tasks with recorded baselines
-docs/           ADRs, design, plans, security, release and the offline user guide
-legacy/         The earlier Avalonia prototype, kept for reference only
+src/app/     Electron shell, preload bridge, React renderer
+src/core/    Domain, Engine, EventStore, Policy, Registry, Runtimes, Workspaces, Vault, Host
+schema/      Protocol schema; C# and TypeScript types are generated from it
+tests/       Architecture, contract, golden transcript, policy, design and desktop tests
+evals/       Scored crew tasks with recorded baselines
+docs/        Decisions, design, security, release notes and the offline user guide
 ```
-
-## Development
-
-Run the same gate as CI from the repository root:
-
-```powershell
-pwsh -File scripts/ci.ps1
-```
-
-It installs dependencies in locked mode, builds the core and renderer, checks layer boundaries, and runs the protocol, runtime contract, golden transcript and event store suites. Details are in [scripts/README.md](scripts/README.md). Crew evaluations are described in [evals/README.md](evals/README.md).
-
-Contributors and coding agents start with [AGENTS.md](AGENTS.md): roles, hard rules and the definition of done.
 
 ## Documentation
 
 | Topic | Where |
 |---|---|
-| Product direction and vocabulary | [docs/product/PRODUCT-SPEC.md](docs/product/PRODUCT-SPEC.md) |
+| Product direction | [docs/product/PRODUCT-SPEC.md](docs/product/PRODUCT-SPEC.md) |
 | UI and UX spec | [docs/design/UI-UX-SPEC.md](docs/design/UI-UX-SPEC.md) |
 | Architecture decisions | [docs/adr/](docs/adr/) |
-| v0.2 UI completion plan | [docs/plan/UI-COMPLETION-PLAN.md](docs/plan/UI-COMPLETION-PLAN.md) |
+| Threat model | [docs/security/windows-beta.md](docs/security/windows-beta.md) |
 | User guide (offline) | [docs/guide/index.html](docs/guide/index.html) |
-| Release checklist | [docs/release/beta-checklist.md](docs/release/beta-checklist.md) |
+| Release notes | [docs/release/](docs/release/) |
 
 ## Roadmap
 
-- **v0.2:** complete Workbench, Native layout, Crew canvas and Run Inspector; command palette; review inbox.
-- **v0.3:** honest run endings, workspace tools for agents, cloud providers end to end, one menu bar, New run as its own view.
-- **Later:** macOS build, team sharing of transcripts and crews, more agent runtimes.
+Windows is the only supported platform today. Next: a signed installer, a macOS build, sharing crews and transcripts with a team, and more agent runtimes.
 
 ## License
 
