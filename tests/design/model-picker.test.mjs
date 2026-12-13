@@ -22,6 +22,11 @@ test('each option carries context, tools and vision badges and a price or "Price
   assert.deepEqual([openai.options[1].vision, openai.options[1].price], [true, 'Price unknown']);
 });
 
+test('local models read "Free, local" instead of zero dollars per million (QA-13)', () => {
+  const [ollama] = buildOptions(models, providers).groups;
+  assert.equal(ollama.options[0].price, 'Free, local');
+});
+
 test('typing filters by model, id or provider name, case blind, and keeps matching Set up rows', () => {
   assert.deepEqual(buildOptions(models, providers, 'GPT-5').items.map(i => i.label), ['gpt-5-preview']);
   assert.deepEqual(buildOptions(models, providers, 'ollama').items.map(i => i.label), ['llama3.2:3b']);

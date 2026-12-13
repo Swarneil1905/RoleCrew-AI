@@ -9,6 +9,7 @@ export function AgentsSection({ card, rows, models, providers, fallback, onFallb
     {onEditCrew && <button type="button" className="link" onClick={onEditCrew}>Edit crew</button>}</div>
     {(single || rows.some(row => !row.value)) && <ModelPicker label={single ? 'Model' : 'Default model'} models={models} providers={providers} showProvider
       value={fallback && { connectionId: fallback.connectionId, modelId: fallback.modelId }} onChange={onFallback} onSetUp={onSetUp} />}
+    {single && issues.map(issue => <p role="alert" className="error" key={issue.text}>{issue.text}</p>)}
     {!single && <ul className="nr-agents">{rows.map(row => <li key={row.agent}>
       <span className="nr-agent-name"><strong>{row.agent}</strong><small>{agentKind(row)}</small></span>
       <ModelPicker label={`Model for ${row.agent}`} models={models} providers={providers} value={row.value} onSetUp={onSetUp} showProvider

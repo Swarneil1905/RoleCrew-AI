@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentCost, agentKind, blockers, cloudApproval, costRange, crewCard, defaultBudget, effective, dataNote, modeLabel, money, readRecent, recipients, remember, singleCard, startParams } from '../../src/app/renderer/newrun/new-run-model.mjs';
+import { agentCost, agentKind, blockers, cloudApproval, costRange, crewCard, defaultBudget, defaultModel, effective, dataNote, modeLabel, money, readRecent, recipients, remember, singleCard, startParams } from '../../src/app/renderer/newrun/new-run-model.mjs';
 
 const yaml = `name: mixed
 description: Lead writes, Researcher reads.
@@ -100,6 +100,24 @@ test('a provider that is not set up blocks the run and names the member', () => 
   assert.deepEqual(blockers(rows, providers, models[1]), [{ agent: 'reviewer', provider: 'openai', text: 'reviewer uses a provider that is not set up.' }]);
   assert.deepEqual(blockers(effective(card, {}, models[1], models), providers, models[1]), []);
   assert.equal(blockers(effective(singleCard, {}, null, models), providers, null)[0].text, 'Choose a model for agent.');
+});
+
+test('a model that cannot call tools blocks the run and says what to pick (QA-03)', () => {
+  const plain = { connectionId: 'ollama', modelId: 'gemma3:4b', name: 'gemma3:4b', provider: 'Ollama', location: 'local', supportsTools: false };
+  const rows = effective(singleCard, {}, plain, [...models, plain]);
+  assert.deepEqual(blockers(rows, providers, plain), [{ agent: 'agent', text: 'gemma3:4b cannot use tools, so agent could not read the workspace. Pick a model with the Tools badge.' }]);
+  // Unknown support (an older Ollama, a provider that does not say) does not block; a CLI member brings its own tools.
+  const unknown = { ...plain, supportsTools: undefined };
+  assert.deepEqual(blockers(effective(singleCard, {}, unknown, models), providers, unknown), []);
+  assert.deepEqual(blockers(effective(card, { coder: plain }, models[1], [...models, plain]), providers, models[1]), []);
+});
+
+test('the first default model is one that can call tools', () => {
+  const plain = { connectionId: 'ollama', modelId: 'gemma3:4b', supportsTools: false, enabled: true };
+  const tooled = { connectionId: 'ollama', modelId: 'qwen3:8b', supportsTools: true, enabled: true };
+  assert.equal(defaultModel([plain, tooled]), tooled);
+  assert.equal(defaultModel([plain]), plain);
+  assert.equal(defaultModel([{ ...tooled, enabled: false }, { connectionId: 'openai', modelId: 'x', supportsTools: true }]), null);
 });
 
 test('the start request carries the lead model and one override per changed member, never typed text', () => {

@@ -4,7 +4,7 @@ import { CrewCards } from './CrewCards.jsx';
 import { AgentsSection } from './AgentsSection.jsx';
 import { Workspace } from './Workspace.jsx';
 import { blockers, cloudApproval, costRange, crewCard, defaultBudget, effective, money, readRecent, recentKey, recipients, remember, singleCard,
-  startParams, dataNote } from './new-run-model.mjs';
+  startParams, dataNote, defaultModel } from './new-run-model.mjs';
 import './new-run.css';
 
 const errorText = error => error?.message || 'The request could not be completed.';
@@ -52,7 +52,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
       const files = await Promise.all(catalog.crewIds.map(load));
       if (!active) return;
       setCards(files); setModels(list.models); setConnections(conns.connections); setLoadError('');
-      setFallback(current => current || list.models.find(m => m.connectionId === 'ollama' && m.enabled !== false) || null);
+      setFallback(current => current || defaultModel(list.models));
     }, reason => { if (active) setLoadError(errorText(reason)); });
     return () => { active = false; };
   }, [client, connected]);

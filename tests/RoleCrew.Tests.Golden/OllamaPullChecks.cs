@@ -22,6 +22,7 @@ internal static partial class Program
         {
             if (Offline && request.Method == HttpMethod.Get) throw new HttpRequestException("connection refused");
             if (request.RequestUri!.AbsolutePath == "/api/version") return Json(HttpStatusCode.OK, """{"version":"0.5.7"}""");
+            if (request.RequestUri.AbsolutePath == "/api/show") return Json(HttpStatusCode.OK, """{"capabilities":["completion","tools"]}""");
             if (request.RequestUri.AbsolutePath == "/api/tags")
                 return Json(HttpStatusCode.OK, """{"models":[{"name":"tiny:1b","size":1234567,"modified_at":"2026-12-01T10:00:00Z","details":{"family":"llama","parameter_size":"1B","quantization_level":"Q4_0"}},{"name":"bare:1b"}]}""");
             using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
