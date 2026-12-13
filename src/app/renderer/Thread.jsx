@@ -3,6 +3,7 @@ import { ArtifactDetails, TraceDialog } from './HandoffTrace.jsx';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { filters, handoffTraceEvents } from './thread-model.mjs';
 import { ApprovalRow, PacketSheet } from './ApprovalRow.jsx';
+import { WorkingLine } from './WorkingLine.jsx';
 import './thread.css';
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -180,6 +181,7 @@ export function ThreadLog({ runId, composer, history, revision, error, retry, on
         </article>;
       })}</div>
     </div>
+    {history.working && <WorkingLine working={history.working} />}
     {composer}
     {sheet && <PacketSheet row={sheet.row} onClose={closeSheet} />}
     {traceView && <TraceDialog {...traceView} close={() => {

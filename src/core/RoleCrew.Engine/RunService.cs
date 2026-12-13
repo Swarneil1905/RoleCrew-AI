@@ -427,7 +427,7 @@ public sealed partial class RunService : IDisposable
                 if (lease != null && store.FenceFailedWriter(lease)) return null;
                 var cancelled = error is OperationCanceledException;
                 if (lease != null) store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failure, cancelled);
-                if (store.RunState(run) == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "The run was stopped while a step was running." : "The model call failed. Open Inspector for details.");
+                if (store.RunState(run) == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "The run was stopped while a step was running." : FailureText(error, failure));
             }
         }
         finally
@@ -438,6 +438,14 @@ public sealed partial class RunService : IDisposable
         }
         return followUp;
     }
+
+    // QA-02: say what stopped the run. A git timeout names the command; a silent model names the wait.
+    private static string FailureText(Exception error, string? failure) => error switch
+    {
+        TimeoutException timeout => timeout.Message + " The run stopped. Check the folder, then run again.",
+        _ when failure == "provider.timeout" => "The model sent nothing for too long, so the run stopped. Check that the model is running, or pick a smaller one.",
+        _ => "The model call failed. Open Inspector for details."
+    };
 
     // Caller holds the run gate. A complete receipt updates both the reservation and the replayable usage total.
     internal string? RecordRunUsage(AttemptLease lease, DispatchPreview preview, RoleCrew.Runtimes.Usage usage)

@@ -28,6 +28,9 @@ public interface IAdvisorWorkspace
 /// <summary>Core-owned workspaces. Stop the writer before removal; this is not a process sandbox.</summary>
 public sealed class WorkspaceManager
 {
+    /// <summary>The longest a single git command may run. A worktree checkout of a large repository is the slowest call.</summary>
+    public static TimeSpan GitTimeout { get; set; } = TimeSpan.FromSeconds(60);
+
     private readonly string repository;
     private readonly string root;
     private readonly SemaphoreSlim gate = new(1, 1);
@@ -260,7 +263,8 @@ public sealed class WorkspaceManager
         var info = new ProcessStartInfo(executable)
         {
             WorkingDirectory = cwd, UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true
+            // QA-02: git gets an empty, closed stdin rather than the core's own (the pipe from the app), so nothing can wait on it.
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
         foreach (var arg in args) info.ArgumentList.Add(arg);
         if (git)
@@ -272,18 +276,24 @@ public sealed class WorkspaceManager
             info.Environment["GIT_OPTIONAL_LOCKS"] = "0";
         }
         using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start command.");
+        process.StandardInput.Close();
         using var output = new MemoryStream();
         var stdout = process.StandardOutput.BaseStream.CopyToAsync(output);
         var stderr = process.StandardError.ReadToEndAsync();
-        try { await process.WaitForExitAsync(ct); }
+        var command = "git " + string.Join(' ', args.SkipWhile((arg, i) => arg == "-c" || (i > 0 && args[i - 1] == "-c")).Take(2));
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(GitTimeout);
+        try { await process.WaitForExitAsync(limit.Token); }
         catch (OperationCanceledException)
         {
             try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
             await process.WaitForExitAsync(CancellationToken.None);
-            await Task.WhenAll(stdout, stderr);
-            throw;
+            if (ct.IsCancellationRequested) throw;
+            throw new TimeoutException($"{command} did not finish within {GitTimeout.TotalSeconds:0} seconds in {cwd}, so it was stopped.");
         }
-        await Task.WhenAll(stdout, stderr);
+        // A process git started can keep the output pipes open after git exits; never wait on it without a limit.
+        try { await Task.WhenAll(stdout, stderr).WaitAsync(TimeSpan.FromSeconds(5), ct); }
+        catch (TimeoutException) { throw new TimeoutException($"{command} finished, but a program it started kept its output open in {cwd}."); }
         if (process.ExitCode != 0) throw new InvalidOperationException($"Command failed with exit {process.ExitCode}: {await stderr}");
         return output.ToArray();
     }
