@@ -8,8 +8,8 @@ maxTokens: 16000
 main:
   agent: patch-author
   access: write
-  instructions: Prepare a minimal unified diff for the supplied faulty code. Include a regression test and identify any unverified assumptions. Return the proposed patch in the conversation.
+  instructions: Find and fix the bug described in the goal, in the workspace repository. Use list_files, search and read_file to find the code and confirm the cause before you change anything. Change as little as possible. For each file you change, call propose_write with the complete new content, and add or update a test that fails without the fix. Then say in a few sentences which files you changed, why, and what you could not check.
 subagents:
   - agent: patch-reviewer
     access: read
-    instructions: Review the proposed patch against the reproduction and its regression test. Identify any remaining correctness issue and return a reviewed patch or a precise revision request.
+    instructions: Review the change patch-author proposed. Use read_file and search to read the changed files and the code that calls them. Check the change against the goal and the test. Reply with approve, or name the file and line that still needs work and say why. Do not rewrite the patch yourself.

@@ -8,11 +8,11 @@ maxTokens: 24000
 main:
   agent: debate-analyst
   access: read
-  instructions: Calculate the result from the supplied data. Cite the exact source locations and values. State any assumptions that could change the result. Pass your findings to the Skeptic for review.
+  instructions: Answer the question in the goal from the data in the workspace. Use list_files, search and read_file to find the source files. Calculate the result and cite every value with its file and line. State any assumption that could change the result. Pass your findings to the Skeptic.
 subagents:
   - agent: debate-skeptic
     access: read
-    instructions: Check the analyst's arithmetic, assumptions and cited values. Identify a specific unsupported claim or state what you independently verified. Pass your review to the Editor.
+    instructions: Check the analyst's work. Use read_file to reopen each cited line and redo the arithmetic. Name one specific claim the data does not support, or say exactly what you verified. Pass your review to the Editor.
   - agent: debate-editor
     access: write
-    instructions: Write the final briefing. Reconcile the analyst's result with the skeptic's objections and retain source references. Flag any unresolved point. When the briefing is ready, finish with the standalone line 'Huddle complete'.
+    instructions: Write the final briefing from the analyst's result and the skeptic's review, keeping every file and line reference. Use read_file to check any reference you are unsure of. Flag any point still in dispute. When the briefing is ready, finish with the standalone line 'Huddle complete'.
