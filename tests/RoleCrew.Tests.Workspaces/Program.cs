@@ -92,6 +92,12 @@ try
     await Git(repo, "commit", "-m", "later");
     Check(Encoding.UTF8.GetString(await advisor.ReadFileAsync("file.txt")) == "committed", "advisor immutable revision");
     Check((await advisor.ListFilesAsync()).Contains("file.txt"), "advisor listing");
+    // QA-02: a git command past its limit is stopped and named, never waited on forever.
+    var patience = WorkspaceManager.GitTimeout;
+    WorkspaceManager.GitTimeout = TimeSpan.Zero;
+    try { await manager.OpenAdvisorAsync(); throw new Exception("a git command past its limit must stop"); }
+    catch (TimeoutException e) { Check(e.Message.Contains("did not finish within") && e.Message.Contains(repo), "git timeout names the command and folder"); }
+    finally { WorkspaceManager.GitTimeout = patience; }
     await File.WriteAllTextAsync(Path.Combine(first.RootPath, "file.txt"), "committed");
     await Git(first.RootPath, "update-index", "--assume-unchanged", "file.txt");
     await File.WriteAllTextAsync(Path.Combine(first.RootPath, "file.txt"), "hidden edit");

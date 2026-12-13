@@ -100,6 +100,15 @@ internal static class ModelContract
                 events = await Collect(noKey);
                 RuntimeContract.Check(events is [Usage, TurnEnded { ErrorCode: "provider.auth" }], provider.Id + " missing key fails closed");
             }
+            // QA-02: a server that never answers ends the turn with provider.timeout instead of holding the run open.
+            var silent = new FixtureHandler(wire) { Wait = true };
+            using (var quiet = new ModelRuntime(new(provider.Id, "test-model", FirstFrameTimeout: TimeSpan.FromMilliseconds(200)),
+                _ => ValueTask.FromResult<string?>("fixture-secret"), silent))
+            {
+                await using var stalled = await quiet.StartSessionAsync(new("agent"), default);
+                events = await Collect(stalled).WaitAsync(TimeSpan.FromSeconds(5));
+                RuntimeContract.Check(events is [Usage, TurnEnded { ErrorCode: "provider.timeout" }], provider.Id + " silent server times out");
+            }
         }
         var profile = Path.Combine(Path.GetTempPath(), "RoleCrew-model-fixture-" + Guid.NewGuid());
         var credentials = new ProfileCredentials(profile);

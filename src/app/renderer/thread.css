@@ -31,3 +31,9 @@
 .run-thread .thread-follow { position:absolute; bottom:var(--space-12); right:var(--space-16); background:var(--bg-raised);
   border-color:var(--border-control); }
 .thread-row:focus-visible,.thread-viewport:focus-visible { outline:var(--focus-width) solid var(--accent); outline-offset:calc(-1 * var(--focus-width)); }
+
+.thread-working { display: flex; align-items: center; gap: var(--space-8); margin: 0; padding: var(--space-8) var(--space-16);
+  color: var(--text-secondary); font-size: var(--type-label-size); border-top: 1px solid var(--border-subtle); }
+.thread-working-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: thread-working 1.2s ease-in-out infinite; }
+@keyframes thread-working { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .thread-working-dot { animation: none; } }

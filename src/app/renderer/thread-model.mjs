@@ -20,6 +20,7 @@ export class ThreadHistory {
   lastSeq = 0;
   dispatchDecision = null;
   lastApprovalSeq = 0;
+  working = null; // { agent, since } from turn.started until the model's first text, a tool call or the turn's end (QA-02).
 
   visible(filter) {
     if (filter === 'All') return this.rows;
@@ -64,6 +65,8 @@ export class ThreadHistory {
         }
         if (!this.openHandoffs.size) this.handoffEvents = null;
       }
+      if (event.type === 'turn.started') this.working = { agent: event.actor.id || 'Agent', since: event.at };
+      else if (['message.started', 'tool.started', 'turn.completed', 'turn.interrupted', 'run.state_changed'].includes(event.type)) this.working = null;
       switch (event.type) {
         case 'turn.completed':
           if (p.stopReason === 'completed') this.successfulTurns.add(p.turnId);
@@ -200,4 +203,11 @@ export function handoffTraceEvents(record, trace) {
   if (!record || !Number.isInteger(record.end) || record.runId !== trace.runId || record.handoffId !== trace.handoffId ||
       !Number.isSafeInteger(trace.fromSeq) || !Number.isSafeInteger(trace.toSeq) || trace.fromSeq > trace.toSeq) return [];
   return record.events.slice(record.start, record.end).filter(event => event.seq >= trace.fromSeq && event.seq <= trace.toSeq);
+}
+
+// "Lead is working · 2m 10s": the line under the thread while a model has started but sent nothing yet.
+export function workingText(working, now = Date.now()) {
+  const seconds = Math.max(0, Math.floor((now - Date.parse(working.since)) / 1000));
+  const minutes = Math.floor(seconds / 60);
+  return `${working.agent} is working · ${minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`}`;
 }

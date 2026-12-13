@@ -8,7 +8,10 @@ using RoleCrew.Domain;
 namespace RoleCrew.Runtimes.Model;
 
 public sealed record ModelProvider(string Id, string Family, string Endpoint);
-public sealed record ProviderConfiguration(string ProviderId, string Model, string? Endpoint = null, int MaxTokens = 4096);
+/// <param name="FirstFrameTimeout">How long to wait for the first streamed frame. Default: 5 minutes for Ollama (a cold model loads first), 2 minutes for cloud.</param>
+/// <param name="StallTimeout">How long a started stream may go quiet before the turn fails. Default: 2 minutes.</param>
+public sealed record ProviderConfiguration(string ProviderId, string Model, string? Endpoint = null, int MaxTokens = 4096,
+    TimeSpan? FirstFrameTimeout = null, TimeSpan? StallTimeout = null);
 
 public static class ModelProviders
 {
@@ -196,7 +199,17 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             if (owner.provider.Id == "openrouter") body["provider"] = new JsonObject { ["allow_fallbacks"] = false };
             var path = owner.provider.Family switch { "ollama" => "api/chat", "anthropic" => "messages", _ => "chat/completions" };
             using var request = await owner.Request(HttpMethod.Post, path, body, ct, key);
-            using var response = await owner.http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            // QA-02: a model that never answers fails the turn with a reason instead of leaving the run open forever.
+            var first = owner.config.FirstFrameTimeout ?? (owner.provider.Family == "ollama" ? TimeSpan.FromMinutes(5) : TimeSpan.FromMinutes(2));
+            var stall = owner.config.StallTimeout ?? TimeSpan.FromMinutes(2);
+            HttpResponseMessage sent;
+            using (var waiting = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                waiting.CancelAfter(first);
+                try { sent = await owner.http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, waiting.Token); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new ProviderFailure("provider.timeout"); }
+            }
+            using var response = sent;
             if (!response.IsSuccessStatusCode) throw new ProviderFailure((int)response.StatusCode switch
             {
                 401 or 403 => "provider.auth", 402 => "provider.payment", 404 => "provider.model_unavailable",
@@ -206,7 +219,7 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             var redactor = new SecretStream(secrets);
             state.Done = false;
             state.AllowTools = tools != null;
-            await foreach (var frame in Frames(reader, owner.provider.Family == "ollama", ct))
+            await foreach (var frame in Frames(reader, owner.provider.Family == "ollama", first, stall, ct))
             {
                 if (frame == "[DONE]") { state.Done = true; break; }
                 var json = JsonNode.Parse(frame) as JsonObject ?? throw new JsonException();
@@ -234,7 +247,7 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
                     bool ok = true;
                     try { text = await start.Invoke!(call.Name, call.Arguments, ct); }
                     catch (OperationCanceledException) { throw; }
-                    catch (FormatException error) { ok = false; text = error.Message; }
+                    catch (Exception error) when (error is FormatException or TimeoutException) { ok = false; text = error.Message; }
                     catch (Exception) { ok = false; text = "The crew tool could not complete this request."; }
                     text = Scrub(text);
                     yield return new ToolCallCompleted(id, ok, JsonSerializer.SerializeToElement(text));
@@ -326,11 +339,22 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
         return count;
     }
 
-    private static async IAsyncEnumerable<string> Frames(StreamReader reader, bool ndjson, [EnumeratorCancellation] CancellationToken ct)
+    private static async IAsyncEnumerable<string> Frames(StreamReader reader, bool ndjson, TimeSpan first, TimeSpan stall,
+        [EnumeratorCancellation] CancellationToken ct)
     {
         var data = new StringBuilder();
-        while (await reader.ReadLineAsync(ct) is { } line)
+        var wait = first;
+        while (true)
         {
+            string? line;
+            using (var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                quiet.CancelAfter(wait);
+                try { line = await reader.ReadLineAsync(quiet.Token); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new ProviderFailure("provider.timeout"); }
+            }
+            if (line == null) break;
+            wait = stall;
             if (ndjson) { if (line.Length > 0) yield return line; continue; }
             if (line.Length == 0 && data.Length > 0) { yield return data.ToString(); data.Clear(); }
             else if (line.StartsWith("data:", StringComparison.Ordinal)) { if (data.Length > 0) data.Append('\n'); data.Append(line[5..].TrimStart(' ')); }

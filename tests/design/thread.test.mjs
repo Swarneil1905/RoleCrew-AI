@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ThreadHistory, handoffTraceEvents } from '../../src/app/renderer/thread-model.mjs';
+import { ThreadHistory, handoffTraceEvents, workingText } from '../../src/app/renderer/thread-model.mjs';
 
 function fixture() {
   const history = new ThreadHistory();
@@ -92,4 +92,18 @@ test('huddle replay shows who speaks next and the recorded reason', () => {
   assert.match(choice.text, /analyst/);
   assert.equal(choice.note, event.payload.reason);
   assert.equal(history.visible('Needs you').length, 0);
+});
+
+test('a started turn shows who is working and for how long until text, a tool or the end arrives (QA-02)', () => {
+  const { history, record } = fixture();
+  history.append([record('turn.started', { turnId: 't' })]);
+  assert.deepEqual(history.working, { agent: 'Lead', since: '2026-11-27T12:00:00Z' });
+  assert.equal(workingText(history.working, Date.parse('2026-11-27T12:02:10Z')), 'Lead is working · 2m 10s');
+  assert.equal(workingText(history.working, Date.parse('2026-11-27T12:00:04Z')), 'Lead is working · 4s');
+  history.append([record('message.started', { turnId: 't', messageId: 'm' })]);
+  assert.equal(history.working, null);
+  history.append([record('turn.started', { turnId: 'u' }), record('tool.started', { turnId: 'u', toolCallId: 'a', name: 'list_files', argsDigest: 'x' })]);
+  assert.equal(history.working, null);
+  history.append([record('turn.started', { turnId: 'v' }), record('run.state_changed', { from: 'running', to: 'failed', reason: 'x' })]);
+  assert.equal(history.working, null);
 });
