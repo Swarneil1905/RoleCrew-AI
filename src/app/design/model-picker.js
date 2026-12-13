@@ -23,7 +23,7 @@ function optionFor(model) {
   const price = priceLabel(model);
   return { kind: 'model', key: model.connectionId + '/' + model.modelId, model, label: model.name,
     context: model.contextWindow > 0 ? contextLabel(model.contextWindow) : 'Context unknown', tools: model.supportsTools === true, vision: model.supportsVision === true,
-    price: price.known ? `${price.input} in, ${price.output} out per million` : 'Price unknown' };
+    price: model.location === 'local' ? 'Free, local' : price.known ? `${price.input} in, ${price.output} out per million` : 'Price unknown' };
 }
 
 // Arrow keys wrap, Home and End jump. Returns the new active index, or -1 when there is nothing to move to.

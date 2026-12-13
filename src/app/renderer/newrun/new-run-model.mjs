@@ -112,8 +112,21 @@ export function blockers(rows, providers, fallback) {
       issues.push({ agent: row.agent, provider: row.value.connectionId, text: row.agent + ' uses a provider that is not set up.' });
     else if (row.value && !row.model)
       issues.push({ agent: row.agent, text: row.value.modelId + ' is not available. Choose another model for ' + row.agent + '.' });
+    else {
+      // QA-03: every agent reads the workspace through tools. Unknown support does not block; a CLI agent brings its own tools.
+      const model = row.value ? row.model : fallback;
+      if (model?.supportsTools === false && !cli(row))
+        issues.push({ agent: row.agent,
+          text: `${model.name || model.modelId} cannot use tools, so ${row.agent} could not read the workspace. Pick a model with the Tools badge.` });
+    }
   }
   return issues;
+}
+
+// The model New run starts with: a local one that can call tools, else any local one, so a fresh install runs without a key.
+export function defaultModel(models) {
+  const local = models.filter(m => m.connectionId === 'ollama' && m.enabled !== false);
+  return local.find(m => m.supportsTools === true) || local[0] || null;
 }
 
 export function startParams({ card, rows, fallback, goal, workspace, picked, rounds, budget }) {

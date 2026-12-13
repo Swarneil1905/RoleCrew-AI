@@ -68,3 +68,4 @@
 
 .cli-toolbar { display: flex; align-items: center; gap: var(--space-12); }
 .check-age { margin: var(--space-8) 0; }
+.models-table td .model-picker-badges { margin-left: var(--space-8); }

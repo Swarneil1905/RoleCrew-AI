@@ -86,7 +86,37 @@ public sealed class ModelCatalog(ProfileConnections connections, Func<string, st
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || !response.IsSuccessStatusCode) return [];
         using var body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(timeout.Token), cancellationToken: timeout.Token);
-        return Parse(connection.Provider, body.RootElement);
+        var models = Parse(connection.Provider, body.RootElement);
+        // /api/tags says nothing about tool use or context length; /api/show does, one model at a time (QA-03).
+        return local ? await Task.WhenAll(models.Select(raw => ShowAsync(connection.Endpoint, raw, timeout.Token))) : models;
+    }
+
+    private async Task<Raw> ShowAsync(string endpoint, Raw raw, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint.TrimEnd('/') + "/api/show")
+            { Content = new StringContent(JsonSerializer.Serialize(new { model = raw.Id }), System.Text.Encoding.UTF8, "application/json") };
+            using var response = await http.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode) return raw;
+            using var body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            var root = body.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return raw;
+            bool? tools = null, vision = null;
+            if (root.TryGetProperty("capabilities", out var capabilities) && capabilities.ValueKind == JsonValueKind.Array)
+            {
+                var names = capabilities.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.String).Select(c => c.GetString()).ToHashSet();
+                (tools, vision) = (names.Contains("tools"), names.Contains("vision"));
+            }
+            long? context = null;
+            if (root.TryGetProperty("model_info", out var info) && info.ValueKind == JsonValueKind.Object)
+                foreach (var field in info.EnumerateObject())
+                    if (field.Name.EndsWith(".context_length", StringComparison.Ordinal) && field.Value.ValueKind == JsonValueKind.Number && field.Value.TryGetInt64(out var length))
+                    { context = length; break; }
+            return raw with { Context = context ?? raw.Context, Tools = tools ?? raw.Tools, Vision = vision ?? raw.Vision };
+        }
+        // An older Ollama without /api/show, or one model that fails to load, leaves that model's capabilities unknown.
+        catch (Exception e) when (e is HttpRequestException or JsonException) { return raw; }
     }
 
     private static IReadOnlyList<Raw> Parse(string provider, JsonElement root)

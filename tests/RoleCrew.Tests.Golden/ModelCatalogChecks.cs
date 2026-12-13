@@ -13,11 +13,17 @@ internal static partial class Program
     private sealed class FamilyFixtures : HttpMessageHandler
     {
         public int Calls;
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Calls++;
-            var body = request.RequestUri!.Host switch {
-                "localhost" => """{"models":[{"name":"llama3.2:3b","size":2019393189,"details":{"family":"llama","quantization_level":"Q4_K_M"}}]}""",
+            // Ollama's /api/show, trimmed: llama3.2 can call tools, gemma3 cannot, and old:1b answers 404 as an old Ollama would.
+            var shown = request.RequestUri!.AbsolutePath == "/api/show" ? (await request.Content!.ReadAsStringAsync(ct)) switch {
+                var b when b.Contains("llama3.2:3b") => """{"capabilities":["completion","tools"],"model_info":{"general.architecture":"llama","llama.context_length":131072}}""",
+                var b when b.Contains("gemma3:4b") => """{"capabilities":["completion","vision"],"model_info":{"gemma3.context_length":131072}}""",
+                _ => null } : "";
+            if (shown == null) return new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("""{"error":"not found"}""") };
+            var body = shown.Length > 0 ? shown : request.RequestUri!.Host switch {
+                "localhost" => """{"models":[{"name":"llama3.2:3b","size":2019393189,"details":{"family":"llama","quantization_level":"Q4_K_M"}},{"name":"gemma3:4b"},{"name":"old:1b"}]}""",
                 "openrouter.ai" => """
                     {"data":[
                       {"id":"anthropic/claude-3.5-sonnet","name":"Anthropic: Claude 3.5 Sonnet","context_length":200000,
@@ -32,7 +38,7 @@ internal static partial class Program
                 "generativelanguage.googleapis.com" => """{"data":[{"id":"models/gemini-pro-x"}]}""",
                 _ => throw new Exception("Unexpected host " + request.RequestUri.Host)
             };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         }
     }
 
@@ -61,6 +67,9 @@ internal static partial class Program
 
             var ollama = Pick("ollama", "llama3.2:3b");
             Expect(ollama.Location == ModelLocation.Local && ollama.PriceSource == PriceSource.Local && ollama.InputPerMillion == "0" && ollama.Enabled, "Ollama models are local and cost nothing to call");
+            Expect(ollama is { SupportsTools: true, ContextWindow: 131072 }, "Ollama tool support and context length come from /api/show");
+            Expect(Pick("ollama", "gemma3:4b") is { SupportsTools: false, SupportsVision: true, ContextWindow: 131072 }, "a model without the tools capability says so");
+            Expect(Pick("ollama", "old:1b") is { SupportsTools: null, ContextWindow: null }, "a failed /api/show leaves the model listed with unknown capabilities");
             var sonnet = Pick("openrouter", "anthropic/claude-3.5-sonnet");
             Expect(sonnet.InputPerMillion == "3" && sonnet.OutputPerMillion == "15" && sonnet.PriceSource == PriceSource.ProviderApi && sonnet.ContextWindow == 200000
                 && sonnet.SupportsTools == true && sonnet.SupportsVision == true && sonnet.Provider == "openrouter", "OpenRouter keeps the vendor prefix and converts per-token prices");
