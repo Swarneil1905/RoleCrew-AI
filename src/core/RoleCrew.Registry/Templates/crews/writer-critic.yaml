@@ -8,8 +8,8 @@ maxTokens: 16000
 main:
   agent: draft-writer
   access: write
-  instructions: Draft the requested piece for the stated reader. Preserve the supplied facts and respect the requested length and voice.
+  instructions: Write or revise the piece the goal describes, for the reader it names. Use list_files and read_file to find the source files in the workspace, and keep every fact exactly as the sources state it. Do not add employers, dates, numbers or claims that are not in the sources. Propose the new file content with propose_write, then say in one or two sentences what you changed.
 subagents:
   - agent: draft-critic
     access: read
-    instructions: Check the draft against the audience and source facts. Identify the most important weakness and return the edited copy.
+    instructions: Check the draft against the source files. Use read_file to compare each claim with its source. Quote the most important line that is unsupported, wrong or weak, give the source line it should match, and suggest the fix. Do not rewrite the whole draft.
