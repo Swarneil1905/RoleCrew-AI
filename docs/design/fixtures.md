@@ -13,6 +13,7 @@ npm start --prefix src/app -- --fixture bug-fix-waiting
 | `empty-profile` | The core is online with the built-in crew catalog and an empty run history. |
 | `core-offline` | The shell opens without a core connection. The run list offers a retry. |
 | `showcase` | The README captures. A mixed-model bug-fix crew waits on a write, an earlier analysis is Done, and one finished run stands for each ending: stopped at its round limit, stopped by its budget, stalled, failed and stopped by the owner. Open “Draft the key rotation runbook.” to see a Stopped run with its reason. |
+| `mockup-v02` | The sample data of the v0.2 mockups, used by `--compare`. Anthropic and OpenRouter are added next to Ollama. The Bug fix crew has Lead, Researcher and Reviewer. “CSV import drops the first row” waits on a write to `Sales.cs` and `SalesChecks.cs`; “Vault key rotation docs” and “Flaky lease test” are Done. Not yet in the fixture: the Q3 churn brief and the running run, Codex as the Reviewer, and the mockups' spend figures. |
 
 Each launch uses a fresh `rolecrew-ui-fixture-*` folder in the operating system’s temporary directory. The folder is removed after Electron exits. The core reads its crew library and journal from that folder. Scripted turns run through FakeRuntime, dispatch policy, SQLite and the usual IPC subscription. They use fictional data, a fixed starting time and repeatable event identifiers. The fixture runtime never dispatches to a provider. Pipe authentication and MCP session tokens still use fresh random values.
 
@@ -22,7 +23,7 @@ Each launch uses a fresh `rolecrew-ui-fixture-*` folder in the operating system�
 npm run test:screens --prefix src/app
 ```
 
-To compare with the v0.2 targets, add `-- --compare`. It captures each of the eight target screens at 1440×900 and writes `app | target` images to `artifacts/screens/compare/` (CI uploads them as the `screen-compare` artifact). They are for a person to read, not a pixel gate.
+To compare with the v0.2 targets, add `-- --compare`. It opens the `mockup-v02` fixture and captures each of the eight target screens at 1440×900 and writes `app | target` images to `artifacts/screens/compare/` (CI uploads them as the `screen-compare` artifact). They are for a person to read, not a pixel gate.
 
 ```powershell
 npm run test:screens --prefix src/app -- --compare
