@@ -49,7 +49,8 @@ export const commands = [
   ...[['zoomIn', 'Zoom in', '='], ['zoomOut', 'Zoom out', '-'], ['zoomReset', 'Actual size', '0']].map(([action, title, key]) =>
     ({ id: 'view.' + action, title, keys: { ctrl: true, key }, menu: 'View', ...windowCommand(action) })),
   { id: 'view.fullScreen', title: 'Full screen', keys: { key: 'f11' }, menu: 'View', ...windowCommand('fullScreen') },
-  { id: 'help.shortcuts', title: 'Keyboard shortcuts', menu: 'Help', run: ctx => ctx.openPalette('>') }
+  { id: 'help.shortcuts', title: 'Keyboard shortcuts', menu: 'Help', run: ctx => ctx.openPalette('>') },
+  { id: 'help.logs', title: 'Open logs folder', menu: 'Help', run: () => globalThis.rolecrewDiagnostics?.openLogs() }
 ];
 
 export const menus = ['File', 'Run', 'View', 'Help'].map(name => ({ name, items: commands.filter(command => command.menu === name) }));

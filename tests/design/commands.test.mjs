@@ -69,6 +69,8 @@ test('the menu bar is built from the same registry entries', () => {
   assert.deepEqual(menus.map(menu => menu.name), ['File', 'Run', 'View', 'Help']);
   for (const menu of menus) for (const command of menu.items) assert.ok(commands.includes(command));
   assert.ok(menus.find(menu => menu.name === 'Help').items.some(command => command.id === 'help.shortcuts'));
+  // QA-01: the log the core writes is one menu item away.
+  assert.ok(menus.find(menu => menu.name === 'Help').items.some(command => command.id === 'help.logs' && command.title === 'Open logs folder'));
 });
 
 test('View lists zoom and full screen with their keys and runs them through the window bridge (UI-54)', () => {
