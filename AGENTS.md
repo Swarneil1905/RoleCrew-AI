@@ -63,6 +63,7 @@ A PR that breaks one of these is blocked in review.
 - Every screen has empty, loading, error and filled states, a keyboard path and accessible names.
 - PR description: `Closes #N`, what changed, how it was tested, screenshots, known gaps.
 - No TODO without a linked issue.
+- Issues labeled `track:engineering` attach the output of `pwsh -File scripts/smoke-real-run.ps1` run against an installed build of the branch: the pass or fail table and both transcripts. CI fixtures prove a screen; this proves a real run.
 
 ## Branches and commits
 
