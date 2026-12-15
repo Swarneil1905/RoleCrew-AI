@@ -484,6 +484,8 @@ public sealed record ToolStarted
     public required string Name { get; init; }
     [JsonPropertyName("argsDigest")]
     public required string ArgsDigest { get; init; }
+    [JsonPropertyName("summary")]
+    public string? Summary { get; init; }
 }
 
 public sealed record ToolCompleted

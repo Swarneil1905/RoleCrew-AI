@@ -6,18 +6,19 @@ import { ApprovalRow, PacketSheet } from './ApprovalRow.jsx';
 import { WorkingLine } from './WorkingLine.jsx';
 import './thread.css';
 
+const toolLabel = call => call.summary ? call.name + ' · ' + call.summary : call.name;
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrace, openSpan }) {
+function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrace, openSpan, names }) {
   let content = row.text;
   if (row.approvalId) content = <ApprovalRow row={row} {...approval} />;
   else if (row.kind === 'tools') {
     const calls = [...row.calls.values()];
     const label = calls.length + (calls.length === 1 ? ' tool call' : ' tool calls');
-    content = <><button type="button" aria-expanded={expanded} onClick={toggle}>{expanded ? '▾' : '▸'} {label} · {calls[0].name}</button>
+    // QA-06: where the tool looked, and why it failed; digests stay in the Inspector.
+    content = <><button type="button" aria-expanded={expanded} onClick={toggle}>{expanded ? '▾' : '▸'} {label} · {toolLabel(calls[0])}</button>
       {expanded && <ul>{calls.map(call => <li key={call.toolCallId}>
-        <strong>{call.name}</strong> · {call.ok == null ? 'Running' : call.ok ? 'Completed' : 'Failed'}
-        {call.argsDigest && <div>Input <code>{call.argsDigest}</code></div>}{call.resultDigest
-          && <div>Result <code>{call.resultDigest}</code></div>}</li>)}</ul>}</>;
+        <strong>{toolLabel(call)}</strong> · {call.ok == null ? 'Running' : call.ok ? 'Completed' : 'Failed'}
+        {call.failure && <div>{call.failure}</div>}</li>)}</ul>}</>;
   } else if (row.kind === 'handoff') {
     content = <><button type="button" aria-expanded={expanded} onClick={toggle}>{expanded ? '▾' : '▸'} Handoff</button> {row.text}
       {openSpan && <button type="button" className="row-link" onClick={() => openSpan(row.seq)}>Open in Inspector</button>}
@@ -26,12 +27,12 @@ function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrac
           openTrace={openTrace} /> : row.artifact && <div>Artifact · {row.artifact}</div>}</div>}</>;
   }
   return <><time dateTime={row.at} title={row.at}>{clock.format(new Date(row.at))}</time>
-    <strong className="thread-actor">{row.actor}</strong><div className="thread-content">{content}
+    <strong className="thread-actor">{names?.[row.actor] || row.actor}</strong><div className="thread-content">{content}
       {!row.approvalId && <>{row.note && <div>{row.note}</div>}{row.rule && <div>Rule · {row.rule}</div>}
       {row.state && <span className={'thread-state' + (row.pending ? ' pending' : '')}>{row.state}</span>}</>}</div></>;
 }
 
-export function ThreadLog({ runId, composer, history, revision, error, retry, onDecision, readArtifact, openBriefing, showChanges, openSpan }) {
+export function ThreadLog({ runId, names, composer, history, revision, error, retry, onDecision, readArtifact, openBriefing, showChanges, openSpan }) {
   const [filter, setFilter] = useState('All');
   const [expanded, setExpanded] = useState(new Set());
   const [newActivity, setNewActivity] = useState(false);
@@ -174,7 +175,7 @@ export function ThreadLog({ runId, composer, history, revision, error, retry, on
         const row = rows[item.index];
         return <article className="thread-row" key={item.key} data-index={item.index} ref={virtual.measureElement} tabIndex={-1}
           style={{ transform: 'translateY(' + item.start + 'px)' }}>
-          <Row row={row} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)} artifact={history.artifacts.get(row.artifact)}
+          <Row row={row} names={names} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)} artifact={history.artifacts.get(row.artifact)}
             readArtifact={readArtifact} openSpan={openSpan}
             openTrace={(trace, trigger) => setTraceView({ trace, trigger, events: handoffTraceEvents(row.trace, trace) })}
             approval={{ runId, decide, submission: submissions.current.get(row.key), showPacket: (row, trigger) => setSheet({ row, trigger }), showChanges }} />

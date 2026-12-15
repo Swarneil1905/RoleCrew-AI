@@ -3,7 +3,8 @@ import { Icon } from '../../design/Icon.js';
 import { ResizeHandle } from './controls.jsx';
 import { runStateOf } from '../run-end-model.mjs';
 import { runTitle } from '../layouts/native-model.mjs';
-import { agentState, groupId, groupRuns, runMenuItems, runMeta } from '../sidebar-model.mjs';
+import { agentStateIn, groupId, groupRuns, runMenuItems, runMeta } from '../sidebar-model.mjs';
+import { agentDisplay, crewDisplay } from '../names.mjs';
 import '../sidebar.css';
 import { useNow } from '../use-now.js';
 
@@ -50,15 +51,15 @@ function Crew({ run, target }) {
   // The run's participant card takes focus; the sidebar marks the same agent as current.
   const current = run && target?.runId === run.runId ? target.agentId : null;
   if (!run) return null;
-  const name = run.crewName || run.crewId;
+  const name = crewDisplay(run);
   return <section className="sidebar-crew" aria-label={'Crew · ' + name}>
     <h2 className="sidebar-section"><span>Crew · {name}</span><span>{run.agents?.length || 0}</span></h2>
     {!run.agents?.length ? <p className="sidebar-note">No agents recorded yet.</p> : <ul>{run.agents.map(agent => {
-      const state = agentState(agent.state);
+      const state = agentStateIn(agent, run);
       return <li key={agent.agentId} className="crew-row" data-agent-id={agent.agentId} tabIndex={-1}
         aria-current={current === agent.agentId || undefined}>
         <span className="provider-mark" aria-hidden="true">{(agent.runtime || '?').slice(0, 2).toUpperCase()}</span>
-        <span className="crew-name"><strong>{agent.name}</strong><small>{agent.model || 'Model unknown'}</small>
+        <span className="crew-name"><strong>{agentDisplay(agent, run)}</strong><small>{agent.model || 'Model unknown'}</small>
           <span className="sr-only">, {agent.runtime === 'unknown' ? 'runtime unknown' : agent.runtime}</span></span>
         <span className="crew-badges"><span className="kind-badge">{agent.kind}</span>{agent.writes && <span className="kind-badge writer">Writer</span>}</span>
         <span className={'crew-state state-' + state.icon}><Icon name={state.icon} />{state.label}</span>

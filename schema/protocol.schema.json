@@ -372,7 +372,8 @@
         "toolCallId": {"type": "string", "minLength": 1},
         "turnId": {"type": "string", "minLength": 1},
         "name": {"type": "string", "minLength": 1},
-        "argsDigest": {"type": "string", "minLength": 1}
+        "argsDigest": {"type": "string", "minLength": 1},
+        "summary": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 120}, {"type": "null"}], "description": "The path, query or pattern the tool was called with, for the thread. Never file content."}
       },
       "required": ["toolCallId", "turnId", "name", "argsDigest"],
       "additionalProperties": false

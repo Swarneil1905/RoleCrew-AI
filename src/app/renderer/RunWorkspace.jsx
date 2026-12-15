@@ -10,6 +10,7 @@ import { RunPanel } from './RunPanel.jsx';
 import { ThreadHistory } from './thread-model.mjs';
 import { Tabs } from './frame/controls.jsx';
 import './run-tabs.css';
+import { agentNames } from './names.mjs';
 
 // The desktop owns one subscription per run. Serialize registration and release
 // for that run when a tab closes and reopens during an outstanding IPC request.
@@ -79,7 +80,7 @@ function Workspace({ run, client, refresh, view = { tab: 'thread', split: false,
     if (briefing ?? (run.state === 'completed' && run.crewId === 'crew:analyst-debate')) return <Briefing history={history} revision={revision}
       runId={run.runId} ready={!error && run.state === 'completed' && history.lastSeq >= run.lastSeq} close={() => setBriefing(false)} />;
     const composer = <Composer run={run} client={client} refresh={refresh} onNewRun={onNewRun} />;
-    const log = <ThreadLog runId={run.runId} composer={composer} openBriefing={() => setBriefing(true)}
+    const log = <ThreadLog runId={run.runId} names={agentNames(run)} composer={composer} openBriefing={() => setBriefing(true)}
       history={history} revision={revision} error={error} retry={retry}
       readArtifact={readArtifact} openSpan={spanSeq => select('inspector', { spanSeq })}
       showChanges={({ path, proposalId, beforeSeq }) => select('diff', { diffPath: path, diffProposal: proposalId, diffSeq: beforeSeq })}

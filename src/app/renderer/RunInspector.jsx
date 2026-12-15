@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { parentsOf, spanTiming, traceRange, traceRefresh, traceRows, traceStats, visibleRows, rulerLabels } from './inspector-model.mjs';
+import { parentsOf, spanTiming, traceRange, traceRefresh, traceRows, traceStats, visibleRows, rulerLabels, eventLabel } from './inspector-model.mjs';
 import { useNow } from './use-now.js';
 import { ChecksList, durationText, spanSummary } from './RunPanel.jsx';
 import { runChecks } from './run-checks.mjs';
@@ -46,7 +46,8 @@ function SpanDetails({ span, client, pane }) {
     <Payload client={client} field="hash" id={attrs['rolecrew.artifact.hash']} label="Returned" empty="Nothing came back in this span." />
     <h4>Events</h4>
     {events.length ? <ol>{events.slice(start, start + pageSize).map(event => <li key={event.seq}>
-      <time dateTime={event.at}>{clock.format(Date.parse(event.at))}</time> <code>#{event.seq}</code> {event.type}</li>)}</ol>
+      <time dateTime={event.at}>{clock.format(Date.parse(event.at))}</time> <code>#{event.seq}</code>
+      <span title={event.type}> {eventLabel(event.type)}</span></li>)}</ol>
       : <p className="muted">No events recorded.</p>}
     {events.length > pageSize && <nav aria-label="Event pages"><button disabled={!start} onClick={() => setEventPage(start / pageSize - 1)}>Previous</button>
       <span>{start + 1}–{Math.min(start + pageSize, events.length)} of {events.length}</span>

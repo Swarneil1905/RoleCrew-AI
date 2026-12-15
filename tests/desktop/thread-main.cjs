@@ -25,9 +25,12 @@ app.whenReady().then(async () => {
     await until("document.body.innerText.includes('Later entry')");
     await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Tools').click()");
     await until("document.querySelector('button[aria-expanded=false]') !== null");
-    assert.equal(await evaluate("document.body.innerText.includes('document-input')"),false);
+    // QA-06: the call shows where it looked; the digest stays in the Inspector.
+    const expandedCall = "Array.from(document.querySelectorAll('li strong')).some(s=>s.textContent==='read_file \u00b7 notes/input.md')";
+    assert.equal(await evaluate(expandedCall),false);
     await evaluate("document.querySelector('button[aria-expanded=false]').click()");
-    await until("document.body.innerText.includes('document-input')");
+    await until(expandedCall);
+    assert.equal(await evaluate("document.body.innerText.includes('document-input')"),false);
     await evaluate("window.ask('a'); Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Needs you').click()");
     await until("document.querySelector('[data-approve]') !== null");
     const click = label => evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent===" + JSON.stringify(label) + ").click()");

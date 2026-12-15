@@ -53,3 +53,8 @@ const menuLabels = { pause: 'Pause', resume: 'Resume', stop: 'Stop run…', appr
 // A finished run, the only kind that can export, can also run again. The menu starts it itself; the header has no button for it.
 export const runMenuItems = run => [...headerActions(run).flatMap(id => id === 'export' ? [id, 'again'] : [id]).map(id => ({ id, label: menuLabels[id] })),
   { id: 'inspector', label: 'Open Inspector' }];
+
+// One word per state (QA-06): in a run that has ended, an agent cut off mid-turn reads Stopped, like the run.
+export function agentStateIn(agent, run) {
+  return agentState(finished.has(run?.state) && ['retryable', 'running', 'working', 'active', 'thinking'].includes(agent.state) ? 'stopped' : agent.state);
+}
