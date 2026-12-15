@@ -1,3 +1,4 @@
+import { crewDisplay } from '../names.mjs';
 import { runSpendLabel, summarySpendLabel } from '../ledger-model.mjs';
 import { ageSince } from '../sidebar-model.mjs';
 import { ending } from '../run-end-model.mjs';
@@ -23,7 +24,7 @@ export const firstLine = run => runTitle(run.goal);
 export const tone = run => run.pendingApprovals > 0 ? 'waiting' : ending(run)?.tone || tones[run.state] || 'muted';
 export const statusLabel = run => run.pendingApprovals > 0 && run.state !== 'awaiting_approval' ? 'Waiting for you'
   : ending(run)?.label || statusText[run.state] || 'Status unknown';
-export const crewLabel = run => run.crewName || run.crewId.replace(/^crew:/, '');
+export const crewLabel = run => crewDisplay(run);
 export const stepLabel = run => run.stepLabel || (finished.has(run.state) ? ending(run)?.label || 'Done' : '');
 export const spendCell = run => run.spentUsd == null && Number(run.budgetUsd) !== 0 ? '—' : runSpendLabel(run);
 export const updatedCell = (run, now) => ageSince(run.updatedAt, now);

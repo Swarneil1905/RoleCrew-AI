@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ThreadHistory, handoffTraceEvents, workingText } from '../../src/app/renderer/thread-model.mjs';
+import { eventLabel } from '../../src/app/renderer/inspector-model.mjs';
+import { agentNames, crewDisplay } from '../../src/app/renderer/names.mjs';
+import { agentStateIn } from '../../src/app/renderer/sidebar-model.mjs';
 
 function fixture() {
   const history = new ThreadHistory();
@@ -106,4 +109,37 @@ test('a started turn shows who is working and for how long until text, a tool or
   assert.equal(history.working, null);
   history.append([record('turn.started', { turnId: 'v' }), record('run.state_changed', { from: 'running', to: 'failed', reason: 'x' })]);
   assert.equal(history.working, null);
+});
+
+test('the thread reads in plain sentences with no raw state words (QA-06)', () => {
+  const { history } = fixture();
+  const state = (seq, from, to, reason, kind = 'system') => ({ seq, at: '2026-12-13T12:00:00Z', type: 'run.state_changed', payload: { from, to, reason }, actor: { kind, id: kind } });
+  history.append([state(1, 'running', 'awaiting_approval', 'Review the dispatch preview before sending.'),
+    state(2, 'awaiting_approval', 'running', 'Dispatch approved.', 'user'), state(3, 'running', 'paused', 'Owner paused the run', 'user'),
+    state(4, 'paused', 'running', 'owner resumed', 'user'), state(5, 'running', 'cancelled', 'You stopped the run.', 'user'),
+    state(6, 'awaiting_approval', 'running', 'Dispatch approved.')]);
+  const rows = history.rows.filter(row => row.kind === 'state');
+  assert.deepEqual(rows.map(row => row.text), ['You approved.', 'You paused the run.', 'You resumed the run.', 'You stopped the run.',
+    "Approved automatically under this crew's rules."]);
+  assert.ok(rows.every(row => row.state === ''), 'no raw state word such as running or cancelled');
+});
+
+test('tool calls show where they looked and why they failed, never a digest (QA-06)', () => {
+  const { history, record } = fixture();
+  history.append([record('tool.started', { turnId: 't', toolCallId: 'a', name: 'read_file', argsDigest: 'abc', summary: 'src/app.js' }),
+    record('tool.completed', { turnId: 't', toolCallId: 'a', name: 'read_file', ok: false, resultDigest: 'def', text: 'git ls-tree -r did not finish within 60 seconds' })]);
+  const call = history.rows[0].calls.get('a');
+  assert.deepEqual([call.summary, call.failure], ['src/app.js', 'git ls-tree -r did not finish within 60 seconds']);
+});
+
+test('a single-model run is named Single agent with its model, and an ended run says Stopped (QA-06)', () => {
+  const single = { crewId: 'ollama:qwen3:8b', crewName: 'ollama:qwen3:8b', state: 'cancelled',
+    agents: [{ agentId: 'assistant', name: 'assistant', model: 'qwen3:8b', state: 'retryable' }] };
+  assert.equal(crewDisplay(single), 'Single agent');
+  assert.deepEqual(agentNames(single), { assistant: 'qwen3:8b' });
+  assert.equal(agentStateIn(single.agents[0], single).label, 'Stopped');
+  assert.equal(crewDisplay({ crewId: 'ollama:local', crewFile: 'bug-fix', crewName: 'bug-fix' }), 'bug-fix');
+  assert.equal(crewDisplay({ crewId: 'ollama:test', crewName: 'Sales crew' }), 'Sales crew');
+  assert.equal(eventLabel('rolecrew.huddle.speaker_selected'), 'Next speaker chosen');
+  assert.equal(eventLabel('rolecrew.something_new'), 'Something new');
 });

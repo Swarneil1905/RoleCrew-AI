@@ -262,6 +262,7 @@ export interface ToolStarted {
   turnId: string;
   name: string;
   argsDigest: string;
+  summary?: string | null;
 }
 
 export interface ToolCompleted {

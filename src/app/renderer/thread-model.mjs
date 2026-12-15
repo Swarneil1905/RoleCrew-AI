@@ -92,10 +92,12 @@ export class ThreadHistory {
           if (event.type === 'run.state_changed') {
             if (this.dispatchDecision?.pending && p.from === 'awaiting_approval') {
               this.dispatchDecision.pending = false;
-              this.dispatchDecision.state = p.to === 'running' ? 'Approved' : p.to.replaceAll('_', ' ');
+              this.dispatchDecision.state = p.to === 'running' ? 'Approved' : stateWords[p.to] || 'Closed';
               this.dispatchDecision.note = p.reason;
             }
-            Object.assign(this.row(event, 'state'), { text: p.reason, state: p.to.replaceAll('_', ' ') });
+            // QA-06: an owner-facing sentence and no raw state word. The approval card already says Needs you.
+            const sentence = stateSentence(p, event.actor);
+            if (sentence) Object.assign(this.row(event, 'state'), { text: sentence, state: '' });
             if (['paused','cancelled','failed','completed','needs_reconciliation'].includes(p.to)) {
               for (const row of this.visible('Needs you')) {
                 row.pending = false;
@@ -157,7 +159,9 @@ export class ThreadHistory {
             }
           }
           const { text: capturedOutput, ...metadata } = p;
-          row.calls.set(p.toolCallId, { ...row.calls.get(p.toolCallId), ...metadata });
+          // A failed tool's text is its reason ("git ls-tree did not finish ..."); successful output stays in the Output panel.
+          const failure = p.ok === false && typeof capturedOutput === 'string' ? { failure: capturedOutput.slice(0, 300) } : {};
+          row.calls.set(p.toolCallId, { ...row.calls.get(p.toolCallId), ...metadata, ...failure });
           break;
         }
         case 'rolecrew.handoff.started':
@@ -210,4 +214,22 @@ export function workingText(working, now = Date.now()) {
   const seconds = Math.max(0, Math.floor((now - Date.parse(working.since)) / 1000));
   const minutes = Math.floor(seconds / 60);
   return `${working.agent} is working · ${minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`}`;
+}
+
+// The words the owner reads for run states, in every view (QA-06).
+export const stateWords = { cancelled: 'Stopped', paused: 'Paused', failed: 'Failed', completed: 'Done', needs_reconciliation: 'Needs you' };
+
+// Stored reasons from older runs and from the engine, rewritten as plain sentences. Null hides a row that repeats the approval card.
+const sentences = new Map([
+  ['Review the dispatch preview before sending.', null],
+  ['Owner requested a fresh dispatch preview', 'You asked for a fresh preview.'],
+  ['Owner approved the exact dispatch preview.', 'You approved.'],
+  ['Owner answered the crew.', 'You answered the crew.'],
+  ['Owner paused the run', 'You paused the run.'],
+  ['owner resumed', 'You resumed the run.'],
+  ['owner reconciled interrupted writes', 'You reviewed the interrupted changes, and the run continued.'],
+  ['Assistant completed its reply.', 'The agent finished its reply.']]);
+export function stateSentence(p, actor) {
+  if (p.reason === 'Dispatch approved.') return actor?.kind === 'user' ? 'You approved.' : 'Approved automatically under this crew\'s rules.';
+  return sentences.has(p.reason) ? sentences.get(p.reason) : p.reason || null;
 }

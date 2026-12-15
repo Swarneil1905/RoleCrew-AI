@@ -138,3 +138,18 @@ export function rulerLabels(total) {
   };
   return Array.from({ length: 6 }, (_, i) => label(total * i / 5));
 }
+
+// Readable names for event types in the Inspector (QA-06). The raw type stays available as the item's title.
+const eventLabels = { 'run.created': 'Run created', 'run.state_changed': 'Run state changed', 'message.user_posted': 'Owner message',
+  'message.started': 'Reply started', 'message.completed': 'Reply finished', 'turn.started': 'Turn started', 'turn.completed': 'Turn finished',
+  'turn.interrupted': 'Turn stopped', 'tool.started': 'Tool call started', 'tool.completed': 'Tool call finished',
+  'rolecrew.huddle.speaker_selected': 'Next speaker chosen', 'rolecrew.dispatch.previewed': 'Instruction ready for approval',
+  'rolecrew.approval.requested': 'Approval requested', 'rolecrew.approval.decided': 'Approval decided', 'rolecrew.usage.recorded': 'Usage recorded',
+  'rolecrew.workspace.lease_granted': 'Writer branch opened', 'rolecrew.workspace.lease_released': 'Writer branch closed',
+  'rolecrew.workspace.diff_updated': 'Changes proposed', 'rolecrew.handoff.started': 'Handoff started', 'rolecrew.handoff.completed': 'Handoff finished',
+  'rolecrew.artifact.recorded': 'Artifact saved', 'rolecrew.ledger.updated': 'Ledger updated', 'error.recorded': 'Error recorded' };
+export function eventLabel(type) {
+  if (eventLabels[type]) return eventLabels[type];
+  const words = type.replace(/^rolecrew\./, '').replace(/[._]/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
