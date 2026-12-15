@@ -25,7 +25,7 @@ test('Electron thread scrolls 10,000 rows, filters and expands recorded calls', 
         {path:'reports/b.txt',added:2,removed:0}],added:3,removed:1});
       function add(type,payload) { history.append([{runId:'sales',seq:++seq, at:'2026-11-27T14:00:00Z', actor:{kind:'user'},type,payload}]); }
       for(let i=0;i<10000;i++) add('message.user_posted',{text:'Entry '+i,to:'all'});
-      add('tool.started',{toolCallId:'read1',name:'read_file',turnId:'turn1',argsDigest:'document-input'});
+      add('tool.started',{toolCallId:'read1',name:'read_file',turnId:'turn1',argsDigest:'document-input',summary:'notes/input.md'});
       window.decisions = [];
       let trace;
       const readArtifact = async () => ({content:JSON.stringify({kind:'report',summary:'Sales reviewed',findings:[],trace})});
