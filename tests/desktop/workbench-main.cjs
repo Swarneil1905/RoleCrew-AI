@@ -218,7 +218,7 @@ app.once('browser-window-created', (_event, window) => {
       await until("document.querySelectorAll('.span-list button').length === 3");
       assert.equal(await js("!!document.querySelector('.bottom-panel .run-inspector')"), false, 'The bottom panel no longer hosts the Inspector');
       await js("document.querySelectorAll('.span-list button')[1].click()");
-      await until("document.querySelector('.span-details').innerText.includes('message.completed')");
+      await until("document.querySelector('.span-details').innerText.includes('Reply finished') && !!document.querySelector('.span-details [title=\"message.completed\"]')");
       // What was sent and what came back show without a click (UI-56).
       await until("document.querySelector('.span-details [aria-label=\"What was sent\"]')?.textContent === 'Approved test input'");
       await until("document.querySelector('.span-details [aria-label=\"Returned\"]')?.textContent === 'Test artifact content'");
