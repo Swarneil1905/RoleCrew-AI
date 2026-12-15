@@ -1,4 +1,4 @@
-import { crewDisplay } from '../names.mjs';
+import { crewDisplay, isSingleAgent } from '../names.mjs';
 import { runSpendLabel, summarySpendLabel } from '../ledger-model.mjs';
 import { ageSince } from '../sidebar-model.mjs';
 import { ending } from '../run-end-model.mjs';
@@ -55,7 +55,7 @@ export function todaySpend(runs, now = new Date()) {
 export function nativeMeta(run) {
   const at = new Date(run.createdAt);
   const time = Number.isNaN(+at) ? '' : ' · started ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  return crewLabel(run) + ' crew' + time;
+  return crewLabel(run) + (isSingleAgent(run) ? '' : ' crew') + time;
 }
 
 const asks = new Map([['command', 'wants to run a command.'], ['spawn', 'wants to start a subagent.'], ['budget', 'wants to go past the budget.'],
