@@ -8,7 +8,8 @@ import { runChecks } from './run-checks.mjs';
 import './run-panel.css';
 
 export const spanKinds = { invoke_agent: 'agent', chat: 'chat', execute_tool: 'tool', handoff: 'handoff', approval: 'approval' };
-export const checkIcons = { pass: 'done', warn: 'waiting', fail: 'failed' };
+export const checkIcons = { pass: 'done', warn: 'waiting', fail: 'failed', notyet: 'idle' };
+const checkWords = { pass: 'pass', warn: 'warn', fail: 'fail', notyet: 'not yet' };
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const number = new Intl.NumberFormat();
 // Electron prefixes errors from the main process; show only the core's own message.
@@ -61,7 +62,7 @@ function TracePanel({ run, client, openSpan }) {
 
 export function ChecksList({ checks }) {
   return <ul className="run-checks" aria-label="Run checks">{checks.map(check => <li key={check.id} className={'check-' + check.status}>
-    <span className={'check-status state-' + checkIcons[check.status]}><Icon name={checkIcons[check.status]} />{check.status}</span>
+    <span className={'check-status state-' + checkIcons[check.status]}><Icon name={checkIcons[check.status]} />{checkWords[check.status]}</span>
     <strong>{check.title}</strong> <span className="muted">{check.detail}</span>{check.fix && <small>{check.fix}</small>}</li>)}</ul>;
 }
 

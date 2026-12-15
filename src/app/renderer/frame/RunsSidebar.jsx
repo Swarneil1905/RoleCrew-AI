@@ -5,6 +5,7 @@ import { runStateOf } from '../run-end-model.mjs';
 import { runTitle } from '../layouts/native-model.mjs';
 import { agentState, groupId, groupRuns, runMenuItems, runMeta } from '../sidebar-model.mjs';
 import '../sidebar.css';
+import { useNow } from '../use-now.js';
 
 // Right-click, Shift+F10 or the Menu key on a run row. Escape or an action returns focus to the row.
 function RunMenu({ menu, close, onAction }) {
@@ -30,9 +31,9 @@ function RunMenu({ menu, close, onAction }) {
   </ul>;
 }
 
-function RunRow({ run, selected, open, openMenu }) {
+function RunRow({ run, selected, open, openMenu, now }) {
   const { label, icon, text } = runStateOf(run);
-  const meta = runMeta(run);
+  const meta = runMeta(run, new Date(now));
   return <button className={selected ? 'run-row active' : 'run-row'} aria-current={selected ? 'page' : undefined} data-run-id={run.runId}
     aria-haspopup="menu" aria-keyshortcuts="Shift+F10" title={text || undefined} onClick={() => open(run)}
     onContextMenu={event => { event.preventDefault(); openMenu(run, event.currentTarget, event.clientX, event.clientY); }}
@@ -78,7 +79,9 @@ export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, 
     setMenu(null);
     if (restore) (row?.isConnected ? row : document.querySelector(`[data-run-id="${CSS.escape(menu.run.runId)}"]`))?.focus();
   }
-  const groups = groupRuns(visibleRuns);
+  // Ages are whole minutes, so a 15-second refresh keeps them current without re-rendering every second (QA-07).
+  const now = useNow(15000);
+  const groups = groupRuns(visibleRuns, new Date(now));
   let content;
   if (loading && !runs.length) content = <p className="sidebar-note" role="status">Loading runs…</p>;
   else if (error && !runs.length) content = <div className="sidebar-note" role="alert">
@@ -89,7 +92,8 @@ export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, 
   else content = groups.map(group => <section key={group.name} className="run-group" aria-labelledby={groupId(group.name)}>
     <h3 className="sidebar-section" id={groupId(group.name)}>
       <span>{group.name}</span><span aria-label={group.runs.length + ' runs'}>{group.runs.length}</span></h3>
-    {group.runs.map(run => <RunRow key={run.runId} run={run} selected={section === 'runs' && run.runId === active} open={open} openMenu={openMenu} />)}
+    {group.runs.map(run => <RunRow key={run.runId} run={run} selected={section === 'runs' && run.runId === active} open={open}
+      openMenu={openMenu} now={now} />)}
   </section>);
   const activeRun = runs.find(run => run.runId === active);
   return <><aside className="sidebar" aria-label="Runs sidebar" data-focus-region style={{ width: layout.sidebarWidth }}>

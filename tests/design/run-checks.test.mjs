@@ -11,7 +11,7 @@ const status = checks => Object.fromEntries(checks.map(check => [check.id, check
 test('run checks pass, warn and fail from the run summary and its recorded history', () => {
   const history = new ThreadHistory();
   const run = { budgetUsd: '5.00', spentUsd: '0.84' };
-  assert.deepEqual(status(runChecks({ run, history, connected: true })), { writer: 'pass', budget: 'pass', review: 'pass', stall: 'pass', core: 'pass' });
+  assert.deepEqual(status(runChecks({ run, history, connected: true })), { writer: 'pass', budget: 'pass', review: 'notyet', stall: 'pass', core: 'pass' });
   history.append([agent(1, 'rolecrew.workspace.lease_granted', { agentId: 'lead', branch: 'rolecrew/r/lead' }),
     agent(2, 'rolecrew.workspace.diff_updated', { proposalId: 't/p', state: 'proposed', added: 1, removed: 0, files: [{ path: 'a', added: 1, removed: 0 }] })]);
   let checks = runChecks({ run: { budgetUsd: '1.00', spentUsd: '0.95' }, history, connected: false });
