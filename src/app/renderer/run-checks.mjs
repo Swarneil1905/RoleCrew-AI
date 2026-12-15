@@ -2,12 +2,12 @@ import { stallLimit, summarySpendLabel } from './ledger-model.mjs';
 
 // The run checks shown in the bottom panel and the Inspector footer. One function, so both views always agree.
 // Inputs: the run summary from runs.list, the run's recorded history (ThreadHistory) and the core connection.
-// Each check is { id, title, status: 'pass' | 'warn' | 'fail', detail, fix? }.
+// Each check is { id, title, status: 'pass' | 'warn' | 'fail' | 'notyet', detail, fix? }. 'notyet' means nothing to judge so far.
 export function runChecks({ run, history, connected }) {
-  return [writerCheck(history), budgetCheck(run), reviewCheck(history), stallCheck(history), coreCheck(connected)];
+  return [writerCheck(history, run), budgetCheck(run), reviewCheck(history), stallCheck(history), coreCheck(connected)];
 }
 
-function writerCheck(history) {
+function writerCheck(history, run) {
   // Active workspace leases: lease_granted adds an agent's branch, lease_released removes it.
   const byBranch = new Map();
   for (const [agent, branch] of history.branches) byBranch.set(branch, [...(byBranch.get(branch) || []), agent]);
@@ -15,12 +15,17 @@ function writerCheck(history) {
   if (shared) return { id: 'writer', title: 'Single writer per worktree', status: 'fail',
     detail: shared[1].join(' and ') + ' both hold ' + shared[0], fix: 'Stop the run and give each writer its own worktree.' };
   const writers = [...history.branches.keys()];
+  if (writers.length) return { id: 'writer', title: 'Single writer per worktree', status: 'pass', detail: 'only ' + writers.join(', ') + ' holds write' };
+  // Before any branch exists, the crew definition says who may write (QA-07).
+  const crewWriters = (run?.agents || []).filter(agent => agent.writes).map(agent => agent.name || agent.agentId);
   return { id: 'writer', title: 'Single writer per worktree', status: 'pass',
-    detail: writers.length ? 'only ' + writers.join(', ') + ' holds write' : 'No agent holds write access' };
+    detail: crewWriters.length ? 'only ' + crewWriters.join(', ') + ' can write' : 'No agent in this crew can write' };
 }
 
 function budgetCheck(run) {
   const title = 'Budget under limit';
+  if (run.budgetUsd != null && Number(run.budgetUsd) === 0 && Number(run.spentUsd ?? 0) === 0)
+    return { id: 'budget', title, status: 'pass', detail: 'Local run, no charge' };
   if (run.budgetUsd == null) return { id: 'budget', title, status: 'warn', detail: 'No budget recorded', fix: 'Set a budget when you start a run.' };
   if (run.spentUsd == null) return { id: 'budget', title, status: 'warn', detail: 'Price unknown for some usage',
     fix: 'Check the Ledger spend section for unpriced usage.' };
@@ -39,7 +44,7 @@ function reviewCheck(history) {
   const toAccept = [...history.diffs.values()].some(diff => diff.state === 'proposed' || diff.state === 'applied')
     || history.rows.some(row => row.pending && ['write', 'command'].includes(row.request?.kind));
   if (reviewed) return { id: 'review', title, status: 'pass', detail: 'A review is recorded' };
-  if (!toAccept) return { id: 'review', title, status: 'pass', detail: 'Nothing to accept yet' };
+  if (!toAccept) return { id: 'review', title, status: 'notyet', detail: 'Nothing to review yet' };
   return { id: 'review', title: 'Reviewer has not run', status: 'warn', detail: 'required before you can accept',
     fix: 'Ask the reviewer to check the changes before you approve.' };
 }

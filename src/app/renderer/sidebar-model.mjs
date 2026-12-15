@@ -1,4 +1,4 @@
-import { summarySpendLabel } from './ledger-model.mjs';
+import { runSpendLabel } from './ledger-model.mjs';
 import { ending, headerActions } from './run-end-model.mjs';
 
 const finished = new Set(['completed', 'failed', 'cancelled']);
@@ -20,11 +20,16 @@ export function groupRuns(runs, now = new Date()) {
   return groupNames.map(name => ({ name, runs: byGroup.get(name).sort((a, b) => time(b) - time(a)) })).filter(group => group.runs.length);
 }
 
+// A live run shows how long it has been going; a finished one its spend, or how long ago it ended (QA-07).
 export function runMeta(run, now = new Date()) {
-  if (finished.has(run.state) && run.spentUsd != null) return summarySpendLabel(run.spentUsd);
-  const updated = Date.parse(run.updatedAt);
-  if (!Number.isFinite(updated)) return '';
-  const minutes = Math.max(0, Math.floor((now - updated) / 60000));
+  if (finished.has(run.state) && (run.spentUsd != null || Number(run.budgetUsd) === 0)) return runSpendLabel(run);
+  return ageSince(finished.has(run.state) ? run.updatedAt : run.createdAt || run.updatedAt, now);
+}
+
+export function ageSince(time, now = new Date()) {
+  const at = Date.parse(time);
+  if (!Number.isFinite(at)) return '';
+  const minutes = Math.max(0, Math.floor((now - at) / 60000));
   return minutes < 1 ? 'now' : minutes < 60 ? minutes + 'm' : minutes < 1440 ? Math.floor(minutes / 60) + 'h' : Math.floor(minutes / 1440) + 'd';
 }
 

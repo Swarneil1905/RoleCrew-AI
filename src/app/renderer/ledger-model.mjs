@@ -37,6 +37,12 @@ export function ledgerAuthor(actor) {
 }
 export const stallLabel = stalls => stalls + ' of ' + stallLimit;
 
+// A run's spend for headers and lists. A run with a $0 budget only uses local models (QA-07), so it is free even while a turn is still open.
+export function runSpendLabel(run) {
+  if (run.budgetUsd != null && Number(run.budgetUsd) === 0 && Number(run.spentUsd ?? 0) === 0) return 'Free, local';
+  return summarySpendLabel(run.spentUsd);
+}
+
 export function summarySpendLabel(usd) {
   return usd == null ? 'Price unknown' : spendLabel({ priced: 1, usd: usdUnits(usd) });
 }

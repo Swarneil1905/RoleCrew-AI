@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ending } from '../run-end-model.mjs';
 import { columns, crewLabel, firstLine, sortRuns, spendCell, statusLabel, stepLabel, todaySpend, tone, updatedCell } from './native-model.mjs';
+import { useNow } from '../use-now.js';
 
 function Header({ runs, visibleRuns, query, onFilter, newRun, runAction, notice }) {
   const [filtering, setFiltering] = useState(!!query);
@@ -27,7 +28,7 @@ function AnalystRuns(props) {
   const { visibleRuns, active, open, loading, query, error } = props;
   const [sort, setSort] = useState({ key: 'updated', direction: 'desc' });
   const rows = sortRuns(visibleRuns, sort.key, sort.direction);
-  const now = new Date();
+  const now = new Date(useNow(15000));
   const toggle = key => setSort(previous => ({ key, direction: previous.key === key && previous.direction === 'desc' ? 'asc' : 'desc' }));
   return <section className="analyst-runs" aria-labelledby="analyst-runs-heading" data-focus-region>
     <Header {...props} />

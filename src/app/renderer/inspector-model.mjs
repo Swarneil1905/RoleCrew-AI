@@ -43,13 +43,14 @@ export async function readTrace(client, runId, signal) {
   return [...spans.values()];
 }
 
-export function traceRange(spans) {
+// An open span runs to `now` when it is given, so a live run's ruler and Duration keep growing (QA-07).
+export function traceRange(spans, now) {
   let first = Infinity;
   let last = -Infinity;
   for (const span of spans) {
     const start = Date.parse(span.startedAt);
     first = Math.min(first, start);
-    last = Math.max(last, span.endedAt ? Date.parse(span.endedAt) : start);
+    last = Math.max(last, span.endedAt ? Date.parse(span.endedAt) : now ?? start);
     for (const event of span.events || []) last = Math.max(last, Date.parse(event.at));
   }
   return [first,last];
@@ -107,8 +108,8 @@ const units = amount => {
 };
 
 // The six header stats. Usage and cost come from model calls (chat spans) so a turn's totals are not counted twice.
-export function traceStats(spans, run) {
-  const [first, last] = traceRange(spans);
+export function traceStats(spans, run, now) {
+  const [first, last] = traceRange(spans, now);
   const turns = spans.filter(span => span.name === 'invoke_agent');
   const agents = new Set(turns.map(span => attrs(span)['gen_ai.agent.name'] || attrs(span)['gen_ai.agent.id']).filter(Boolean));
   const metered = spans.filter(span => span.name === 'chat');
@@ -124,4 +125,16 @@ export function traceStats(spans, run) {
   }
   return { duration: Number.isFinite(first) && spans.length ? last - first : null, turns: turns.length, agents: agents.size, tokens,
     cost, approvals: run?.pendingApprovals ?? 0 };
+}
+
+// Six ruler labels from 0 to the run's length, in the unit that keeps them distinct: 1.6s, 55s, 2m 44s, 1h 12m.
+export function rulerLabels(total) {
+  const label = ms => {
+    if (total < 10000) return Math.round(ms / 100) / 10 + 's';
+    if (total >= 3600000) { const minutes = Math.round(ms / 60000), h = Math.floor(minutes / 60), m = minutes % 60;
+      return h ? (m ? h + 'h ' + m + 'm' : h + 'h') : m + 'm'; }
+    const seconds = Math.round(ms / 1000), m = Math.floor(seconds / 60), s = seconds % 60;
+    return m ? (s ? m + 'm ' + s + 's' : m + 'm') : s + 's';
+  };
+  return Array.from({ length: 6 }, (_, i) => label(total * i / 5));
 }

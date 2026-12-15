@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { parentsOf, spanTiming, traceRange, traceRefresh, traceRows, traceStats, visibleRows } from './inspector-model.mjs';
+import { parentsOf, spanTiming, traceRange, traceRefresh, traceRows, traceStats, visibleRows, rulerLabels } from './inspector-model.mjs';
+import { useNow } from './use-now.js';
 import { ChecksList, durationText, spanSummary } from './RunPanel.jsx';
 import { runChecks } from './run-checks.mjs';
 import { Status } from './frame/controls.jsx';
@@ -79,8 +80,11 @@ export function RunInspector({ run, client, focusSeq, focusSpan, history, connec
   const rows = useMemo(() => traceRows(spans || []), [spans]);
   const tree = useMemo(() => parentsOf(rows), [rows]);
   const shown = useMemo(() => visibleRows(rows, collapsed), [rows, collapsed]);
-  const range = useMemo(() => traceRange(spans || []), [spans]);
-  const stats = useMemo(() => traceStats(spans || [], run), [spans, run]);
+  // While any span is open the run is live: Duration and the ruler run to now and tick every second (QA-07).
+  const live = (spans || []).some(span => !span.endedAt);
+  const now = useNow(1000, live);
+  const range = useMemo(() => traceRange(spans || [], live ? now : undefined), [spans, live, now]);
+  const stats = useMemo(() => traceStats(spans || [], run, live ? now : undefined), [spans, run, live, now]);
   // The run pane is the one scroller (UI-38), so the list scrolls with it and starts this far into the pane's content.
   const [margin, setMargin] = useState(0);
   const scroller = () => viewport.current?.closest('.run-pane') || viewport.current;
@@ -157,10 +161,8 @@ export function RunInspector({ run, client, focusSeq, focusSpan, history, connec
     finally { inFlight.current = false; setBusy(''); }
   }
   const total = Math.max(1, range[1] - range[0]);
-  // Short ruler labels, as in the mockup: 0s … 5m.
-  const tick = ms => total >= 120000 ? Math.round(ms / 60000) + 'm' : total >= 10000 ? Math.round(ms / 1000) + 's'
-    : Math.round(ms / 100) / 10 + 's';
-  const ticks = Array.from({ length: 6 }, (_, i) => tick(total * i / 5));
+  // Short ruler labels, as in the mockup, always distinct: 0s, 55s, 1m 50s ...
+  const ticks = rulerLabels(total);
   // The bottom panel's Checks tab reads the same function, so both views always report the same checks.
   const checks = history && <div className="inspector-checks"><h3>Run checks</h3><ChecksList checks={runChecks({ run, history, connected })} /></div>;
   // The target header has two actions; the local trace file (ADR-0006) stays one click away under the checks.
