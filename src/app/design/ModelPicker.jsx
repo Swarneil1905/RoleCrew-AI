@@ -4,7 +4,8 @@ import { announce, buildOptions, moveActive } from './model-picker.js';
 import './model-picker.css';
 
 // A combobox for choosing one model. `value` is { connectionId, modelId } or null; onChange receives the model row.
-export function ModelPicker({ models, providers, value, onChange, onSetUp, label = 'Model', disabled = false, showProvider = false }) {
+export function ModelPicker({ models, providers, value, onChange, onSetUp, label = 'Model', disabled = false, showProvider = false,
+  placeholder = 'Choose a model' }) {
   const id = useId();
   const input = useRef(null), list = useRef(null);
   const [open, setOpen] = useState(false);
@@ -40,7 +41,7 @@ export function ModelPicker({ models, providers, value, onChange, onSetUp, label
       {mark && !open && <ProviderMark provider={mark.provider} via={mark.via} size={20} decorative />}
       <input id={id} ref={input} role="combobox" aria-expanded={open} aria-controls={id + '-list'} aria-autocomplete="list"
         aria-activedescendant={open && current ? optionId(current.key) : undefined} disabled={disabled}
-        placeholder={chosen ? undefined : 'Choose a model'} autoComplete="off"
+        placeholder={chosen ? undefined : placeholder} autoComplete="off"
         value={open ? query : chosen ? chosen.name : ''}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={event => { if (!event.currentTarget.closest('.model-picker').contains(event.relatedTarget)) close(); }}
         onChange={event => { setQuery(event.target.value); setOpen(true); }} onKeyDown={onKeyDown} />

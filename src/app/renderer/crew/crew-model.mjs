@@ -63,8 +63,8 @@ export function edgeLabel(mode, member) {
 }
 
 // QA-11: each label sits on its own edge just above its subagent's card, so labels are as far apart as the cards and never cover one.
-// A label is capped narrower than a card plus the gap between cards (12rem + 1rem), and is ellipsised in CSS past that.
-export const LABEL_MAX = 176;
+// A label is capped narrower than a card plus the gap between cards (11rem + 1rem), and is ellipsised in CSS past that.
+export const LABEL_MAX = 150;
 export function edgeLayout(lead, cards) {
   return cards.map(card => ({ d: curve({ x: lead.x, y: lead.bottom }, { x: card.x, y: card.top }).d, label: { x: card.x, y: card.top - 18 } }));
 }
@@ -77,6 +77,9 @@ export function fitView(content, box) {
   const scale = Math.min(1, box.width / content.width, box.height / content.height);
   return { x: Math.round((box.width - content.width * scale) / 2), y: Math.round((box.height - content.height * scale) / 2), scale };
 }
+
+// A crew wider or taller than the canvas opens fitted, so no card starts cut off at the edge.
+export const needsFit = (content, box) => content.width > box.width || content.height > box.height;
 
 // An edge leaves the bottom of one card and enters the top of the next on a smooth S-curve. mid is where its label sits.
 export function curve(from, to) {

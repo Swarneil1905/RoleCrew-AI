@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cardFor, edgeLabel, edgeLayout, LABEL_MAX, roleOf } from '../../src/app/renderer/crew/crew-model.mjs';
+import { cardFor, edgeLabel, edgeLayout, LABEL_MAX, needsFit, roleOf } from '../../src/app/renderer/crew/crew-model.mjs';
 
 // QA-11: an edge says what this agent does, from its role, not one default for every edge.
 test('an agent role comes from its name, else from its instructions', () => {
@@ -26,7 +26,7 @@ test('edge labels differ by role in both modes', () => {
 
 // QA-11: for crews up to 8 agents, no label overlaps another label or any card.
 test('edge labels sit above their own card and never overlap each other or a card', () => {
-  const card = { width: 192, height: 96 }, gap = 16, height = 18;
+  const card = { width: 176, height: 96 }, gap = 16, height = 18;
   const lead = { x: 760, top: 40, bottom: 40 + card.height };
   for (let count = 1; count <= 7; count++) {
     const rowWidth = count * card.width + (count - 1) * gap, left = lead.x - rowWidth / 2;
@@ -52,4 +52,10 @@ test('a card shows the worktree only for a writer, and the crew default when it 
   const writer = cardFor({ agent: 'w', access: 'write', worktree: 'patch', model: 'llama3.1:8b' }, true, 'qwen3:8b');
   assert.deepEqual([writer.subtitle, writer.badges], ['llama3.1:8b · Ollama · main agent', ['writes', 'worktree patch']]);
   assert.equal(cardFor({ agent: 'x' }, false).subtitle, 'Ollama');
+});
+
+test('a crew wider or taller than the canvas opens fitted; one that fits is left at 100%', () => {
+  assert.equal(needsFit({ width: 900, height: 300 }, { width: 445, height: 560 }), true);
+  assert.equal(needsFit({ width: 400, height: 700 }, { width: 445, height: 560 }), true);
+  assert.equal(needsFit({ width: 400, height: 300 }, { width: 445, height: 560 }), false);
 });

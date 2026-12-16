@@ -33,14 +33,15 @@
 .crew-zoom { display: inline-flex; align-items: center; gap: var(--space-4); }
 .crew-zoom output { min-width: 5ch; text-align: center; font-variant-numeric: tabular-nums; }
 .crew-empty { text-align: center; }
-.crew-card { display: flex; flex-direction: column; gap: var(--space-4); min-width: 12rem; max-width: 18rem; padding: var(--space-12);
+/* A fixed card width keeps a wide crew readable when it is fitted; the model line wraps instead of widening the card. */
+.crew-card { display: flex; flex-direction: column; gap: var(--space-4); width: 11rem; padding: var(--space-12);
   background: var(--bg-raised); border: 1px solid var(--border-control); border-radius: var(--radius-popover); }
 .crew-card[data-main] { border-color: var(--accent-solid); }
 .crew-card[aria-current=true] { background: var(--bg-selected); }
 .crew-card-edit { display: flex; flex-direction: column; gap: var(--space-4); align-items: flex-start; text-align: left; border: 0; background: transparent;
   padding: 0; width: 100%; }
 .crew-card-head { display: inline-flex; align-items: center; gap: var(--space-8); }
-.crew-card-sub { color: var(--text-secondary); font-size: var(--type-label-size); }
+.crew-card-sub { color: var(--text-secondary); font-size: var(--type-label-size); overflow-wrap: break-word; }
 .crew-badges { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .crew-badges span { padding: 0 var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-control);
   color: var(--text-secondary); font-size: var(--type-label-size); }
@@ -51,7 +52,7 @@
 .crew-edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .crew-edges path { fill: none; stroke: var(--border-control); stroke-width: 1.5; }
 .crew-edge { position: absolute; transform: translate(-50%, -50%); padding: 0 var(--space-4); white-space: nowrap; background: var(--bg-surface);
-  max-width: 176px; overflow: hidden; text-overflow: ellipsis;
+  max-width: 150px; overflow: hidden; text-overflow: ellipsis;
   color: var(--text-secondary); font-size: var(--type-label-size); }
 .crew-strip span + span::before { content: '·' / ''; margin-inline-end: var(--space-8); color: var(--text-muted); }
 .crew-strip { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; color: var(--text-secondary); font-size: var(--type-label-size); }

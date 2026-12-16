@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ProviderMark } from '../../design/ProviderMark.js';
-import { cardFor, crewSummary, edgeLabel, edgeLayout, fitView, rulesText, zoomBy } from './crew-model.mjs';
+import { cardFor, crewSummary, edgeLabel, edgeLayout, fitView, needsFit, rulesText, zoomBy } from './crew-model.mjs';
 
 function Card({ card, selected, onSelect, onMakeMain, onRemove }) {
   return <div className="crew-card" role="group" aria-label={card.agent + (card.isMain ? ', main agent' : ', subagent')} data-main={card.isMain || undefined}
@@ -21,7 +21,7 @@ function Card({ card, selected, onSelect, onMakeMain, onRemove }) {
 const step = 40;
 // The crew on a canvas the owner can pan (drag empty space, arrow keys) and zoom (Ctrl + wheel, buttons, Fit).
 // Clicking empty canvas, or Crew settings, selects the crew itself.
-export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onDrop, fallback = '' }) {
+export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onDrop, fallback = '', fitKey = '' }) {
   const root = useRef(null), viewport = useRef(null), stage = useRef(null), drag = useRef(null);
   const [over, setOver] = useState(false);
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 }), [lines, setLines] = useState({});
@@ -81,6 +81,17 @@ export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onD
     event.preventDefault();
     edits[target]?.focus();
   };
+  // A saved crew that does not fit opens fitted. Only on opening, so adding an agent or the owner's own zoom and pan are never undone.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const parts = [...(stage.current?.children || [])].map(e => e.getBoundingClientRect());
+      if (!parts.length || !viewport.current) return;
+      const width = Math.max(...parts.map(r => r.right)) - Math.min(...parts.map(r => r.left));
+      const height = Math.max(...parts.map(r => r.bottom)) - Math.min(...parts.map(r => r.top));
+      if (needsFit({ width, height }, { width: viewport.current.clientWidth, height: viewport.current.clientHeight })) fit();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fitKey]);
   const empty = event => event.target === viewport.current || event.target === stage.current;
   const down = event => {
     if (!empty(event) || event.button !== 0) return;

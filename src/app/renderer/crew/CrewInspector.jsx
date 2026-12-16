@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { MemberFields } from './MemberFields.jsx';
 import { checksFromText, fieldIssues, numberValue } from './crew-fields.mjs';
 
-export function CrewInspector({ data, member, path, members, models, providers, issues, setValue, patch, onSetUp, onMakeMain, onRemove }) {
+export function CrewInspector({ data, member, path, members, models, providers, issues, setValue, patch, onSetUp, onMakeMain, onRemove,
+  fallback }) {
   const [checks, setChecks] = useState((data.checks || []).join('\n'));
   const saved = (data.checks || []).join('\n');
   useEffect(() => { if (checksFromText(checks).join('\n') !== saved) setChecks(saved); }, [saved]);
@@ -13,7 +14,8 @@ export function CrewInspector({ data, member, path, members, models, providers, 
     {path[0] !== 'main' && (onMakeMain || onRemove) && <div className="crew-inspector-actions">
       {onMakeMain && <button type="button" onClick={() => onMakeMain(member.agent)}>Make main agent</button>}
       {onRemove && <button type="button" onClick={() => onRemove(member.agent)}>Remove from crew</button>}</div>}
-    <MemberFields member={member} path={path} models={models} providers={providers} issues={issues} patch={patch} onSetUp={onSetUp} /></section>;
+    <MemberFields member={member} path={path} models={models} providers={providers} issues={issues} patch={patch} onSetUp={onSetUp}
+      fallback={fallback} /></section>;
   return <section className="crew-inspector" aria-label="Inspector"><h2>Crew settings</h2>
     {data.mode === 'huddle' && <>
       <label>Speaker selection<select aria-label="Speaker selection"
