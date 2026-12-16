@@ -120,6 +120,8 @@ transport.request = async (method, params) => {
     return run;
   }
   if (method === 'system.ping') return {};
+  // QA-09: New run checks each folder when it appears; the fixture's folders are repositories on main.
+  if (method === 'workspaces.open') return { workspaceId: 'ws-' + params.path.length, path: params.path, branch: 'main', files: [], isRepository: true };
   if (method === 'connections.list') return { connections: [{ connectionId: 'ollama', provider: 'ollama', endpoint: 'http://localhost:11434',
     credentialStored: false, credentialChangedAt: null }] };
   if (method === 'models.list') return { models: [{ connectionId: 'ollama', modelId: 'test-model', name: 'test-model', provider: 'Ollama', location: 'local',
