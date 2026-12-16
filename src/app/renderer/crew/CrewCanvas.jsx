@@ -83,18 +83,17 @@ export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onD
     event.preventDefault();
     edits[target]?.focus();
   };
-  // A saved crew that does not fit opens fitted. Only on opening, so adding an agent or the owner's own zoom and pan are never undone.
+  // QA-15: each opened crew starts at 100%. One wider than the canvas is panned so its main agent sits in the middle instead of
+  // off the edge; the owner pans or presses Fit to see the rest. Only on opening, so later edits and the owner's own view stay put.
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       const parts = crewRects();
-      // A hidden canvas measures nothing; it keeps its view rather than fitting to zero.
+      // A hidden canvas measures nothing; it keeps its view.
       if (!parts.length || !viewport.current?.clientWidth) return;
-      // Compared at 100%, whatever zoom the previous crew was left at.
-      const width = (Math.max(...parts.map(r => r.right)) - Math.min(...parts.map(r => r.left))) / view.scale;
-      const height = (Math.max(...parts.map(r => r.bottom)) - Math.min(...parts.map(r => r.top))) / view.scale;
-      // Each opened crew starts fresh: fitted when it does not fit, otherwise at 100% where the layout puts it.
-      if (needsFit({ width, height }, { width: viewport.current.clientWidth, height: viewport.current.clientHeight })) fit();
-      else setView({ x: 0, y: 0, scale: 1 });
+      const at = stage.current.getBoundingClientRect();
+      const left = (Math.min(...parts.map(r => r.left)) - at.left) / view.scale, right = (Math.max(...parts.map(r => r.right)) - at.left) / view.scale;
+      const width = viewport.current.clientWidth;
+      setView({ scale: 1, y: 0, x: needsFit({ width: right - left }, { width }) ? Math.round(width / 2 - (left + right) / 2) : 0 });
     });
     return () => cancelAnimationFrame(frame);
   }, [fitKey]);

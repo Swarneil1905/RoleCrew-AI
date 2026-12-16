@@ -54,7 +54,7 @@ test('a card shows the worktree only for a writer, and the crew default when it 
   assert.equal(cardFor({ agent: 'x' }, false).subtitle, 'Ollama');
 });
 
-test('a crew wider than the canvas opens fitted; a narrower one opens at 100%, however tall', () => {
+test('only a crew wider than the canvas needs centring when it opens; height never does', () => {
   assert.equal(needsFit({ width: 900, height: 300 }, { width: 445, height: 560 }), true);
   assert.equal(needsFit({ width: 400, height: 700 }, { width: 445, height: 560 }), false);
   assert.equal(needsFit({ width: 400, height: 300 }, { width: 445, height: 560 }), false);
