@@ -157,13 +157,13 @@ export function folderNote(status) {
   if (!status) return { kind: 'checking', text: 'Checking the folder…', ready: false };
   if (status.error) return { kind: 'error', text: status.error, ready: false };
   if (status.isRepository !== false) return { kind: 'repo', text: '', ready: true };
+  // QA-10: a plain folder runs on a private copy, so it can start; the note says how its changes come back.
+  const copy = 'The crew works on a private copy. Accept copies its changes back and keeps a backup of each file it replaces.';
   if (status.nestedRepository) {
     const name = status.nestedRepository.split(/[\\/]/).filter(Boolean).pop();
-    return { kind: 'nested', nested: status.nestedRepository, ready: false,
-      text: `Not a git repository, but “${name}” inside it is one.` };
+    return { kind: 'nested', nested: status.nestedRepository, ready: true, text: `Not a git repository, but “${name}” inside it is one.` };
   }
-  return { kind: 'plain', ready: false,
-    text: 'Not a git repository. Crews keep their changes on a branch, so choose the repository folder or run git init in this one.' };
+  return { kind: 'plain', ready: true, text: 'Not a git repository. ' + copy };
 }
 
 const title = name => { const words = String(name).replace(/[_-]+/g, ' '); return words.charAt(0).toUpperCase() + words.slice(1); };

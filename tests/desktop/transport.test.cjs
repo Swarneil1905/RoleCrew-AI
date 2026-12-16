@@ -137,12 +137,17 @@ test('owner-facing errors pass through; unexpected ones are logged and summarise
   assert.match(text, /internal-detail/);
   assert.doesNotMatch(text, /fixture-secret/);
 });
-test('real Host says why a plain folder cannot start a run', options, async t => {
-  const { pipePath } = await launch(t, true);
+// QA-10: a plain folder starts a run on a private copy under the profile, and the folder itself is left alone.
+test('real Host starts a run on a plain folder through a private copy', options, async t => {
+  const { pipePath, profilePath } = await launchWith(t, true);
   const client = await PipeClient.connect(pipePath, 'x'.repeat(64));
   t.after(() => client.close());
   const plain = await mkdtemp(path.join(tmpdir(), 'rolecrew-plain-'));
   t.after(() => rm(plain, { recursive: true, force: true }));
-  await assert.rejects(client.request('runs.start', { crewId: 'ollama:local', workspaceId: plain, goal: 'Check' }),
-    error => error.code === -32010 && error.message === 'Choose a folder that is a git repository.');
+  const { writeFile, readdir } = require('node:fs/promises');
+  await writeFile(path.join(plain, 'resume.txt'), 'Analyst\r\n');
+  const run = await client.request('runs.start', { crewId: 'ollama:local', workspaceId: plain, goal: 'Check' });
+  assert.equal(run.workspace, plain);
+  assert.deepEqual(await readdir(path.join(profilePath, 'copies')), [run.runId]);
+  assert.deepEqual((await readdir(plain)).sort(), ['resume.txt']);
 });

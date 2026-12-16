@@ -58,6 +58,7 @@ export interface RunCreated {
   speakerSelection?: "round-robin" | "rule-based" | "model-selected" | null;
   goal: string;
   workspace: string;
+  plainCopy?: string | null;
   autonomy?: "watch-only" | "approve-key-steps" | "approve-everything" | null;
 }
 

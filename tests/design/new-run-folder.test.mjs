@@ -11,17 +11,18 @@ test('a long path is shortened to the folder its parent sits in, with the home f
   assert.equal(shortPath('/home/sam/code/app', '/home/sam'), '~/code');
 });
 
-test('picking a folder says right away whether a run can start there, and offers a repository one level down', () => {
+test('picking a folder says right away what kind of folder it is, and offers a repository one level down', () => {
   assert.deepEqual(folderNote(undefined), { kind: 'checking', text: 'Checking the folder…', ready: false });
   assert.deepEqual(folderNote({ isRepository: true, branch: 'main' }), { kind: 'repo', text: '', ready: true });
   const empty = folderNote({ isRepository: true, branch: null });
   assert.equal(empty.ready, true);
+  // QA-10: a plain folder starts a run on a private copy, and the note says how changes come back.
   const plain = folderNote({ isRepository: false, branch: null, nestedRepository: null });
-  assert.equal(plain.ready, false);
-  assert.match(plain.text, /^Not a git repository\. /);
-  assert.match(plain.text, /git init/);
+  assert.equal(plain.ready, true);
+  assert.equal(plain.text, 'Not a git repository. The crew works on a private copy. Accept copies its changes back and keeps a backup of each file it replaces.');
   const wrapper = folderNote({ isRepository: false, nestedRepository: 'C:\\Downloads\\Birthday-Surprise-Website\\site' });
   assert.equal(wrapper.nested, 'C:\\Downloads\\Birthday-Surprise-Website\\site');
+  assert.equal(wrapper.ready, true);
   assert.match(wrapper.text, /“site” inside it is one/);
   assert.deepEqual(folderNote({ error: 'That folder does not exist.' }), { kind: 'error', text: 'That folder does not exist.', ready: false });
 });

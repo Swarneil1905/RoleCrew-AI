@@ -15,7 +15,7 @@ export function Workspace({ value, recent, statuses, onChange, onChoose }) {
           onClick={() => onChange(path)}>
           <strong>{nameOf(path)}</strong><small>{shortPath(path)}</small>
           <span className={'nr-branch nr-branch-' + kind}>{kind === 'repo' ? status.branch || 'No commits yet'
-            : kind === 'checking' ? 'Checking…' : kind === 'error' ? 'Not found' : 'Not a repository'}</span>
+            : kind === 'checking' ? 'Checking…' : kind === 'error' ? 'Not found' : 'Plain folder'}</span>
         </button>;
       })}
       {onChoose && <button type="button" className="nr-choose" onClick={onChoose}>Choose folder…</button>}

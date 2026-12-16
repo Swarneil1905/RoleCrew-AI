@@ -215,6 +215,48 @@ try
     var resumed = await branches.CreateWriterAsync("lead", "rolecrew/run1/lead");
     Check((await File.ReadAllTextAsync(Path.Combine(resumed.RootPath, "src", "new.txt"))).ReplaceLineEndings("\n") == "hello\n", "a resumed writer gets its branch back with its commits");
     await branches.RemoveWriterAsync(resumed);
+
+    // QA-10: a plain folder runs on a private git copy; Accept copies the writers' files back and keeps a backup of each one replaced.
+    var folder = Path.Combine(root, "resume folder");
+    Directory.CreateDirectory(Path.Combine(folder, "notes"));
+    await File.WriteAllTextAsync(Path.Combine(folder, "resume.txt"), "Analyst, 2019 to 2024\r\n");
+    await File.WriteAllTextAsync(Path.Combine(folder, "notes", "todo.txt"), "call back\n");
+    await File.WriteAllTextAsync(Path.Combine(folder, "keep.txt"), "untouched\n");
+    Directory.CreateDirectory(Path.Combine(folder, ".git-not"));
+    var copy = await PlainFolderCopy.CreateAsync(folder, Path.Combine(root, "profile", "copies", "run7"));
+    Check(Path.GetFileName(copy) == "repo" && Directory.Exists(Path.Combine(copy, ".git")), "the copy is a git repository under the profile");
+    Check(!Directory.Exists(Path.Combine(folder, ".git")), "the real folder never becomes a repository");
+    var copyAdvisor = await new WorkspaceManager(copy, Path.Combine(root, "copy-managed")).OpenAdvisorAsync();
+    var copied = await copyAdvisor.ReadFileAsync("resume.txt");
+    var real = await File.ReadAllBytesAsync(Path.Combine(folder, "resume.txt"));
+    Check(copied.SequenceEqual(real), "the copy keeps the exact bytes, line endings included");
+    var copies = new WorkspaceManager(copy, Path.Combine(root, "copy-managed"));
+    var writer = await copies.CreateWriterAsync("writer", "rolecrew/run7/writer");
+    await copies.ApplyWriteAsync(writer, "resume.txt", "Senior analyst, 2019 to 2024\n", "writer: update resume.txt");
+    await copies.ApplyWriteAsync(writer, "notes/todo.txt", "call back\nsend portfolio\n", "writer: update notes/todo.txt");
+    await copies.ApplyWriteAsync(writer, "cover.txt", "Dear team,\n", "writer: add cover.txt");
+    await copies.RemoveWriterAsync(writer);
+    Check(await File.ReadAllTextAsync(Path.Combine(folder, "resume.txt")) == "Analyst, 2019 to 2024\r\n", "nothing reaches the real folder before Accept");
+    // The owner edits one file in the real folder while the run is going; Accept must not overwrite that edit.
+    await File.WriteAllTextAsync(Path.Combine(folder, "notes", "todo.txt"), "call back today\n");
+    var backups = Path.Combine(root, "profile", "backups", "run7");
+    var applied = await PlainFolderCopy.ApplyAsync(folder, copy, "rolecrew/run7/", backups);
+    Check(applied.Copied.SequenceEqual(["cover.txt", "resume.txt"]) && applied.Skipped.SequenceEqual(["notes/todo.txt"]), "copies changed files, skips one edited outside the run");
+    Check(await File.ReadAllTextAsync(Path.Combine(folder, "resume.txt")) == "Senior analyst, 2019 to 2024\n", "Accept writes the writer's file into the real folder");
+    Check(await File.ReadAllTextAsync(Path.Combine(folder, "cover.txt")) == "Dear team,\n", "a new file is created in the real folder");
+    Check(await File.ReadAllTextAsync(Path.Combine(backups, "resume.txt")) == "Analyst, 2019 to 2024\r\n", "the replaced file is backed up with its exact bytes");
+    Check(!File.Exists(Path.Combine(backups, "cover.txt")), "a new file has nothing to back up");
+    Check(await File.ReadAllTextAsync(Path.Combine(folder, "notes", "todo.txt")) == "call back today\n", "an outside edit is never overwritten");
+    Check(await File.ReadAllTextAsync(Path.Combine(folder, "keep.txt")) == "untouched\n", "unchanged files stay as they are");
+    var again = await PlainFolderCopy.ApplyAsync(folder, copy, "rolecrew/run7/", backups);
+    Check(again.Copied.Count == 0 && again.Skipped.Count == 3, "applying twice never overwrites the first result");
+    var empty = await PlainFolderCopy.ApplyAsync(folder, copy, "rolecrew/none/", backups);
+    Check(empty.Copied.Count == 0 && empty.Skipped.Count == 0, "a run with no writer branch copies nothing");
+    var big = Path.Combine(root, "big");
+    Directory.CreateDirectory(big);
+    for (var i = 0; i <= PlainFolderCopy.MaxFiles; i++) await File.WriteAllTextAsync(Path.Combine(big, $"f{i}.txt"), "x");
+    await Throws(() => PlainFolderCopy.CreateAsync(big, Path.Combine(root, "profile", "copies", "run8")), "a folder over the file limit");
+    Check(!Directory.Exists(Path.Combine(root, "profile", "copies", "run8")), "a refused copy leaves nothing behind");
     Console.WriteLine("Workspace checks passed.");
 }
 finally

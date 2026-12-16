@@ -246,7 +246,8 @@ public sealed class WorkspaceManager
     private static async Task<string> GitText(string cwd, CancellationToken ct, params string[] args)
         => Encoding.UTF8.GetString(await Git(cwd, ct, args));
 
-    private static async Task<byte[]> Git(string cwd, CancellationToken ct, params string[] args)
+    // Also used by PlainFolderCopy: hooks, fsmonitor and clean/smudge filters off, a closed stdin and a time limit.
+    internal static async Task<byte[]> Git(string cwd, CancellationToken ct, params string[] args)
     {
         string[] safe = ["-c", "core.longpaths=true", "-c", "core.hooksPath=" + (OperatingSystem.IsWindows() ? "NUL" : "/dev/null"), "-c", "core.fsmonitor=false"];
         var config = Encoding.UTF8.GetString(await Run("git", [.. safe, "config", "--null", "--list"], cwd, ct, git: true));

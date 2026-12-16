@@ -29,7 +29,7 @@ public sealed partial class RunService
         try
         {
             if (!managers.TryGetValue(lease.RunId, out var manager))
-                managers[lease.RunId] = manager = new(Workspace(lease.RunId), Path.Combine(worktreeRoot, lease.RunId));
+                managers[lease.RunId] = manager = new(Repository(lease.RunId), Path.Combine(worktreeRoot, lease.RunId));
             if (writers.TryGetValue((lease.RunId, agent), out var known)) return (manager, known);
             var branch = $"rolecrew/{lease.RunId}/{agent}";
             var space = await manager.CreateWriterAsync(agent, branch, ct);
