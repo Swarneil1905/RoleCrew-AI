@@ -33,11 +33,12 @@ public sealed partial class SqliteEventStore
     });
 
     // A finished crew waits for the owner. Accepting is the only way a run becomes Done.
-    public void Accept(string run) => Transaction(true, db =>
+    // QA-10: apply runs only for a run that can be accepted, before Done is recorded; it returns the sentence the run ends with.
+    public void Accept(string run, Func<string>? apply = null) => Transaction(true, db =>
     {
         var last = db.Scalar("SELECT json_extract(payload,'$.reason') FROM events WHERE run_id=$p0 AND type='rolecrew.run.ended' ORDER BY seq DESC LIMIT 1", run) as string;
         if (State(db, run) != "completed" || last != "crew_finished") throw new InvalidOperationException("Only a finished run that is waiting for you can be accepted.");
-        Record(db, run, "rolecrew.run.ended", new { reason = "accepted", detail = "You accepted the result." }, Owner("owner"));
+        Record(db, run, "rolecrew.run.ended", new { reason = "accepted", detail = apply?.Invoke() ?? "You accepted the result." }, Owner("owner"));
         return 0;
     });
 

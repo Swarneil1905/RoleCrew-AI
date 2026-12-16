@@ -7,6 +7,7 @@ using RoleCrew.Domain;
 using RoleCrew.EventStore;
 using RoleCrew.Policy;
 using RoleCrew.Runtimes;
+using RoleCrew.Workspaces;
 
 namespace RoleCrew.Engine;
 
@@ -25,7 +26,7 @@ public sealed partial class RunService : IDisposable
     private readonly CancellationTokenSource lifetime = new();
     private readonly ConcurrentDictionary<string, Task> tasks = new();
     private readonly object gate = new();
-    private readonly string worktreeRoot;
+    private readonly string worktreeRoot, profileRoot;
     private readonly Dictionary<string, AttemptLease> leases = new();
     private readonly Dictionary<string, CancellationTokenSource> cancellations = new();
     private readonly TimeSpan attemptTtl;
@@ -42,7 +43,8 @@ public sealed partial class RunService : IDisposable
         this.nextId = nextId ?? (() => Guid.NewGuid().ToString("N"));
         store = new(Path.Combine(profilePath, "events.db"), this.clock, nextEventId: this.nextId, redact: redact);
         exportDirectory = Path.Combine(Path.GetFullPath(profilePath), "exports");
-        worktreeRoot = Path.Combine(Path.GetFullPath(profilePath), "worktrees");
+        profileRoot = Path.GetFullPath(profilePath);
+        worktreeRoot = Path.Combine(profileRoot, "worktrees");
         policy = new(store, this.nextId);
         Artifacts = new(Path.Combine(profilePath, "artifacts"), store);
         Ledger = new(store, this.clock, this.nextId);
@@ -82,16 +84,20 @@ public sealed partial class RunService : IDisposable
         var (fallbackConnection, fallbackModel) = defaultModel == null ? DefaultModel(crewId, null) : (defaultConnection!, defaultModel);
         if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
-        // A missing folder passes so a run can be recorded before the folder exists; an existing plain folder cannot hold branches.
-        if (Directory.Exists(workspace) && WorkspaceTools.For(workspace) == null) throw new ArgumentException("Choose a folder that is a git repository.");
         var run = nextId();
+        // A missing folder passes so a run can be recorded before the folder exists. QA-10: a plain folder gets a private git copy
+        // under the profile, which agents read and writers branch from; the folder itself changes only when the owner accepts.
+        var copy = Directory.Exists(workspace) && WorkspaceTools.For(workspace) == null
+            ? PlainFolderCopy.CreateAsync(workspace, Path.Combine(profileRoot, "copies", run)).GetAwaiter().GetResult() : null;
         var lead = crew?.Lead ?? new CrewLaunchMember("assistant", fallbackModel) { Connection = fallbackConnection == "ollama" ? null : fallbackConnection };
         var target = Target(lead.Connection);
         var workers = crew?.Workers.Select(MemberRecord).ToArray();
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
         var crewScope = crew == null ? crewId : "crew:" + crew.Name;
-        Write(run, "run.created", new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
-            budgetUsd = maxUsd.ToString(CultureInfo.InvariantCulture), crewFile = crew?.Name, maxTokens, maxRounds = crew?.MaxRounds, completionAgent = crew?.CompletionAgent, speakerSelection = crew?.SpeakerSelection, lead = MemberRecord(lead), workers });
+        var created = JsonSerializer.SerializeToNode(new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
+            budgetUsd = maxUsd.ToString(CultureInfo.InvariantCulture), crewFile = crew?.Name, maxTokens, maxRounds = crew?.MaxRounds, completionAgent = crew?.CompletionAgent, speakerSelection = crew?.SpeakerSelection, lead = MemberRecord(lead), workers })!.AsObject();
+        if (copy != null) created["plainCopy"] = copy; // Only plain-folder runs carry it, so recorded repository runs stay byte-identical.
+        Write(run, "run.created", created);
         var recorded = store.Read(run)[0].Data.Payload;
         var instructions = recorded.GetProperty("lead").GetProperty("instructions").GetString();
         goal = recorded.GetProperty("goal").GetString()!; // Use the committed, redacted text for both preview and dispatch.
@@ -102,7 +108,7 @@ public sealed partial class RunService : IDisposable
         {
             var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, target.Provider, lead.Model, target.Endpoint, CrewLaunchMember.Packet(goal, instructions),
                 4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, crew == null ? maxTokens : crew.MaxTokens ?? Math.Max(16000, maxTokens)))
-                { ToolSchemaBytes = (crew != null && UsesCrewTools(run) ? CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) : 0) + WorkspaceSchemaBytes(workspace) });
+                { ToolSchemaBytes = (crew != null && UsesCrewTools(run) ? CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) : 0) + WorkspaceSchemaBytes(copy ?? workspace) });
             lock (gate)
             {
                 if (huddle != null && store.HuddleBudgetStop(preview) is { } stop)
@@ -200,8 +206,32 @@ public sealed partial class RunService : IDisposable
     public Task<RunView> PauseAsync(string run) => InterruptAsync(run, false);
     public RunView Accept(string run)
     {
-        store.Accept(run);
+        var copy = PlainCopy(run);
+        store.Accept(run, copy == null ? null : () => CopyBack(run, copy));
         return Get(run);
+    }
+
+    // QA-10: Accept on a plain folder copies each file the writers changed back into it, backing up every file it replaces.
+    private string CopyBack(string run, string copy)
+    {
+        var folder = Workspace(run);
+        var result = PlainFolderCopy.ApplyAsync(folder, copy, $"rolecrew/{run}/", Path.Combine(profileRoot, "backups", run)).GetAwaiter().GetResult();
+        return AcceptedText(result, folder);
+    }
+
+    public static string AcceptedText(PlainFolderCopy.ApplyResult result, string folder)
+    {
+        var text = new StringBuilder("You accepted the result.");
+        if (result.Copied.Count == 0 && result.Skipped.Count == 0) return text.Append(" The crew changed no files.").ToString();
+        if (result.Copied.Count > 0)
+        {
+            text.Append($" Copied {Files(result.Copied.Count)} into {folder}.");
+            if (Directory.Exists(result.BackupFolder)) text.Append($" The files they replaced are saved in {result.BackupFolder}.");
+        }
+        if (result.Skipped.Count > 0)
+            text.Append($" Not copied, because it changed in the folder during the run or two writers changed it: {string.Join(", ", result.Skipped)}.");
+        return text.ToString();
+        static string Files(int count) => count == 1 ? "1 file" : $"{count} files";
     }
 
     internal const string StallQuestion = "The crew has made no progress after re-planning. Tell it how to continue, or stop the run.";
@@ -340,7 +370,7 @@ public sealed partial class RunService : IDisposable
             }
             runtime = runtimeFactory(new(request.Provider, request.Model, request.Endpoint, request.MaxOutputTokens));
             // The writer's worktree and branch exist from its first turn, so the status bar shows the branch before any proposal.
-            if (runtime.Kind is RuntimeKind.Http or RuntimeKind.Fake && IsWriter(run, request.AgentId) && WorkspaceTools.For(Workspace(run)) != null) await WriterFor(lease, request.AgentId, ct);
+            if (runtime.Kind is RuntimeKind.Http or RuntimeKind.Fake && IsWriter(run, request.AgentId) && WorkspaceTools.For(Repository(run)) != null) await WriterFor(lease, request.AgentId, ct);
             await using var session = await runtime.StartSessionAsync(CrewSession(runtime.Kind, request.AgentId, lease, preview), ct);
             var tools = new TurnTools(lease.TurnId);
             await foreach (var item in session.SendAsync(new(lease.TurnId, request.Packet), ct).WithCancellation(ct))

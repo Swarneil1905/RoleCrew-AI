@@ -58,7 +58,7 @@ public sealed partial class RunService
     {
         var token = CrewToken(lease.RunId);
         // Every HTTP agent, in a huddle or a delegation, can read the run's workspace when it is a git repository. Writers can also propose changes.
-        var files = kind == RuntimeKind.Http ? WorkspaceTools.For(Workspace(lease.RunId)) : null;
+        var files = kind == RuntimeKind.Http ? WorkspaceTools.For(Repository(lease.RunId)) : null;
         ToolDefinition[] own = files == null ? [] : IsWriter(lease.RunId, agentId) ? [.. WorkspaceTools.Definitions, WorkspaceTools.ProposeWrite] : [.. WorkspaceTools.Definitions];
         Task<string> Own(string name, JsonElement args, CancellationToken ct) =>
             name == "propose_write" ? ProposeWriteAsync(lease, preview, args, ct) : files!.InvokeAsync(name, args, ct);

@@ -93,6 +93,7 @@
         "speakerSelection": {"anyOf": [{"type": "string", "enum": ["round-robin", "rule-based", "model-selected"]},{"type": "null"}]},
         "goal": {"type": "string"},
         "workspace": {"type": "string", "minLength": 1},
+        "plainCopy": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}], "description": "QA-10: the private git copy a run on a plain folder works in. Accept copies the changes back into workspace."},
         "autonomy": {"anyOf": [{"type": "string", "enum": ["watch-only", "approve-key-steps", "approve-everything"]},{"type": "null"}]}
       },
       "required": ["crewId", "crewSnapshotHash", "goal", "workspace"],

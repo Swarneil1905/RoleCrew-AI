@@ -13,6 +13,11 @@ public sealed partial class RunService
     private readonly Dictionary<string, Pending> pending = new();
 
     private string Workspace(string run) => store.Read(run).First().Data.Payload.GetProperty("workspace").GetString()!;
+    // QA-10: a run on a plain folder works in its private git copy; null for a run on a repository.
+    private string? PlainCopy(string run) => store.Read(run).First().Data.Payload is var created &&
+        created.TryGetProperty("plainCopy", out var copy) && copy.ValueKind == JsonValueKind.String ? copy.GetString() : null;
+    // Where agents read and writers branch: the private copy for a plain folder, else the folder itself.
+    private string Repository(string run) => PlainCopy(run) ?? Workspace(run);
 
     private static JsonElement DispatchApproval(DispatchPreview preview, string workspace)
     {

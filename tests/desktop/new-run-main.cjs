@@ -101,7 +101,7 @@ app.whenReady().then(async () => {
     await click('Choose folder');
     await until("document.querySelector('.nr-folder-note')");
     assert.match(await text('.nr-folder-note'), /Not a git repository, but “site” inside it is one\.\s*Use site/);
-    assert.equal(await js("document.querySelector('.nr-footer .primary').disabled"), true);
+    assert.equal(await js("document.querySelector('.nr-folder .nr-branch-nested').textContent"), 'Plain folder');
     await click('Use site');
     await until("document.querySelector('.nr-workspaces [aria-checked=true]')?.title === 'C:\\\\Downloads\\\\Birthday\\\\site'");
     assert.deepEqual(await js("[...document.querySelectorAll('.nr-folder strong')].map(s => s.textContent)"), ['site', 'Birthday', 'ledger']);

@@ -59,10 +59,31 @@ internal static partial class Program
             }
             try { await tools.InvokeAsync("write_file", Args(new { }), default); throw new Exception("An unknown tool ran."); }
             catch (FormatException) { }
+            // QA-10: a plain folder starts a run on a private git copy under the profile; the folder itself is left alone.
             var plain = Directory.CreateDirectory(Path.Combine(folder, "plain")).FullName;
-            using var runs = new RunService(folder, _ => throw new Exception("No model runs here."));
-            try { runs.Start("ollama:default", plain, "Fix it.", 32000, 0); throw new Exception("A run started in a folder that is not a git repository."); }
-            catch (ArgumentException e) { Expect(e.Message == "Choose a folder that is a git repository.", "The refusal must say what to do."); }
+            File.WriteAllText(Path.Combine(plain, "notes.txt"), "draft\r\n");
+            using (var runs = new RunService(folder, _ => throw new Exception("No model runs here.")))
+            {
+                var run = runs.Start("ollama:default", plain, "Fix it.", 32000, 0).RunId;
+                var created = new RoleCrew.EventStore.SqliteEventStore(Path.Combine(folder, "events.db")).Read(run)[0].Data.Payload;
+                var copy = created.GetProperty("plainCopy").GetString()!;
+                Expect(created.GetProperty("workspace").GetString() == plain && copy.StartsWith(Path.Combine(folder, "copies"), StringComparison.Ordinal),
+                    "A plain-folder run must record the folder and its private copy under the profile.");
+                Expect(!Directory.Exists(Path.Combine(plain, ".git")), "The plain folder itself must never become a repository.");
+                var copyTools = WorkspaceTools.For(copy) ?? throw new Exception("The private copy got no workspace tools.");
+                Expect(await copyTools.InvokeAsync("read_file", Args(new { path = "notes.txt" }), default) == "draft\r\n", "The copy must hold the folder's exact text.");
+            }
+            using (var runs = new RunService(folder, _ => throw new Exception("No model runs here.")))
+            {
+                var repoRun = runs.Start("ollama:default", folder, "Fix it.", 32000, 0).RunId;
+                var created = new RoleCrew.EventStore.SqliteEventStore(Path.Combine(folder, "events.db")).Read(repoRun)[0].Data.Payload;
+                Expect(!created.TryGetProperty("plainCopy", out _), "A run on a repository must not record a copy.");
+            }
+            // The sentence a plain-folder run ends with on Accept says what was copied, where the backups are and what was left alone.
+            Expect(RunService.AcceptedText(new([], [], "b"), "C:\\cv") == "You accepted the result. The crew changed no files.", "Accept with no changes");
+            Expect(RunService.AcceptedText(new(["cv.txt"], ["notes.txt"], Path.Combine(folder, "missing-backups")), "C:\\cv") ==
+                "You accepted the result. Copied 1 file into C:\\cv. Not copied, because it changed in the folder during the run or two writers changed it: notes.txt.",
+                "Accept text names the copied and skipped files.");
         }
         finally { DeleteTree(folder); }
         Console.WriteLine("PASS workspace tools read the committed snapshot and refuse paths outside it");
