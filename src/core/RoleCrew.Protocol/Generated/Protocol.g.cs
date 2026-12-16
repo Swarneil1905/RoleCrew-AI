@@ -123,6 +123,14 @@ public sealed record RunCreated
     public string? Autonomy { get; init; }
 }
 
+public sealed record HuddleContinued
+{
+    [JsonPropertyName("turnId")]
+    public required string TurnId { get; init; }
+    [JsonPropertyName("agentId")]
+    public required string AgentId { get; init; }
+}
+
 public sealed record HuddleSpeakerSelected
 {
     [JsonPropertyName("agentId")]
@@ -773,6 +781,7 @@ public sealed record ErrorRecorded
 [JsonDerivedType(typeof(ConnectionKeySetEvent), "connection.key_set")]
 [JsonDerivedType(typeof(ConnectionTestedEvent), "connection.tested")]
 [JsonDerivedType(typeof(HuddleSpeakerSelectedEvent), "rolecrew.huddle.speaker_selected")]
+[JsonDerivedType(typeof(HuddleContinuedEvent), "rolecrew.huddle.continued")]
 [JsonDerivedType(typeof(RunStateChangedEvent), "run.state_changed")]
 [JsonDerivedType(typeof(RunEndedEvent), "rolecrew.run.ended")]
 [JsonDerivedType(typeof(TurnStartedEvent), "turn.started")]
@@ -892,6 +901,12 @@ public sealed record HuddleSpeakerSelectedEvent : WireEvent
 {
     [JsonPropertyName("payload")]
     public required HuddleSpeakerSelected Payload { get; init; }
+}
+
+public sealed record HuddleContinuedEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required HuddleContinued Payload { get; init; }
 }
 
 public sealed record RunStateChangedEvent : WireEvent

@@ -447,7 +447,10 @@ public sealed partial class RunService : IDisposable
                 var created = store.RunCreated(run);
                 if (HuddleStrategy(created) is { } strategy)
                 {
-                    AdvanceHuddle(lease, preview, created, strategy);
+                    // QA-13: tool results go back to the member that asked for them before the next speaker is chosen.
+                    if (toolResults != null && store.RunState(run) == "running" && ContinuationsThisTurn(run) < MaxHuddleContinuations)
+                        ContinueHuddleTurn(lease, preview, toolResults);
+                    else AdvanceHuddle(lease, preview, created, strategy);
                     return null;
                 }
                 store.Complete(lease);
