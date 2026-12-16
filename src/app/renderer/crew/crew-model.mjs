@@ -78,8 +78,8 @@ export function fitView(content, box) {
   return { x: Math.round((box.width - content.width * scale) / 2), y: Math.round((box.height - content.height * scale) / 2), scale };
 }
 
-// A crew wider or taller than the canvas opens fitted, so no card starts cut off at the edge.
-export const needsFit = (content, box) => content.width > box.width || content.height > box.height;
+// A crew wider than the canvas opens fitted, so no card starts cut off at the side. A tall crew opens at 100%: it scrolls down naturally.
+export const needsFit = (content, box) => content.width > box.width;
 
 // An edge leaves the bottom of one card and enters the top of the next on a smooth S-curve. mid is where its label sits.
 export function curve(from, to) {
