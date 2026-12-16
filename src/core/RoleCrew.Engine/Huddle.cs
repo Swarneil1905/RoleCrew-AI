@@ -53,13 +53,48 @@ public sealed partial class RunService
 
     // The active lease and its completed predecessors are the only sources of agent text.
     // An interrupted attempt can have complete messages before its turn was interrupted.
+    // QA-13: a member that keeps calling tools gets at most this many follow-ups in one speaking turn, then the huddle moves on.
+    private const int MaxHuddleContinuations = 8;
+
+    // Turns that only handed tool results back to the same member. They are part of that member's speaking turn, not turns of their own.
+    private HashSet<string> ContinuedTurns(string run) => store.Read(run).Where(e => e.Data.Type == "rolecrew.huddle.continued")
+        .Select(e => e.Data.Payload.GetProperty("turnId").GetString()!).ToHashSet(StringComparer.Ordinal);
+
+    // Follow-ups since the current speaker was chosen. A continuation never selects a speaker, so they all belong to that speaker.
+    private int ContinuationsThisTurn(string run) => store.Read(run).Select(e => e.Data.Type)
+        .Reverse().TakeWhile(type => type != "rolecrew.huddle.speaker_selected").Count(type => type == "rolecrew.huddle.continued");
+
+    private void ContinueHuddleTurn(AttemptLease lease, DispatchPreview current, string toolResults)
+    {
+        var run = lease.RunId;
+        if (HuddlePacketTooLarge(toolResults))
+        {
+            store.CompleteHuddleTurn(lease, null, "This huddle exceeds the dispatch preview size limit. Start a new huddle with a shorter summary.", failed: true);
+            return;
+        }
+        var next = policy.Prepare(current.Request with { Packet = toolResults });
+        if (store.HuddleBudgetStop(next) is { } stop)
+        {
+            store.CompleteHuddleTurn(lease, null, stop, end: "budget");
+            return;
+        }
+        var approval = DispatchApproval(next, Workspace(run));
+        store.ContinueHuddleTurn(lease, PreviewPayload(next), approval,
+            JsonSerializer.SerializeToElement(new { turnId = lease.TurnId, agentId = current.Request.AgentId }));
+        var rule = approval.GetProperty("savableRuleId").GetString()!;
+        if (store.HasCrewRule(rule)) Launch(next, next.ConsentScope, approval, rule, automatic: true);
+    }
+
     private void AdvanceHuddle(AttemptLease lease, DispatchPreview current, JsonElement created, string strategy)
     {
         var run = lease.RunId;
         var state = store.Snapshot(run);
-        var turns = state.Turns.Where(t => t.Status == "completed" || t.LeaseId == lease.LeaseId).ToArray();
+        var finished = state.Turns.Where(t => t.Status == "completed" || t.LeaseId == lease.LeaseId).ToArray();
+        // Messages from every finished turn join the shared thread; only speaking turns count toward rounds and speakers (QA-13).
+        var continued = ContinuedTurns(run);
+        var turns = finished.Where(t => !continued.Contains(t.TurnId)).ToArray();
         var roster = created.GetProperty("workers").EnumerateArray().Prepend(created.GetProperty("lead")).ToArray();
-        var turnIds = turns.Select(t => t.TurnId).ToHashSet(StringComparer.Ordinal);
+        var turnIds = finished.Select(t => t.TurnId).ToHashSet(StringComparer.Ordinal);
         var messages = state.Thread.Where(m => m.Complete && (m.TurnId == null || turnIds.Contains(m.TurnId))).ToArray();
         var replies = messages.Where(m => m.TurnId != null).ToLookup(m => m.TurnId);
         var reply = string.Join("\n", replies[lease.TurnId].Select(m => m.Text));

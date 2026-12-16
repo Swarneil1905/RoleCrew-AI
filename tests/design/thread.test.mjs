@@ -141,5 +141,6 @@ test('a single-model run is named Single agent with its model, and an ended run 
   assert.equal(crewDisplay({ crewId: 'ollama:local', crewFile: 'bug-fix', crewName: 'bug-fix' }), 'bug-fix');
   assert.equal(crewDisplay({ crewId: 'ollama:test', crewName: 'Sales crew' }), 'Sales crew');
   assert.equal(eventLabel('rolecrew.huddle.speaker_selected'), 'Next speaker chosen');
+  assert.equal(eventLabel('rolecrew.huddle.continued'), 'Continued after tool results');
   assert.equal(eventLabel('rolecrew.something_new'), 'Something new');
 });

@@ -99,6 +99,16 @@
       "required": ["crewId", "crewSnapshotHash", "goal", "workspace"],
       "additionalProperties": false
     },
+    "HuddleContinued": {
+      "type": "object",
+      "description": "QA-13: a huddle member's turn ended with tool results, so the same member continues before the next speaker is chosen. The turn does not count as a speaking turn.",
+      "properties": {
+        "turnId": {"type": "string", "minLength": 1},
+        "agentId": {"type": "string", "minLength": 1}
+      },
+      "required": ["turnId", "agentId"],
+      "additionalProperties": false
+    },
     "HuddleSpeakerSelected": {
       "type": "object",
       "properties": {
@@ -612,6 +622,7 @@
         {"properties": {"type": {"const": "connection.key_set"}, "payload": {"$ref": "#/$defs/ConnectionKeySet"}}},
         {"properties": {"type": {"const": "connection.tested"}, "payload": {"$ref": "#/$defs/ConnectionTested"}}},
         {"properties": {"type": {"const": "rolecrew.huddle.speaker_selected"}, "payload": {"$ref": "#/$defs/HuddleSpeakerSelected"}}},
+        {"properties": {"type": {"const": "rolecrew.huddle.continued"}, "payload": {"$ref": "#/$defs/HuddleContinued"}}},
         {
           "properties": {"type": {"const": "run.state_changed"}, "payload": {"$ref": "#/$defs/RunStateChanged"}}
         },

@@ -93,6 +93,18 @@ public sealed partial class SqliteEventStore
         return 0;
     });
 
+    // QA-13: a huddle member's turn ended with tool results. The turn completes, is marked as a continuation (not a speaking
+    // turn), and the same member's follow-up waits for consent like any other dispatch, all in one transaction.
+    public void ContinueHuddleTurn(AttemptLease lease, JsonElement packet, JsonElement approval, JsonElement continued) => Transaction(true, db =>
+    {
+        RequireActive(db, lease);
+        if (State(db, lease.RunId) != "running") throw new InvalidOperationException("The huddle is no longer running.");
+        CompleteTurn(db, lease);
+        Record(db, lease.RunId, "rolecrew.huddle.continued", continued, SystemActor);
+        PublishDispatch(db, lease.RunId, packet, approval);
+        return 0;
+    });
+
     private void PublishDispatch(DbSession db, string run, JsonElement packet, JsonElement approval, JsonElement? speaker = null)
     {
         if (speaker.HasValue) Record(db, run, "rolecrew.huddle.speaker_selected", speaker.Value, SystemActor);
