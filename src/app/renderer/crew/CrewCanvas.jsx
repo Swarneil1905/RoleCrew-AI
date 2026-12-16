@@ -87,11 +87,14 @@ export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onD
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       const parts = crewRects();
-      if (!parts.length || !viewport.current) return;
+      // A hidden canvas measures nothing; it keeps its view rather than fitting to zero.
+      if (!parts.length || !viewport.current?.clientWidth) return;
       // Compared at 100%, whatever zoom the previous crew was left at.
       const width = (Math.max(...parts.map(r => r.right)) - Math.min(...parts.map(r => r.left))) / view.scale;
       const height = (Math.max(...parts.map(r => r.bottom)) - Math.min(...parts.map(r => r.top))) / view.scale;
+      // Each opened crew starts fresh: fitted when it does not fit, otherwise at 100% where the layout puts it.
       if (needsFit({ width, height }, { width: viewport.current.clientWidth, height: viewport.current.clientHeight })) fit();
+      else setView({ x: 0, y: 0, scale: 1 });
     });
     return () => cancelAnimationFrame(frame);
   }, [fitKey]);
