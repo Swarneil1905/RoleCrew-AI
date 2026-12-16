@@ -78,6 +78,15 @@ internal static partial class Program
                 var repoRun = runs.Start("ollama:default", folder, "Fix it.", 32000, 0).RunId;
                 var created = new RoleCrew.EventStore.SqliteEventStore(Path.Combine(folder, "events.db")).Read(repoRun)[0].Data.Payload;
                 Expect(!created.TryGetProperty("plainCopy", out _), "A run on a repository must not record a copy.");
+                // QA-12: a Single agent with files to work on can propose changes, and is told how.
+                var lead = created.GetProperty("lead");
+                Expect(lead.GetProperty("writes").GetBoolean() && lead.GetProperty("instructions").GetString()!.Contains("propose_write"),
+                    "A Single agent on a repository must be able to propose changes.");
+                Expect(runs.Preview(repoRun).Request.Packet.Contains("call propose_write"), "The Single agent's instructions must reach the model.");
+                var nowhere = runs.Start("ollama:default", Path.Combine(folder, "missing"), "Fix it.", 32000, 0).RunId;
+                var bare = new RoleCrew.EventStore.SqliteEventStore(Path.Combine(folder, "events.db")).Read(nowhere)[0].Data.Payload.GetProperty("lead");
+                Expect(!bare.GetProperty("writes").GetBoolean() && runs.Preview(nowhere).Request.Packet == "Fix it.",
+                    "A Single agent with no files keeps the plain goal as its instruction.");
             }
             // The sentence a plain-folder run ends with on Accept says what was copied, where the backups are and what was left alone.
             Expect(RunService.AcceptedText(new([], [], "b"), "C:\\cv") == "You accepted the result. The crew changed no files.", "Accept with no changes");

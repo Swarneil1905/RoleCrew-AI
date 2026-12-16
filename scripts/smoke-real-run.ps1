@@ -14,15 +14,17 @@ pwsh -File scripts/smoke-real-run.ps1
 pwsh -File scripts/smoke-real-run.ps1 -Model qwen3:8b -AppDirectory 'D:\RoleCrew AI'
 #>
 param(
-    [string] $AppDirectory = (Join-Path $env:LOCALAPPDATA 'Programs\RoleCrew AI'),
+    # The per-user installer puts the app in Programs\rolecrew-desktop (the package name); older notes said Programs\RoleCrew AI.
+    [string] $AppDirectory = (@('rolecrew-desktop', 'RoleCrew AI') | ForEach-Object { Join-Path $env:LOCALAPPDATA "Programs\$_" } |
+        Where-Object { Test-Path (Join-Path $_ 'resources\core\RoleCrew.Core.exe') } | Select-Object -First 1),
     [string] $Model = '',
     [string] $OllamaEndpoint = 'http://localhost:11434',
     [string] $OutDir = (Join-Path ([IO.Path]::GetTempPath()) "rolecrew-smoke-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
 )
 
 $ErrorActionPreference = 'Stop'
-$core = Join-Path $AppDirectory 'resources\core\RoleCrew.Core.exe'
-if (-not (Test-Path $core)) { throw "No installed core at $core. Install RoleCrew AI or pass -AppDirectory." }
+$core = if ($AppDirectory) { Join-Path $AppDirectory 'resources\core\RoleCrew.Core.exe' } else { '' }
+if (-not $AppDirectory -or -not (Test-Path $core)) { throw "No installed RoleCrew AI core found under $env:LOCALAPPDATA\Programs. Install the app or pass -AppDirectory." }
 foreach ($tool in 'node', 'git') {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool is not on PATH." }
 }

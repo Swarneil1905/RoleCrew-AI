@@ -89,7 +89,10 @@ public sealed partial class RunService : IDisposable
         // under the profile, which agents read and writers branch from; the folder itself changes only when the owner accepts.
         var copy = Directory.Exists(workspace) && WorkspaceTools.For(workspace) == null
             ? PlainFolderCopy.CreateAsync(workspace, Path.Combine(profileRoot, "copies", run)).GetAwaiter().GetResult() : null;
-        var lead = crew?.Lead ?? new CrewLaunchMember("assistant", fallbackModel) { Connection = fallbackConnection == "ollama" ? null : fallbackConnection };
+        // A Single agent run is one agent on the goal. With files to work on, it can change them the way a crew's writer does (QA-12).
+        var hasFiles = WorkspaceTools.For(copy ?? workspace) != null;
+        var lead = crew?.Lead ?? new CrewLaunchMember("assistant", fallbackModel) { Connection = fallbackConnection == "ollama" ? null : fallbackConnection,
+            Writes = hasFiles, Instructions = hasFiles ? SingleAgentInstructions : null };
         var target = Target(lead.Connection);
         var workers = crew?.Workers.Select(MemberRecord).ToArray();
         var snapshot = crew == null ? crewId : JsonSerializer.Serialize(crew);
@@ -132,6 +135,10 @@ public sealed partial class RunService : IDisposable
     }
 
     // A member's record omits connection for the seeded Ollama connection, so existing run records and hashes stay byte for byte the same.
+    internal const string SingleAgentInstructions = "Work on the goal in the workspace. Use list_files, search and read_file to find what you need " +
+        "before you change anything. To change a file, call propose_write with its complete new content; the owner reviews the diff before " +
+        "anything is written. Then say in a few sentences what you changed and why, and what you could not check.";
+
     private static Dictionary<string, object?> MemberRecord(CrewLaunchMember m)
     {
         var record = new Dictionary<string, object?> { ["agentId"] = m.AgentId, ["model"] = m.Model, ["instructions"] = m.Instructions, ["writes"] = m.Writes };
