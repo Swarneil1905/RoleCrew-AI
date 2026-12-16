@@ -72,6 +72,11 @@ app.once('browser-window-created', (_, window) => {
       assert.equal(await js(field('Maximum rounds') + '.value'), '');
       assert.equal(await js(field('Who can complete the huddle') + '.value'), '');
       await set('Who can complete the huddle', 'setup-analyst');
+      // QA-11: Make main and Remove show only on the selected card.
+      assert.equal(await js(field('Remove setup-analyst') + ' === null'), true);
+      await click('Edit setup-analyst');
+      assert.equal(await js(field('Remove setup-analyst') + ' !== null'), true);
+      assert.equal(await js("[...document.querySelectorAll('.crew-inspector-actions button')].map(b => b.textContent).join()"), 'Make main agent,Remove from crew');
       await click('Remove setup-analyst');
       assert.equal(await js(field('Who can complete the huddle') + '.selectedOptions[0].textContent'), 'setup-analyst (removed from roster)');
       await click('Add setup-analyst as subagent');
@@ -93,11 +98,12 @@ app.once('browser-window-created', (_, window) => {
       assert.match(await js("document.querySelector('[aria-label=\"Validation summary\"]').textContent"), /setup-lead, setup-reviewer\. Set setup-reviewer to Read only/);
       await set('Worktree', 'review');
       await until("!document.querySelector('[aria-label=\"Validation summary\"]')");
-      // Edges are named and labelled from the crew: a huddle takes turns, delegation delegates research or reviews the diff.
+      // Edges are named and labelled from the crew.
       const edges = () => js("[...document.querySelectorAll('.crew-edge')].map(e => e.getAttribute('aria-label'))");
-      assert.deepEqual(await edges(), ['setup-lead to setup-analyst: takes turns', 'setup-lead to setup-reviewer: takes turns']);
+      // QA-11: each label comes from the subagent's role.
+      assert.deepEqual(await edges(), ['setup-lead to setup-analyst: analyses', 'setup-lead to setup-reviewer: reviews']);
       await mode('delegation');
-      assert.deepEqual(await edges(), ['setup-lead to setup-analyst: delegates research', 'setup-lead to setup-reviewer: delegates']);
+      assert.deepEqual(await edges(), ['setup-lead to setup-analyst: delegates analysis', 'setup-lead to setup-reviewer: reviews diff']);
       await mode('huddle');
       await click('Crew settings');
       await set('Maximum rounds', '2');
@@ -130,6 +136,7 @@ app.once('browser-window-created', (_, window) => {
       await click('Fit');
       assert.match(await view(), /scale\(/);
       // Keyboard path from the library: focus a row, press Enter, and the agent joins as a subagent.
+      await click('Edit setup-reviewer');
       await click('Remove setup-reviewer');
       await js("document.querySelector('[data-agent-id=\"setup-reviewer\"]').focus()");
       await key('Return');

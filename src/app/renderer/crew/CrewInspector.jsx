@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { MemberFields } from './MemberFields.jsx';
 import { checksFromText, fieldIssues, numberValue } from './crew-fields.mjs';
 
-export function CrewInspector({ data, member, path, members, models, providers, issues, setValue, patch, onSetUp }) {
+export function CrewInspector({ data, member, path, members, models, providers, issues, setValue, patch, onSetUp, onMakeMain, onRemove }) {
   const [checks, setChecks] = useState((data.checks || []).join('\n'));
   const saved = (data.checks || []).join('\n');
   useEffect(() => { if (checksFromText(checks).join('\n') !== saved) setChecks(saved); }, [saved]);
@@ -10,6 +10,9 @@ export function CrewInspector({ data, member, path, members, models, providers, 
   // One subject at a time: the selected agent, or the crew when nothing on the canvas is selected (UI-42).
   if (member) return <section className="crew-inspector" aria-label="Inspector">
     <h2>{member.agent}{path[0] === 'main' && <span className="crew-kind">main agent</span>}</h2>
+    {path[0] !== 'main' && (onMakeMain || onRemove) && <div className="crew-inspector-actions">
+      {onMakeMain && <button type="button" onClick={() => onMakeMain(member.agent)}>Make main agent</button>}
+      {onRemove && <button type="button" onClick={() => onRemove(member.agent)}>Remove from crew</button>}</div>}
     <MemberFields member={member} path={path} models={models} providers={providers} issues={issues} patch={patch} onSetUp={onSetUp} /></section>;
   return <section className="crew-inspector" aria-label="Inspector"><h2>Crew settings</h2>
     {data.mode === 'huddle' && <>

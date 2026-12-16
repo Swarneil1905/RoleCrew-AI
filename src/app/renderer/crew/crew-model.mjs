@@ -34,20 +34,39 @@ export function cardMark(member) {
   return member.runtime === 'acp' ? null : 'ollama';
 }
 
-export function cardFor(member, isMain) {
+// QA-11: a card shows the model and access only. The worktree chip is for a writer, since readers never get a branch. An agent with no model
+// of its own runs on the crew default, so the card names it and says so.
+export function cardFor(member, isMain, fallback = '') {
   const runtime = runtimeNames[member.runtime || 'ollama'] || member.runtime;
   const writer = member.access === 'write';
+  const model = member.model || (fallback && fallback + ' · crew default');
   return { agent: member.agent, isMain, mark: cardMark(member), runtime,
-    subtitle: [member.model, runtime].filter(Boolean).join(' · ') + (isMain ? ' · main agent' : ''),
-    badges: [writer ? 'writes' : 'read only', 'worktree ' + (member.worktree || 'main')] };
+    subtitle: [model, runtime].filter(Boolean).join(' · ') + (isMain ? ' · main agent' : ''),
+    badges: writer ? ['writes', 'worktree ' + (member.worktree || 'main')] : ['read only'] };
 }
 
-// What flows along each edge. shortcut: no roles exist in the crew YAML yet, so a read-only member named like a reviewer reviews the diff.
-// Replace when roles land.
+// QA-11: an agent's role, from its name, else from the first words of its instructions. Crew files have no role field.
+const roles = [['critique', /critic|critique|skeptic|devil/], ['review', /review|check|verif|\bqa\b|approve/],
+  ['research', /research|investigat|source|find\b|reader/], ['analysis', /analy/], ['write', /writ|author|draft|editor|coder|fix/]];
+export function roleOf(member) {
+  const by = text => roles.find(([, pattern]) => pattern.test(text))?.[0];
+  return by(String(member.agent).toLowerCase()) || by(String(member.instructions || '').toLowerCase().slice(0, 120)) || '';
+}
+
+// What flows along each edge, by the subagent's role: the work it is handed in delegation, or what it adds on its turn in a huddle.
+const delegated = { research: 'delegates research', review: 'reviews diff', critique: 'critiques draft', write: 'delegates writing',
+  analysis: 'delegates analysis' };
+const turns = { research: 'researches', review: 'reviews', critique: 'critiques', write: 'writes', analysis: 'analyses' };
 export function edgeLabel(mode, member) {
-  if (mode === 'huddle') return 'takes turns';
-  if (member.access === 'write') return 'delegates';
-  return /review/.test(member.agent) ? 'reviews diff' : 'delegates research';
+  const role = roleOf(member);
+  return mode === 'huddle' ? turns[role] || 'takes turns' : delegated[role] || 'delegates a task';
+}
+
+// QA-11: each label sits on its own edge just above its subagent's card, so labels are as far apart as the cards and never cover one.
+// A label is capped narrower than a card plus the gap between cards (12rem + 1rem), and is ellipsised in CSS past that.
+export const LABEL_MAX = 176;
+export function edgeLayout(lead, cards) {
+  return cards.map(card => ({ d: curve({ x: lead.x, y: lead.bottom }, { x: card.x, y: card.top }).d, label: { x: card.x, y: card.top - 18 } }));
 }
 
 // Canvas zoom moves in 10% steps between 50% and 200%.

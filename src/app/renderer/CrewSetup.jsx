@@ -4,6 +4,7 @@ import { CrewInspector } from './crew/CrewInspector.jsx';
 import { CrewLibrary } from './crew/CrewLibrary.jsx';
 import { identifier, loadCrew, newCrew } from './crew/crew-model.mjs';
 import { issueAgent, providersFor } from './crew/crew-fields.mjs';
+import { defaultModel } from './newrun/new-run-model.mjs';
 import './crew-setup.css';
 import './crew/crew-canvas.css';
 
@@ -59,6 +60,8 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseI
   }, [text, connected, loaded]);
   const workers = data.subagents;
   const members = [data.main, ...workers];
+  // QA-11: an agent with no model of its own runs on the same default New run picks, so the canvas can name it.
+  const fallbackModel = defaultModel(models), fallback = fallbackModel ? fallbackModel.name || fallbackModel.modelId : '';
   const index = members.findIndex(member => member.agent && member.agent === selected);
   const member = members[index];
   const path = index === 0 ? ['main'] : ['subagents', index - 1];
@@ -184,13 +187,13 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseI
       onClick={() => setAttempt(attempt + 1)}>Retry loading library</button> : 'Loading the agent library…' : 'Waiting for the local core…'}</div>}
     <fieldset disabled={busy || !loaded || pending !== null} className="crew-fields">
       <div className="crew-layout">
-        <CrewLibrary agents={agents} members={members} agentModels={agentModels} models={models}
+        <CrewLibrary agents={agents} members={members} agentModels={agentModels} models={models} fallback={fallback}
           highlight={highlight} onAdd={id => assign(id, false)} creating={creating}
           setCreating={setCreating} agentName={agentName} setAgentName={setAgentName} onCreate={createAgent} />
-        <CrewCanvas data={data} selected={selected} onSelect={select} onMakeMain={id => assign(id, true)} onRemove={remove}
+        <CrewCanvas data={data} selected={selected} onSelect={select} onMakeMain={id => assign(id, true)} onRemove={remove} fallback={fallback}
           onDrop={id => !members.some(x => x.agent === id) && assign(id, false)} />
         <CrewInspector data={data} member={member} path={path} members={members} models={models} providers={providersFor(connections)}
-          issues={issues} setValue={setValue} patch={patch} onSetUp={onSetUp} />
+          issues={issues} setValue={setValue} patch={patch} onSetUp={onSetUp} onMakeMain={id => assign(id, true)} onRemove={remove} />
       </div>
     </fieldset>
     {issues.length > 0 && <section className="crew-summary" aria-label="Validation summary">
