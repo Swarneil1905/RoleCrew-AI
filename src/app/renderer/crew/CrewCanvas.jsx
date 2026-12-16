@@ -58,9 +58,11 @@ export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onD
     return () => box.removeEventListener('wheel', wheel);
   }, []);
   const zoom = direction => setView(v => ({ ...v, scale: zoomBy(v.scale, direction) }));
-  // Fit measures the crew itself (the stage spans the whole canvas), then offsets for where the crew sits inside the stage.
+  // The crew itself: its cards and edge labels. Not the edge layer, which spans the whole stage, padding included.
+  const crewRects = () => [...(stage.current?.querySelectorAll('.crew-card, .crew-edge, .crew-empty') || [])].map(e => e.getBoundingClientRect());
+  // Fit measures the crew itself, then offsets for where the crew sits inside the stage.
   const fit = () => {
-    const at = stage.current.getBoundingClientRect(), parts = [...stage.current.children].map(e => e.getBoundingClientRect());
+    const at = stage.current.getBoundingClientRect(), parts = crewRects();
     if (!parts.length) return;
     const left = Math.min(...parts.map(r => r.left)), top = Math.min(...parts.map(r => r.top));
     const width = (Math.max(...parts.map(r => r.right)) - left) / view.scale, height = (Math.max(...parts.map(r => r.bottom)) - top) / view.scale;
@@ -84,10 +86,11 @@ export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onD
   // A saved crew that does not fit opens fitted. Only on opening, so adding an agent or the owner's own zoom and pan are never undone.
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      const parts = [...(stage.current?.children || [])].map(e => e.getBoundingClientRect());
+      const parts = crewRects();
       if (!parts.length || !viewport.current) return;
-      const width = Math.max(...parts.map(r => r.right)) - Math.min(...parts.map(r => r.left));
-      const height = Math.max(...parts.map(r => r.bottom)) - Math.min(...parts.map(r => r.top));
+      // Compared at 100%, whatever zoom the previous crew was left at.
+      const width = (Math.max(...parts.map(r => r.right)) - Math.min(...parts.map(r => r.left))) / view.scale;
+      const height = (Math.max(...parts.map(r => r.bottom)) - Math.min(...parts.map(r => r.top))) / view.scale;
       if (needsFit({ width, height }, { width: viewport.current.clientWidth, height: viewport.current.clientHeight })) fit();
     });
     return () => cancelAnimationFrame(frame);
