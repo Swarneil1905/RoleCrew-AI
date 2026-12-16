@@ -137,3 +137,56 @@ export function startParams({ card, rows, fallback, goal, workspace, picked, rou
     goal: goal.trim(), connectionId: lead.connectionId, model: lead.modelId, ...(overrides.length && { overrides }), ...(rounds && { maxRounds: rounds }),
     ...(budget && { budget }) };
 }
+
+// QA-09: the folder's parent, short enough for a card. The card's title already names the folder itself.
+// The renderer is not told the home folder; on Windows and macOS it is the first folder under Users, on Linux under home.
+const homeOf = path => /^([a-z]:[\\/]users[\\/][^\\/]+|\/(?:users|home)\/[^/]+)/i.exec(path)?.[1] || '';
+export function shortPath(path, home = homeOf(path)) {
+  const sep = path.includes('\\') ? '\\' : '/';
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  const homeParts = home ? home.split(/[\\/]/).filter(Boolean) : [];
+  const underHome = homeParts.length && homeParts.every((part, i) => parts[i]?.toLowerCase() === part.toLowerCase());
+  const root = underHome ? '~' : sep === '/' ? '' : parts[0];
+  const rest = parts.slice(underHome ? homeParts.length : sep === '/' ? 0 : 1, -1);
+  if (!rest.length) return root + sep;
+  return root + sep + (rest.length > 1 ? '…' + sep : '') + rest.at(-1);
+}
+
+// What New run says about the chosen folder, from workspaces.open. Undefined means the check is still running.
+export function folderNote(status) {
+  if (!status) return { kind: 'checking', text: 'Checking the folder…', ready: false };
+  if (status.error) return { kind: 'error', text: status.error, ready: false };
+  if (status.isRepository !== false) return { kind: 'repo', text: '', ready: true };
+  if (status.nestedRepository) {
+    const name = status.nestedRepository.split(/[\\/]/).filter(Boolean).pop();
+    return { kind: 'nested', nested: status.nestedRepository, ready: false,
+      text: `Not a git repository, but “${name}” inside it is one.` };
+  }
+  return { kind: 'plain', ready: false,
+    text: 'Not a git repository. Crews keep their changes on a branch, so choose the repository folder or run git init in this one.' };
+}
+
+const title = name => { const words = String(name).replace(/[_-]+/g, ' '); return words.charAt(0).toUpperCase() + words.slice(1); };
+const list = names => names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0];
+
+// QA-09: a crew file without a description is described by its agents: who writes, who reads.
+export function describeCrew(card) {
+  if (card.description) return card.description;
+  const writers = card.members.filter(m => m.writer).map(m => title(m.agent)), readers = card.members.filter(m => !m.writer).map(m => title(m.agent));
+  return [writers.length && `${list(writers)} ${writers.length > 1 ? 'write' : 'writes'}.`,
+    readers.length && `${list(readers)} ${readers.length > 1 ? 'read' : 'reads'}.`].filter(Boolean).join(' ');
+}
+
+// QA-09: each agent row shows the model it will use. One with no model of its own shows the run default, marked so.
+export function rowValue(row, fallback) {
+  if (row.value) return { value: row.value, isDefault: false };
+  return fallback ? { value: { connectionId: fallback.connectionId, modelId: fallback.modelId }, isDefault: true } : { value: null, isDefault: false };
+}
+
+// One line under Agents in this run naming who uses the run default, instead of a marker squeezed into every row.
+export function defaultNote(rows, fallback) {
+  const named = rows.filter(row => rowValue(row, fallback).isDefault && !row.picked).map(row => row.agent);
+  if (!named.length || !fallback) return '';
+  const who = named.length === rows.length ? 'Every agent uses' : `${list(named)} ${named.length > 1 ? 'use' : 'uses'}`;
+  return `${who} ${fallback.name || fallback.modelId}, the run default. Pick a model in a row to change it for this run.`;
+}

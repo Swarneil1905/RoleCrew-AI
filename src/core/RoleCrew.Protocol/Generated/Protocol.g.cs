@@ -1292,6 +1292,10 @@ public sealed record WorkspaceStatus
     public required string? Branch { get; init; }
     [JsonPropertyName("files")]
     public required IReadOnlyList<FileChange> Files { get; init; }
+    [JsonPropertyName("isRepository")]
+    public bool? IsRepository { get; init; }
+    [JsonPropertyName("nestedRepository")]
+    public string? NestedRepository { get; init; }
 }
 
 public sealed record PendingApproval
