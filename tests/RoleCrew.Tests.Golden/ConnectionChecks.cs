@@ -157,6 +157,10 @@ internal static partial class Program
         var plain = Path.Combine(root, "plain"); Directory.CreateDirectory(plain);
         var folderOnly = await host.WorkspacesOpenAsync(new() { Path = plain }, default);
         Expect(folderOnly.Branch == null && folderOnly.Files.Count == 0, "a plain folder has no branch");
+        // QA-09: New run says at once whether the folder is a repository, and offers one a level down.
+        Expect(opened.IsRepository == true && folderOnly.IsRepository == false && folderOnly.NestedRepository == null, "a plain folder is reported as one");
+        var wrapper = await host.WorkspacesOpenAsync(new() { Path = root }, default);
+        Expect(wrapper.IsRepository == false && wrapper.NestedRepository == repo, "a repository one level down is offered");
         await ExpectThrows<DirectoryNotFoundException>(() => host.WorkspacesOpenAsync(new() { Path = Path.Combine(root, "missing") }, default), "missing folder accepted");
         await ExpectThrows<ArgumentException>(() => host.WorkspacesOpenAsync(new() { Path = "relative" }, default), "relative path accepted");
         await ExpectThrows<KeyNotFoundException>(() => host.WorkspacesStatusAsync(new() { WorkspaceId = "ws-unknown" }, default), "unknown workspace");

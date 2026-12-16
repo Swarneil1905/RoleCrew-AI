@@ -62,7 +62,10 @@ app.whenReady().then(async () => {
     await type('Fix the returns total');
     await click('Choose folder');
     await until("document.querySelector('.nr-workspaces [aria-checked=true]')");
-    assert.match(await text('.nr-workspaces [aria-checked=true]'), /ledger[\s\S]*C:\\Work\\ledger/);
+    // QA-09: the card names the folder, its parent shortened, and the branch the check found.
+    await until("document.querySelector('.nr-workspaces [aria-checked=true] .nr-branch').textContent === 'main'");
+    assert.match(await text('.nr-workspaces [aria-checked=true]'), /^ledger\s+C:\\Work\s+main$/);
+    assert.equal(await js("document.querySelector('.nr-workspaces [aria-checked=true]').title"), 'C:\\Work\\ledger');
     await shot('mixed-crew');
     assert.match(await text('.nr-consent'), /Send this run’s data to Anthropic/);
     assert.equal(await js("document.querySelector('.nr-footer .primary').disabled"), true);
@@ -91,6 +94,18 @@ app.whenReady().then(async () => {
     await shot('provider-not-set-up');
     await click('Set it up');
     assert.equal((await js('window.log')).at(-1), 'models');
+
+    // QA-09: a folder that wraps a repository is caught on pick, keeps the other folders listed, and offers the one inside.
+    await click('mixed');
+    await js("void (window.rolecrewFolders.choose = async () => 'C:\\\\Downloads\\\\Birthday')");
+    await click('Choose folder');
+    await until("document.querySelector('.nr-folder-note')");
+    assert.match(await text('.nr-folder-note'), /Not a git repository, but “site” inside it is one\.\s*Use site/);
+    assert.equal(await js("document.querySelector('.nr-footer .primary').disabled"), true);
+    await click('Use site');
+    await until("document.querySelector('.nr-workspaces [aria-checked=true]')?.title === 'C:\\\\Downloads\\\\Birthday\\\\site'");
+    assert.deepEqual(await js("[...document.querySelectorAll('.nr-folder strong')].map(s => s.textContent)"), ['site', 'Birthday', 'ledger']);
+    assert.equal(await js("getComputedStyle(document.querySelector('.nr-footer')).position"), 'sticky');
     console.log('New run verified'); app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }
 });

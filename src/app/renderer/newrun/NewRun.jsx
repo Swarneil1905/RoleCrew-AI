@@ -4,7 +4,7 @@ import { CrewCards } from './CrewCards.jsx';
 import { AgentsSection } from './AgentsSection.jsx';
 import { Workspace } from './Workspace.jsx';
 import { blockers, cloudApproval, costRange, crewCard, defaultBudget, effective, money, readRecent, recentKey, recipients, remember, singleCard,
-  startParams, dataNote, defaultModel } from './new-run-model.mjs';
+  startParams, dataNote, defaultModel, folderNote } from './new-run-model.mjs';
 import './new-run.css';
 
 const errorText = error => error?.message || 'The request could not be completed.';
@@ -33,6 +33,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   const [workspace, setWorkspace] = useState(() => defaultWorkspace || readRecent(localStorage)[0] || '');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [loadError, setLoadError] = useState('');
   const [rounds, setRounds] = useState();
+  const [statuses, setStatuses] = useState({});
   const [budget, setBudget] = useState();
   useEffect(() => setCrewId(initialCrew || seed.crew || ''), [initialCrew, seed]);
   useEffect(() => {
@@ -62,10 +63,30 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   const rows = useMemo(() => effective(card, picked, fallback, models), [card, picked, fallback, models]);
   const issues = blockers(rows, providers, fallback);
   const to = recipients(rows, providers), gate = cloudApproval(to, askCloud, approved);
-  const ready = issues.length === 0 && goal.trim() && workspace.trim() && models.length > 0 && !gate.required;
+  // The settings default and the current pick stay listed with the recent ones, in a fixed order, so choosing a card never hides or moves one.
+  const places = [...new Set([defaultWorkspace, ...recent, workspace].filter(Boolean))];
+  // QA-09: check each folder as it appears, so a folder that is not a repository is caught on pick, not at Preview run.
+  const placesKey = places.join('\n');
+  useEffect(() => {
+    if (!connected) return;
+    let active = true;
+    for (const path of places.filter(item => !(item in statuses)))
+      client.request('workspaces.open', { path }).then(status => status, reason => ({ error: errorText(reason) }))
+        .then(status => { if (active) setStatuses(current => ({ ...current, [path]: status })); });
+    return () => { active = false; };
+  }, [client, connected, placesKey]);
+  const folderReady = folderNote(statuses[workspace]).ready;
+  const ready = issues.length === 0 && goal.trim() && workspace.trim() && folderReady && models.length > 0 && !gate.required;
+  // A chosen folder joins the recent list at once, so picking another card never drops it (QA-09).
+  function pickFolder(path) {
+    setWorkspace(path);
+    if (recent.includes(path)) return;
+    const next = remember(recent, path);
+    localStorage.setItem(recentKey, JSON.stringify(next)); setRecent(next);
+  }
   async function choose() {
     const path = await window.rolecrewFolders.choose();
-    if (path) setWorkspace(path);
+    if (path) pickFolder(path);
   }
   async function preview(event) {
     event.preventDefault();
@@ -78,7 +99,6 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
       setApproved([]); onCreated(result);
     } catch (reason) { setError(errorText(reason)); } finally { setBusy(false); }
   }
-  const places = recent.includes(workspace) || !workspace ? recent : [workspace, ...recent];
   return <form className="new-run nr" onSubmit={preview} aria-label="New run">
     <h1>New run</h1>
     <label className="nr-goal"><span className="nr-title">Goal</span>
@@ -91,7 +111,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     {rounds && <p className="muted">Round limit for this run: {rounds}</p>}
     {runLimit && <p className="muted">Budget for this run: {runLimit.maxTokens.toLocaleString('en-US')} tokens
       {Number(runLimit.maxUsd) > 0 && ` and $${runLimit.maxUsd}`}</p>}
-    <Workspace value={workspace} recent={places} onChange={setWorkspace} onChoose={window.rolecrewFolders ? choose : undefined} />
+    <Workspace value={workspace} recent={places} statuses={statuses} onChange={pickFolder} onChoose={window.rolecrewFolders ? choose : undefined} />
     <Footer rows={rows} card={card} providers={providers} busy={busy} ready={!!ready} error={error}
       consent={askCloud ? gate.text : ''} approved={!gate.required} onApprove={on => setApproved(on ? to : [])} />
   </form>;

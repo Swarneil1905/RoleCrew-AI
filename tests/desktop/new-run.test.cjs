@@ -33,6 +33,10 @@ test('Electron new run starts a mixed cloud and local crew without typing a mode
         if (method === 'crews.get') return {crewId:params.crewId, yaml:files[params.crewId]};
         if (method === 'models.list') return {models};
         if (method === 'connections.list') return {connections:[{connectionId:'ollama',credentialStored:false},{connectionId:'anthropic',credentialStored:true}]};
+        if (method === 'workspaces.open') {
+          const nested = params.path.endsWith('Birthday') ? params.path + '\\\\site' : null;
+          return {workspaceId:'ws-'+params.path.length, path:params.path, branch:nested ? null : 'main', files:[], isRepository:!nested, nestedRepository:nested};
+        }
         if (method === 'runs.start') { if (window.failNext) { window.failNext = false; throw new Error('Choose a folder that is a git repository.'); } window.log.push(params); return {runId:'r1'}; }
         throw new Error('Unexpected ' + method);
       } };

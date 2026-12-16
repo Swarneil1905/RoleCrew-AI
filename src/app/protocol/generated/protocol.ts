@@ -797,6 +797,8 @@ export interface WorkspaceStatus {
   path: string;
   branch: string | null;
   files: Array<FileChange>;
+  isRepository?: boolean | null;
+  nestedRepository?: string | null;
 }
 
 export interface PendingApproval {

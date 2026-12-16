@@ -900,7 +900,9 @@
         "workspaceId": {"type": "string", "minLength": 1},
         "path": {"type": "string", "minLength": 1},
         "branch": {"anyOf": [{"type": "string"},{"type": "null"}]},
-        "files": {"type": "array", "items": {"$ref": "#/$defs/FileChange"}}
+        "files": {"type": "array", "items": {"$ref": "#/$defs/FileChange"}},
+        "isRepository": {"anyOf": [{"type": "boolean"},{"type": "null"}], "description": "False when the folder is not inside a git work tree."},
+        "nestedRepository": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}], "description": "A git repository one level down, offered when the folder itself is not one."}
       },
       "required": ["workspaceId", "path", "branch", "files"],
       "additionalProperties": false

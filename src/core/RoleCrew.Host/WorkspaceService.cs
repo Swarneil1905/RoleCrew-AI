@@ -26,7 +26,8 @@ public sealed class WorkspaceService
         lock (opened) path = opened.TryGetValue(workspaceId, out var known) ? known : throw new KeyNotFoundException("Open this folder first.");
         if (!Directory.Exists(path)) throw new DirectoryNotFoundException("That folder no longer exists.");
         var inside = (await Git(path, ct, "rev-parse", "--is-inside-work-tree")) is { ExitCode: 0 } probe && probe.Output.Trim() == "true";
-        if (!inside) return new() { WorkspaceId = workspaceId, Path = path, Branch = null, Files = [] };
+        if (!inside) return new() { WorkspaceId = workspaceId, Path = path, Branch = null, Files = [], IsRepository = false,
+            NestedRepository = NestedRepository(path) };
         var branch = (await Git(path, ct, "rev-parse", "--abbrev-ref", "HEAD")) is { ExitCode: 0 } head ? head.Output.Trim() : null;
         // A repository with no commits has no HEAD: report no branch name rather than the literal "HEAD".
         if (branch == "HEAD") branch = (await Git(path, ct, "symbolic-ref", "--short", "HEAD")) is { ExitCode: 0 } sym ? sym.Output.Trim() : null;
@@ -46,7 +47,19 @@ public sealed class WorkspaceService
                 var (added, removed) = counts.GetValueOrDefault(file);
                 files.Add(new() { Path = file, Added = added, Removed = removed });
             }
-        return new() { WorkspaceId = workspaceId, Path = path, Branch = branch, Files = files };
+        return new() { WorkspaceId = workspaceId, Path = path, Branch = branch, Files = files, IsRepository = true };
+    }
+
+    /// <summary>QA-09: a folder that wraps a repository (a download unzipped one level deep) gets that repository offered.
+    /// Only the first level is checked, in name order, so a large folder costs one directory listing.</summary>
+    internal static string? NestedRepository(string folder)
+    {
+        try
+        {
+            return Directory.EnumerateDirectories(folder).Order(StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault(child => Path.Exists(Path.Combine(child, ".git")));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private static async Task<(int ExitCode, string Output)> Git(string folder, CancellationToken ct, params string[] args)
