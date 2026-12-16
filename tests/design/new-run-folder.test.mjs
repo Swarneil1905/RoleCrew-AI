@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crewCard, defaultNote, describeCrew, effective, folderNote, rowValue, shortPath } from '../../src/app/renderer/newrun/new-run-model.mjs';
+import { crewCard, defaultNote, describeCrew, effective, folderBadge, folderNote, rowValue, shortPath } from '../../src/app/renderer/newrun/new-run-model.mjs';
 
 // QA-09: the card shows the folder name, a shortened path and the branch.
 test('a long path is shortened to the folder its parent sits in, with the home folder as ~', () => {
@@ -24,7 +24,7 @@ test('picking a folder says right away what kind of folder it is, and offers a r
   assert.equal(wrapper.nested, 'C:\\Downloads\\Birthday-Surprise-Website\\site');
   assert.equal(wrapper.ready, true);
   assert.match(wrapper.text, /“site” inside it is one/);
-  assert.deepEqual(folderNote({ error: 'That folder does not exist.' }), { kind: 'error', text: 'That folder does not exist.', ready: false });
+  assert.deepEqual(folderNote({ error: 'That folder does not exist.' }), { kind: 'error', text: 'That folder does not exist.', ready: false, retry: false });
 });
 
 // QA-09: a crew card without a description gets one from its agents.
@@ -55,4 +55,16 @@ test('an agent with no model of its own shows the run default in its own row', (
   assert.deepEqual(rowValue(rows[0], null), { value: null, isDefault: false });
   assert.equal(defaultNote(rows, models[0]), 'Every agent uses qwen3:8b, the run default. Pick a model in a row to change it for this run.');
   assert.equal(defaultNote(own, models[0]), 'lead uses qwen3:8b, the run default. Pick a model in a row to change it for this run.');
+});
+
+// QA-14: a check that times out is not "Not found", and says how to try again.
+test('a folder check that fails says why in plain words and can be retried', () => {
+  const missing = folderNote({ error: 'That folder does not exist.' });
+  assert.deepEqual([missing.kind, missing.retry, folderBadge({ error: 'That folder does not exist.' })], ['error', false, 'Not found']);
+  const slow = folderNote({ error: 'RPC request timed out.' });
+  assert.equal(slow.text, 'Couldn’t check this folder in time.');
+  assert.equal(slow.retry, true);
+  assert.equal(folderBadge({ error: 'RPC request timed out.' }), 'Couldn’t check');
+  assert.deepEqual([folderBadge(undefined), folderBadge({ isRepository: true, branch: 'main' }), folderBadge({ isRepository: true, branch: null }),
+    folderBadge({ isRepository: false })], ['Checking…', 'main', 'No commits yet', 'Plain folder']);
 });

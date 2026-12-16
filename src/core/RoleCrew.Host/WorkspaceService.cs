@@ -9,6 +9,8 @@ namespace RoleCrew.Host;
 public sealed class WorkspaceService
 {
     private readonly Dictionary<string, string> opened = [];
+    // Each git command gets this long. Four commands at most stay under the app's 30-second request limit.
+    internal static TimeSpan GitLimit { get; set; } = TimeSpan.FromSeconds(6);
 
     public async Task<WorkspaceStatus> OpenAsync(string path, CancellationToken ct)
     {
@@ -72,8 +74,20 @@ public sealed class WorkspaceService
         {
             using var process = Process.Start(start)!;
             process.StandardInput.Close();
+            // QA-14: read both pipes. Git can print many line-ending warnings to stderr; an unread pipe fills and git waits forever.
             var output = process.StandardOutput.ReadToEndAsync(ct);
-            await process.WaitForExitAsync(ct);
+            var errors = process.StandardError.ReadToEndAsync(ct);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(GitLimit);
+            try { await process.WaitForExitAsync(limit.Token); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                // A slow command is treated as failed, so New run still gets an answer well within its 30-second request limit.
+                try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                return (-1, "");
+            }
+            try { await Task.WhenAll(output, errors).WaitAsync(TimeSpan.FromSeconds(5), ct); }
+            catch (TimeoutException) { return (-1, ""); }
             return (process.ExitCode, await output);
         }
         catch (System.ComponentModel.Win32Exception) { return (-1, ""); }
