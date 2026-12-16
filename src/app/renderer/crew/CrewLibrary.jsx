@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { ProviderMark } from '../../design/ProviderMark.js';
 import { libraryRow } from './crew-model.mjs';
 
-export function CrewLibrary({ agents, members, agentModels, models, highlight, onAdd, creating, setCreating, agentName, setAgentName, onCreate }) {
+export function CrewLibrary({ agents, members, agentModels, models, fallback = '', highlight, onAdd, creating, setCreating, agentName, setAgentName,
+  onCreate }) {
   const [query, setQuery] = useState('');
   const shown = agents.filter(id => id.includes(query.trim().toLowerCase()));
   return <section className="crew-library" aria-label="Agent library"><h2>Agents</h2>
@@ -16,7 +17,8 @@ export function CrewLibrary({ agents, members, agentModels, models, highlight, o
         draggable={!inCrew} onDragStart={event => { event.dataTransfer.setData('text/plain', id); event.dataTransfer.effectAllowed = 'copy'; }}>
         {row.mark && <ProviderMark provider={row.mark} size={20} decorative />}
         <strong>{id}</strong>{row.chip && <span className="crew-kind">{row.chip}</span>}
-        <small>{[row.model || 'No model set', inCrew && 'In this crew'].filter(Boolean).join(' · ')}</small>
+        <small>{[row.model || (inCrew && fallback ? fallback + ' · crew default' : 'No model set'), inCrew && 'In this crew']
+          .filter(Boolean).join(' · ')}</small>
         {!inCrew && <button tabIndex={-1} aria-label={'Add ' + id + ' as subagent'} onClick={() => onAdd(id)}>Add to crew</button>}
       </li>;
     })}</ul>

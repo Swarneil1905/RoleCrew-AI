@@ -2,20 +2,20 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cardFor, cardMark, crewSummary, curve, edgeLabel, fitView, libraryRow, loadCrew, newCrew, rulesText, runtimeChip, zoomBy } from '../../src/app/renderer/crew/crew-model.mjs';
 
-test('a card shows the mark, runtime, access and worktree of its member', () => {
+test('a card shows the mark, runtime and access of its member, and a writer its worktree', () => {
   const lead = cardFor({ agent: 'lead', access: 'write', worktree: 'main', runtime: 'codex' }, true);
   assert.deepEqual([lead.mark, lead.subtitle, lead.badges], ['codex', 'Codex · main agent', ['writes', 'worktree main']]);
   const cloud = cardFor({ agent: 'r', runtime: 'model', connection: 'anthropic', model: 'claude-x' }, false);
-  assert.deepEqual([cloud.mark, cloud.subtitle, cloud.badges], ['anthropic', 'claude-x · Cloud model', ['read only', 'worktree main']]);
+  assert.deepEqual([cloud.mark, cloud.subtitle, cloud.badges], ['anthropic', 'claude-x · Cloud model', ['read only']]);
   assert.equal(cardMark({ agent: 'a' }), 'ollama');
   assert.equal(cardMark({ agent: 'a', runtime: 'acp' }), null);
 });
 
-test('edges say what flows: turns in a huddle, research to a reader, the diff to a reviewer, work to a writer (UI-42)', () => {
+test('edges say what flows, from the subagent role (UI-42, QA-11)', () => {
   assert.equal(edgeLabel('huddle', { agent: 'x' }), 'takes turns');
   assert.equal(edgeLabel('delegation', { agent: 'researcher', access: 'read' }), 'delegates research');
   assert.equal(edgeLabel('delegation', { agent: 'reviewer', access: 'read' }), 'reviews diff');
-  assert.equal(edgeLabel('delegation', { agent: 'reviewer', access: 'write' }), 'delegates');
+  assert.equal(edgeLabel('delegation', { agent: 'reviewer', access: 'write' }), 'reviews diff');
 });
 
 test('zoom moves in 10% steps between 50% and 200%, and Fit centres the crew at no more than 100% (UI-42)', () => {
