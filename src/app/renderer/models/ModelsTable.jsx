@@ -40,7 +40,7 @@ export function ModelsTable({ models, onToggle, onPrice }) {
           <td><span className="model-name">{mark && <ProviderMark provider={mark.provider} via={mark.via} size={16} decorative />}{model.name}</span>
             {(model.supportsTools || model.supportsVision) && <span className="model-picker-badges">
               {model.supportsTools && <span>Tools</span>}{model.supportsVision && <span>Vision</span>}</span>}</td>
-          <td>{contextLabel(model.contextWindow)}</td><td>{price.known ? `${price.input} / ${price.output}` : price.input}</td>
+          <td>{contextLabel(model.contextWindow)}</td><td>{price.text}</td>
           <td>{price.source}{' '}{(!price.known || model.priceSource === 'user') && <button onClick={() => setPricing(model.modelId)}>Set price</button>}
             {pricing === model.modelId && <PriceForm model={model} onSave={async (m, a, b) => { await onPrice(m, a, b); setPricing(null); }} />}</td>
           <td><input type="checkbox" role="switch" aria-label={'Enable ' + model.name} checked={model.enabled}

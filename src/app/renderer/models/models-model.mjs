@@ -46,9 +46,14 @@ export function contextLabel(tokens) {
 
 const sources = { provider_api: () => 'From the provider', user: () => 'Set by you', local: () => 'Free, runs locally',
   bundled: m => 'Bundled table' + (m.priceAsOf ? `, as of ${m.priceAsOf}` : '') };
+// `text` is the one line the table shows. A local model reads Free, local, as in the picker, never "$0 / $0" (QA-13).
 export function priceLabel(m) {
-  if (m.inputPerMillion == null || m.outputPerMillion == null) return { input: 'Price unknown', output: 'Price unknown', source: 'No price yet', known: false };
-  return { input: '$' + m.inputPerMillion, output: '$' + m.outputPerMillion, source: (sources[m.priceSource] || (() => 'Unknown source'))(m), known: true };
+  if (m.inputPerMillion == null || m.outputPerMillion == null) {
+    return { input: 'Price unknown', output: 'Price unknown', text: 'Price unknown', source: 'No price yet', known: false };
+  }
+  const input = '$' + m.inputPerMillion, output = '$' + m.outputPerMillion;
+  return { input, output, text: m.location === 'local' ? 'Free, local' : `${input} / ${output}`,
+    source: (sources[m.priceSource] || (() => 'Unknown source'))(m), known: true };
 }
 
 export const parsePrice = text => /^\d+(\.\d{1,6})?$/.test(text.trim()) ? text.trim() : null;
@@ -66,12 +71,15 @@ export function checkedLabel(checkedAt, now = Date.now()) {
 // The line beside a refreshing screen: how old the shown result is, and that a newer one is on its way.
 export const checkLine = (checkedAt, refreshing, now) => [checkedLabel(checkedAt, now), refreshing && 'Refreshing…'].filter(Boolean).join(' · ');
 
-export function testLine(testing, result) {
+// A kept check ends with when it ran (QA-13), since the status bar's check at startup fills it before Models opens.
+export function testLine(testing, result, now = Date.now()) {
   if (testing) return 'Testing…';
   if (!result) return 'Not tested in this session';
-  if (!result.reachable) return result.message;
+  const checked = checkedLabel(result.checkedAt, now);
+  const when = checked ? ` ${checked}.` : '';
+  if (!result.reachable) return result.message + when;
   const models = result.modelCount === 1 ? '1 model' : `${result.modelCount} models`;
-  return `Connected${result.ms == null ? '' : ` in ${result.ms} ms`}. ${models}.`;
+  return `Connected${result.ms == null ? '' : ` in ${result.ms} ms`}. ${models}.${when}`;
 }
 
 // Same order as the core: the crew file's connection, else Ollama when the runtime says so, else the agent file's "connection:model".

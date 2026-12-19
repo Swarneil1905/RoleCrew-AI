@@ -2,30 +2,39 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../../design/Icon.js';
 import { Status } from './controls.jsx';
 import { budgetMeter, crewCount, fitCount, providerName } from '../status-model.mjs';
+import { allChecks, healthItems, onCheck, recordCheck } from '../connection-checks.mjs';
+import { checkedLabel } from '../models/models-model.mjs';
 
 // Per-connection health for the status bar. Cores without connections.list report connections as not set up.
+// Each check goes into the window's one record of checks (QA-13), which Models reads and writes too, so a later test
+// in Models updates the bar as well.
 export function useConnectionHealth(client, connected) {
-  const [health, setHealth] = useState({ state: 'loading', connections: [] });
+  const [list, setList] = useState(null);
+  const [checks, setChecks] = useState(allChecks);
+  useEffect(() => onCheck(() => setChecks(allChecks())), []);
   useEffect(() => {
     if (!connected) return;
     let active = true;
     client.request('connections.list', {}).then(async ({ connections }) => {
-      const tested = await Promise.all(connections.map(connection => client.request('connections.test', { connectionId: connection.connectionId })
-        .then(result => ({ ...connection, ...result }), reason => ({ ...connection, reachable: false, message: reason?.message || '' }))));
-      if (active) setHealth({ state: 'ready', connections: tested });
-    }, () => { if (active) setHealth({ state: 'unavailable', connections: [] }); });
+      await Promise.all(connections.map(connection => client.request('connections.test', { connectionId: connection.connectionId })
+        .then(result => result, reason => ({ reachable: false, message: reason?.message || '' }))
+        .then(result => { if (active) recordCheck(connection.connectionId, result); })));
+      if (active) setList(connections);
+    }, () => { if (active) setList('unavailable'); });
     return () => { active = false; };
   }, [connected, client]);
-  return health;
+  if (list === 'unavailable') return { state: 'unavailable', connections: [] };
+  return list ? { state: 'ready', connections: healthItems(list, checks) } : { state: 'loading', connections: [] };
 }
 
 function Health({ connected, loading, health }) {
   const core = <span className="health-item"><Icon name={connected ? 'done' : 'failed'} />Core
     <span className="sr-only">{connected ? ' connected' : loading ? ' connecting' : ' needs attention'}</span></span>;
   if (health.state !== 'ready') return <>{core}{health.state === 'unavailable' && <span className="muted">Connections not set up</span>}</>;
-  return <>{core}{health.connections.map(item => <span key={item.connectionId} className="health-item" title={item.message}>
-    <Icon name={item.reachable ? 'done' : 'failed'} />{providerName(item.provider)}
-    <span className="sr-only">{item.reachable ? ' reachable' : ' unreachable'}</span></span>)}</>;
+  return <>{core}{health.connections.map(item => <span key={item.connectionId} className="health-item"
+    title={[item.message, checkedLabel(item.checkedAt)].filter(Boolean).join('. ') || undefined}>
+    <Icon name={!item.checked ? 'idle' : item.reachable ? 'done' : 'failed'} />{providerName(item.provider)}
+    <span className="sr-only">{!item.checked ? ' checking' : item.reachable ? ' reachable' : ' unreachable'}</span></span>)}</>;
 }
 
 // Items keep their order; when the bar is too narrow they collapse from the right into a More menu, so it never wraps.
