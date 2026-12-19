@@ -16,7 +16,7 @@ test('runs group by what needs attention, hide empty groups and keep the newest 
   const groups = groupRuns(runs, now);
   assert.deepEqual(groups.map(group => [group.name, group.runs.map(item => item.runId)]), [
     ['Needs you', ['waiting', 'asks', 'reconcile']], ['Running', ['planned', 'running']],
-    ['Done today', ['stopped', 'done-today']], ['Earlier', ['older-done']]
+    ['Stopped or failed', ['stopped']], ['Ended', ['done-today', 'older-done']]
   ]);
   assert.deepEqual(groupRuns([], now), []);
 });
@@ -25,8 +25,18 @@ test('a run moves between groups when its recorded state changes', () => {
   const item = run('one', 'running', '2026-12-03T14:00:00');
   assert.equal(groupRuns([item], now)[0].name, 'Running');
   assert.equal(groupRuns([{ ...item, state: 'awaiting_approval' }], now)[0].name, 'Needs you');
-  assert.equal(groupRuns([{ ...item, state: 'paused' }], now)[0].name, 'Paused');
-  assert.equal(groupRuns([{ ...item, state: 'completed' }], now)[0].name, 'Done today');
+  assert.equal(groupRuns([{ ...item, state: 'paused' }], now)[0].name, 'Running');
+  assert.equal(groupRuns([{ ...item, state: 'completed', endReason: 'accepted' }], now)[0].name, 'Done');
+});
+
+// QA-08: the group comes from how the run ended, not from the day it ended. Only an accepted run is Done.
+test('each end reason lands in one group', () => {
+  const ended = reason => groupRuns([run('r', reason === 'failed' ? 'failed' : 'completed', '2026-11-26T10:00:00', { endReason: reason })], now)[0].name;
+  assert.equal(ended('accepted'), 'Done');
+  assert.equal(ended('crew_finished'), 'Needs you');
+  for (const reason of ['owner_stopped', 'round_limit', 'budget', 'stalled', 'failed']) assert.equal(ended(reason), 'Stopped or failed', reason);
+  assert.equal(groupRuns([run('old', 'completed', '2026-11-26T10:00:00')], now)[0].name, 'Ended');
+  assert.equal(groupRuns([run('old', 'failed', '2026-11-26T10:00:00')], now)[0].name, 'Stopped or failed');
 });
 
 test('meta shows age while active and spend when done, never $0.00 for unknown spend', () => {
@@ -49,7 +59,7 @@ test('agent states use the spec words and the context menu follows the run state
   assert.deepEqual(agentState('retryable'), { label: 'Interrupted', icon: 'blocked' });
   assert.deepEqual(agentState('stopped'), { label: 'Stopped', icon: 'stopped' });
   assert.deepEqual(agentState('something-new'), { label: 'State unknown', icon: 'idle' });
-  for (const name of ['Needs you', 'Running', 'Paused', 'Done today', 'Earlier']) assert.match(groupId(name), /^run-group-[a-z0-9-]+$/, name);
+  for (const name of ['Needs you', 'Running', 'Stopped or failed', 'Done', 'Ended']) assert.match(groupId(name), /^run-group-[a-z0-9-]+$/, name);
   assert.equal(groupId('Needs you'), 'run-group-needs-you');
   const items = state => runMenuItems({ state }).map(item => item.label + (item.disabled ? ' (disabled)' : ''));
   // The menu offers the run header's actions for the state, then Open Inspector; nothing is disabled-but-visible (UI-53).

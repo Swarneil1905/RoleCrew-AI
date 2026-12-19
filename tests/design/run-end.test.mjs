@@ -27,14 +27,20 @@ test('a round-limit run says why and offers Run again and a raised limit', () =>
 test('a finished crew waits for the owner to accept, and sits under Needs you', () => {
   assert.deepEqual(ending(run('crew_finished')).actions, ['accept']);
   assert.equal(groupRuns([run('crew_finished')], new Date('2026-12-06T12:00:00Z'))[0].name, 'Needs you');
-  assert.equal(groupRuns([run('round_limit')], new Date('2026-12-06T12:00:00Z'))[0].name, 'Done today');
+  assert.equal(groupRuns([run('round_limit')], new Date('2026-12-06T12:00:00Z'))[0].name, 'Stopped or failed');
 });
 
-test('a run that has not ended has no ending, and an old run keeps its state word', () => {
+test('a run that has not ended has no ending, and an old run never reads Done', () => {
   assert.equal(ending({ state: 'running', endReason: null }), null);
   assert.equal(ending({ state: 'completed' }), null);
   assert.equal(runStateOf({ state: 'running' }).label, 'Running');
   assert.equal(runStateOf(run('budget')).label, 'Stopped');
+  // QA-08: a run recorded before end reasons existed cannot say whether its goal was met.
+  assert.equal(runStateOf({ state: 'completed' }).label, 'Ended');
+  assert.equal(statusLabel(run(undefined)), 'Ended');
+  assert.equal(stepLabel(run(undefined)), 'Ended');
+  assert.equal(tone(run(undefined)), 'muted');
+  assert.equal(statusLabel(run(undefined, { state: 'cancelled' })), 'Stopped');
 });
 
 test('Run again seeds a new run; raising doubles the limit', () => {

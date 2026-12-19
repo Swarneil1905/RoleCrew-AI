@@ -48,14 +48,18 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   await js(`${row('test-run')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }))`);
   await until(`document.activeElement.textContent === 'Pause'`);
   await js(`document.activeElement.click()`);
-  await until(`${groups} === 'Needs you 1: Second independent run / Paused 1: Owner-entered test prompt'`);
+  // A paused run is still live, so it stays under Running (QA-08); its row says Paused.
+  await until(`${row('test-run')}?.textContent.includes('Paused')`);
+  assert.equal(await js(groups), 'Needs you 1: Second independent run / Running 1: Owner-entered test prompt');
   assert.deepEqual(requests.filter(r => r.method === 'runs.pause').at(-1).params, { runId: 'test-run' });
   assert.equal(await js(`document.querySelector('.run-heading h1').textContent`), 'Second independent run', 'Menu actions do not change the open run');
 
   // A finished run offers Export transcript and Run again, never Pause or Stop.
   Object.assign(owner, { state: 'completed' });
   await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
-  await until(`${row('test-run')}?.textContent.includes('Done') || ${row('test-run')}?.textContent.includes('Stopped')`);
+  // With no end reason the core cannot say the goal was met, so the run reads Ended under its own group (QA-08).
+  await until(`${row('test-run')}?.textContent.includes('Ended')`);
+  assert.match(await js(groups), /Ended 1: Owner-entered test prompt/);
   await js(`${row('test-run')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }))`);
   await until(`document.activeElement.textContent === 'Export transcript'`);
   assert.deepEqual(await js(`[...document.querySelectorAll('.run-menu button')].map(b => b.textContent + (b.disabled ? ' (disabled)' : ''))`),

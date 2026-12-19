@@ -4,11 +4,12 @@ import { ageSince } from '../sidebar-model.mjs';
 import { ending } from '../run-end-model.mjs';
 
 const finished = new Set(['completed', 'failed', 'cancelled']);
+// A completed run reaches these words only when it was recorded before end reasons existed, so it reads Ended, not Done (QA-08).
 const statusText = { planned: 'Planned', running: 'Working', awaiting_approval: 'Waiting for you', paused: 'Paused',
-  needs_reconciliation: 'Needs reconciliation', completed: 'Done', failed: 'Failed', cancelled: 'Stopped' };
+  needs_reconciliation: 'Needs reconciliation', completed: 'Ended', failed: 'Failed', cancelled: 'Stopped' };
 // Tone drives the dot and the status text colour. Tokens only, so light and dark both work.
 const tones = { awaiting_approval: 'waiting', needs_reconciliation: 'waiting', failed: 'danger', running: 'working', planned: 'working',
-  paused: 'muted', completed: 'done', cancelled: 'muted' };
+  paused: 'muted', completed: 'muted', cancelled: 'muted' };
 
 export const columns = [['status', 'Status'], ['goal', 'Run'], ['crew', 'Crew'], ['step', 'Step'], ['spend', 'Spend'], ['updated', 'Updated']];
 
@@ -25,7 +26,7 @@ export const tone = run => run.pendingApprovals > 0 ? 'waiting' : ending(run)?.t
 export const statusLabel = run => run.pendingApprovals > 0 && run.state !== 'awaiting_approval' ? 'Waiting for you'
   : ending(run)?.label || statusText[run.state] || 'Status unknown';
 export const crewLabel = run => crewDisplay(run);
-export const stepLabel = run => run.stepLabel || (finished.has(run.state) ? ending(run)?.label || 'Done' : '');
+export const stepLabel = run => run.stepLabel || (finished.has(run.state) ? ending(run)?.label || statusText[run.state] : '');
 export const spendCell = run => run.spentUsd == null && Number(run.budgetUsd) !== 0 ? '—' : runSpendLabel(run);
 export const updatedCell = (run, now) => ageSince(run.updatedAt, now);
 

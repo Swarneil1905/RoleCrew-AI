@@ -2,20 +2,22 @@ import { runSpendLabel } from './ledger-model.mjs';
 import { ending, headerActions } from './run-end-model.mjs';
 
 const finished = new Set(['completed', 'failed', 'cancelled']);
-const groupNames = ['Needs you', 'Running', 'Paused', 'Done today', 'Earlier'];
-const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const groupNames = ['Needs you', 'Running', 'Stopped or failed', 'Done', 'Ended'];
 
-function groupOf(run, now) {
-  if (ending(run)?.label === 'Waiting for you') return 'Needs you';
-  if (finished.has(run.state)) return sameDay(new Date(run.updatedAt), now) ? 'Done today' : 'Earlier';
+// QA-08: a finished run is grouped by how it ended, never by the day. Only an accepted run is Done. A run recorded before
+// end reasons existed cannot say whether its goal was met, so a completed one sits under Ended. A paused run is still live.
+function groupOf(run) {
+  const end = ending(run);
+  if (end) return end.label === 'Waiting for you' ? 'Needs you' : end.label === 'Done' ? 'Done' : 'Stopped or failed';
+  if (finished.has(run.state)) return run.state === 'completed' ? 'Ended' : 'Stopped or failed';
   if (run.state === 'awaiting_approval' || run.state === 'needs_reconciliation' || run.pendingApprovals > 0) return 'Needs you';
-  return run.state === 'paused' ? 'Paused' : 'Running';
+  return 'Running';
 }
 
 // Groups in attention order; empty groups are omitted and each group lists its most recently updated run first.
-export function groupRuns(runs, now = new Date()) {
+export function groupRuns(runs) {
   const byGroup = new Map(groupNames.map(name => [name, []]));
-  for (const run of runs) byGroup.get(groupOf(run, now)).push(run);
+  for (const run of runs) byGroup.get(groupOf(run)).push(run);
   const time = run => Date.parse(run.updatedAt) || 0;
   return groupNames.map(name => ({ name, runs: byGroup.get(name).sort((a, b) => time(b) - time(a)) })).filter(group => group.runs.length);
 }
