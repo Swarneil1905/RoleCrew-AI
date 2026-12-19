@@ -14,7 +14,6 @@
   text-align: left;
 }
 .analyst .local-indicator { align-self: center; }
-.analyst .run-toolbar { background: var(--bg-app); padding: var(--space-12) var(--space-16); }
 .analyst-split {
   display: grid;
   grid-template-columns: minmax(24rem, 1fr) minmax(24rem, 1fr);
@@ -93,9 +92,9 @@
 .analyst .editor-column { background: var(--bg-app); padding: 0 var(--space-12) var(--space-12) 0; }
 .analyst .editor-main { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-popover); }
 .analyst .thread-filters, .analyst .resize-handle:not(.vertical),
-.analyst .run-toolbar-context, .analyst .bottom-panel { display: none; }
+.analyst .bottom-panel { display: none; }
 .analyst .run-heading { padding: var(--space-16) var(--space-16) var(--space-4); border: 0; }
-.analyst .run-heading > div { display: flex; flex-direction: column; }
+.analyst .run-heading > div:first-child { display: flex; flex-direction: column; }
 .analyst .run-heading h1 { order: 1; margin: 0; font-size: 20px; }
 .analyst .run-heading .eyebrow { order: 2; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: var(--type-label-size); }
 .analyst .run-heading .run-state { display: none; }

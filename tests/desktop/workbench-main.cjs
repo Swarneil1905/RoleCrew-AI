@@ -286,8 +286,11 @@ app.once('browser-window-created', (_event, window) => {
       runs.push({ runId: 'second-run', crewId: 'ollama:test-model', goal: 'Second independent run', state: 'running', lastSeq: 4 });
       await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
       await until(`document.querySelectorAll('.run-row').length===2`);
+      const detailTop = `document.querySelector('.run-detail').getBoundingClientRect().top`;
+      const detailBefore = await js(detailTop);
       await click('Stop run');
       await until(`!!document.querySelector('.stop-confirm')`);
+      assert.equal(await js(detailTop), detailBefore, 'The Workbench stop confirm does not push the run down (QA-12)');
       await js(`document.querySelectorAll('.run-row')[1].click()`);
       await until(`document.querySelector('.run-heading').textContent.includes('Second independent run')`);
       await until(`document.querySelector('.run-ledger')?.innerText.includes('No usage recorded.')`);
@@ -379,12 +382,24 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('nav[aria-label="Navigation pane"] button[aria-label="Runs"]').click()`);
       await until(`document.querySelector('table[aria-label="Recorded runs"] tbody')?.rows.length===2`);
       assert.match(await js(`document.querySelector('table').innerText`), /Second independent run/);
-      await js(`document.querySelector('[aria-label="Command bar"] [aria-label="Refresh runs"]').click()`);
+      // QA-12: Native has no manual Refresh; the table follows the core on its own.
+      assert.equal(await js(`[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Refresh')`), false, 'Native has no Refresh button');
       runs[0].state = 'awaiting_approval';
-      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
       await until(`document.querySelector('table tbody tr')?.innerText.includes('Waiting for you')`);
       await js(`document.querySelector('table tbody button').click()`);
       await until(`document.querySelector('[aria-label="Run detail"] .approval-card')`);
+      // QA-12: run actions sit in the run detail header, and the stop confirm opens over the page without moving it.
+      assert.deepEqual(await js(`[...document.querySelectorAll('[aria-label="Run detail"] .run-heading [data-action]')].map(b => b.dataset.action)`), ['approval', 'stop']);
+      assert.equal(await js(`!!document.querySelector('.run-toolbar [data-action]')`), false, 'No run actions outside the run detail in Native');
+      const subtabsTop = `document.querySelector('.run-subtabs').getBoundingClientRect().top`;
+      const before = await js(subtabsTop);
+      await js(`document.querySelector('[aria-label="Run detail"] .run-heading [data-action="stop"]').click()`);
+      await until(`!!document.querySelector('.stop-confirm')`);
+      assert.equal(await js(subtabsTop), before, 'Opening the stop confirm does not move the page');
+      assert.equal(await js(`document.activeElement.textContent`), 'Keep running', 'Focus starts on the safe choice');
+      await key('Escape');
+      await until(`!document.querySelector('.stop-confirm')`);
+      assert.equal(await js(`document.activeElement.dataset.action`), 'stop', 'Escape returns focus to Stop run');
       assert.match(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), /waiting for you[\s\S]*request in the conversation/i);
       assert.deepEqual(await js(`[...document.querySelectorAll('[aria-label="Run commands"] button')].map(b => b.textContent)`),
         ['New run', 'Pause all', 'Filter', 'Export transcripts']);
@@ -399,7 +414,6 @@ app.once('browser-window-created', (_event, window) => {
       await until(`document.querySelector('dialog[open] pre')?.textContent === ${JSON.stringify(preview.packet)}`);
       await click('Close');
       listError = 'Run history temporarily unavailable';
-      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
       await until(`document.querySelector('.analyst-message[role="alert"]')?.innerText.includes('Run history temporarily unavailable')`);
       listError = '';
       await js(`document.querySelector('.analyst-message button').click()`);
@@ -410,7 +424,6 @@ app.once('browser-window-created', (_event, window) => {
       runs[1].state = 'awaiting_approval';
       transport.emit('batch', {params:{runId:'second-run',events:[event(9, 'rolecrew.approval.requested',
         { approvalId:'period-question', kind:'ask_human', detail:'Which reporting period?', files:[] })]}});
-      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
       await until(`document.querySelector('.approval-form')?.innerText.includes('Your answer')`);
       assert.match(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), /waiting for you/i);
       // UI-43: the bar states the request, Allow resolves it, and the confirmation can be dismissed.
@@ -418,7 +431,6 @@ app.once('browser-window-created', (_event, window) => {
       inbox.push({ approvalId: 'bar-write', runId: 'second-run', agentId: 'lead', kind: 'write', previewId: 'bar-preview',
         files: ['Sales.cs', 'SalesChecks.cs'], detail: 'The first write in this run.' });
       Object.assign(runs[1], { state: 'running', pendingApprovals: 1 });
-      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
       await until(`${bar}?.innerText.includes('wants to write 2 files.') && !${bar}.querySelector('button.primary').disabled`);
       assert.match(await js(`${bar}.innerText`), /Sales\.cs and SalesChecks\.cs[\s\S]*Review changes[\s\S]*Allow/);
       await js(`${bar}.querySelector('button.primary').click()`);
@@ -427,7 +439,6 @@ app.once('browser-window-created', (_event, window) => {
       await click('Dismiss');
       await until(`!${bar}`);
       Object.assign(runs[1], { state: 'awaiting_approval', pendingApprovals: 0 });
-      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
       await until(`${bar}?.innerText.includes('waiting for you')`);
       operation = 'capture Native light screenshot';
       writeFileSync(path.join(screenshotDir, 'light-1920.png'), (await contents.capturePage()).toPNG());

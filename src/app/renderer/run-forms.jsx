@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../design/Icon.js';
-import { headerActions } from './run-end-model.mjs';
+import { headerActions, stopConfirm } from './run-end-model.mjs';
 
 const errorText = error => error?.message || 'The request could not be completed.';
 export function RunPreview({ run, client, refresh }) {
@@ -48,6 +48,13 @@ export function RunControls({ run, client, refresh, confirmStop: askFirst = true
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [confirmStop, setConfirmStop] = useState(false);
+  const controls = useRef(null);
+  const keep = useRef(null);
+  const backToStop = useRef(false);
+  useEffect(() => {
+    if (confirmStop) keep.current?.focus();
+    else if (backToStop.current) { backToStop.current = false; controls.current?.querySelector('[data-action="stop"]')?.focus(); }
+  }, [confirmStop]);
   async function act(method) {
     if (busy) return;
     setBusy(true); setError(''); setSaved('');
@@ -66,12 +73,18 @@ export function RunControls({ run, client, refresh, confirmStop: askFirst = true
     approval: <button className="primary" onClick={onApproval}>Open approval</button>,
     export: <button data-command="run.export" disabled={busy} aria-busy={busy} onClick={() => act('runs.export')}>Export transcript</button>
   };
-  return <div className="run-controls"><div className="control-buttons">
+  const labels = stopConfirm(run);
+  // QA-12: the confirm opens as a popover under Stop run, so nothing on the page moves. Focus starts on the way out,
+  // and Escape closes it and returns focus to Stop run.
+  function keepGoing() { backToStop.current = true; setConfirmStop(false); }
+  return <div className="run-controls" ref={controls}><div className="control-buttons">
     {headerActions(run).map(name => React.cloneElement(buttons[name], { key: name, 'data-action': name }))}</div>
     {saved && <p role="status" className="muted">{saved}</p>}
-    {confirmStop && <div className="stop-confirm" role="group" aria-label="Confirm stop">
-      <p>Stop this run? Work already completed will remain recorded.</p>
-        <button className="danger" disabled={busy} onClick={() => act('runs.stop')}>Confirm stop</button>
-          <button disabled={busy} onClick={() => setConfirmStop(false)}>Keep running</button></div>}
+    {confirmStop && <div className="stop-confirm" role="dialog" aria-label="Confirm stop" aria-describedby={'stop-note-' + run.runId}
+      onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); keepGoing(); } }}>
+      <p id={'stop-note-' + run.runId}>Stop this run? Work already completed will remain recorded.</p>
+      <div className="stop-confirm-actions">
+        <button className="danger" disabled={busy} onClick={() => act('runs.stop')}>{labels.stop}</button>
+        <button disabled={busy} ref={keep} onClick={keepGoing}>{labels.keep}</button></div></div>}
     {error && <p role="alert" className="error">{error}</p>}</div>;
 }
