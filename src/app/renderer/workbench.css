@@ -104,10 +104,15 @@ kbd { padding: var(--space-2) var(--space-4); border: 1px solid var(--border-con
 .diagnostics-settings input { width: 16px; height: 16px; min-height: 0; accent-color: var(--accent); }
 .run-heading { display: flex; justify-content: space-between; gap: var(--space-24); padding: var(--space-24); border-bottom: 1px solid var(--border-subtle); }
 .run-heading h1 { margin: var(--space-8) 0 var(--space-12); overflow-wrap: anywhere; }
-.run-controls { flex: none; max-width: 320px; }
-.control-buttons { display: flex; gap: var(--space-8); }
-.stop-confirm { margin-top: var(--space-12); background: var(--bg-raised); padding: var(--space-12); border: 1px solid var(--border-control); }
-.stop-confirm button { margin: var(--space-4); }
+.run-controls { position: relative; flex: none; max-width: 320px; }
+.control-buttons { display: flex; align-items: center; gap: var(--space-8); }
+.control-buttons > [aria-label="Run spend"] { white-space: nowrap; }
+/* QA-12: a popover anchored under Stop run, so opening it never moves the page. */
+.stop-confirm { position: absolute; top: calc(100% + var(--space-4)); right: 0; z-index: 20; width: max-content; max-width: 320px;
+  background: var(--bg-raised); padding: var(--space-12); border: 1px solid var(--border-control); border-radius: var(--radius-popover);
+  box-shadow: var(--elevation-popover); }
+.stop-confirm p { margin: 0 0 var(--space-8); }
+.stop-confirm-actions { display: flex; gap: var(--space-8); }
 .dispatch-preview { margin: var(--space-24); padding: var(--space-20); background: var(--bg-raised); border: 1px solid var(--border-subtle);
   border-left: 3px solid var(--state-waiting); border-radius: var(--radius-popover); }
 .preview-meta { display: grid; grid-template-columns: minmax(100px, 140px) 1fr; gap: var(--space-8); }

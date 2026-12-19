@@ -32,14 +32,14 @@ function Participant({ run, target, close }) {
 }
 
 function RunContent({ native, active, client, run, renderThread, refresh, loading, runView, navigateRun,
-  ledgerBeside, setLedgerBeside, agentTarget, clearAgentTarget, connected, onNewRun }) {
+  ledgerBeside, setLedgerBeside, agentTarget, clearAgentTarget, connected, onNewRun, actions }) {
   if (active === 'welcome') return <div className="detail-content"><h2>Run detail</h2><p>Select a run to see its thread and ledger.</p></div>;
   if (!run && loading) return <div className="detail-content" role="status">Loading run…</div>;
   if (!run) return <div className="detail-content"><h1>Run unavailable</h1><p>Refresh the run list to try again.</p>
     <button onClick={refresh}>Refresh runs</button></div>;
   return <div className="run-detail">
     <div className={native ? 'run-heading' : 'run-heading sr-only'}><div><div className="eyebrow">{native ? nativeMeta(run) : 'RUN · ' + run.runId}</div>
-      <h1>{runTitle(run.goal)}</h1><Status run={run} /></div></div>
+      <h1>{runTitle(run.goal)}</h1><Status run={run} /></div>{actions}</div>
     {agentTarget?.runId === run.runId && <Participant run={run} target={agentTarget} close={clearAgentTarget} />}
     <ReconcileBanner run={run} client={client} refresh={refresh} navigate={navigateRun} />
     {native && <RunMessage key={run.runId} run={run} client={client} refresh={refresh} navigate={navigateRun} />}
@@ -61,22 +61,22 @@ function openApproval(run, native, openRunAt) {
 }
 
 export function EditorArea({ regions, section, active, crewOpened, run, client, refresh, renderRunControls, outputHost, appearance, ...props }) {
-  const { native, commands, runList, editorTabs } = regions;
+  const { native, runList, editorTabs } = regions;
   const homeProps = { client, connected: props.connected, runs: props.runs || [], onNewRun: props.onNewRun,
     openRun: item => props.openRunAt(item.runId, { tab: 'thread' }), openModels: () => props.navigateRun({ type: 'setSection', section: 'connections' }) };
   const showDraft = active === 'new';
-  // The run header belongs to a run: a Workbench run tab, or the Native Runs page with its command bar (UI-39).
+  // The run header belongs to a run: a Workbench run tab, or the run open on the Native Runs page (UI-39).
   const runView = section === 'runs' && !showDraft && active !== 'welcome';
   const controls = run && runView && { run, client, refresh, confirmStop: appearance.settings.confirmStop,
     onApproval: () => openApproval(run, native, props.openRunAt) };
+  // QA-12: Workbench keeps its run actions in the bar over the run tab; Native puts them in the run detail header.
+  const actions = controls && <div key={run.runId}>{renderRunControls ? renderRunControls(controls) : <RunControls {...controls} />}</div>;
   return <>
     {editorTabs}
-    {(native ? section === 'runs' : controls) && <div className="run-toolbar" aria-label={native ? 'Command bar' : 'Run controls'} role="region"
-      data-focus-region={native || undefined}>
-      {commands}
-      {controls && <><span className="run-toolbar-context">
+    {!native && controls && <div className="run-toolbar" aria-label="Run controls" role="region">
+      <span className="run-toolbar-context">
         <span className="run-toolbar-goal" title={run.goal}>{runTitle(run.goal)}</span><Status run={run} /></span>
-        <div key={run.runId}>{renderRunControls ? renderRunControls(controls) : <RunControls {...controls} />}</div></>}
+      {actions}
     </div>}
     {run && runView && <RunEnding run={run} client={client} refresh={refresh} onNewRun={props.onNewRun} />}
     {native && props.error && <div className="analyst-message" role="alert"><Icon name="failed" />
@@ -98,7 +98,8 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
             openRun={(item, tab) => props.openRunAt(item.runId, { tab })} />}
           {section === 'runs' && active === 'welcome' && !native && <Home {...homeProps} embedded />}
           {runView || (native && section === 'runs' && active === 'welcome')
-            ? <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh} /> : null}
+            ? <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh}
+              actions={native ? actions : null} /> : null}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
             defaults={appearance.settings} onUseInRun={props.onNewRun}
             onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ending, headerActions, rerunSeed, runStateOf } from '../../src/app/renderer/run-end-model.mjs';
+import { ending, headerActions, rerunSeed, runStateOf, stopConfirm } from '../../src/app/renderer/run-end-model.mjs';
 import { statusLabel, tone, stepLabel } from '../../src/app/renderer/layouts/native-model.mjs';
 import { groupRuns } from '../../src/app/renderer/sidebar-model.mjs';
 
@@ -41,6 +41,14 @@ test('a run that has not ended has no ending, and an old run never reads Done', 
   assert.equal(stepLabel(run(undefined)), 'Ended');
   assert.equal(tone(run(undefined)), 'muted');
   assert.equal(statusLabel(run(undefined, { state: 'cancelled' })), 'Stopped');
+});
+
+// QA-12: the way out of the stop confirm names what keeps happening, so a paused run is never told it keeps running.
+test('the stop confirm keeps the run in the state it is in', () => {
+  assert.equal(stopConfirm({ state: 'running' }).keep, 'Keep running');
+  assert.equal(stopConfirm({ state: 'awaiting_approval' }).keep, 'Keep running');
+  assert.equal(stopConfirm({ state: 'paused' }).keep, 'Keep paused');
+  assert.equal(stopConfirm({ state: 'paused' }).stop, 'Confirm stop');
 });
 
 test('Run again seeds a new run; raising doubles the limit', () => {

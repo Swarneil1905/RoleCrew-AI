@@ -33,6 +33,9 @@ export const headerActions = run => finished.has(run.state) ? ['export']
   : run.state === 'awaiting_approval' ? ['approval', 'stop']
   : run.state === 'running' ? ['pause', 'stop'] : run.state === 'paused' ? ['resume', 'stop'] : ['stop'];
 
+// The stop confirm's way out names what keeps happening (QA-12): a paused run stays paused, so it never reads Keep running.
+export const stopConfirm = run => ({ stop: 'Confirm stop', keep: run.state === 'paused' ? 'Keep paused' : 'Keep running' });
+
 // toFixed keeps the dollar amount in plain decimal form; String() would write tiny values as 2e-7, which the protocol rejects.
 const usd = value => (Number(value || 0) * 2).toFixed(9).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 const doubled = run => ({ maxTokens: Math.min(Number.MAX_SAFE_INTEGER, run.maxTokens * 2), maxUsd: usd(run.budgetUsd) });

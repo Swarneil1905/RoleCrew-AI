@@ -51,11 +51,11 @@ function AnalystRuns(props) {
   </section>;
 }
 
-export function nativeLayout({ newRun, refresh, visibleRuns, runs, active, open, loading, query, setQuery, error, section, runAction, notice, selectEditor }) {
+// No Refresh button (QA-12): the table follows the core's run events and its regular check on its own.
+export function nativeLayout({ newRun, visibleRuns, runs, active, open, loading, query, setQuery, error, section, runAction, notice, selectEditor }) {
   return {
     native: true,
     home: () => selectEditor('welcome'),
-    commands: <button aria-label="Refresh runs" onClick={refresh}>Refresh</button>,
     runList: section === 'runs' && <AnalystRuns runs={runs} visibleRuns={visibleRuns} active={active} open={open} loading={loading}
       query={query} onFilter={setQuery} error={error} newRun={newRun} runAction={runAction} notice={notice} />
   };
