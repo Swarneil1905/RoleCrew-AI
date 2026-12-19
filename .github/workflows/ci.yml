@@ -43,3 +43,10 @@ jobs:
           name: screen-compare
           path: artifacts/screens/compare/
           if-no-files-found: error
+      - name: Upload v0.3 screen gate images
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: screen-gate-v03
+          path: artifacts/screens/compare-v03/
+          if-no-files-found: warn

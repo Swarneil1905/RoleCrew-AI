@@ -19,7 +19,8 @@ Never let two sessions write to the same branch at the same time. Never review a
 3. For the area you touch:
    - Product concepts and vocabulary: `docs/product/PRODUCT-SPEC.md`
    - Screens, layouts, tokens, components, copy, keyboard: `docs/design/UI-UX-SPEC.md`
-   - Target screens for v0.2: `docs/design/mockups/v0.2/`. These are acceptance targets: match layout, regions, controls, states and copy. The spec still governs tokens and spacing; note any conflict in the PR.
+   - Target screens for v0.3: `docs/design/mockups/v0.3/`. The app must match them exactly, and a pixel gate in CI enforces it for every screen marked done (see that folder's README). Its token table is the source for `src/app/design/tokens.json`.
+   - Target screens for v0.2: `docs/design/mockups/v0.2/`. Superseded by v0.3 for the redesign issues (#301 to #314).
    - Older direction mockups: `docs/design/mockups/` (structure only).
    - What makes a screen look machine-built, and the rules against it: `docs/design/ANTI-SLOP.md`
    - Components and copy already in use: `docs/design/components.md`, `docs/design/copy-guide.md`
@@ -58,7 +59,7 @@ A PR that breaks one of these is blocked in review.
 ## Definition of done
 
 - Tests written first and passing; `pwsh -File scripts/ci.ps1` green locally and Windows CI green.
-- UI changes: screenshots from the fixture harness (`npm run test:screens`) at 1280x800 and 1920x1080 in each affected layout, plus one at 1440x900 beside the target screen from `docs/design/mockups/v0.2/`, with every difference listed as fixed, kept on purpose (with the reason) or moved to a new issue.
+- UI changes: screenshots from the fixture harness (`npm run test:screens`) at 1280x800 and 1920x1080 in each affected layout, plus one at 1440x900 beside the target screen from `docs/design/mockups/v0.3/` (or `v0.2/` for older issues), with every difference listed as fixed, kept on purpose (with the reason) or moved to a new issue.
 - Each acceptance criterion in the issue is checked off in the PR with its evidence. An issue with unchecked criteria stays open.
 - Every screen has empty, loading, error and filled states, a keyboard path and accessible names.
 - PR description: `Closes #N`, what changed, how it was tested, screenshots, known gaps.

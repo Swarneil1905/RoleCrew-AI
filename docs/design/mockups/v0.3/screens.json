@@ -1,0 +1,12 @@
+{
+  "screens": [
+    { "name": "01-run", "board": "Run", "issue": 305, "done": false },
+    { "name": "02-home", "board": "Home", "issue": 308, "done": false },
+    { "name": "03-new-run", "board": "New run", "issue": 308, "done": false },
+    { "name": "04-review", "board": "Review inbox", "issue": 309, "done": false },
+    { "name": "05-crews", "board": "Crews", "issue": 307, "done": false },
+    { "name": "06-models", "board": "Models", "issue": 310, "done": false },
+    { "name": "07-settings", "board": "Settings", "issue": 310, "done": false },
+    { "name": "08-native", "board": "Native: runs table", "issue": 311, "done": false }
+  ]
+}
