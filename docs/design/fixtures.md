@@ -25,6 +25,8 @@ npm run test:screens --prefix src/app
 
 To compare with the v0.2 targets, add `-- --compare`. It opens the `mockup-v02` fixture and captures each of the eight target screens at 1440×900 and writes `app | target` images to `artifacts/screens/compare/` (CI uploads them as the `screen-compare` artifact). They are for a person to read, not a pixel gate.
 
+The v0.3 targets have a pixel gate. `npm run test:screens --prefix src/app -- --compare --set v0.3` checks every screen marked done in `docs/design/mockups/v0.3/screens.json`; see that folder's README.
+
 ```powershell
 npm run test:screens --prefix src/app -- --compare
 ```

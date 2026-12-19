@@ -1,5 +1,7 @@
 # v0.2 target screens
 
+Superseded for the redesign: the v0.3 targets in `../v0.3/` are what issues #301 to #314 build, and a pixel gate checks them. This set stays as the record of v0.2.
+
 Eight screens from the v0.2 clickable prototype, exported so they can be opened from the repo. Each screen has an `.html` page (open it in a browser; links between screens work) and a `.png` at 1440 x 900.
 
 **These are the acceptance target for v0.2.** The older set in `docs/design/mockups/` shows direction only. This set is different: a UI issue that points at a screen here is done only when the app, in fixture mode at 1440 x 900, matches the screen in layout, regions, controls, states and copy. `docs/design/UI-UX-SPEC.md` still governs tokens, spacing and component behaviour. Where the two disagree, follow the spec and say so in the PR.

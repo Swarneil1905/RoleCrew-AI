@@ -64,6 +64,8 @@ try {
     Invoke-Check npm @('run', 'test:screens', '--prefix', 'src/app')
     # app | target images for review, uploaded as an artifact; not a pixel gate.
     Invoke-Check node @('tests/desktop/screens-cli.cjs', '--compare')
+    # v0.3 pixel gate: fails when a screen marked done in docs/design/mockups/v0.3/screens.json drifts.
+    Invoke-Check node @('tests/desktop/screens-cli.cjs', '--compare', '--set', 'v0.3')
     # Needs the fixture core that test:screens builds.
     Invoke-Check node @('--test', 'tests/desktop/run-ending.test.cjs', 'tests/desktop/menu.test.cjs')
     Invoke-Check npm @('test', '--prefix', 'schema')
