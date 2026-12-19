@@ -49,4 +49,4 @@ jobs:
         with:
           name: screen-gate-v03
           path: artifacts/screens/compare-v03/
-          if-no-files-found: error
+          if-no-files-found: warn

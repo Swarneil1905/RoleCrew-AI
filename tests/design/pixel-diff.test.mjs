@@ -26,6 +26,15 @@ test('PNG round trip keeps every pixel', () => {
   assert.deepEqual(back.data, image.data);
 });
 
+test('decodes rows that use every PNG filter: none, sub, up, average and Paeth', async () => {
+  const image = decode(await readFile(new URL('fixtures/png-filters.png', import.meta.url)));
+  assert.equal(image.width, 5);
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
+    const i = (y * 5 + x) * 4;
+    assert.deepEqual([...image.data.subarray(i, i + 4)], [(x * 40 + y * 7) % 256, (x * 3 + y * 50) % 256, (200 - x * 10 - y * 20 + 256) % 256, 255], `pixel ${x},${y}`);
+  }
+});
+
 test('identical screens pass', () => {
   const result = compare(screen(), screen());
   assert.equal(result.pass, true);

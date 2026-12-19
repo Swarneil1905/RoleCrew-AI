@@ -24,9 +24,9 @@ Run names, agents, models, times and prices on these screens are sample data. Bu
 `npm run test:screens --prefix src/app -- --compare --set v0.3` (CI runs it on every push).
 
 1. For each screen marked `"done": true` in `screens.json`, the test opens the app in fixture mode at 1440 x 900 and reaches the state the screen shows, using the steps in `tests/desktop/v03-screens.cjs`.
-2. The same Electron then renders the target `.html`. Both captures run with reduced motion and no focused field, so text rendering and animation cannot cause a difference.
+2. The same Electron then opens the target `.html` in a second window. Both pages are captured the same way: 1440 x 900 viewport, reduced motion, animations stopped, no focused field, the bundled fonts. Identical layouts therefore give identical pixels.
 3. `tests/desktop/pixel-diff.cjs` compares the two. A pixel counts as changed when any channel differs by more than 16 (of 255).
-4. The screen fails when more than **0.5%** of its pixels changed, or when any connected group of changed pixels is wider or taller than **8 px**. A moved edge, a new word or a wrong color makes such a group; leftover anti-aliasing does not.
+4. The screen fails when more than **0.5%** of its pixels changed, or when any connected group of changed pixels is wider or taller than **8 px**. A moved edge, a new word, a wrong color, or a line of text sitting half a pixel off all make such a group. That strictness is the point: the app has to match.
 
 Every run writes `<screen>-app.png`, `<screen>-target.png` and `<screen>-diff.png` (changes in red) to `artifacts/screens/compare-v03/`, uploaded as the `screen-gate-v03` CI artifact.
 

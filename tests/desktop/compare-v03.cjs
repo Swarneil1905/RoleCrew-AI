@@ -19,21 +19,26 @@ const output = path.resolve(__dirname, '../../artifacts/screens/compare-v03');
 const manifest = require(path.join(targets, 'screens.json'));
 const flags = ['--disable-gpu', '--force-device-scale-factor=1'];
 
-// Captures a window's contents with motion off, focus cleared and fonts loaded.
-async function still(electron, select) {
-  const png = await electron.evaluate(async ({ BrowserWindow }, select) => {
-    const window = select.file ? new BrowserWindow({ show: true, x: -4000, y: -4000, width: 1440, height: 900, useContentSize: true, frame: false })
-      : BrowserWindow.getAllWindows()[0];
-    const contents = window.webContents;
-    if (select.file) await window.loadFile(select.file); // load first: attaching before the first load stalls it
-    if (!contents.debugger.isAttached()) contents.debugger.attach('1.3');
-    await contents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-    await contents.executeJavaScript(`document.activeElement?.blur(); document.fonts.ready.then(() => new Promise(r => setTimeout(r, 400)))`);
-    const image = await contents.capturePage();
-    if (select.file) window.destroy();
-    return image.toPNG().toString('base64');
-  }, select);
-  return Buffer.from(png, 'base64');
+// Captures a page at 1440 x 900 CSS pixels with motion off, focus cleared and fonts loaded.
+// Viewport emulation sets the size, so the runner's screen size does not matter.
+async function still(page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => { document.activeElement?.blur(); return document.fonts.ready.then(() => new Promise(r => setTimeout(r, 400))); });
+  return page.screenshot({ animations: 'disabled', scale: 'css', caret: 'hide' });
+}
+
+// Opens a target page in its own window of the running Electron and returns its Playwright page.
+async function targetPage(electron, file) {
+  const url = require('node:url').pathToFileURL(file).href;
+  const opened = electron.waitForEvent('window', page => page.url() === url);
+  await electron.evaluate(({ BrowserWindow }, url) => {
+    const window = new BrowserWindow({ show: true, x: -4000, y: -4000, width: 1440, height: 900, useContentSize: true, frame: false });
+    window.loadURL(url);
+  }, url);
+  const page = await opened;
+  await page.waitForLoadState('load');
+  return page;
 }
 
 async function write(name, kind, png) {
@@ -50,12 +55,13 @@ for (const { name, done } of manifest.screens) {
     const desktop = await _electron.launch({ args: [appDir, '--fixture', entry.fixture, ...flags], env });
     try {
       const page = await desktop.firstWindow();
-      await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => { w.setPosition(-4000, -4000); w.setContentSize(1440, 900); }));
+      await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => w.setPosition(-4000, -4000)));
       page.setDefaultTimeout(30000);
+      await page.setViewportSize({ width: 1440, height: 900 });
       await page.locator('.status-bar > [data-status=health]:not([data-health=loading])').waitFor({ timeout: 180000 });
       await entry.open(page);
-      const app = await still(desktop, {});
-      const target = await still(desktop, { file: path.join(targets, name + '.html') });
+      const app = await still(page);
+      const target = await still(await targetPage(desktop, path.join(targets, name + '.html')));
       await write(name, 'app', app);
       await write(name, 'target', target);
       const result = compare(decode(app), decode(target));
@@ -72,7 +78,7 @@ test('v0.3 target pages render at 1440 x 900', { timeout: 120000 }, async () => 
   const desktop = await _electron.launch({ executablePath: appRequire('electron'), args: [path.join(__dirname, 'blank-main.cjs'), ...flags], env });
   try {
     for (const { name } of manifest.screens) {
-      const png = decode(await still(desktop, { file: path.join(targets, name + '.html') }));
+      const png = decode(await still(await targetPage(desktop, path.join(targets, name + '.html'))));
       assert.equal(png.width, 1440, name);
       assert.equal(png.height, 900, name);
       let lit = 0;
