@@ -42,7 +42,7 @@ Canvas: claude.ai/artifact/3FYATKn1qksN1BjDwpnzjM (needs the owner's claude.ai a
 
 Every color on these screens is one of the values below. `src/app/design/tokens.json` holds the same names and values (#302), and `tests/design/tokens.test.mjs` checks that the two agree.
 
-Two choices differ from the first canvas draft, for contrast (WCAG 2.2 AA): the faintest greys became `text.muted`, which passes 4.5:1 on every surface, and text fields and switches use `border.control`, which passes 3:1.
+Two choices differ from the first canvas draft, for contrast (WCAG 2.2 AA): the faintest greys became `text.muted`, which passes 4.5:1 on every surface, text fields and switches use `border.control`, which passes 3:1, and the primary button is solid `accent.solid` (white text at 4.7:1) instead of a gradient.
 
 ### Color
 
@@ -58,6 +58,7 @@ Two choices differ from the first canvas draft, for contrast (WCAG 2.2 AA): the 
 | `bg.muted` | `#1C1F24` | `#EEF0F3` |
 | `bg.pressed` | `#23262C` | `#E6E9EE` |
 | `bg.selected` | `#1A2438` | `#E2EBFA` |
+| `bg.hover` | `#1C1F24` | `#EEF0F3` |
 | `border.subtle` | `#1C1F24` | `#E6E9EE` |
 | `border.default` | `#23262C` | `#E6E9EE` |
 | `border.strong` | `#2A2E35` | `#D3D8E0` |
@@ -75,8 +76,10 @@ Two choices differ from the first canvas draft, for contrast (WCAG 2.2 AA): the 
 | `accent` | `#5B9BFF` | `#245FC0` |
 | `accent.text` | `#8AB6FF` | `#245FC0` |
 | `accent.solid` | `#2F6FE0` | `#2F6FE0` |
-| `accent.solid-top` | `#4A86F2` | `#4A86F2` |
-| `accent.brand-end` | `#2556C8` | `#2556C8` |
+| `accent.solid-hover` | `#2864CE` | `#2864CE` |
+| `accent.solid-active` | `#2159BC` | `#2159BC` |
+| `brand.top` | `#4A86F2` | `#4A86F2` |
+| `brand.bottom` | `#2556C8` | `#2556C8` |
 | `state.waiting` | `#E8B04B` | `#7A4A00` |
 | `state.waiting-text` | `#F0C674` | `#7A4A00` |
 | `state.waiting-border` | `#3A3324` | `#E2C98F` |
@@ -84,6 +87,7 @@ Two choices differ from the first canvas draft, for contrast (WCAG 2.2 AA): the 
 | `state.success-text` | `#8BD3A8` | `#17663A` |
 | `state.success-line` | `#2E5A42` | `#A7D7B8` |
 | `state.danger` | `#F2827B` | `#AF252A` |
+| `state.idle` | `#8A919B` | `#5C6573` |
 | `diff.add.bg` | `#151E1B` | `#E3F3E7` |
 | `diff.add.text` | `#9FE0B4` | `#205E35` |
 | `diff.del.bg` | `#201819` | `#FBE6E5` |
