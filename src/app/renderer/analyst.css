@@ -94,7 +94,10 @@
 .analyst .thread-filters, .analyst .resize-handle:not(.vertical),
 .analyst .bottom-panel { display: none; }
 .analyst .run-heading { padding: var(--space-16) var(--space-16) var(--space-4); border: 0; }
-.analyst .run-heading > div:first-child { display: flex; flex-direction: column; }
+.analyst .run-heading > div:first-child { display: flex; flex-direction: column; flex: 1 1 14rem; min-width: 0; }
+/* QA-12: the run actions share the header with the title; in a narrow pane they wrap under it rather than widen the pane. */
+.analyst .run-heading { flex-wrap: wrap; row-gap: var(--space-8); }
+.analyst .run-heading .control-buttons { flex-wrap: wrap; }
 .analyst .run-heading h1 { order: 1; margin: 0; font-size: 20px; }
 .analyst .run-heading .eyebrow { order: 2; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: var(--type-label-size); }
 .analyst .run-heading .run-state { display: none; }
