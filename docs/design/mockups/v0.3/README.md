@@ -87,7 +87,7 @@ Two choices differ from the first canvas draft, for contrast (WCAG 2.2 AA): the 
 | `state.success-text` | `#8BD3A8` | `#17663A` |
 | `state.success-line` | `#2E5A42` | `#A7D7B8` |
 | `state.danger` | `#F2827B` | `#AF252A` |
-| `state.idle` | `#8A919B` | `#5C6573` |
+| `state.idle` | `#8A919B` | `#3F4856` |
 | `diff.add.bg` | `#151E1B` | `#E3F3E7` |
 | `diff.add.text` | `#9FE0B4` | `#205E35` |
 | `diff.del.bg` | `#201819` | `#FBE6E5` |
@@ -136,5 +136,8 @@ Two choices differ from the first canvas draft, for contrast (WCAG 2.2 AA): the 
 | `motion.flow` | `1.2s` |
 | `motion.spin` | `1s` |
 | `motion.dots` | `0.9s` |
+| `shadow.card` | `inset 0 1px 0 rgba(255,255,255,.03), 0 12px 32px -16px rgba(0,0,0,.6)` |
+| `shadow.button` | `inset 0 1px 0 rgba(255,255,255,.16), 0 1px 2px rgba(0,0,0,.3)` |
+| `shadow.node` | `0 8px 24px -12px rgba(0,0,0,.8)` |
 
 Fonts: Inter (body 14/20, weight 450, letter spacing -0.05px) and JetBrains Mono for code, paths and the small uppercase type labels.

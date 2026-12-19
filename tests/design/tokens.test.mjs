@@ -26,9 +26,10 @@ function contrast(a, b) {
   const values = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
-const backgrounds = ['bg.app', 'bg.surface', 'bg.raised', 'bg.selected', 'bg.hover'];
-const text = ['text.primary', 'text.secondary', 'text.muted', 'accent',
-  'state.waiting', 'state.success', 'state.danger', 'state.idle'];
+const backgrounds = ['bg.chrome', 'bg.app', 'bg.sidebar', 'bg.surface', 'bg.field', 'bg.raised', 'bg.control',
+  'bg.muted', 'bg.hover', 'bg.pressed', 'bg.selected'];
+const text = ['text.primary', 'text.body', 'text.secondary', 'text.muted', 'accent', 'accent.text',
+  'state.waiting', 'state.waiting-text', 'state.success', 'state.success-text', 'state.danger', 'state.idle'];
 for (const [theme, colors] of Object.entries(tokens.themes)) {
   test(`${theme}: normal text, metadata, links and states pass AA on all supported surfaces`, () => {
     for (const fg of text) for (const bg of backgrounds) {
@@ -59,10 +60,11 @@ test('themes export identical semantic keys and share the canonical scale', () =
   assert.deepEqual(Object.keys(tokens.themes.dark), Object.keys(tokens.themes.light));
   assert.deepEqual(Object.entries(tokens.shared).filter(([name]) => name.startsWith('space.')).map(([, value]) => value),
     ['2px', '4px', '8px', '12px', '16px', '20px', '24px', '32px']);
-  assert.equal(tokens.shared['type.body.size'], '13px');
+  assert.equal(tokens.shared['type.body.size'], '14px');
   assert.equal(tokens.shared['type.body.line-height'], '20px');
-  assert.equal(tokens.shared['radius.control'], '2px');
-  assert.equal(tokens.shared['radius.popover'], '4px');
+  assert.equal(tokens.shared['type.body.weight'], '450');
+  assert.equal(tokens.shared['radius.control'], '8px');
+  assert.equal(tokens.shared['radius.popover'], '10px');
   assert.equal(tokens.shared['radius.region'], '0px');
 });
 test('generated CSS is current and the normal renderer loads it under CSP', async () => {
@@ -75,4 +77,44 @@ test('generated CSS is current and the normal renderer loads it under CSP', asyn
   assert.match(jsx, /import '\.\.\/design\/styles.css'/);
   assert.match(styles, /@import '.\/tokens.css'/);
   assert.match(styles, /prefers-reduced-motion: reduce/);
+});
+
+// v0.3 (RD-02): tokens.json holds exactly the table in docs/design/mockups/v0.3/README.md, so the app and the targets share one palette.
+const readme = await readFile(new URL('../../docs/design/mockups/v0.3/README.md', import.meta.url), 'utf8');
+function table(heading) {
+  const section = readme.split('\n### ').find(part => part.startsWith(heading));
+  assert.ok(section, `README has a "${heading}" table`);
+  return [...section.matchAll(/^\| `([^`]+)` \| `([^`]+)` \|(?: `([^`]+)` \|)?$/gm)].map(([, name, a, b]) => ({ name, a, b }));
+}
+test('v0.3: every theme color and tint equals the target table', () => {
+  const rows = [...table('Color'), ...table('Tints')];
+  assert.ok(rows.length >= 50);
+  assert.deepEqual(Object.keys(tokens.themes.dark).sort(), rows.map(row => row.name).sort(), 'no token outside the table, none missing');
+  for (const { name, a, b } of rows) {
+    assert.equal(tokens.themes.dark[name], a, `dark ${name}`);
+    assert.equal(tokens.themes.light[name], b, `light ${name}`);
+  }
+});
+test('v0.3: shape, type, shadow and motion tokens equal the target table', () => {
+  const rows = table('Shape');
+  assert.ok(rows.length >= 25, `the Shape table has ${rows.length} rows; the parser may have missed it`);
+  for (const { name, a } of rows) assert.equal(tokens.shared[name], a, name);
+});
+test('components use radius tokens, never a fixed pixel radius', async () => {
+  for (const directory of ['renderer/', 'design/']) {
+    const files = await readdir(new URL(directory, app), { recursive: true });
+    for (const file of files.filter(name => /\.(?:css|jsx?|tsx?)$/.test(name) && name !== 'tokens.css')) {
+      const source = await readFile(new URL(directory + file.replaceAll('\\', '/'), app), 'utf8');
+      for (const [, value] of source.matchAll(/(?:border(?:-[a-z]+)*-radius|border\w*Radius)\s*:\s*([^;}\n]+)/g)) {
+        if (value.includes('calc(')) continue; // arithmetic on a token, such as calc(var(--radius-md) - 1px)
+        assert.doesNotMatch(value, /(?<![\w.-])(?:[1-9]\d*|\d*\.\d+)(?:px|r?em)?\b(?!%)/, `${file}: ${value.trim()}`);
+      }
+    }
+  }
+});
+test('the bundled fonts are the only fonts', async () => {
+  const styles = await readFile(new URL('design/styles.css', app), 'utf8');
+  assert.match(styles, /font-family: Inter;\s*src: url\('\.\/fonts\/inter-latin-wght-normal\.woff2'\)/);
+  assert.match(styles, /font-family: 'JetBrains Mono';\s*src: url\('\.\/fonts\/jetbrains-mono-latin-wght-normal\.woff2'\)/);
+  assert.doesNotMatch(styles, /fonts\.googleapis|@import url\(http/);
 });
