@@ -82,7 +82,7 @@ export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, 
   }
   // Ages are whole minutes, so a 15-second refresh keeps them current without re-rendering every second (QA-07).
   const now = useNow(15000);
-  const groups = groupRuns(visibleRuns, new Date(now));
+  const groups = groupRuns(visibleRuns);
   let content;
   if (loading && !runs.length) content = <p className="sidebar-note" role="status">Loading runs…</p>;
   else if (error && !runs.length) content = <div className="sidebar-note" role="alert">

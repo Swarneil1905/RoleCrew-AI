@@ -43,7 +43,7 @@ export function closeTab(tabs, active, closing) {
 export function runState(state) {
   return ({ planned: { label: 'Planned', icon: 'idle' }, running: { label: 'Running', icon: 'working' },
     awaiting_approval: { label: 'Waiting for you', icon: 'waiting' }, paused: { label: 'Paused', icon: 'idle' },
-    needs_reconciliation: { label: 'Needs reconciliation', icon: 'waiting' }, completed: { label: 'Done', icon: 'done' },
+    needs_reconciliation: { label: 'Needs reconciliation', icon: 'waiting' }, completed: { label: 'Ended', icon: 'stopped' },
     failed: { label: 'Failed', icon: 'failed' }, cancelled: { label: 'Stopped', icon: 'stopped' } })[state]
     || { label: 'Unknown state', icon: 'idle' };
 }

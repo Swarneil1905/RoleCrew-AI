@@ -57,7 +57,8 @@ test('closing an active editor chooses its neighbor and retains welcome', () => 
 });
 
 test('recorded states map to visible labels, including recovery', () => {
-  assert.equal(runState('completed').label, 'Done');
+  // Without an end reason a completed run cannot say its goal was met (QA-08); an accepted one reads Done through its ending.
+  assert.equal(runState('completed').label, 'Ended');
   assert.equal(runState('awaiting_approval').label, 'Waiting for you');
   assert.equal(runState('needs_reconciliation').label, 'Needs reconciliation');
   assert.equal(runState('unknown').label, 'Unknown state');
