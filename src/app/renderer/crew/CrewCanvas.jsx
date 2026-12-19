@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ProviderMark } from '../../design/ProviderMark.js';
-import { cardFor, crewSummary, edgeLabel, edgeLayout, fitView, rulesText, zoomBy } from './crew-model.mjs';
+import { cardFor, crewSummary, edgeLabel, edgeLayout, fitView, needsFit, rulesText, zoomBy } from './crew-model.mjs';
 
 function Card({ card, selected, onSelect, onMakeMain, onRemove }) {
   return <div className="crew-card" role="group" aria-label={card.agent + (card.isMain ? ', main agent' : ', subagent')} data-main={card.isMain || undefined}
@@ -21,7 +21,7 @@ function Card({ card, selected, onSelect, onMakeMain, onRemove }) {
 const step = 40;
 // The crew on a canvas the owner can pan (drag empty space, arrow keys) and zoom (Ctrl + wheel, buttons, Fit).
 // Clicking empty canvas, or Crew settings, selects the crew itself.
-export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onDrop, fallback = '' }) {
+export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onDrop, fallback = '', fitKey = '' }) {
   const root = useRef(null), viewport = useRef(null), stage = useRef(null), drag = useRef(null);
   const [over, setOver] = useState(false);
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 }), [lines, setLines] = useState({});
@@ -58,9 +58,11 @@ export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onD
     return () => box.removeEventListener('wheel', wheel);
   }, []);
   const zoom = direction => setView(v => ({ ...v, scale: zoomBy(v.scale, direction) }));
-  // Fit measures the crew itself (the stage spans the whole canvas), then offsets for where the crew sits inside the stage.
+  // The crew itself: its cards and edge labels. Not the edge layer, which spans the whole stage, padding included.
+  const crewRects = () => [...(stage.current?.querySelectorAll('.crew-card, .crew-edge, .crew-empty') || [])].map(e => e.getBoundingClientRect());
+  // Fit measures the crew itself, then offsets for where the crew sits inside the stage.
   const fit = () => {
-    const at = stage.current.getBoundingClientRect(), parts = [...stage.current.children].map(e => e.getBoundingClientRect());
+    const at = stage.current.getBoundingClientRect(), parts = crewRects();
     if (!parts.length) return;
     const left = Math.min(...parts.map(r => r.left)), top = Math.min(...parts.map(r => r.top));
     const width = (Math.max(...parts.map(r => r.right)) - left) / view.scale, height = (Math.max(...parts.map(r => r.bottom)) - top) / view.scale;
@@ -81,6 +83,20 @@ export function CrewCanvas({ data, selected, onSelect, onMakeMain, onRemove, onD
     event.preventDefault();
     edits[target]?.focus();
   };
+  // QA-15: each opened crew starts at 100%. One wider than the canvas is panned so its main agent sits in the middle instead of
+  // off the edge; the owner pans or presses Fit to see the rest. Only on opening, so later edits and the owner's own view stay put.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const parts = crewRects();
+      // A hidden canvas measures nothing; it keeps its view.
+      if (!parts.length || !viewport.current?.clientWidth) return;
+      const at = stage.current.getBoundingClientRect();
+      const left = (Math.min(...parts.map(r => r.left)) - at.left) / view.scale, right = (Math.max(...parts.map(r => r.right)) - at.left) / view.scale;
+      const width = viewport.current.clientWidth;
+      setView({ scale: 1, y: 0, x: needsFit({ width: right - left }, { width }) ? Math.round(width / 2 - (left + right) / 2) : 0 });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fitKey]);
   const empty = event => event.target === viewport.current || event.target === stage.current;
   const down = event => {
     if (!empty(event) || event.button !== 0) return;

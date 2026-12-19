@@ -191,9 +191,10 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseI
           highlight={highlight} onAdd={id => assign(id, false)} creating={creating}
           setCreating={setCreating} agentName={agentName} setAgentName={setAgentName} onCreate={createAgent} />
         <CrewCanvas data={data} selected={selected} onSelect={select} onMakeMain={id => assign(id, true)} onRemove={remove} fallback={fallback}
+          fitKey={file?.crewId || ''}
           onDrop={id => !members.some(x => x.agent === id) && assign(id, false)} />
         <CrewInspector data={data} member={member} path={path} members={members} models={models} providers={providersFor(connections)}
-          issues={issues} setValue={setValue} patch={patch} onSetUp={onSetUp} onMakeMain={id => assign(id, true)} onRemove={remove} />
+          issues={issues} setValue={setValue} patch={patch} onSetUp={onSetUp} onMakeMain={id => assign(id, true)} onRemove={remove} fallback={fallback} />
       </div>
     </fieldset>
     {issues.length > 0 && <section className="crew-summary" aria-label="Validation summary">
