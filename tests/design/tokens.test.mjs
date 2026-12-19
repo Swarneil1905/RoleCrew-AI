@@ -95,15 +95,20 @@ test('v0.3: every theme color and tint equals the target table', () => {
     assert.equal(tokens.themes.light[name], b, `light ${name}`);
   }
 });
-test('v0.3: shape, type and motion tokens equal the target table', () => {
-  for (const { name, a } of table('Shape')) assert.equal(tokens.shared[name], a, name);
+test('v0.3: shape, type, shadow and motion tokens equal the target table', () => {
+  const rows = table('Shape');
+  assert.ok(rows.length >= 25, `the Shape table has ${rows.length} rows; the parser may have missed it`);
+  for (const { name, a } of rows) assert.equal(tokens.shared[name], a, name);
 });
 test('components use radius tokens, never a fixed pixel radius', async () => {
   for (const directory of ['renderer/', 'design/']) {
     const files = await readdir(new URL(directory, app), { recursive: true });
     for (const file of files.filter(name => /\.(?:css|jsx?|tsx?)$/.test(name) && name !== 'tokens.css')) {
       const source = await readFile(new URL(directory + file.replaceAll('\\', '/'), app), 'utf8');
-      assert.doesNotMatch(source, /border-radius\s*:\s*[^;'"]*\b[1-9]\d*px|borderRadius\s*:\s*['"]?[1-9]\d*(?:px)?\b/, file);
+      for (const [, value] of source.matchAll(/(?:border(?:-[a-z]+)*-radius|border\w*Radius)\s*:\s*([^;}\n]+)/g)) {
+        if (value.includes('calc(')) continue; // arithmetic on a token, such as calc(var(--radius-md) - 1px)
+        assert.doesNotMatch(value, /(?<![\w.-])(?:[1-9]\d*|\d*\.\d+)(?:px|r?em)?\b(?!%)/, `${file}: ${value.trim()}`);
+      }
     }
   }
 });
