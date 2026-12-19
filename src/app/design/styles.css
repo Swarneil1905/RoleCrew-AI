@@ -21,6 +21,7 @@ body {
   font-size: var(--type-body-size);
   line-height: var(--type-body-line-height);
   font-weight: var(--type-body-weight);
+  letter-spacing: var(--type-body-letter-spacing);
 }
 
 button, input, select, textarea { font: inherit; }

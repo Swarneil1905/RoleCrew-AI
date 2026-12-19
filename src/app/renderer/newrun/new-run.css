@@ -7,7 +7,7 @@
 .nr-workspaces { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .nr-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); grid-auto-rows: 1fr; gap: var(--space-8); }
 .nr-card { display: grid; align-content: start; gap: var(--space-4); text-align: left; padding: var(--space-12);
-  border: 1px solid var(--border-subtle); border-radius: var(--radius-md, 6px); }
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
 .nr-card[aria-checked=true] { border-color: var(--accent); background: var(--bg-selected); }
 .nr-card small { color: var(--text-muted); }
 /* QA-09: a mode label like Delegation never breaks mid-word. */

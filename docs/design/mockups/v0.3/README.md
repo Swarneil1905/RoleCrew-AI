@@ -87,7 +87,7 @@ Two choices differ from the first canvas draft, for contrast (WCAG 2.2 AA): the 
 | `state.success-text` | `#8BD3A8` | `#17663A` |
 | `state.success-line` | `#2E5A42` | `#A7D7B8` |
 | `state.danger` | `#F2827B` | `#AF252A` |
-| `state.idle` | `#8A919B` | `#5C6573` |
+| `state.idle` | `#8A919B` | `#3F4856` |
 | `diff.add.bg` | `#151E1B` | `#E3F3E7` |
 | `diff.add.text` | `#9FE0B4` | `#205E35` |
 | `diff.del.bg` | `#201819` | `#FBE6E5` |

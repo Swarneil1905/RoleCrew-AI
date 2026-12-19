@@ -1,7 +1,7 @@
 .review-list { list-style: none; margin: var(--space-16) 0 0; padding: 0; display: grid; gap: var(--space-16); }
 .review-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-12); margin-bottom: var(--space-8); color: var(--text-secondary); }
 .activity-bar button { position: relative; }
-.activity-badge { position: absolute; top: var(--space-2); right: var(--space-2); min-width: 16px; padding: 0 var(--space-4); border-radius: 8px;
+.activity-badge { position: absolute; top: var(--space-2); right: var(--space-2); min-width: 16px; padding: 0 var(--space-4); border-radius: var(--radius-md);
   background: var(--state-waiting); color: var(--bg-app); font: 600 10px/16px var(--type-mono-font-family); text-align: center; }
 .agents-layout { display: grid; gap: var(--space-16); margin-top: var(--space-16); }
 .agents-table { width: 100%; border-collapse: collapse; font-size: var(--type-label-size); }

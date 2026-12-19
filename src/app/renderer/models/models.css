@@ -31,7 +31,7 @@
 .provider-remove { margin-left: auto; }
 .provider-note { padding: var(--space-12); border: 1px solid var(--border-subtle); border-radius: var(--radius-popover); color: var(--text-secondary); }
 .models-table input[role='switch'] { appearance: none; width: 32px; min-width: 0; height: 18px; min-height: 0; margin: 0; padding: 0; border: 0;
-  border-radius: 9px; cursor: pointer;
+  border-radius: var(--radius-pill); cursor: pointer;
   background: var(--border-control) radial-gradient(circle at 9px 9px, var(--text-on-accent) 6px, transparent 7px); }
 /* High contrast drops backgrounds, so the native checkbox shows the state there. */
 @media (forced-colors: active) { .models-table input[role='switch'] { appearance: auto; } }
