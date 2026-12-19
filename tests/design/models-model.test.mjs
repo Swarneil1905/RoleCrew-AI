@@ -60,12 +60,18 @@ test('labels: context size, price and where the price came from', () => {
   assert.equal(contextLabel(128000), '128K');
   assert.equal(contextLabel(1000000), '1M');
   assert.equal(contextLabel(null), 'Unknown');
-  assert.deepEqual(priceLabel(model()), { input: '$0.15', output: '$0.60', source: 'Bundled table, as of 2026-11-01', known: true });
+  assert.deepEqual(priceLabel(model()), { input: '$0.15', output: '$0.60', text: '$0.15 / $0.60', source: 'Bundled table, as of 2026-11-01', known: true });
   assert.equal(priceLabel(model({ priceSource: 'user', priceAsOf: null })).source, 'Set by you');
   assert.equal(priceLabel(model({ priceSource: 'provider_api' })).source, 'From the provider');
   assert.equal(priceLabel(model({ location: 'local', priceSource: 'local', inputPerMillion: '0', outputPerMillion: '0' })).source, 'Free, runs locally');
+  // QA-13: a local model reads Free, local in the table, as in the picker, never "$0 / $0".
+  const local = priceLabel(model({ location: 'local', priceSource: 'local', inputPerMillion: '0', outputPerMillion: '0' }));
+  assert.equal(local.text, 'Free, local');
+  assert.equal(local.known, true, 'a free local model is never offered Set price');
+  assert.equal(priceLabel(model()).text, '$0.15 / $0.60');
+  assert.equal(priceLabel(model({ inputPerMillion: null, outputPerMillion: null })).text, 'Price unknown');
   assert.deepEqual(priceLabel(model({ inputPerMillion: null, outputPerMillion: null, priceSource: 'unknown' })),
-    { input: 'Price unknown', output: 'Price unknown', source: 'No price yet', known: false });
+    { input: 'Price unknown', output: 'Price unknown', text: 'Price unknown', source: 'No price yet', known: false });
 });
 
 test('a user price is a non-negative decimal with at most six places', () => {
@@ -81,6 +87,11 @@ test('the connection test line covers untested, testing, connected and failed (U
   assert.equal(testLine(true, { reachable: true, modelCount: 2 }), 'Testing…', 'a retest does not show the old result');
   assert.equal(testLine(false, { reachable: true, modelCount: 2, ms: 420 }), 'Connected in 420 ms. 2 models.');
   assert.equal(testLine(false, { reachable: true, modelCount: 1 }), 'Connected. 1 model.');
+  // QA-13: a kept check says when it ran, so a result from the status bar's check is not mistaken for a fresh one.
+  const now = Date.parse('2026-12-19T10:03:30Z');
+  assert.equal(testLine(false, { reachable: true, modelCount: 4, checkedAt: '2026-12-19T10:00:00Z' }, now), 'Connected. 4 models. Checked 3 minutes ago.');
+  assert.equal(testLine(false, { reachable: false, message: 'Ollama is not running.', checkedAt: '2026-12-19T10:03:00Z' }, now),
+    'Ollama is not running. Checked just now.');
   assert.equal(testLine(false, { reachable: false, message: 'OpenAI rejected the key. Replace it in Models.' }), 'OpenAI rejected the key. Replace it in Models.');
 });
 

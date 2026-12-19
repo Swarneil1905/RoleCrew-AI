@@ -5,12 +5,15 @@ import { ProviderList } from './ProviderList.jsx';
 import { ProviderDetail } from './ProviderDetail.jsx';
 import { ModelsTable } from './ModelsTable.jsx';
 import { providerCatalog } from './models-model.mjs';
+import { allChecks, onCheck, recordCheck } from '../connection-checks.mjs';
 import './models.css';
 
 export function Models({ client, connected }) {
   const [connections, setConnections] = useState(null);
   const [models, setModels] = useState([]);
-  const [tests, setTests] = useState({});
+  // Connection checks are shared with the status bar (QA-13): a check either one makes shows in both.
+  const [tests, setTests] = useState(allChecks);
+  useEffect(() => onCheck(() => setTests(allChecks())), []);
   const [selected, setSelected] = useState('ollama');
   const [error, setError] = useState('');
   const [tab, setTab] = useState('providers');
@@ -28,7 +31,7 @@ export function Models({ client, connected }) {
     probed.current = true;
     client.request('connections.test', { connectionId: 'ollama' }).then(result => { record('ollama', result); return load(); }, () => {});
   }, [connections]);
-  const record = (id, result) => setTests(previous => ({ ...previous, [id]: result }));
+  const record = (id, result) => recordCheck(id, result);
   const toggle = async ({ connectionId, modelId }, enabled) => {
     await client.request('models.setEnabled', { connectionId, modelId, enabled });
     await load();
