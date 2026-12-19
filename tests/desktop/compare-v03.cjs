@@ -25,9 +25,9 @@ async function still(electron, select) {
     const window = select.file ? new BrowserWindow({ show: true, x: -4000, y: -4000, width: 1440, height: 900, useContentSize: true, frame: false })
       : BrowserWindow.getAllWindows()[0];
     const contents = window.webContents;
+    if (select.file) await window.loadFile(select.file); // load first: attaching before the first load stalls it
     if (!contents.debugger.isAttached()) contents.debugger.attach('1.3');
     await contents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-    if (select.file) await window.loadFile(select.file);
     await contents.executeJavaScript(`document.activeElement?.blur(); document.fonts.ready.then(() => new Promise(r => setTimeout(r, 400)))`);
     const image = await contents.capturePage();
     if (select.file) window.destroy();
