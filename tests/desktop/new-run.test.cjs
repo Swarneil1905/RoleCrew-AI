@@ -34,6 +34,7 @@ test('Electron new run starts a mixed cloud and local crew without typing a mode
         if (method === 'models.list') return {models};
         if (method === 'connections.list') return {connections:[{connectionId:'ollama',credentialStored:false},{connectionId:'anthropic',credentialStored:true}]};
         if (method === 'workspaces.open') {
+          if (params.path.endsWith('Slow') && !window.slowOnce) { window.slowOnce = true; throw new Error('RPC request timed out.'); }
           const nested = params.path.endsWith('Birthday') ? params.path + '\\\\site' : null;
           return {workspaceId:'ws-'+params.path.length, path:params.path, branch:nested ? null : 'main', files:[], isRepository:!nested, nestedRepository:nested};
         }

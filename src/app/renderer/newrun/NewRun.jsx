@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { providersFor } from '../crew/crew-fields.mjs';
 import { CrewCards } from './CrewCards.jsx';
 import { AgentsSection } from './AgentsSection.jsx';
@@ -66,15 +66,18 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   // The settings default and the current pick stay listed with the recent ones, in a fixed order, so choosing a card never hides or moves one.
   const places = [...new Set([defaultWorkspace, ...recent, workspace].filter(Boolean))];
   // QA-09: check each folder as it appears, so a folder that is not a repository is caught on pick, not at Preview run.
-  const placesKey = places.join('\n');
+  // QA-14: a folder whose result was cleared (Check again) is checked again; one already being checked is not asked twice.
+  const checking = useRef(new Set());
+  const unchecked = places.filter(item => !(item in statuses) && !checking.current.has(item)).join('\n');
   useEffect(() => {
-    if (!connected) return;
-    let active = true;
-    for (const path of places.filter(item => !(item in statuses)))
+    if (!connected || !unchecked) return;
+    for (const path of unchecked.split('\n')) {
+      checking.current.add(path);
       client.request('workspaces.open', { path }).then(status => status, reason => ({ error: errorText(reason) }))
-        .then(status => { if (active) setStatuses(current => ({ ...current, [path]: status })); });
-    return () => { active = false; };
-  }, [client, connected, placesKey]);
+        .then(status => { checking.current.delete(path); setStatuses(current => ({ ...current, [path]: status })); });
+    }
+  }, [client, connected, unchecked]);
+  const recheck = path => setStatuses(({ [path]: _, ...rest }) => rest);
   const folderReady = folderNote(statuses[workspace]).ready;
   const ready = issues.length === 0 && goal.trim() && workspace.trim() && folderReady && models.length > 0 && !gate.required;
   // A chosen folder joins the recent list at once, so picking another card never drops it (QA-09).
@@ -111,7 +114,8 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     {rounds && <p className="muted">Round limit for this run: {rounds}</p>}
     {runLimit && <p className="muted">Budget for this run: {runLimit.maxTokens.toLocaleString('en-US')} tokens
       {Number(runLimit.maxUsd) > 0 && ` and $${runLimit.maxUsd}`}</p>}
-    <Workspace value={workspace} recent={places} statuses={statuses} onChange={pickFolder} onChoose={window.rolecrewFolders ? choose : undefined} />
+    <Workspace value={workspace} recent={places} statuses={statuses} onChange={pickFolder} onRecheck={recheck}
+      onChoose={window.rolecrewFolders ? choose : undefined} />
     <Footer rows={rows} card={card} providers={providers} busy={busy} ready={!!ready} error={error}
       consent={askCloud ? gate.text : ''} approved={!gate.required} onApprove={on => setApproved(on ? to : [])} />
   </form>;

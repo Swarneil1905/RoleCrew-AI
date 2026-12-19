@@ -155,7 +155,10 @@ export function shortPath(path, home = homeOf(path)) {
 // What New run says about the chosen folder, from workspaces.open. Undefined means the check is still running.
 export function folderNote(status) {
   if (!status) return { kind: 'checking', text: 'Checking the folder…', ready: false };
-  if (status.error) return { kind: 'error', text: status.error, ready: false };
+  // QA-14: a missing folder says so; any other failure (a slow check, a lost connection) can be tried again.
+  if (status.error) return /does not exist|no longer exists/i.test(status.error)
+    ? { kind: 'error', text: status.error, ready: false, retry: false }
+    : { kind: 'error', text: /timed out/i.test(status.error) ? 'Couldn’t check this folder in time.' : status.error, ready: false, retry: true };
   if (status.isRepository !== false) return { kind: 'repo', text: '', ready: true };
   // QA-10: a plain folder runs on a private copy, so it can start; the note says how its changes come back.
   const copy = 'The crew works on a private copy. Accept copies its changes back and keeps a backup of each file it replaces.';
@@ -189,4 +192,13 @@ export function defaultNote(rows, fallback) {
   if (!named.length || !fallback) return '';
   const who = named.length === rows.length ? 'Every agent uses' : `${list(named)} ${named.length > 1 ? 'use' : 'uses'}`;
   return `${who} ${fallback.name || fallback.modelId}, the run default. Pick a model in a row to change it for this run.`;
+}
+
+// The short word on a folder card for what the check found.
+export function folderBadge(status) {
+  const note = folderNote(status);
+  if (note.kind === 'repo') return status.branch || 'No commits yet';
+  if (note.kind === 'checking') return 'Checking…';
+  if (note.kind === 'error') return note.retry ? 'Couldn’t check' : 'Not found';
+  return 'Plain folder';
 }

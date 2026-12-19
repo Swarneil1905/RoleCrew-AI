@@ -106,6 +106,15 @@ app.whenReady().then(async () => {
     await until("document.querySelector('.nr-workspaces [aria-checked=true]')?.title === 'C:\\\\Downloads\\\\Birthday\\\\site'");
     assert.deepEqual(await js("[...document.querySelectorAll('.nr-folder strong')].map(s => s.textContent)"), ['site', 'Birthday', 'ledger']);
     assert.equal(await js("getComputedStyle(document.querySelector('.nr-footer')).position"), 'sticky');
+
+    // QA-14: a check that times out says so and can be run again; it never reads Not found.
+    await js("void (window.rolecrewFolders.choose = async () => 'C:\\\\Work\\\\Slow')");
+    await click('Choose folder');
+    await until("document.querySelector('.nr-folder-note')?.textContent.includes('in time')");
+    assert.match(await text('.nr-folder-note'), /Couldn’t check this folder in time\.\s*Check again/);
+    assert.equal(await js("document.querySelector('.nr-workspaces [aria-checked=true] .nr-branch').textContent"), 'Couldn’t check');
+    await click('Check again');
+    await until("document.querySelector('.nr-workspaces [aria-checked=true] .nr-branch').textContent === 'main'");
     console.log('New run verified'); app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }
 });
