@@ -7,8 +7,10 @@ const { EventEmitter, once } = require('node:events');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
 let operation = 'start Electron';
-const timeout = setTimeout(() => {
+let failureShot = async () => {};
+const timeout = setTimeout(async () => {
   console.error('Workbench walkthrough timed out during', operation);
+  await Promise.race([failureShot(), new Promise(resolve => setTimeout(resolve, 2000))]).catch(() => {});
   app.exit(1);
 }, 25000);
 const requests = [];
@@ -139,6 +141,9 @@ app.once('browser-window-created', (_event, window) => {
       operation = label;
       return contents.executeJavaScript(expression).catch(error => { throw new Error(error.message + " <- " + String(expression).slice(0, 160)); });
     };
+    // Keep what the window showed when the walkthrough failed, for the CI artifacts.
+    failureShot = async () => { mkdirSync(path.resolve(__dirname, '../../artifacts/workbench'), { recursive: true });
+      writeFileSync(path.resolve(__dirname, '../../artifacts/workbench/failure.png'), (await contents.capturePage()).toPNG()); };
     const until = expression => js(`new Promise((resolve,reject)=>{const start=Date.now();function check(){if(${expression})resolve(true);else if(Date.now()-start>20000)reject(new Error('Timed out: '+${JSON.stringify(expression)}));else setTimeout(check,20)}check()})`, expression);
     const runTab = name => js(`[...document.querySelectorAll('.run-frame-head [role=tab]')].find(tab => tab.textContent.startsWith(${JSON.stringify(name)})).click()`);
     const newRunShown = "!!document.querySelector('.new-run') && !document.querySelector('.new-run').closest('[hidden]')";
@@ -509,8 +514,7 @@ app.once('browser-window-created', (_event, window) => {
     } catch (error) {
       console.error(error);
       // Keep what the window showed when the walkthrough failed, for the CI artifacts.
-      try { mkdirSync(path.resolve(__dirname, '../../artifacts/workbench'), { recursive: true });
-        writeFileSync(path.resolve(__dirname, '../../artifacts/workbench/failure.png'), (await contents.capturePage()).toPNG()); } catch {}
+      await failureShot().catch(() => {});
       app.exit(1);
     }
   });
