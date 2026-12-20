@@ -48,13 +48,13 @@ module.exports = async function statusWalkthrough({ js, until, runs, win, conten
   await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
   await js(`document.querySelector('#Run-thread').click()`);
 
-  // Narrow (200% zoom at 1000 px): items collapse from the right into More, and the bar still does not wrap.
+  // Narrow (300% zoom at 1000 px, about 330 CSS px): items collapse from the right into More, and the bar still does not wrap.
   win.setSize(1000, 800);
-  contents.setZoomFactor(2);
-  await until(`innerWidth < 520 && !!document.querySelector('.status-more')`);
+  contents.setZoomFactor(3);
+  await until(`innerWidth < 360 && !!document.querySelector('.status-more')`);
   const shown = (await js(ids)).split(',');
   assert.ok(shown.length < 2 && shown.join() === 'budget,health'.split(',').slice(0, shown.length).join(), 'right items go first: ' + shown);
-  assert.ok(await js(`document.querySelector('.status-bar').offsetHeight <= 64`), 'one line at 200%');
+  assert.ok(await js(`document.querySelector('.status-bar').offsetHeight <= 64`), 'one line at 300%');
   await js(`document.querySelector('.status-more > button').click()`);
   await until(`document.activeElement?.getAttribute('role') === 'menuitem'`);
   const hidden = await js(`[...document.querySelectorAll('.status-menu [data-status]')].map(b => b.dataset.status)`);
