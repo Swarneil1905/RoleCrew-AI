@@ -286,6 +286,8 @@ for (const fixture of fixtures) {
               await capture('trace-' + name.toLowerCase());
             }
             await page.getByRole('group', {name: 'Trace view'}).getByRole('button', {name: 'Spans', exact: true}).click();
+            // The open tab carries over to the next layout; Native's Trace has no conversation, so go back to Crew.
+            await page.locator('#Run-thread').click();
           }
         }
       }
