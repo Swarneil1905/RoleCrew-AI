@@ -164,14 +164,14 @@ app.once('browser-window-created', (_event, window) => {
       await key('b', true);
       await js(`document.querySelector('[aria-label="Resize sidebar"]').focus()`);
       await key('ArrowRight');
-      await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='276'`);
-      assert.equal(await js(`JSON.parse(localStorage.getItem('rolecrew.workbench.layout.v1')).sidebarWidth`), 276);
+      await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='256'`);
+      assert.equal(await js(`JSON.parse(localStorage.getItem('rolecrew.workbench.layout.v1')).sidebarWidth`), 256);
       await js(`localStorage.setItem('rolecrew.workspaces.recent.v1', JSON.stringify(['test workspace']))`);
       operation = 'reload Workbench';
       const reloaded = once(contents, 'did-finish-load');
       contents.reload();
       await reloaded;
-      await until(`document.querySelector('[aria-label="Resize sidebar"]')?.getAttribute('aria-valuenow')==='276'`);
+      await until(`document.querySelector('[aria-label="Resize sidebar"]')?.getAttribute('aria-valuenow')==='256'`);
       await js(`document.querySelector('[aria-label="Resize bottom panel"]').focus()`);
       await key('End');
       assert.equal(await js(`Number(document.querySelector('[aria-label="Resize bottom panel"]').getAttribute('aria-valuenow'))`), await js('Math.round(innerHeight/2)'));
@@ -500,7 +500,7 @@ app.once('browser-window-created', (_event, window) => {
       await zoomed(1); await until(`${mono}.startsWith('"JetBrains Mono"')`);
       await click('Reset layout');
       await until(scheme + " === 'dark' && document.documentElement.dataset.theme === 'dark'");
-      await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='260'`);
+      await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='240'`);
       await js(`document.querySelector('[data-section="connections"]').click()`);
       await until(`document.querySelector('main h1')?.textContent==='Models' && document.querySelector('[data-provider-row=ollama]')`);
       assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false);

@@ -53,7 +53,7 @@ function RunRow({ run, group, selected, open, openMenu, now }) {
     {run.state === 'paused' ? age : <Spinner />}</button>;
   return <button className="run-row" {...props}>
     {icon === 'done' ? <span className="run-mark" data-tone="done"><CheckMark /></span>
-      : <span className={'run-mark state-' + icon}><Icon name={icon} size={14} /></span>}{title}{age}</button>;
+      : <span className={'run-mark state-' + icon}><Icon name={icon} size={16} /></span>}{title}{age}</button>;
 }
 
 // Until the crew graph (RD-05, last part) shows each agent's state, the list keeps the crew under it.
