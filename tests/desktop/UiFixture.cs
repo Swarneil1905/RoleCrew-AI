@@ -84,7 +84,7 @@ internal static class UiFixture
         Timeline? timeline = null)
     {
         if (name == "empty-profile" || runs.List().Count != 0) return;
-        if (name == "mockup-v03") { await SeedV03Async(runs, crews, timeline!); return; }
+        if (name == "mockup-v03") { await SeedV03Async(runs, crews, timeline!, profile!); return; }
         if (name == "showcase") { await SeedShowcaseAsync(runs, crews, connections!, profile!); return; }
         if (name == "mockup-v02") { await SeedMockupAsync(runs, crews, connections!, profile!); return; }
         var debate = name == "analyst-debate-done";
@@ -219,7 +219,7 @@ internal static class UiFixture
 
     // The v0.3 canvas (RD-05): the gate pins the page clock to Now, in UTC, so ages read 2m, 1d and 3d.
     internal static readonly DateTimeOffset V03Now = new(2026, 11, 28, 6, 2, 0, TimeSpan.Zero);
-    private static async Task SeedV03Async(RunService runs, CrewLibrary crews, Timeline timeline)
+    private static async Task SeedV03Async(RunService runs, CrewLibrary crews, Timeline timeline, string profile)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         async Task Finish(string run, int approvals)
@@ -242,12 +242,15 @@ internal static class UiFixture
         await Finish(lease, 1);
         timeline.Pin(V03Now.AddDays(-1).AddMinutes(-1));
         runs.Accept(lease);
+        var agents = Directory.CreateDirectory(Path.Combine(profile, ".rolecrew", "agents")).FullName;
+        foreach (var (id, text) in new[] { ("donor-analyst", "Draft the donor retention brief."), ("draft-critic", "Point out what the draft is missing.") })
+            File.WriteAllText(Path.Combine(agents, id + ".md"), $"---\nname: {id}\ndescription: {text}\nmodel: inherit\n---\n{text}\n");
         crews.Save("donor-brief", """
             name: donor-brief
             mode: huddle
             speakerSelection: round-robin
             autonomy: approve-everything
-            main: {agent: donor-analyst, access: read}
+            main: {agent: donor-analyst, access: write}
             subagents: [{agent: draft-critic}]
             """, default);
         timeline.Pin(V03Now.AddMinutes(-12));
