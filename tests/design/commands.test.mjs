@@ -108,6 +108,7 @@ test('expanding a thread row is offered only for a focused expandable row', asyn
   const expand = commands.find(item => item.id === 'thread.expand');
   const rowWith = selector => ({ isConnected: true, closest: () => ({ querySelector: found => found.startsWith(selector) ? {} : null }) });
   assert.equal(expand.when(commandContext({}, rowWith('.thread-content > button[aria-expanded]'))), true);
+  assert.equal(expand.when(commandContext({}, rowWith('.rc-expand[aria-expanded]'))), true, 'a conversation tool line expands too');
   assert.equal(expand.when(commandContext({}, rowWith('[data-approve]'))), false, 'an approval row has nothing to expand');
   assert.equal(expand.when(commandContext({}, null)), false, 'no focused row');
   const sent = [];
