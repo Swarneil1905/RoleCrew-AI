@@ -6,7 +6,8 @@ module.exports = async function runTabsWalkthrough({ js, until, emit }) {
   const press = (key, { shift = false } = {}) => js(`(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown',
     { key: ${JSON.stringify(key)}, ctrlKey: true, shiftKey: ${shift}, bubbles: true, cancelable: true }))`);
   const selected = "document.querySelector('.run-frame-head [role=tab][aria-selected=true]').textContent";
-  const view = "document.querySelector('#Run-body').getAttribute('aria-label')";
+  // The view's name is the tab that labels the panel, without its count.
+  const view = "document.getElementById(document.querySelector('#Run-body').getAttribute('aria-labelledby'))?.textContent.match(/^[A-Za-z]+/)[0]";
   const at = new Date().toISOString();
   const event = (seq, type, payload, actor = { kind: 'agent', id: 'lead' }) => ({ seq, type, payload, actor, at, runId: 'second-run' });
   await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run' && ${selected} === 'Crew'`);
