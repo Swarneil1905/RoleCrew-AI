@@ -106,7 +106,8 @@ export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, 
   else if (!runs.length) content = <p className="sidebar-note">No runs yet. Start one with New run.</p>;
   else if (!groups.length) content = <p className="sidebar-note">No matching runs.</p>;
   else content = groups.map(group => <section key={group.name} className="run-group" data-group={group.name} aria-labelledby={groupId(group.name)}>
-    <h3 className="rc-label" id={groupId(group.name)}>{group.name}<span className="sr-only">, {group.runs.length} {group.runs.length === 1 ? 'run' : 'runs'}</span></h3>
+    <h3 className="rc-label" id={groupId(group.name)}>{group.name}
+      <span className="sr-only">, {group.runs.length} {group.runs.length === 1 ? 'run' : 'runs'}</span></h3>
     {group.runs.map(run => <RunRow key={run.runId} run={run} group={group.name} selected={section === 'runs' && run.runId === active} open={open}
       openMenu={openMenu} now={now} />)}
   </section>);
