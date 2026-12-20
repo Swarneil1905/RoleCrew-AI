@@ -40,8 +40,10 @@ const withCode = text => String(text).split(/`([^`\n]+)`/).map((part, index) => 
 
 // The v0.3 Workbench conversation (RD-05 part 3): the owner on the right, each agent with its tile, model and time,
 // a turn's tool calls as one line under its message, and the approvals.
-function ConversationItem({ row, history, names, expanded, toggle, approval }) {
+function ConversationItem({ row, history, names, expanded, toggle, approval, handoff }) {
   if (row.approvalId) return <ApprovalRow row={row} {...approval} />;
+  if (row.kind === 'handoff') return <div className="conversation-handoff">
+    <Row row={row} names={names} expanded={expanded} toggle={toggle} approval={approval} {...handoff} /></div>;
   if (row.kind === 'user') return <OwnerMessage>{row.text}</OwnerMessage>;
   const member = history.members.get(row.actor);
   const tools = row.kind === 'tools' ? row : row.tools;
@@ -184,6 +186,8 @@ export function ThreadLog({ runId, names, composer, history, revision, error, re
   }
   const approvalFor = row => ({ runId, decide, submission: submissions.current.get(row.key), showPacket: (row, trigger) => setSheet({ row, trigger }),
     showChanges });
+  const handoffFor = row => ({ artifact: history.artifacts.get(row.artifact), readArtifact, openSpan,
+    openTrace: (trace, trigger) => setTraceView({ trace, trigger, events: handoffTraceEvents(row.trace, trace) }) });
   const choose = label => { following.current = true; setNewActivity(false); setFilter(label); };
   return <section className={'run-thread ' + (conversation ? 'run-conversation' : 'run-log')}
     aria-label={conversation ? 'Conversation' : 'Conversation thread'}>
@@ -210,11 +214,8 @@ export function ThreadLog({ runId, names, composer, history, revision, error, re
         return <article className="thread-row" key={item.key} data-index={item.index} ref={virtual.measureElement} tabIndex={-1}
           style={{ transform: 'translateY(' + item.start + 'px)' }}>
           {conversation ? <ConversationItem row={row} history={history} names={names} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)}
-            approval={approvalFor(row)} />
-          : <Row row={row} names={names} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)} artifact={history.artifacts.get(row.artifact)}
-            readArtifact={readArtifact} openSpan={openSpan}
-            openTrace={(trace, trigger) => setTraceView({ trace, trigger, events: handoffTraceEvents(row.trace, trace) })}
-            approval={approvalFor(row)} />}
+            approval={approvalFor(row)} handoff={handoffFor(row)} />
+          : <Row row={row} names={names} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)} {...handoffFor(row)} approval={approvalFor(row)} />}
         </article>;
       })}</div>
     </div>

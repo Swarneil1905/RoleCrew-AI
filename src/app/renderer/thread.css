@@ -4,10 +4,11 @@
 .run-detail > .run-thread { flex:1 0 12rem; height:auto; }
 .thread-filters { display:flex; flex-wrap:wrap; gap:var(--space-4); padding:var(--space-8) var(--space-12); border-bottom:1px solid var(--border-subtle); }
 /* The log's plain buttons; the conversation uses design-system controls, except in the approval card until RD-05 part 3b. */
-.run-log button,.run-conversation .approval-card button,.run-thread .thread-follow {
+.run-log button,.run-conversation .approval-card button,.run-conversation .conversation-handoff button,.run-thread .thread-follow {
   border:1px solid transparent; border-radius:var(--radius-control); background:transparent; color:var(--text-secondary); font:inherit;
   cursor:pointer; min-height:var(--size-target-min); }
-.run-log button:hover,.run-conversation .approval-card button:hover,.run-thread .thread-follow:hover { background:var(--bg-hover); color:var(--text-primary); }
+.run-log button:hover,.run-conversation .approval-card button:hover,.run-conversation .conversation-handoff button:hover,
+.run-thread .thread-follow:hover { background:var(--bg-hover); color:var(--text-primary); }
 .run-log .thread-filters button { padding:0 var(--space-8); font-size:var(--type-label-size); }
 .run-log .thread-filters button[aria-pressed="true"] { color:var(--accent); background:var(--bg-selected); }
 .thread-viewport { flex:1; overflow:auto; min-height:0; overscroll-behavior:contain; overflow-anchor:none; }
@@ -51,3 +52,5 @@
 .run-conversation .thread-state { font-size: 11px; }
 .conversation-tools { margin: 0; padding: 0 0 0 16px; color: var(--text-muted); font-size: 12px; line-height: 18px; }
 .conversation-tools .rc-mono { color: var(--text-body); }
+.conversation-handoff { display: grid; grid-template-columns: minmax(5ch,auto) minmax(6ch,14ch) minmax(0,1fr); gap: var(--space-12);
+  align-items: baseline; padding: var(--space-8) 0; border-block: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 12px; }

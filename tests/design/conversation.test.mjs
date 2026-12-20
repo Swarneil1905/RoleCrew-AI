@@ -42,6 +42,13 @@ test('the conversation keeps the owner, agent messages and approvals, and leaves
   assert.equal(items[0].text, 'Fix the returns calculation\nRefunded units are counted twice.');
 });
 
+test('handoffs stay in the conversation until Crew activity lists them', () => {
+  const history = run();
+  history.append([{ seq: 300, at: '2026-11-28T06:01:00Z', type: 'rolecrew.handoff.started',
+    payload: { handoffId: 'h', fromAgent: 'patch-author', toAgent: 'patch-reviewer', task: 'Review the fix', inputs: [] }, actor: { kind: 'system' } }]);
+  assert.equal(conversationItems(history, 'All').at(-1).kind, 'handoff');
+});
+
 test('a turn\'s tool calls ride on that turn\'s message, even when they came first', () => {
   const [, skeptic, author] = conversationItems(run(), 'All');
   assert.equal(skeptic.tools, undefined);
