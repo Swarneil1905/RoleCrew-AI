@@ -72,7 +72,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
   const runView = section === 'runs' && !showDraft && active !== 'welcome';
   // v0.3 Workbench (RD-05) has no Open approval: the approval card is always in the conversation beside the run.
   const controls = run && runView && { run, client, refresh, confirmStop: appearance.settings.confirmStop,
-    onApproval: () => openApproval(run, native, props.openRunAt), omit: native ? [] : ['approval'], spend: native };
+    onApproval: () => openApproval(run, native, props.openRunAt), omit: native ? [] : ['approval'], spend: !!native };
   // QA-12: Workbench keeps its run actions in the bar over the run tab; Native puts them in the run detail header.
   const actions = controls && <div key={run.runId}>{renderRunControls ? renderRunControls(controls) : <RunControls {...controls} />}</div>;
   return <>
