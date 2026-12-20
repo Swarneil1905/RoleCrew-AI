@@ -18,7 +18,7 @@ module.exports = async function captureLayouts({ contents, js, until, click }) {
           await click('Appearance');
           await js(`document.querySelector('[data-choice="${theme}"]').click()`);
           await until(`document.documentElement.dataset.theme === '${theme}'`);
-          assert.equal(await js("document.querySelector('[aria-label=\'Workspace layout\'] [aria-pressed=true]').textContent.trim()"), layout);
+          assert.equal(await js("document.querySelector('.titlebar .rc-segmented [aria-pressed=true]').textContent.trim()"), layout);
           await js('document.querySelector("nav button[aria-label=Runs]").click()');
           await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);
           assert.equal(await js("!!document.querySelector('.analyst-runs')"), layout === 'Native');
