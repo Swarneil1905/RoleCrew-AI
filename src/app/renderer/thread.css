@@ -8,8 +8,8 @@
   border:1px solid transparent; border-radius:var(--radius-control); background:transparent; color:var(--text-secondary); font:inherit;
   cursor:pointer; min-height:var(--size-target-min); }
 .run-log button:hover,.run-conversation .approval-card button:hover,.run-thread .thread-follow:hover { background:var(--bg-hover); color:var(--text-primary); }
-.thread-filters button { padding:0 var(--space-8); font-size:var(--type-label-size); }
-.thread-filters button[aria-pressed="true"] { color:var(--accent); background:var(--bg-selected); }
+.run-log .thread-filters button { padding:0 var(--space-8); font-size:var(--type-label-size); }
+.run-log .thread-filters button[aria-pressed="true"] { color:var(--accent); background:var(--bg-selected); }
 .thread-viewport { flex:1; overflow:auto; min-height:0; overscroll-behavior:contain; overflow-anchor:none; }
 .thread-spacer { position:relative; width:100%; }
 .thread-row { position:absolute; top:0; left:0; width:100%; box-sizing:border-box; display:grid;
