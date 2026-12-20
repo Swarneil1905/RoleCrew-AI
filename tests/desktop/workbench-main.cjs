@@ -506,7 +506,13 @@ app.once('browser-window-created', (_event, window) => {
       await until(`document.querySelector('main h1')?.textContent==='Models' && document.querySelector('[data-provider-row=ollama]')`);
       assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false);
       console.log('Workbench interactions verified'); clearTimeout(timeout); app.exit(0);
-    } catch (error) { console.error(error); app.exit(1); }
+    } catch (error) {
+      console.error(error);
+      // Keep what the window showed when the walkthrough failed, for the CI artifacts.
+      try { mkdirSync(path.resolve(__dirname, '../../artifacts/workbench'), { recursive: true });
+        writeFileSync(path.resolve(__dirname, '../../artifacts/workbench/failure.png'), (await contents.capturePage()).toPNG()); } catch {}
+      app.exit(1);
+    }
   });
 });
 startShell();
