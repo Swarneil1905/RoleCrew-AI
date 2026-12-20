@@ -1,0 +1,214 @@
+// v0.3 components (RD-03). One component per canvas pattern; screens build from these.
+// Target: docs/design/mockups/v0.3/00-components. Styles: components.css (tokens only).
+// The approval card, composer, thought chain and node canvas follow patterns from 21st.dev (MIT), rebuilt here;
+// see THIRD_PARTY_NOTICES.md.
+import React, { useRef } from 'react';
+
+const cx = (...names) => names.filter(Boolean).join(' ');
+
+function Glyph({ size, width = 1.75, children }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"
+    width={size} height={size} strokeWidth={width}>{children}</svg>;
+}
+
+// RoleCrew's own role glyphs, drawn on a 24 px grid to sit with the Lucide set.
+const ROLE_GLYPHS = {
+  you: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" /></>,
+  author: <><path d="M14 4h-8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8 8.5 15.5l.7-3.5z" /></>,
+  reviewer: <><circle cx="11" cy="11" r="6.5" /><path d="m8.5 11 1.8 1.8 3.4-3.4M20 20l-4.2-4.2" /></>,
+  skeptic: <><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.5M12 16.6h.01" /></>,
+  analyst: <path d="M4 20V11M10 20V5M16 20v-6M3 20h18" />,
+  editor: <path d="M5 6h14M5 11h14M5 16h9" />,
+  agent: <><rect x="5" y="7" width="14" height="11" rx="3" /><path d="M12 3v4M9.5 12h.01M14.5 12h.01" /></>,
+};
+export const ROLES = Object.keys(ROLE_GLYPHS);
+export const TILE_SIZES = [22, 26, 32, 36];
+
+export function Button({ variant = 'default', size = 34, className, children, ...props }) {
+  return <button type="button" className={cx('rc-btn', variant !== 'default' && `rc-btn--${variant}`, className)}
+    data-size={size === 34 ? undefined : size} {...props}>{children}</button>;
+}
+
+export function Kbd({ onAccent, children }) {
+  return <span className={cx('rc-kbd', onAccent && 'rc-kbd--on-accent')}>{children}</span>;
+}
+
+export function Chip({ tone = 'neutral', dot, children }) {
+  return <span className={cx('rc-chip', tone !== 'neutral' && `rc-chip--${tone}`)}>{dot && <span className="rc-dot" />}{children}</span>;
+}
+
+export function Count({ children }) {
+  return <span className="rc-count">{children}</span>;
+}
+
+// Arrow keys move between options and select them, like a radio group.
+function arrowSelect(event, options, index, choose, focusAt) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  if (!step && event.key !== 'Home' && event.key !== 'End') return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : (index + step + options.length) % options.length;
+  choose(options[next].value);
+  focusAt(next);
+}
+
+export function Segmented({ label, options, value, onChange, size = 'lg' }) {
+  const ref = useRef(null);
+  const focusAt = index => ref.current?.querySelectorAll('button')[index]?.focus();
+  return <div ref={ref} role="group" aria-label={label} className="rc-segmented" data-size={size === 'lg' ? undefined : size}>
+    {options.map((option, index) => <button key={option.value} type="button" aria-pressed={option.value === value}
+      onClick={() => onChange(option.value)} onKeyDown={event => arrowSelect(event, options, index, onChange, focusAt)}>{option.label}</button>)}
+  </div>;
+}
+
+export function Tabs({ label, tabs, value, onChange }) {
+  const ref = useRef(null);
+  const focusAt = index => ref.current?.querySelectorAll('[role=tab]')[index]?.focus();
+  const options = tabs.map(tab => ({ ...tab, value: tab.id }));
+  return <div ref={ref} role="tablist" aria-label={label} className="rc-tabs">
+    {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab" id={`tab-${tab.id}`} aria-selected={tab.id === value}
+      aria-controls={tab.panel} tabIndex={tab.id === value ? 0 : -1} onClick={() => onChange(tab.id)}
+      onKeyDown={event => arrowSelect(event, options, index, onChange, focusAt)}>
+      {tab.label}{tab.count != null && <span className="rc-tab-count">{tab.count}</span>}
+    </button>)}
+  </div>;
+}
+
+export function Switch({ label, checked, onChange, disabled }) {
+  return <button type="button" role="switch" aria-label={label} aria-checked={checked} disabled={disabled} className="rc-switch"
+    onClick={() => onChange(!checked)}><span /></button>;
+}
+
+export function SearchField({ label, placeholder, value, onChange, style }) {
+  return <label className="rc-field" style={style}>
+    <Glyph size={15}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Glyph>
+    <input aria-label={label} placeholder={placeholder} value={value} onChange={event => onChange?.(event.target.value)} />
+  </label>;
+}
+
+export function CommandSearch({ label = 'Search runs, crews and commands', shortcut = 'Ctrl K', onOpen, style }) {
+  return <button type="button" className="rc-command" style={style} onClick={onOpen} aria-keyshortcuts="Control+K">
+    <Glyph size={16}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Glyph>
+    <span>{label}</span><Kbd>{shortcut}</Kbd>
+  </button>;
+}
+
+export function Card({ className, children, ...props }) {
+  return <div className={cx('rc-card', className)} {...props}>{children}</div>;
+}
+
+// Three bars: 1 light, 2 medium, 3 strong.
+export function ModelStrength({ level, label }) {
+  return <span className="rc-bars" role="img" aria-label={label ?? `Strength ${level} of 3`}>
+    {[1, 2, 3].map(bar => <i key={bar} className={bar <= level ? 'on' : undefined} />)}
+  </span>;
+}
+
+export function TypingDots() {
+  return <span className="rc-dots" aria-hidden="true"><i /><i /><i /></span>;
+}
+
+export function AgentTile({ role = 'agent', size = 32 }) {
+  return <span className="rc-tile" data-role={role} data-size={size === 32 ? undefined : size}>
+    <Glyph size={Math.round(size / 2)}>{ROLE_GLYPHS[role] ?? ROLE_GLYPHS.agent}</Glyph>
+  </span>;
+}
+
+export function Spinner({ label = 'Working' }) {
+  return <svg aria-label={label} role="img" width="12" height="12" viewBox="0 0 24 24" className="rc-spinner">
+    <circle cx="12" cy="12" r="9" fill="none" strokeWidth="3" /><path d="M12 3a9 9 0 0 1 9 9" fill="none" strokeWidth="3" strokeLinecap="round" />
+  </svg>;
+}
+
+// state: idle, working, waiting, done. selected adds the focus ring.
+export function NodeCard({ role, name, type, body, status, state = 'idle', tags = [], selected, style }) {
+  const showBody = body || status || tags.length > 0;
+  return <div className="rc-node" data-state={state} data-selected={selected ? '' : undefined} style={style}>
+    <span className="rc-port rc-port--in" /><span className="rc-port rc-port--out" />
+    <div className="rc-node-head"><AgentTile role={role} /><div><div className="rc-node-name">{name}</div><div className="rc-type">{type}</div></div></div>
+    {showBody && <div className="rc-node-body">
+      {body && <div className="rc-node-text">{body}</div>}
+      {status && <div className="rc-node-status">{state === 'working' ? <Spinner /> : <span className="rc-dot" />}{status}</div>}
+      {tags.length > 0 && <div className="rc-node-tags">{tags.map(tag => <span key={tag} className="rc-type rc-tag">{tag}</span>)}</div>}
+    </div>}
+  </div>;
+}
+
+// A curved wire between two points, for use inside an <svg>. tone: line, pending, waiting, accent.
+export function Connector({ from, to, tone = 'line', flow }) {
+  const [x1, y1] = from, [x2, y2] = to;
+  const dx = Math.max(40, Math.abs(x2 - x1) * 0.5);
+  const c1 = x2 > x1 ? x1 + dx : x1 - dx, c2 = x2 > x1 ? x2 - dx : x2 + dx;
+  return <path d={`M${x1} ${y1} C${c1} ${y1}, ${c2} ${y2}, ${x2} ${y2}`} className={cx('rc-wire', tone !== 'line' && `rc-wire--${tone}`, flow && 'rc-wire--flow')} />;
+}
+
+export function EdgeLabel({ x, y, tone, children }) {
+  return <span className="rc-type rc-edge-label" data-tone={tone} style={{ left: x, top: y }}>{children}</span>;
+}
+
+export function CanvasToolbar({ onZoomOut, onFit, onZoomIn, motion = true, onToggleMotion }) {
+  return <div className="rc-canvas-tools" role="toolbar" aria-label="Canvas">
+    <Button variant="ghost" aria-label="Zoom out" onClick={onZoomOut}>−</Button>
+    <Button variant="ghost" onClick={onFit}>Fit</Button>
+    <Button variant="ghost" aria-label="Zoom in" onClick={onZoomIn}>+</Button>
+    <i aria-hidden="true" />
+    <Button variant="ghost" aria-pressed={!motion} onClick={onToggleMotion}>{motion ? 'Pause motion' : 'Play motion'}</Button>
+  </div>;
+}
+
+// steps: [{ title, state: 'done' | 'current' | 'next', items?: [], badge? }]
+export function ThoughtChain({ steps, label = 'Plan' }) {
+  return <ol aria-label={label} style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+    {steps.map((step, index) => <li key={step.title} className="rc-step" data-state={step.state}>
+      {index < steps.length - 1 && <span className="rc-step-line" aria-hidden="true" />}
+      <span className="rc-step-mark">{step.state === 'done' ? <span className="rc-step-done"><Glyph size={11} width={3}><path d="m5 12 5 5 9-10" /></Glyph></span>
+        : step.state === 'current' ? <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" className="rc-step-current"><circle cx="12" cy="12" r="9" strokeWidth="2.25" strokeDasharray="4 3" /></svg>
+          : <span className="rc-step-next" />}</span>
+      <div className="rc-step-body">
+        <div className="rc-step-title">{step.title}{step.badge && <span className="rc-step-badge">{step.badge}</span>}</div>
+        {(step.items ?? []).map(item => <div key={item} className="rc-step-item"><span>·</span><span>{item}</span></div>)}
+      </div>
+    </li>)}
+  </ol>;
+}
+
+// Approve is the primary action; Ctrl+Enter anywhere in the card approves.
+export function ApprovalCard({ role = 'author', title, detail, added, removed, lines = [], onApprove, onReview, onReject }) {
+  return <section aria-label="Approval needed" className="rc-approval"
+    onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); onApprove?.(); } }}>
+    <div className="rc-approval-head">
+      <AgentTile role={role} size={26} />
+      <div><h3>{title}</h3><p>{detail}</p></div>
+      {added != null && <span className="rc-mono rc-approval-add">+{added}</span>}
+      {removed != null && <span className="rc-mono rc-approval-del">−{removed}</span>}
+    </div>
+    {lines.length > 0 && <div className="rc-mono rc-diff">{lines.map((line, index) =>
+      <div key={index} className={line.kind === 'add' ? 'rc-diff-add' : 'rc-diff-del'}>{line.kind === 'add' ? '+' : '−'} {line.text}</div>)}</div>}
+    <div className="rc-approval-actions">
+      <Button variant="primary" size={30} onClick={onApprove} aria-keyshortcuts="Control+Enter">Approve <Kbd onAccent>Ctrl ↵</Kbd></Button>
+      <Button size={30} onClick={onReview}>Review changes</Button>
+      <i aria-hidden="true" />
+      <Button variant="ghost" size={30} onClick={onReject}>Reject</Button>
+    </div>
+  </section>;
+}
+
+// Enter sends, Shift+Enter adds a line. Send is off while the message is empty.
+export function Composer({ value, onChange, onSend, onAttach, mention, model, modelLevel = 2, placeholder = 'Message the crew, or @mention one agent' }) {
+  const empty = !value?.trim();
+  return <div className="rc-composer">
+    <textarea aria-label="Message the crew" placeholder={placeholder} rows={1} value={value} onChange={event => onChange?.(event.target.value)}
+      onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (!empty) onSend?.(); } }} />
+    <div className="rc-composer-bar">
+      <Button variant="ghost" className="rc-icon-btn" aria-label="Attach files" onClick={onAttach}>
+        <Glyph size={15}><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7" /></Glyph>
+      </Button>
+      {mention && <Button variant="ghost" className="rc-chip-btn rc-mention">@{mention}</Button>}
+      {model && <Button variant="ghost" className="rc-chip-btn"><ModelStrength level={modelLevel} label={`Model strength ${modelLevel} of 3`} />{model}</Button>}
+      <i aria-hidden="true" />
+      <Kbd>↵</Kbd>
+      <button type="button" className="rc-send" aria-label="Send" disabled={empty} onClick={onSend}>
+        <Glyph size={14} width={2.25}><path d="M12 19V5M5 12l7-7 7 7" /></Glyph>
+      </button>
+    </div>
+  </div>;
+}

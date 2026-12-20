@@ -60,6 +60,7 @@ try {
     Invoke-Check npm @('run', 'build', '--prefix', 'src/app')
     Invoke-Check node @('--test', 'tests/desktop/startup.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/workbench-ui.test.cjs')
+    Invoke-Check node @('--test', 'tests/desktop/components-ui.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/sidecar.test.cjs', 'tests/desktop/lifecycle.test.cjs')
     Invoke-Check npm @('run', 'test:screens', '--prefix', 'src/app')
     # app | target images for review, uploaded as an artifact; not a pixel gate.

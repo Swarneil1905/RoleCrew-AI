@@ -3,6 +3,12 @@
 // From then on CI fails when the app drifts from that target.
 //
 // Entry shape: name: { fixture: 'fixture-name', open: async page => { ...clicks that reach the state... } }
-const screens = {};
+const { pathToFileURL } = require('node:url');
+const { buildGallery } = require('./build-gallery.cjs');
+
+const screens = {
+  // RD-03: the component gallery, opened in the app window.
+  '00-components': { fixture: 'empty-profile', open: page => page.goto(pathToFileURL(buildGallery()).href).then(() => page.getByRole('heading', { name: 'Components' }).waitFor()) },
+};
 
 module.exports = { screens };
