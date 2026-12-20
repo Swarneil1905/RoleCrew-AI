@@ -132,12 +132,13 @@ export function Workbench({ renderThread, renderRunControls }) {
     setCreating(true); setDraftOpen(true);
     dispatch({ type: 'welcome' });
   }
+  const rail = { active, navigation, runs, setSection, dispatch, setCreating, newRun };
   const api = { activeRunId, newRun, closeTab: () => { if (section === 'runs' && active !== 'welcome') close(active); },
     openPalette, toggleSidebar: () => setLayout(previous => ({ ...previous, sidebarOpen: !previous.sidebarOpen })),
     togglePanel: () => setLayout(previous => ({ ...previous, panelOpen: !previous.panelOpen })),
     setLayout: changeLayout, setTheme: theme => updateLayout({ theme }),
     runView: section === 'runs' && activeRunId ? navigation.openRuns.find(item => item.runId === activeRunId) : null,
-    navigateRun: dispatch, goTo: id => railSelect(id, { active, navigation, setSection, dispatch }) };
+    navigateRun: dispatch, goTo: id => native ? setSection(id) : railSelect(id, rail) };
   const latest = useRef(api);
   latest.current = api;
   const runCommand = (command, target = document.activeElement) => {
@@ -221,8 +222,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   }
   const appearance = { layout, updateLayout, changeLayout, settings, updateSettings, resetLayout: () => setLayout(clampLayout({}, height)) };
   return <div className={native ? 'workbench analyst' : 'workbench'}>
-    <TitleBar layout={layout} changeLayout={changeLayout} openPalette={openPalette} onCommand={command => runCommand(command)}
-      available={command => canRun(command, commandContext(api, document.activeElement))} />
+    <TitleBar layout={layout} changeLayout={changeLayout} openPalette={openPalette} />
     {palette && <CommandPalette initialQuery={palette.query} onClose={() => closePalette()} onChoose={choose} onClosed={paletteClosed}
       available={command => canRun(command, commandContext(api, palette.target))}
       data={{ runs, crews: catalog.crewIds, agents: catalog.agentIds, commands }} />}
@@ -230,7 +230,7 @@ export function Workbench({ renderThread, renderRunControls }) {
       {native ? <ActivityBar native expanded={layout.sidebarOpen} section={section} setSection={setSection} waiting={waiting}
         onToggle={() => updateLayout({ sidebarOpen: !layout.sidebarOpen })} />
         : <Rail waiting={waiting} current={railCurrent(section, active)}
-          select={id => railSelect(id, { active, navigation, setSection, dispatch })} />}
+          select={id => railSelect(id, rail)} />}
       {regions.sidebar}
       <div className="editor-column">
         <EditorArea regions={regions} section={section} active={active} run={run} client={client}

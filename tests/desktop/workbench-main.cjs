@@ -188,6 +188,19 @@ app.once('browser-window-created', (_event, window) => {
       await until("document.querySelector('.editor-tabs [aria-selected=true]')?.textContent.trim() === 'New run'");
       assert.deepEqual(await js("Array.from(document.querySelectorAll('.editor-tabs [role=tab]'), tab => tab.textContent.trim())"), ['Welcome', 'New run']);
       assert.equal(await js("!!document.querySelector('.new-run') && !document.querySelector('#Editor-body .home')"), true);
+      // RD-04: each rail item opens from the keyboard, shows as current and keeps a visible focus ring. Home also closes
+      // New run (the draft tab stays), so Home, not Runs, is on afterwards.
+      const enter = () => { for (const type of ['keyDown', 'char', 'keyUp']) contents.sendInputEvent({ type, keyCode: type === 'char' ? '\r' : 'Enter' }); };
+      for (const [section, ready] of [['review', '.review-list'], ['crews', 'main h1'], ['connections', 'main h1'], ['settings', '.settings-nav'],
+        ['home', '#Editor-body .home']]) {
+        await js(`document.querySelector('.rc-rail [data-section=${section}]').focus()`);
+        enter();
+        await until(`document.querySelector('.rc-rail [data-section=${section}]').getAttribute('aria-pressed') === 'true' && !!document.querySelector('${ready}')`);
+        assert.equal(await js(`document.activeElement.matches('.rc-rail [data-section=${section}]:focus-visible')`), true, section + ' keeps a visible focus ring');
+      }
+      assert.equal(await js("!document.querySelector('.new-run') && document.querySelector('.rc-rail [data-section=runs]').getAttribute('aria-pressed')"), 'false');
+      await key('n', true);
+      await until("!!document.querySelector('.new-run')");
       await js(`for (const [selector,value] of [['textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
       await js("document.querySelector('#Editor-welcome').click()");
       await until("!!document.querySelector('#Editor-body .home')");

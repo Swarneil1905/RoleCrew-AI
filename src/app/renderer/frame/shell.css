@@ -4,8 +4,7 @@
 .rc-brand { display: flex; align-items: center; gap: 10px; width: 304px; flex: none; }
 .rc-brand img { width: 26px; height: 26px; display: block; }
 .rc-brand span { font-weight: 600; }
-.rc-titlebar .rc-command { flex: 1; max-width: 520px; margin: 0 auto; }
-.rc-titlebar .rc-command { min-width: 0; }
+.rc-titlebar .rc-command { flex: 1; min-width: 0; max-width: 520px; margin: 0 auto; }
 .rc-titlebar .rc-command > span:first-of-type { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .rc-titlebar .rc-segmented { flex: none; }
 /* Narrow windows and high zoom: the brand gives up its fixed width, then its name and the shortcut hint; search shrinks last. */
@@ -22,13 +21,13 @@
   background: var(--state-waiting); color: var(--text-on-waiting); font-size: 10px; font-weight: 700; line-height: 15px; }
 .rc-rail-spacer { flex: 1; }
 
-/* Status bar: dots and labels at 12 px; items stay buttons so each opens what it reports on. */
-.workbench .status-bar { height: 28px; min-height: 28px; align-items: center; gap: 16px; padding: 0 16px; border-top: 1px solid var(--border-subtle);
-  background: var(--bg-chrome); color: var(--text-muted); font-size: 12px; }
-.workbench .status-bar button, .workbench .status-bar .status-local { min-height: 0; height: auto; padding: 0; gap: 6px; font-size: 12px; color: inherit;
-  line-height: 20px; }
-.workbench .status-bar > [data-status='health'] { gap: 16px; }
-.status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--icon-idle); flex: none; }
-.status-dot[data-tone='ok'] { background: var(--state-success); }
-.status-dot[data-tone='failed'] { background: var(--state-danger); }
-.health-item { display: inline-flex; align-items: center; gap: 6px; }
+/* Status bar: dots and labels at 12 px; items stay buttons so each opens what it reports on. Native keeps its own bar until RD-11. */
+.workbench:not(.analyst) .status-bar { height: 28px; min-height: 28px; align-items: center; gap: 16px; padding: 0 16px;
+  border-top: 1px solid var(--border-subtle); background: var(--bg-chrome); color: var(--text-muted); font-size: 12px; }
+.workbench:not(.analyst) .status-bar button, .workbench:not(.analyst) .status-bar .status-local { min-height: 0; height: auto; padding: 0; gap: 6px;
+  font-size: 12px; color: inherit; line-height: 20px; }
+.workbench:not(.analyst) .status-bar > [data-status='health'] { gap: 16px; }
+.rc-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--icon-idle); flex: none; }
+.rc-status-dot[data-tone='ok'] { background: var(--state-success); }
+.rc-status-dot[data-tone='failed'] { background: var(--state-danger); }
+.workbench:not(.analyst) .health-item { display: inline-flex; align-items: center; gap: 6px; }

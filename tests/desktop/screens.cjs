@@ -238,7 +238,7 @@ for (const fixture of fixtures) {
           await page.keyboard.press('Control+K');
           await page.getByRole('combobox', {name:'Search runs, crews and commands'}).fill('>run');
           await page.locator('.command-palette [role=status]').filter({hasText:/results?\./}).waitFor();
-          await capture('run-menu');
+          await capture('palette-run-commands');
           await page.keyboard.press('Escape');
           await page.locator('dialog[open]').waitFor({state:'detached'});
           if (layout === 'workbench') {

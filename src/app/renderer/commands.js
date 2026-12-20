@@ -1,6 +1,6 @@
 import { runStateOf } from './run-end-model.mjs';
 import { runTitle } from './layouts/native-model.mjs';
-// One definition per action. The command palette and window shortcuts read this list; `menu` groups commands in the palette.
+// One definition per action. The command palette and window shortcuts read this list; `menu` is a command's category.
 // `scope: 'view'` shortcuts are handled by the focused view (thread, diff); the palette sends them the same command id.
 // `when` says whether the action can run now; the palette lists unavailable commands as disabled.
 const control = id => `[data-command="${id}"]:not(:disabled)`;
@@ -56,7 +56,6 @@ export const commands = [
   { id: 'help.logs', title: 'Open logs folder', menu: 'Help', run: () => globalThis.rolecrewDiagnostics?.openLogs() }
 ];
 
-export const menus = ['File', 'Run', 'View', 'Help'].map(name => ({ name, items: commands.filter(command => command.menu === name) }));
 
 const keyNames = { enter: 'Enter', backspace: 'Backspace', arrowdown: 'Down', arrowup: 'Up', tab: 'Tab' };
 export function shortcutLabel({ keys }) {
@@ -101,7 +100,7 @@ function rank(items, query, max = limit) {
     .filter(item => item.score > 0).sort((a, b) => b.score - a.score || a.order - b.order).slice(0, max);
 }
 
-// '>' limits the palette to commands, the way the Help menu opens it.
+// '>' limits the palette to commands, each with its shortcut.
 export function searchPalette(text, { runs = [], crews = [], agents = [], commands: list = [] } = {}) {
   const commandsOnly = text.startsWith('>');
   const query = commandsOnly ? text.slice(1) : text;

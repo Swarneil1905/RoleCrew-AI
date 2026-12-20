@@ -14,11 +14,6 @@
 .palette-detail { color: var(--text-muted); font-size: var(--type-label-size); white-space: nowrap; }
 .palette-option kbd, .menu-popup kbd { margin: 0; font-family: var(--type-mono-font-family); color: var(--text-muted); white-space: nowrap; }
 .palette-empty { padding: var(--space-12) var(--space-16); color: var(--text-muted); margin: 0; }
-.menu-bar ul { list-style: none; margin: 0; padding: 0; }
-.menu-bar > ul { display: flex; }
-.menu-bar li { position: relative; }
-.menu-bar > ul > li > button { border-color: transparent; background: transparent; color: var(--text-secondary); font-size: var(--type-label-size); }
-.menu-bar > ul > li > button[aria-expanded=true] { background: var(--bg-selected); color: var(--text-primary); }
 .menu-popup { position: absolute; top: calc(100% + var(--space-2)); left: 0; z-index: 20; min-width: 280px; padding: var(--space-4) 0;
   background: var(--bg-raised); border: 1px solid var(--border-control); border-radius: var(--radius-popover); box-shadow: var(--elevation-popover); }
 .menu-popup button { display: flex; width: 100%; justify-content: space-between; gap: var(--space-24); border: 0; border-radius: 0;

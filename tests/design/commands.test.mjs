@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { commands, commandForKey, fuzzyScore, menus, searchPalette, shortcutLabel } from '../../src/app/renderer/commands.js';
+import { commands, commandForKey, fuzzyScore, searchPalette, shortcutLabel } from '../../src/app/renderer/commands.js';
 
 // Spec section 7, in table order.
 const keyboardTable = [
@@ -65,16 +65,15 @@ test('results group as Runs, Crews, Agents, Commands and order by score inside e
   assert.equal(new Set(results.map(item => item.id)).size, results.length, 'option ids are unique');
 });
 
-test('the menu bar is built from the same registry entries', () => {
-  assert.deepEqual(menus.map(menu => menu.name), ['File', 'Run', 'View', 'Help']);
-  for (const menu of menus) for (const command of menu.items) assert.ok(commands.includes(command));
-  assert.ok(menus.find(menu => menu.name === 'Help').items.some(command => command.id === 'help.shortcuts'));
-  // QA-01: the log the core writes is one menu item away.
-  assert.ok(menus.find(menu => menu.name === 'Help').items.some(command => command.id === 'help.logs' && command.title === 'Open logs folder'));
+test('RD-04: with no menu bar, > in the palette lists every command, the logs folder and shortcuts included', () => {
+  const listed = searchPalette('>', { commands }).map(item => item.command);
+  assert.deepEqual(new Set(listed), new Set(commands));
+  // QA-01: the log the core writes is one command away.
+  assert.ok(listed.some(command => command.id === 'help.logs' && command.title === 'Open logs folder'));
 });
 
 test('View lists zoom and full screen with their keys and runs them through the window bridge (UI-54)', () => {
-  const view = menus.find(menu => menu.name === 'View').items.map(command => command.title + ' ' + shortcutLabel(command));
+  const view = commands.filter(command => command.menu === 'View').map(command => command.title + ' ' + shortcutLabel(command));
   for (const item of ['Zoom in Ctrl+=', 'Zoom out Ctrl+-', 'Actual size Ctrl+0', 'Full screen F11']) assert.ok(view.includes(item), item);
   const titles = searchPalette('>zoom', { commands }).map(item => item.label);
   assert.deepEqual(titles.filter(title => title.startsWith('Zoom')).sort(), ['Zoom in', 'Zoom out']);

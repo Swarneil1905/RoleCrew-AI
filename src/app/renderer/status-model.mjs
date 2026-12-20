@@ -29,3 +29,14 @@ export function fitCount(widths, available, more) {
   for (const width of widths) { if (used + width > available) break; used += width; count++; }
   return count;
 }
+
+const LOCAL = new Set(['ollama']);
+// v0.3 (RD-04): a dot and a name per connection; a reachable local provider also says how many models it has.
+export function healthLabel(item) {
+  const name = providerName(item.provider);
+  if (!LOCAL.has(item.provider) || !item.reachable || !(item.modelCount > 0)) return name;
+  return `${name} · ${item.modelCount} ${item.modelCount === 1 ? 'model' : 'models'}`;
+}
+// Shown only when every connection is local, so no run can charge anything.
+export const allLocal = health => health.state === 'ready' && health.connections.length > 0
+  && health.connections.every(item => LOCAL.has(item.provider));
