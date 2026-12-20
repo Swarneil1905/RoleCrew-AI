@@ -232,7 +232,7 @@ app.once('browser-window-created', (_event, window) => {
       await until(`!!document.querySelector('.thread-row .approval-card')`);
       assert.equal(requests.find(request => request.method === 'runs.start').params.crewFile, 'sales');
       assert.match(await js(`document.querySelector('.approval-card').textContent`), /Price unknown/);
-      assert.equal(await js(`document.querySelector('[aria-label="Run spend"]').textContent`), 'Price unknown');
+      assert.equal(await js(`!!document.querySelector('.run-frame-title [aria-label="Run spend"]')`), false, 'v0.3 leaves spend to the status bar and the card');
       await runTab('Trace');
       await until("document.querySelectorAll('.span-list button').length === 3");
       assert.equal(await js("document.querySelector('.run-frame-trace-views [aria-pressed=true]').textContent"), 'Spans', 'Trace opens on its spans');
