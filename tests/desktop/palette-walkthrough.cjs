@@ -45,7 +45,7 @@ module.exports = async function paletteWalkthrough({ contents, js, until, key })
   // v0.3 has no menu bar (RD-04). Typing > lists every command with its shortcut, as the Help menu used to.
   await openPalette();
   await type('>');
-  await until(`[...document.querySelectorAll('.palette-option')].some(o => /Pause or resume run\s*Ctrl\+\./.test(o.innerText))`);
+  await until(`[...document.querySelectorAll('.palette-option')].some(o => /Pause or resume run\\s*Ctrl\\+\\./.test(o.innerText))`);
   assert.equal(await js(`document.querySelectorAll('.palette-group').length`), 1);
   assert.ok(await js(`document.querySelectorAll('.palette-option kbd').length`) >= 15, 'Keyboard shortcuts lists every shortcut');
   press('Escape');
