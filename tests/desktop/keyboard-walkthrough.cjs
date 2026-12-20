@@ -123,10 +123,12 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await until(`!!document.querySelector('dialog.command-palette[open]')`);
   press('Escape');
   await until(`!document.querySelector('dialog[open]')`);
-  // Help > Keyboard shortcuts lists every shortcut from the same registry.
-  await js(`document.querySelector('.menu-bar [role=menubar] > li:nth-child(4) > button').click()`);
-  await until(`!!document.querySelector('[role=menu][aria-label=Help]')`);
-  await js(`document.querySelector('[role=menu][aria-label=Help] button').click()`);
+  // Typing > in the palette lists every shortcut from the same registry (it replaced Help > Keyboard shortcuts in RD-04).
+  press('K', 'ctrl');
+  await until(`!!document.querySelector('dialog.command-palette[open] input')`);
+  await js(`{ const input = document.querySelector('dialog.command-palette input');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '>');
+    input.dispatchEvent(new Event('input', { bubbles: true })); }`);
   await until(`document.querySelectorAll('.palette-option kbd').length >= 19`);
   await new Promise(resolve => setTimeout(resolve, 300));
   await shot('keyboard-shortcuts.png');

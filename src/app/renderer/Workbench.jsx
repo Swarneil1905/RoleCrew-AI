@@ -6,7 +6,7 @@ import { runTitle } from './layouts/native-model.mjs';
 import { navigate, restoreNavigation } from './navigation.js';
 import { useSettings } from './settings/use-settings.js';
 import { TitleBar } from './frame/TitleBar.jsx';
-import { ActivityBar } from './frame/ActivityBar.jsx';
+import { ActivityBar, Rail, railCurrent, railSelect } from './frame/ActivityBar.jsx';
 import { EditorArea } from './frame/EditorArea.jsx';
 import { BottomPanel } from './frame/BottomPanel.jsx';
 import { StatusBar, useConnectionHealth } from './frame/StatusBar.jsx';
@@ -137,7 +137,7 @@ export function Workbench({ renderThread, renderRunControls }) {
     togglePanel: () => setLayout(previous => ({ ...previous, panelOpen: !previous.panelOpen })),
     setLayout: changeLayout, setTheme: theme => updateLayout({ theme }),
     runView: section === 'runs' && activeRunId ? navigation.openRuns.find(item => item.runId === activeRunId) : null,
-    navigateRun: dispatch };
+    navigateRun: dispatch, goTo: id => railSelect(id, { active, navigation, setSection, dispatch }) };
   const latest = useRef(api);
   latest.current = api;
   const runCommand = (command, target = document.activeElement) => {
@@ -227,8 +227,10 @@ export function Workbench({ renderThread, renderRunControls }) {
       available={command => canRun(command, commandContext(api, palette.target))}
       data={{ runs, crews: catalog.crewIds, agents: catalog.agentIds, commands }} />}
     <div className="workspace-grid">
-      <ActivityBar native={native} expanded={layout.sidebarOpen} section={section} setSection={setSection} waiting={waiting}
+      {native ? <ActivityBar native expanded={layout.sidebarOpen} section={section} setSection={setSection} waiting={waiting}
         onToggle={() => updateLayout({ sidebarOpen: !layout.sidebarOpen })} />
+        : <Rail waiting={waiting} current={railCurrent(section, active)}
+          select={id => railSelect(id, { active, navigation, setSection, dispatch })} />}
       {regions.sidebar}
       <div className="editor-column">
         <EditorArea regions={regions} section={section} active={active} run={run} client={client}

@@ -123,7 +123,12 @@ for (const fixture of fixtures) {
       assert.match(path.basename(profile), /^rolecrew-ui-fixture-[a-zA-Z0-9]+$/);
       page.setDefaultTimeout(15000);
       const heading = name => page.getByRole('heading', {name, exact: true});
-      const nav = name => page.locator('nav').getByRole('button', {name, exact:true}).click();
+      const nav = async name => {
+        if (name !== 'Agents') return page.locator('nav').getByRole('button', {name, exact:true}).click();
+        await page.keyboard.press('Control+K'); // Agents is a palette command in v0.3 (RD-04)
+        await page.getByRole('combobox', {name:'Search runs, crews and commands'}).fill('Go to Agents');
+        await page.getByRole('option', {name:/^Go to Agents/}).first().click();
+      };
       await mkdir(output, {recursive:true});
       for (const layout of ['workbench', 'native']) {
         await nav('Settings');
@@ -229,10 +234,13 @@ for (const fixture of fixtures) {
           await capture('command-palette');
           await page.keyboard.press('Escape');
           await page.locator('dialog[open]').waitFor({state:'detached'});
-          await page.locator('.menu-bar').getByRole('menuitem', {name:'Run', exact:true}).click();
-          await page.getByRole('menu', {name:'Run'}).waitFor();
+          // v0.3 has no menu bar (RD-04): the run commands are the palette's command list.
+          await page.keyboard.press('Control+K');
+          await page.getByRole('combobox', {name:'Search runs, crews and commands'}).fill('>run');
+          await page.locator('.command-palette [role=status]').filter({hasText:/results?\./}).waitFor();
           await capture('run-menu');
           await page.keyboard.press('Escape');
+          await page.locator('dialog[open]').waitFor({state:'detached'});
           if (layout === 'workbench') {
             await page.locator('.run-row').first().focus();
             await page.keyboard.press('Shift+F10');

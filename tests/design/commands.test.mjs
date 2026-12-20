@@ -140,3 +140,13 @@ test('no registered shortcut fires from an editable field; only the field itself
     assert.equal(commandForKey(event, { typing: true }), undefined, command.id + ' fired while typing');
   }
 });
+
+test('RD-04: every section is a Go to command, so dropping the menu bar and the Agents rail item loses no destination', () => {
+  const go = commands.filter(command => command.id.startsWith('go.'));
+  assert.deepEqual(go.map(command => command.title),
+    ['Go to Home', 'Go to Runs', 'Go to Review', 'Go to Crews', 'Go to Agents', 'Go to Models', 'Go to Settings']);
+  const visited = [];
+  for (const command of go) command.run({ goTo: section => visited.push(section) });
+  assert.deepEqual(visited, ['home', 'runs', 'review', 'crews', 'agents', 'connections', 'settings']);
+  assert.equal(searchPalette('>go to agents', { commands })[0].command.id, 'go.agents');
+});

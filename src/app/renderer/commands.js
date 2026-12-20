@@ -1,6 +1,6 @@
 import { runStateOf } from './run-end-model.mjs';
 import { runTitle } from './layouts/native-model.mjs';
-// One definition per action. The title bar menu, the command palette and window shortcuts all read this list.
+// One definition per action. The command palette and window shortcuts read this list; `menu` groups commands in the palette.
 // `scope: 'view'` shortcuts are handled by the focused view (thread, diff); the palette sends them the same command id.
 // `when` says whether the action can run now; the palette lists unavailable commands as disabled.
 const control = id => `[data-command="${id}"]:not(:disabled)`;
@@ -49,6 +49,9 @@ export const commands = [
   ...[['zoomIn', 'Zoom in', '='], ['zoomOut', 'Zoom out', '-'], ['zoomReset', 'Actual size', '0']].map(([action, title, key]) =>
     ({ id: 'view.' + action, title, keys: { ctrl: true, key }, menu: 'View', ...windowCommand(action) })),
   { id: 'view.fullScreen', title: 'Full screen', keys: { key: 'f11' }, menu: 'View', ...windowCommand('fullScreen') },
+  // Every section, Agents included, is one command away; the rail shows the sections people use most.
+  ...[['home', 'Home'], ['runs', 'Runs'], ['review', 'Review'], ['crews', 'Crews'], ['agents', 'Agents'], ['connections', 'Models'], ['settings', 'Settings']]
+    .map(([section, name]) => ({ id: 'go.' + section, title: 'Go to ' + name, menu: 'Go', run: ctx => ctx.goTo?.(section) })),
   { id: 'help.shortcuts', title: 'Keyboard shortcuts', menu: 'Help', run: ctx => ctx.openPalette('>') },
   { id: 'help.logs', title: 'Open logs folder', menu: 'Help', run: () => globalThis.rolecrewDiagnostics?.openLogs() }
 ];

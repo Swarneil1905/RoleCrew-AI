@@ -1,0 +1,28 @@
+/* v0.3 shell (RD-04): title bar, rail and status bar, matching docs/design/mockups/v0.3/01-run. */
+.rc-titlebar { height: 48px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-chrome); }
+.rc-brand { display: flex; align-items: center; gap: 10px; width: 304px; flex: none; }
+.rc-brand img { width: 26px; height: 26px; display: block; }
+.rc-brand span { font-weight: 600; }
+.rc-titlebar .rc-command { flex: 1; max-width: 520px; margin: 0 auto; }
+
+.rc-rail { width: 60px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; min-height: 0;
+  overflow-y: auto; border-right: 1px solid var(--border-subtle); background: var(--bg-chrome); }
+.rc-rail-item { width: 40px; height: 40px; flex: none; border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--text-muted);
+  display: flex; align-items: center; justify-content: center; position: relative; padding: 0; }
+.rc-rail-item:hover { background: var(--bg-control); color: var(--text-primary); }
+.rc-rail-item[aria-pressed='true'] { background: var(--bg-selected); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--border-accent); }
+.rc-rail-badge { position: absolute; top: 6px; right: 6px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: var(--radius-pill);
+  background: var(--state-waiting); color: var(--text-on-waiting); font-size: 10px; font-weight: 700; line-height: 15px; }
+.rc-rail-spacer { flex: 1; }
+
+/* Status bar: dots and labels at 12 px; items stay buttons so each opens what it reports on. */
+.workbench .status-bar { height: 28px; min-height: 28px; align-items: center; gap: 16px; padding: 0 16px; border-top: 1px solid var(--border-subtle);
+  background: var(--bg-chrome); color: var(--text-muted); font-size: 12px; }
+.workbench .status-bar button, .workbench .status-bar .status-local { min-height: 0; height: auto; padding: 0; gap: 6px; font-size: 12px; color: inherit;
+  line-height: 20px; }
+.workbench .status-bar > [data-status='health'] { gap: 16px; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--icon-idle); flex: none; }
+.status-dot[data-tone='ok'] { background: var(--state-success); }
+.status-dot[data-tone='failed'] { background: var(--state-danger); }
+.health-item { display: inline-flex; align-items: center; gap: 6px; }

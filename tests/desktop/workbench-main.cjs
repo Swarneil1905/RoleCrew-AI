@@ -178,7 +178,7 @@ app.once('browser-window-created', (_event, window) => {
       await key('j', true);
       assert.equal(await js(`!!document.querySelector('.bottom-panel')`), false);
       await key('j', true);
-      await js(`document.querySelector('.activity-bar button').focus()`);
+      await js(`document.querySelector('.rc-rail button').focus()`);
       await key('F6');
       assert.equal(await js(`document.activeElement.closest('[data-focus-region]').getAttribute('aria-label')`), 'Runs sidebar');
       // UI-41: Welcome holds setup and recent runs with one New run button; New run opens its own tab with only the form.

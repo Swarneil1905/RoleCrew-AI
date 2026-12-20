@@ -3,7 +3,17 @@ const assert = require('node:assert/strict');
 // Review inbox and Agents destinations: activity order, cross-run approvals newest first through the thread's approval
 // card, a live count badge, shared rejection drafts, patch-exact Show changes, and the agent library with its editor.
 module.exports = async function reviewAgentsWalkthrough({ js, until, runs, inbox, library, crewFiles, requests, emit, shot }) {
-  const go = section => js(`document.querySelector('[data-section="${section}"]').click()`);
+  // Agents left the rail in v0.3 (RD-04); it is one palette command away, as every section is.
+  const command = async title => {
+    await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))`);
+    await until(`!!document.querySelector('dialog.command-palette[open] input')`);
+    await js(`{ const input = document.querySelector('dialog.command-palette input');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(title)});
+      input.dispatchEvent(new Event('input', { bubbles: true })); }`);
+    await until(`[...document.querySelectorAll('.command-palette [role=option]')].some(o => o.textContent.startsWith(${JSON.stringify(title)}))`);
+    await js(`[...document.querySelectorAll('.command-palette [role=option]')].find(o => o.textContent.startsWith(${JSON.stringify(title)})).click()`);
+  };
+  const go = section => section === 'agents' ? command('Go to Agents') : js(`document.querySelector('[data-section="${section}"]').click()`);
   const refresh = () => js(`document.querySelector('[aria-label="Refresh runs"]')?.click()`);
   const heading = `document.querySelector('main h1')?.textContent`;
   const badge = `document.querySelector('[data-section="review"]').getAttribute('aria-label')`;
@@ -12,12 +22,12 @@ module.exports = async function reviewAgentsWalkthrough({ js, until, runs, inbox
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
     el.dispatchEvent(new Event('input', { bubbles: true })); }`);
 
-  // Six destinations, in spec order, each reaching its own screen.
-  assert.deepEqual(await js(`[...document.querySelectorAll('.activity-bar [data-section]')].map(b => b.dataset.section + ':' + b.getAttribute('aria-label'))`),
-    ['runs:Runs', 'review:Review', 'crews:Crews', 'agents:Agents', 'connections:Models', 'settings:Settings']);
+  // The v0.3 rail: Home, Runs, Review, Crews, Models, then Settings. Each reaches its own screen; Agents is a command.
+  assert.deepEqual(await js(`[...document.querySelectorAll('.rc-rail [data-section]')].map(b => b.dataset.section + ':' + b.getAttribute('aria-label'))`),
+    ['home:Home', 'runs:Runs', 'review:Review', 'crews:Crews', 'connections:Models', 'settings:Settings']);
   for (const [section, title] of [['review', 'Review'], ['crews', 'Crew setup'], ['agents', 'Agents'], ['connections', 'Models'], ['settings', 'Settings']]) {
     await go(section);
-    await until(`${heading} === ${JSON.stringify(title)} && document.querySelector('[data-section="${section}"]').getAttribute('aria-pressed') === 'true'`);
+    await until(`${heading} === ${JSON.stringify(title)} && (${section === 'agents'} || document.querySelector('[data-section="${section}"]').getAttribute('aria-pressed') === 'true')`);
   }
   await go('runs');
 

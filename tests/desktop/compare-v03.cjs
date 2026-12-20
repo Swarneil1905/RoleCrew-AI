@@ -46,7 +46,14 @@ async function write(name, kind, png) {
   await writeFile(path.join(output, `${name}-${kind}.png`), png);
 }
 
-for (const { name, done } of manifest.screens) {
+// Crops a decoded image to [x, y, width, height].
+function crop(image, [x, y, w, h]) {
+  const data = new Uint8Array(w * h * 4);
+  for (let row = 0; row < h; row++) data.set(image.data.subarray(((y + row) * image.width + x) * 4, ((y + row) * image.width + x + w) * 4), row * w * 4);
+  return { width: w, height: h, data };
+}
+
+for (const { name, target: targetName = name, regions, done } of manifest.screens) {
   const entry = screens[name];
   test(`v0.3 ${name}`, { timeout: 240000, skip: done ? false : 'its screen issue marks it done' }, async () => {
     assert.ok(entry, `${name} is marked done but tests/desktop/v03-screens.cjs has no entry for it`);
@@ -61,12 +68,17 @@ for (const { name, done } of manifest.screens) {
       await page.locator('.status-bar > [data-status=health]:not([data-health=loading])').waitFor({ timeout: 180000 });
       await entry.open(page);
       const app = await still(page);
-      const target = await still(await targetPage(desktop, path.join(targets, name + '.html')));
+      const target = await still(await targetPage(desktop, path.join(targets, targetName + '.html')));
       await write(name, 'app', app);
       await write(name, 'target', target);
-      const result = compare(decode(app), decode(target));
-      if (result.mask) await write(name, 'diff', encode(diffImage(decode(target), result.mask)));
-      assert.ok(result.pass, `${name} differs from its v0.3 target: ${result.reason}. See artifacts/screens/compare-v03/${name}-diff.png`);
+      // A screen issue that lands before its whole screen can gate only the regions it finished, such as the shell.
+      for (const [index, region] of (regions ?? [null]).entries()) {
+        const a = region ? crop(decode(app), region) : decode(app), t = region ? crop(decode(target), region) : decode(target);
+        const label = region ? `${name}-region${index + 1}` : name;
+        const result = compare(a, t);
+        if (result.mask) await write(label, 'diff', encode(diffImage(t, result.mask)));
+        assert.ok(result.pass, `${label} differs from its v0.3 target: ${result.reason}. See artifacts/screens/compare-v03/${label}-diff.png`);
+      }
     } finally { await desktop.close(); }
   });
 }
@@ -77,7 +89,7 @@ test('v0.3 target pages render at 1440 x 900', { timeout: 120000 }, async () => 
   delete env.ELECTRON_RUN_AS_NODE;
   const desktop = await _electron.launch({ executablePath: appRequire('electron'), args: [path.join(__dirname, 'blank-main.cjs'), ...flags], env });
   try {
-    for (const { name } of manifest.screens) {
+    for (const { name } of manifest.screens.filter(screen => !screen.target)) {
       const png = decode(await still(await targetPage(desktop, path.join(targets, name + '.html'))));
       assert.equal(png.width, 1440, name);
       assert.equal(png.height, 900, name);

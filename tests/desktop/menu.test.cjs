@@ -5,7 +5,7 @@ const { createRequire } = require('node:module');
 const appDir = path.resolve(__dirname, '../../src/app');
 const { _electron } = createRequire(path.join(appDir, 'package.json'))('playwright-core');
 
-// UI-40: the title bar holds the only menu. The edit keys in inputs and the zoom and full screen keys still work.
+// UI-40, RD-04: there is no menu bar; every command is in the palette. The edit keys in inputs and the zoom and full screen keys still work.
 test('the app has no native menu, keeps its edit, zoom and full screen keys and lists zoom in View', async () => {
   const env = {...process.env};
   delete env.ELECTRON_RUN_AS_NODE;
@@ -64,16 +64,17 @@ test('the app has no native menu, keeps its edit, zoom and full screen keys and 
     await key('F11');
     await settle(() => window('isFullScreen'), on => !on, 'F11 leaves full screen');
 
-    // The title bar View menu reaches the same window actions through the preload bridge (UI-54).
+    // The palette reaches the same window actions through the preload bridge (UI-54).
     const viewItem = async name => {
-      await page.locator('.titlebar').getByRole('menuitem', {name: 'View', exact: true}).click();
-      await page.getByRole('menu', {name: 'View'}).getByRole('menuitem', {name: new RegExp('^' + name)}).click();
+      await page.keyboard.press('Control+K');
+      await page.getByRole('combobox', {name: 'Search runs, crews and commands'}).fill('>' + name);
+      await page.getByRole('option', {name: new RegExp('^' + name)}).first().click();
     };
     await viewItem('Zoom in');
-    await settle(zoom, level => level > 0, 'View > Zoom in');
+    await settle(zoom, level => level > 0, 'Palette: Zoom in');
     await viewItem('Actual size');
-    await settle(zoom, level => level === 0, 'View > Actual size');
+    await settle(zoom, level => level === 0, 'Palette: Actual size');
     await viewItem('Full screen');
-    await settle(() => window('isFullScreen'), on => on, 'View > Full screen');
+    await settle(() => window('isFullScreen'), on => on, 'Palette: Full screen');
   } finally { await desktop.close(); }
 });

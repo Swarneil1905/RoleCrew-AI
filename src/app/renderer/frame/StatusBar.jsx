@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Icon } from '../../design/Icon.js';
 import { Status } from './controls.jsx';
 import { budgetMeter, crewCount, fitCount, providerName } from '../status-model.mjs';
 import { allChecks, healthItems, onCheck, recordCheck } from '../connection-checks.mjs';
@@ -27,13 +26,25 @@ export function useConnectionHealth(client, connected) {
   return list ? { state: 'ready', connections: healthItems(list, checks) } : { state: 'loading', connections: [] };
 }
 
+const LOCAL = new Set(['ollama']);
+const tone = item => !item.checked ? undefined : item.reachable ? 'ok' : 'failed';
+// v0.3 (RD-04): a dot and a name per connection; a reachable local provider also says how many models it has.
+export function healthLabel(item) {
+  const name = providerName(item.provider);
+  if (!LOCAL.has(item.provider) || !item.reachable || !(item.modelCount > 0)) return name;
+  return `${name} · ${item.modelCount} ${item.modelCount === 1 ? 'model' : 'models'}`;
+}
+// Shown only when every connection is local, so no run can charge anything.
+export const allLocal = health => health.state === 'ready' && health.connections.length > 0
+  && health.connections.every(item => LOCAL.has(item.provider));
+
 function Health({ connected, loading, health }) {
-  const core = <span className="health-item"><Icon name={connected ? 'done' : 'failed'} />Core
+  const core = <span className="health-item"><span className="status-dot" data-tone={connected ? 'ok' : 'failed'} />Core
     <span className="sr-only">{connected ? ' connected' : loading ? ' connecting' : ' needs attention'}</span></span>;
   if (health.state !== 'ready') return <>{core}{health.state === 'unavailable' && <span className="muted">Connections not set up</span>}</>;
   return <>{core}{health.connections.map(item => <span key={item.connectionId} className="health-item"
     title={[item.message, checkedLabel(item.checkedAt)].filter(Boolean).join('. ') || undefined}>
-    <Icon name={!item.checked ? 'idle' : item.reachable ? 'done' : 'failed'} />{providerName(item.provider)}
+    <span className="status-dot" data-tone={tone(item)} />{healthLabel(item)}
     <span className="sr-only">{!item.checked ? ' checking' : item.reachable ? ' reachable' : ' unreachable'}</span></span>)}</>;
 }
 
@@ -80,6 +91,7 @@ export function StatusBar({ run, connected, loading, health = { state: 'loading'
     <div className="status-measure" ref={measure} aria-hidden="true" inert="">{items.map(item => button(item, { tabIndex: -1 }))}</div>
     {items.slice(0, visible).map(item => button(item))}
     <span className="status-spacer" />
+    {allLocal(health) && <span className="status-local">Local · no charge</span>}
     {hidden.length > 0 && <div className="status-more">
       <button ref={more} aria-haspopup="menu" aria-expanded={menu} aria-label={'More status, ' + hidden.length + ' items'}
         onClick={() => setMenu(!menu)}>More ({hidden.length})</button>
