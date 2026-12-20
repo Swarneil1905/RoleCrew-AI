@@ -30,8 +30,8 @@
 @media (max-width: 1100px) {
   .run-frame { flex-direction: column; overflow: auto; }
   .run-frame-center { width: auto; flex: none; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
-  .run-frame-body { overflow: visible; }
-  .run-frame-conversation { flex: none; }
+  .run-frame-body { flex: none; height: 70vh; }
+  .run-frame-conversation { flex: none; height: 80vh; }
 }
 /* The frame fills the editor exactly, so the editor never scrolls (its scrollbar would narrow the 700 px column) and each
    pane scrolls on its own. */
