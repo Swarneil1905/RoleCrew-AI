@@ -157,7 +157,9 @@ app.once('browser-window-created', (_event, window) => {
       await until(scheme + " === 'light'");
       nativeTheme.themeSource = "dark";
       await until(scheme + " === 'dark'");
-      assert.equal(await js(`document.querySelectorAll('[data-focus-region]').length`), 6);
+      // F6 regions (RD-05: the tab strip and bottom panel are gone).
+      assert.deepEqual(await js(`[...document.querySelectorAll('[data-focus-region]')].map(e => e.getAttribute('aria-label') || e.tagName.toLowerCase())`),
+        ['Sections', 'Runs sidebar', 'main', 'Status bar']);
       const screenshotDir = path.resolve(__dirname, '../../artifacts/workbench');
       mkdirSync(screenshotDir, { recursive: true });
       writeFileSync(path.join(screenshotDir, 'dark-1280.png'), (await contents.capturePage()).toPNG());
