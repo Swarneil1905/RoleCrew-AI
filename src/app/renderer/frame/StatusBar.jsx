@@ -39,13 +39,14 @@ function Health({ connected, loading, health }) {
 }
 
 // Items keep their order; when the bar is too narrow they collapse from the right into a More menu, so it never wraps.
-export function StatusBar({ run, connected, loading, health = { state: 'loading', connections: [] }, open }) {
+// v0.3 Workbench (RD-05) shows the run's state and crew in the run header and its branch in Changes, so only Native lists them here.
+export function StatusBar({ run, connected, loading, health = { state: 'loading', connections: [] }, open, runItems = true }) {
   const meter = budgetMeter(run);
   const items = [
-    run && { id: 'branch', label: 'Branch ' + (run.worktreeBranch || 'none yet') + '. Open Diff', onClick: () => open('diff'),
+    run && runItems && { id: 'branch', label: 'Branch ' + (run.worktreeBranch || 'none yet') + '. Open Diff', onClick: () => open('diff'),
       content: <><span aria-hidden="true">⎇</span>{run.worktreeBranch || 'No worktree yet'}</> },
-    run && { id: 'state', label: null, onClick: () => open('thread'), content: <Status run={run} /> },
-    run && { id: 'crew', label: crewCount(run) + '. Open Inspector', onClick: () => open('inspector'), content: crewCount(run) },
+    run && runItems && { id: 'state', label: null, onClick: () => open('thread'), content: <Status run={run} /> },
+    run && runItems && { id: 'crew', label: crewCount(run) + '. Open Inspector', onClick: () => open('inspector'), content: crewCount(run) },
     meter && { id: 'budget', label: 'Budget ' + meter.label + '. Open Ledger spend', onClick: () => open('ledger'),
       content: <span className={'budget-meter budget-' + meter.level}>{meter.ratio != null && <meter min={0} max={1} value={Math.min(1, meter.ratio)}
         low={0.5} high={0.9} optimum={0} aria-hidden="true" />}{meter.label}</span> },

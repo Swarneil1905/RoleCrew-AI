@@ -1,7 +1,7 @@
 export const defaultLayout = {
   // Workbench is dark by default; Native turns light on its first visit (selectLayout).
   version: 2, layout: 'workbench', theme: 'dark', nativeVisited: false,
-  sidebarOpen: true, panelOpen: true, sidebarWidth: 240, panelHeight: 200, ledgerBeside: null
+  sidebarOpen: true, sidebarWidth: 240
 };
 const clamp = (value, min, max, fallback) => Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 export function clampLayout(layout, height = 1080) {
@@ -9,14 +9,9 @@ export function clampLayout(layout, height = 1080) {
     layout: layout.layout === 'native' ? 'native' : 'workbench',
     nativeVisited: layout.nativeVisited === true || layout.layout === 'native',
     sidebarOpen: typeof layout.sidebarOpen === 'boolean' ? layout.sidebarOpen : true,
-    panelOpen: typeof layout.panelOpen === 'boolean' ? layout.panelOpen : true,
     sidebarWidth: clamp(layout.sidebarWidth, 200, 420, 240),
-    panelHeight: clamp(layout.panelHeight, 120, Math.max(120, height / 2), 200),
-    theme: layout.theme === undefined ? defaultLayout.theme : ['dark', 'light'].includes(layout.theme) ? layout.theme : 'system',
-    ledgerBeside: typeof layout.ledgerBeside === 'boolean' ? layout.ledgerBeside : null };
+    theme: layout.theme === undefined ? defaultLayout.theme : ['dark', 'light'].includes(layout.theme) ? layout.theme : 'system' };
 }
-// The compact ledger column defaults to off below 1440px; an explicit choice wins at any width.
-export const ledgerBeside = (layout, width) => layout.ledgerBeside ?? (layout.layout !== 'native' && width >= 1440);
 export function readLayout(text) {
   try {
     const value = JSON.parse(text);
@@ -33,12 +28,6 @@ export function selectLayout(previous, layout) {
     return { ...previous, layout, theme: 'light', nativeVisited: true };
   }
   return { ...previous, layout };
-}
-export function closeTab(tabs, active, closing) {
-  if (closing === 'welcome') return { tabs, active };
-  const index = tabs.indexOf(closing);
-  const next = tabs.filter(tab => tab !== closing);
-  return { tabs: next, active: active === closing ? next[Math.min(index, next.length - 1)] : active };
 }
 export function runState(state) {
   return ({ planned: { label: 'Planned', icon: 'idle' }, running: { label: 'Running', icon: 'working' },

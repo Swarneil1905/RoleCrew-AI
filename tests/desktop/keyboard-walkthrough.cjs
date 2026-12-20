@@ -32,7 +32,7 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!!document.querySelector('[data-run-id="keys-run"]')`);
   await js(`document.querySelector('[data-run-id="keys-run"]').click()`);
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Keyboard map' && document.querySelectorAll('.thread-row').length >= 4`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Keyboard map' && document.querySelectorAll('.thread-row').length >= 4`);
   const focusedRow = `document.activeElement?.closest?.('.thread-row')?.textContent || ''`;
   const decisions = () => requests.filter(request => request.method === 'approvals.decide' && request.params.approvalId.startsWith('keys-'));
 
@@ -69,7 +69,7 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await new Promise(resolve => setTimeout(resolve, 200));
   assert.equal(await js(`document.activeElement.value`), 'Hold jk', 'J and K type into the note');
   assert.equal(await js(sidebar), sidebarBefore, 'Ctrl+B does not fire while typing');
-  assert.equal(await js(`document.querySelector('.run-heading h1')?.textContent`), 'Keyboard map', 'Ctrl+N does not fire while typing');
+  assert.equal(await js(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent`), 'Keyboard map', 'Ctrl+N does not fire while typing');
   press('Enter', 'shift');
   typeText('Retry later');
   assert.equal(await js(`document.activeElement.value`), 'Hold jk\nRetry later', 'Shift+Enter adds a line');
@@ -87,7 +87,7 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   press('Up', 'alt');
   await until(`document.querySelector('.diff-viewport')?.getAttribute('aria-label') === 'Unified patch for b.cs'`);
   press('Tab', 'ctrl', 'shift');
-  await until(`document.querySelector('.run-subtabs [role=tab][aria-selected=true]')?.textContent === 'Thread'`);
+  await until(`document.querySelector('.run-frame-head [role=tab][aria-selected=true]')?.textContent === 'Crew'`);
   const note = `document.querySelector('.approval-card[aria-label="Write a.cs"] textarea')`;
   await until(`${note}?.value === 'Hold jk\\nRetry later'`);
   // Ctrl+Enter in the note submits the rejection, the one exception that acts while typing.
@@ -106,12 +106,12 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   const run = runs.find(item => item.runId === 'keys-run');
   run.state = 'running';
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
-  await until(`document.querySelector('.run-toolbar').textContent.includes('Running')`);
+  await until(`document.querySelector('.run-frame-title').textContent.includes('Running')`);
   await js(`document.querySelector('.editor-main').focus()`);
   press('.', 'ctrl');
-  await until(`document.querySelector('.run-toolbar').textContent.includes('Paused')`);
+  await until(`document.querySelector('.run-frame-title').textContent.includes('Paused')`);
   press('.', 'ctrl');
-  await until(`document.querySelector('.run-toolbar').textContent.includes('Running')`);
+  await until(`document.querySelector('.run-frame-title').textContent.includes('Running')`);
   press('.', 'ctrl', 'shift');
   await until(`!!document.querySelector('.stop-confirm')`);
   assert.equal(requests.some(request => request.method === 'runs.stop' && request.params.runId === 'keys-run'), false, 'Stop waits for confirmation');
@@ -134,19 +134,13 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await shot('keyboard-shortcuts.png');
   press('Escape');
   await until(`!document.querySelector('dialog[open]')`);
-  const panel = `!!document.querySelector('.bottom-panel')`;
-  const panelBefore = await js(panel);
+  // RD-05: no bottom panel, so Ctrl+J does nothing.
   press('J', 'ctrl');
-  await until(`${panel} === ${!panelBefore}`);
-  press('J', 'ctrl');
-  await until(`${panel} === ${panelBefore}`);
+  assert.equal(await js(`!!document.querySelector('.bottom-panel')`), false);
   press('B', 'ctrl');
   await until(`${sidebar} === ${!sidebarBefore}`);
   press('B', 'ctrl');
   await until(`${sidebar} === ${sidebarBefore}`);
-  await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
-  press('W', 'ctrl');
-  await until(`![...document.querySelectorAll('.editor-tabs [role=tab]')].some(tab => tab.textContent.includes('Keyboard map'))`);
   press('N', 'ctrl');
   await until(`!!document.querySelector('.new-run, form[aria-label="New run"], [aria-label="New run form"]') || document.querySelector('main h1')?.textContent === 'New run'`);
 
@@ -155,5 +149,5 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!document.querySelector('[data-run-id="keys-run"]')`);
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
 };

@@ -6,7 +6,8 @@ import { DiffReview } from './DiffReview.jsx';
 import { RunInspector } from './RunInspector.jsx';
 import { ThreadLog } from './Thread.jsx';
 import { Composer } from './Composer.jsx';
-import { RunPanel } from './RunPanel.jsx';
+import { RunPanelView } from './RunPanel.jsx';
+import { RunFrame } from './frame/RunFrame.jsx';
 import { ThreadHistory } from './thread-model.mjs';
 import { Tabs } from './frame/controls.jsx';
 import './run-tabs.css';
@@ -55,19 +56,24 @@ export function RunWorkspace(props) {
   return props.run ? <Workspace key={props.run.runId} {...props} /> : <p>Select a run to read its thread.</p>;
 }
 
-function Workspace({ run, client, refresh, view = { tab: 'thread', split: false, pair: 'diff' }, navigate, ledgerBeside = true, setLedgerBeside,
-  connected, native, onNewRun }) {
+function Workspace({ run, client, refresh, view = { tab: 'thread' }, navigate, connected, native, onNewRun, header, panelTab = 'Trace' }) {
   const { history, revision, error, retry } = useRunHistory(run.runId, client);
   const [briefing, setBriefing] = useState(null);
   const readArtifact = useCallback(hash => client.request('inspector.blob', { hash }), [client]);
   const select = (tab, target) => navigate?.({ type: 'selectTab', tab, ...target });
   const files = fileCount(history.diffs);
-  // The native layout names the same four views for the owner: Conversation, Plan, Changes and Trace.
-  const names = native ? ['Conversation', 'Plan', 'Changes', 'Trace'] : ['Thread', 'Ledger', 'Diff', 'Inspector'];
-  const items = [{ id: 'thread', label: names[0] }, { id: 'diff', label: files ? `${names[2]} · ${files} ${files === 1 ? 'file' : 'files'}` : names[2] },
-    { id: 'ledger', label: names[1] }, { id: 'inspector', label: names[3] }];
-  const split = !native && view.split && view.tab !== 'inspector';
-  const panes = split ? ['thread', view.tab === 'thread' ? view.pair : view.tab] : [view.tab];
+  // The native layout names the four views for the owner: Conversation, Plan, Changes and Trace.
+  const items = [{ id: 'thread', label: 'Conversation' }, { id: 'diff', label: files ? `Changes · ${files} ${files === 1 ? 'file' : 'files'}` : 'Changes' },
+    { id: 'ledger', label: 'Plan' }, { id: 'inspector', label: 'Trace' }];
+  const composer = <Composer run={run} client={client} refresh={refresh} onNewRun={onNewRun} />;
+  const log = <ThreadLog runId={run.runId} names={agentNames(run)} composer={composer} openBriefing={() => { setBriefing(true); select('thread'); }}
+    history={history} revision={revision} error={error} retry={retry}
+    readArtifact={readArtifact} openSpan={spanSeq => select('inspector', { spanSeq })}
+    showChanges={({ path, proposalId, beforeSeq }) => select('diff', { diffPath: path, diffProposal: proposalId, diffSeq: beforeSeq })}
+    onDecision={async params => { await client.request('approvals.decide', params); await refresh?.(); }} />;
+  const briefingOpen = briefing ?? (run.state === 'completed' && run.crewId === 'crew:analyst-debate');
+  const briefingView = () => <Briefing history={history} revision={revision}
+    runId={run.runId} ready={!error && run.state === 'completed' && history.lastSeq >= run.lastSeq} close={() => setBriefing(false)} />;
   function pane(tab) {
     if (tab === 'diff') return <DiffReview proposals={history.diffs} revision={revision} focusPath={view.diffPath}
       focusProposal={view.diffProposal} focusSeq={view.diffSeq} onPath={(diffPath, diffProposal) => select(view.tab, { diffPath, diffProposal })}
@@ -77,31 +83,21 @@ function Workspace({ run, client, refresh, view = { tab: 'thread', split: false,
       focusSection={view.ledgerSection} />;
     if (tab === 'inspector') return <RunInspector run={run} client={client} focusSeq={view.spanSeq} focusSpan={view.spanId}
       history={history} connected={connected} />;
-    if (briefing ?? (run.state === 'completed' && run.crewId === 'crew:analyst-debate')) return <Briefing history={history} revision={revision}
-      runId={run.runId} ready={!error && run.state === 'completed' && history.lastSeq >= run.lastSeq} close={() => setBriefing(false)} />;
-    const composer = <Composer run={run} client={client} refresh={refresh} onNewRun={onNewRun} />;
-    const log = <ThreadLog runId={run.runId} names={agentNames(run)} composer={composer} openBriefing={() => setBriefing(true)}
-      history={history} revision={revision} error={error} retry={retry}
-      readArtifact={readArtifact} openSpan={spanSeq => select('inspector', { spanSeq })}
-      showChanges={({ path, proposalId, beforeSeq }) => select('diff', { diffPath: path, diffProposal: proposalId, diffSeq: beforeSeq })}
-      onDecision={async params => { await client.request('approvals.decide', params); await refresh?.(); }} />;
-    return split || !ledgerBeside || native ? log
-      : <div className="thread-with-ledger">{log}<LedgerPanel model={history.ledger} revision={history.ledger.revision} /></div>;
+    return briefingOpen ? briefingView() : log;
   }
-  // Command output belongs to the run, so the bottom panel keeps it whichever sub-tab is showing.
+  if (!native) {
+    // v0.3 (RD-05): Crew shows an open briefing, or the plan until the crew graph lands; the conversation sits beside.
+    const v3pane = tab => tab === 'thread' ? briefingOpen ? briefingView() : <LedgerPanel model={history.ledger} revision={history.ledger.revision} />
+      : tab === 'inspector' && panelTab !== 'Trace' ? <RunPanelView panel={panelTab} run={run} client={client} history={history} revision={revision}
+        error={error} retry={retry} connected={connected} openSpan={spanId => select('inspector', { spanId })} />
+      : pane(tab);
+    return <RunFrame run={run} header={header} files={files} ledger={history.ledger} tab={view.tab} select={tab => select(tab)} pane={v3pane}
+      panel={panelTab} setPanel={value => navigate?.({ type: 'selectPanel', panelTab: value })}
+      conversation={log} />;
+  }
   return <div className="run-workspace">
-    <RunPanel run={run} client={client} history={history} revision={revision} error={error} retry={retry}
-      openSpan={spanId => select('inspector', { spanId })} />
-    <div className="run-subtabs">
-      <Tabs label="Run" items={items} active={view.tab} onSelect={tab => select(tab)} />
-      {!native && view.tab === 'thread' && !split && setLedgerBeside && <button className="ledger-toggle" aria-pressed={ledgerBeside}
-        onClick={() => setLedgerBeside(!ledgerBeside)}>Show ledger beside thread</button>}
-      {!native && <button className="split-toggle" aria-pressed={split} disabled={view.tab === 'inspector'} aria-keyshortcuts="Control+\"
-        title="Show Thread beside Diff or Ledger (Ctrl+\)" onClick={() => navigate?.({ type: 'toggleSplit' })}>Split view</button>}
-    </div>
-    <div className={split ? 'run-panes split' : 'run-panes'}>
-      {panes.map((tab, index) => <div key={tab} className="run-pane" id={index === panes.length - 1 ? 'Run-body' : undefined}
-        role="tabpanel" aria-label={items.find(item => item.id === tab).label.split(' ·')[0]}>{pane(tab)}</div>)}
-    </div>
+    <div className="run-subtabs"><Tabs label="Run" items={items} active={view.tab} onSelect={tab => select(tab)} /></div>
+    <div className="run-panes"><div className="run-pane" id="Run-body" role="tabpanel"
+      aria-label={items.find(item => item.id === view.tab)?.label.split(' ·')[0]}>{pane(view.tab)}</div></div>
   </div>;
 }

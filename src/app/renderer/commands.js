@@ -16,12 +16,12 @@ const runView = (action, extra = () => true) => ({ run: ctx => ctx.navigateRun(a
 export const commands = [
   { id: 'palette.open', title: 'Command palette', keys: { ctrl: true, key: 'k' }, menu: 'View', run: ctx => ctx.openPalette() },
   { id: 'run.new', title: 'New run', keys: { ctrl: true, key: 'n' }, menu: 'File', run: ctx => ctx.newRun() },
-  { id: 'tab.close', title: 'Close tab', keys: { ctrl: true, key: 'w' }, menu: 'File', run: ctx => ctx.closeTab(), when: ctx => !!ctx.activeRunId },
+  // RD-05: with no tab strip, a New run draft is discarded from here (the New run form itself is RD-07's).
+  { id: 'run.discardDraft', title: 'Discard New run draft', menu: 'File', run: ctx => ctx.discardDraft(), when: ctx => !!ctx.draftOpen },
   { id: 'run.export', title: 'Export transcript', menu: 'File', ...runControl('run.export') },
   // The runs list keeps itself current from run events; this asks the core again, as its Refresh button used to.
   { id: 'runs.refresh', title: 'Refresh runs', menu: 'Run', run: ctx => ctx.view('runs.refresh'), when: ctx => ctx.exists('.runs-list') },
   { id: 'view.sidebar', title: 'Toggle sidebar', keys: { ctrl: true, key: 'b' }, menu: 'View', run: ctx => ctx.toggleSidebar() },
-  { id: 'view.panel', title: 'Toggle panel', keys: { ctrl: true, key: 'j' }, menu: 'View', run: ctx => ctx.togglePanel() },
   { id: 'layout.workbench', title: 'Switch to Workbench layout', menu: 'View', run: ctx => ctx.setLayout('workbench') },
   { id: 'layout.native', title: 'Switch to Native layout', menu: 'View', run: ctx => ctx.setLayout('native') },
   { id: 'theme.dark', title: 'Use dark theme', menu: 'View', run: ctx => ctx.setTheme('dark') },
@@ -44,10 +44,9 @@ export const commands = [
   { id: 'diff.previous', title: 'Previous diff file', keys: { alt: true, key: 'arrowup' }, scope: 'view', ...viewCommand('diff.previous', diff) },
   { id: 'subtab.next', title: 'Next run view', keys: { ctrl: true, key: 'tab' }, menu: 'View', ...runView(ctx => ({ type: 'cycleTab', delta: 1 })) },
   { id: 'subtab.previous', title: 'Previous run view', keys: { ctrl: true, shift: true, key: 'tab' }, ...runView(() => ({ type: 'cycleTab', delta: -1 })) },
-  { id: 'view.split', title: 'Toggle split view', keys: { ctrl: true, key: '\\', code: 'Backslash' }, menu: 'View',
-    ...runView(() => ({ type: 'toggleSplit' }), ctx => ctx.runView.tab !== 'inspector') },
-  ...['Thread', 'Diff', 'Ledger', 'Inspector'].map(name => ({ id: 'subtab.' + name.toLowerCase(), title: 'Show ' + name,
-    ...runView(() => ({ type: 'selectTab', tab: name.toLowerCase() })) })),
+  // v0.3 names the run's views Crew, Changes, Plan and Trace (RD-05); the ids keep the views' old names.
+  ...[['thread', 'Crew'], ['diff', 'Changes'], ['ledger', 'Plan'], ['inspector', 'Trace']].map(([tab, name]) => ({ id: 'subtab.' + tab,
+    title: 'Show ' + name, ...runView(() => ({ type: 'selectTab', tab })) })),
   ...[['zoomIn', 'Zoom in', '='], ['zoomOut', 'Zoom out', '-'], ['zoomReset', 'Actual size', '0']].map(([action, title, key]) =>
     ({ id: 'view.' + action, title, keys: { ctrl: true, key }, menu: 'View', ...windowCommand(action) })),
   { id: 'view.fullScreen', title: 'Full screen', keys: { key: 'f11' }, menu: 'View', ...windowCommand('fullScreen') },

@@ -28,9 +28,10 @@
 .rc-chip--waiting { background: transparent; border: 1px solid var(--tint-waiting-outline); color: var(--state-waiting-text); }
 .rc-chip--success { background: var(--tint-success); color: var(--state-success-text); }
 .rc-chip--accent { background: var(--tint-accent); color: var(--accent-text); }
+.rc-chip--danger { background: transparent; border: 1px solid var(--state-danger); color: var(--text-primary); }
 .rc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); }
 .rc-chip--waiting .rc-dot { background: var(--state-waiting); } .rc-chip--success .rc-dot { background: var(--state-success); }
-.rc-chip--accent .rc-dot { background: var(--accent); }
+.rc-chip--accent .rc-dot { background: var(--accent); } .rc-chip--danger .rc-dot { background: var(--state-danger); }
 .rc-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--bg-muted); color: var(--text-secondary);
   font-size: 11px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; }
 
@@ -45,7 +46,8 @@
 
 /* Tabs */
 .rc-tabs { display: flex; gap: 24px; }
-.rc-tabs button { padding: 0 0 11px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: var(--type-body-weight); }
+.rc-tabs button { min-height: 0; min-width: 0; border-radius: 0; padding: 0 0 11px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: var(--type-body-weight); }
+.rc-tabs button:hover:not(:disabled) { background: transparent; color: var(--text-primary); }
 .rc-tabs button[aria-selected='true'] { border-bottom-color: var(--accent); color: var(--text-primary); font-weight: 500; }
 .rc-tabs .rc-tab-count { margin-left: 6px; font-size: 11px; color: var(--text-muted); }
 

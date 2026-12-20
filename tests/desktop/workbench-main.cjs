@@ -7,8 +7,10 @@ const { EventEmitter, once } = require('node:events');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
 let operation = 'start Electron';
-const timeout = setTimeout(() => {
+let failureShot = async () => {};
+const timeout = setTimeout(async () => {
   console.error('Workbench walkthrough timed out during', operation);
+  await Promise.race([failureShot(), new Promise(resolve => setTimeout(resolve, 2000))]).catch(() => {});
   app.exit(1);
 }, 25000);
 const requests = [];
@@ -139,7 +141,12 @@ app.once('browser-window-created', (_event, window) => {
       operation = label;
       return contents.executeJavaScript(expression).catch(error => { throw new Error(error.message + " <- " + String(expression).slice(0, 160)); });
     };
+    // Keep what the window showed when the walkthrough failed, for the CI artifacts.
+    failureShot = async () => { mkdirSync(path.resolve(__dirname, '../../artifacts/workbench'), { recursive: true });
+      writeFileSync(path.resolve(__dirname, '../../artifacts/workbench/failure.png'), (await contents.capturePage()).toPNG()); };
     const until = expression => js(`new Promise((resolve,reject)=>{const start=Date.now();function check(){if(${expression})resolve(true);else if(Date.now()-start>20000)reject(new Error('Timed out: '+${JSON.stringify(expression)}));else setTimeout(check,20)}check()})`, expression);
+    const runTab = name => js(`[...document.querySelectorAll('.run-frame-head [role=tab]')].find(tab => tab.textContent.startsWith(${JSON.stringify(name)})).click()`);
+    const newRunShown = "!!document.querySelector('.new-run') && !document.querySelector('.new-run').closest('[hidden]')";
     const click = text => js(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(text)}).click()`);
     const key = (key, ctrlKey = false) => js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(key)},ctrlKey:${ctrlKey},bubbles:true,cancelable:true}))`);
     try {
@@ -155,7 +162,9 @@ app.once('browser-window-created', (_event, window) => {
       await until(scheme + " === 'light'");
       nativeTheme.themeSource = "dark";
       await until(scheme + " === 'dark'");
-      assert.equal(await js(`document.querySelectorAll('[data-focus-region]').length`), 6);
+      // F6 regions (RD-05: the tab strip and bottom panel are gone).
+      assert.deepEqual(await js(`[...document.querySelectorAll('[data-focus-region]')].map(e => e.getAttribute('aria-label') || e.tagName.toLowerCase())`),
+        ['Sections', 'Runs sidebar', 'main', 'Status bar']);
       const screenshotDir = path.resolve(__dirname, '../../artifacts/workbench');
       mkdirSync(screenshotDir, { recursive: true });
       writeFileSync(path.join(screenshotDir, 'dark-1280.png'), (await contents.capturePage()).toPNG());
@@ -172,22 +181,19 @@ app.once('browser-window-created', (_event, window) => {
       contents.reload();
       await reloaded;
       await until(`document.querySelector('[aria-label="Resize sidebar"]')?.getAttribute('aria-valuenow')==='256'`);
-      await js(`document.querySelector('[aria-label="Resize bottom panel"]').focus()`);
-      await key('End');
-      assert.equal(await js(`Number(document.querySelector('[aria-label="Resize bottom panel"]').getAttribute('aria-valuenow'))`), await js('Math.round(innerHeight/2)'));
+      // RD-05: v0.3 has no bottom panel; Ctrl+J does nothing.
       await key('j', true);
-      assert.equal(await js(`!!document.querySelector('.bottom-panel')`), false);
-      await key('j', true);
+      assert.equal(await js(`!!document.querySelector('.bottom-panel, [aria-label="Resize bottom panel"]')`), false);
       await js(`document.querySelector('.rc-rail button').focus()`);
       await key('F6');
       assert.equal(await js(`document.activeElement.closest('[data-focus-region]').getAttribute('aria-label')`), 'Runs sidebar');
-      // UI-41: Welcome holds setup and recent runs with one New run button; New run opens its own tab with only the form.
+      // UI-41: Home holds setup and recent runs with one New run button; New run opens with only the form (RD-05: no tab strip).
       assert.equal(await js("!!document.querySelector('#Editor-body .home') && !document.querySelector('.new-run') && !document.querySelector('.home-crews')"), true);
       assert.equal(await js("[...document.querySelectorAll('#Editor-body button')].filter(b => b.textContent.trim() === 'New run').length"), 1);
       await key('n', true);
-      await until("document.querySelector('.editor-tabs [aria-selected=true]')?.textContent.trim() === 'New run'");
-      assert.deepEqual(await js("Array.from(document.querySelectorAll('.editor-tabs [role=tab]'), tab => tab.textContent.trim())"), ['Welcome', 'New run']);
-      assert.equal(await js("!!document.querySelector('.new-run') && !document.querySelector('#Editor-body .home')"), true);
+      await until(newRunShown);
+      assert.equal(await js("!!document.querySelector('.editor-tabs')"), false, 'v0.3 has no editor tab strip');
+      assert.equal(await js("!document.querySelector('#Editor-body .home')"), true);
       // RD-04: each rail item opens from the keyboard, shows as current and keeps a visible focus ring. Home also closes
       // New run (the draft tab stays), so Home, not Runs, is on afterwards.
       const enter = () => { for (const type of ['keyDown', 'char', 'keyUp']) contents.sendInputEvent({ type, keyCode: type === 'char' ? '\r' : 'Enter' }); };
@@ -202,13 +208,13 @@ app.once('browser-window-created', (_event, window) => {
       }
       assert.deepEqual(await js("['home', 'runs'].map(id => document.querySelector('.rc-rail [data-section=' + id + ']').getAttribute('aria-pressed'))"),
         ['true', 'false'], 'Home, not Runs, is on once Home has closed New run');
-      await js("document.querySelector('#Editor-new').click()");
-      await until("document.querySelector('.editor-tabs [aria-selected=true]')?.textContent.trim() === 'New run'");
+      await js("document.querySelector('.runs-list-head .rc-btn').click()");
+      await until(newRunShown);
       await js(`for (const [selector,value] of [['.new-run textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
-      await js("document.querySelector('#Editor-welcome').click()");
+      await js("document.querySelector('.rc-rail [data-section=home]').click()");
       await until("!!document.querySelector('#Editor-body .home')");
-      await js("document.querySelector('#Editor-new').click()");
-      await until("document.querySelector('.new-run textarea')?.value === 'owner-entered test prompt'");
+      await js("document.querySelector('.runs-list-head .rc-btn').click()");
+      await until("document.querySelector('.new-run textarea')?.value === 'owner-entered test prompt'"); // a plain New run keeps the draft
       await click('Native');
       await until("document.querySelector('.analyst .new-run textarea')?.value === 'owner-entered test prompt'");
       await js('document.querySelector("nav button[aria-label=Settings]").click()');
@@ -216,7 +222,7 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('[data-choice="workbench"]').click()`);
       await js('document.querySelector("nav button[aria-label=Crews]").click()');
       await until("document.querySelector('[aria-label=\"Saved crew\"]:not(:disabled)')");
-      await js("document.querySelector('.editor-tabs [aria-selected=true]').focus()");
+      await js("document.querySelector('.runs-list-head .rc-btn').focus()");
       await key('F6');
       assert.equal(await js("document.activeElement.closest('main') !== null && !document.activeElement.closest('[hidden]')"), true);
       await js('document.querySelector("nav button[aria-label=Runs]").click()');
@@ -231,10 +237,10 @@ app.once('browser-window-created', (_event, window) => {
       await until(`!!document.querySelector('.thread-row .approval-card')`);
       assert.equal(requests.find(request => request.method === 'runs.start').params.crewFile, 'sales');
       assert.match(await js(`document.querySelector('.approval-card').textContent`), /Price unknown/);
-      assert.equal(await js(`document.querySelector('[aria-label="Run spend"]').textContent`), 'Price unknown');
-      await js("document.querySelector('#Run-inspector').click()");
+      assert.equal(await js(`!!document.querySelector('.run-frame-title [aria-label="Run spend"]')`), false, 'v0.3 leaves spend to the status bar and the card');
+      await runTab('Trace');
       await until("document.querySelectorAll('.span-list button').length === 3");
-      assert.equal(await js("!!document.querySelector('.bottom-panel .run-inspector')"), false, 'The bottom panel no longer hosts the Inspector');
+      assert.equal(await js("document.querySelector('.run-frame-trace-views [aria-pressed=true]').textContent"), 'Spans', 'Trace opens on its spans');
       await js("document.querySelectorAll('.span-list button')[1].click()");
       await until("document.querySelector('.span-details').innerText.includes('Reply finished') && !!document.querySelector('.span-details [title=\"message.completed\"]')");
       // What was sent and what came back show without a click (UI-56).
@@ -243,8 +249,8 @@ app.once('browser-window-created', (_event, window) => {
       await click('Export transcript'); await until("document.querySelector('.run-inspector output')?.textContent.includes('transcript.json')");
       await click('Replay with fake agents'); await until("document.querySelector('.run-inspector output')?.textContent.includes('Replayed 2 turns')");
       await click('Save trace'); await until("document.querySelector('.run-inspector output')?.textContent.includes('local-trace.json')");
-      await js("document.querySelector('#Run-thread').click()");
-      await until("!!document.querySelector('[data-packet]')");
+      await runTab('Crew');
+      await until("!!document.querySelector('.run-frame-conversation [data-packet]')");
       await js(`document.querySelector('[data-packet]').focus()`);
       await click('Show what will be sent');
       await until(`!!document.querySelector('dialog[open] pre')`);
@@ -265,10 +271,9 @@ app.once('browser-window-created', (_event, window) => {
         event(6, 'rolecrew.ledger.updated', {section:'decisions', op:'append', value:'Include refunds'}),
         {...event(7, 'rolecrew.usage.recorded', {turnId:'trace-turn',tokensIn:12,tokensOut:8,usd:'0.0125',priceStatus:'known'}), actor:{kind:'agent',id:'analyst'}}
       ]);
-      // Below 1440px the compact column starts hidden; the full Ledger tab updates live from events.
-      assert.equal(await js('innerWidth < 1440 && !document.querySelector(".run-ledger")'), true);
-      assert.equal(await js(`document.querySelector('.ledger-toggle').getAttribute('aria-pressed')`), 'false');
-      await js("document.querySelector('#Run-ledger').click()");
+      // The Crew tab shows the compact plan until the crew graph lands (RD-05); the full Plan tab updates live from events.
+      assert.equal(await js('!!document.querySelector(".run-frame-body .run-ledger")'), true);
+      await runTab('Plan');
       await until("document.querySelector('.ledger-tab')?.innerText.includes('Done')");
       const ledger = await js("document.querySelector('.ledger-tab').innerText");
       for (const expected of ['owner-entered test prompt','Trace sales receipts','analyst','Source is March sales','Include refunds','$0.0125','20',
@@ -291,14 +296,13 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js("document.querySelector('#ledger-plan').textContent"), 'PlanStalls 0 of 3');
       assert.match(await js("document.querySelector('.ledger-stall').textContent"), /already re-planned once; at 3 the run asks you/);
       writeFileSync(path.join(screenshotDir, 'live-ledger-tab.png'), (await contents.capturePage()).toPNG());
-      await js("document.querySelector('#Run-thread').click()");
-      await click('Show ledger beside thread');
+      await runTab('Crew');
       await until("document.querySelector('.run-ledger')?.innerText.includes('analyst · Done')");
       assert.match(await js("document.querySelector('.run-ledger').innerText"), /0 of 3/);
-      assert.equal(await js(`JSON.parse(localStorage.getItem('rolecrew.workbench.layout.v1')).ledgerBeside`), true);
+      assert.equal(await js("document.querySelector('.run-frame-head [role=tab][aria-selected=true]').textContent"), 'Crew');
       writeFileSync(path.join(screenshotDir, 'live-ledger.png'), (await contents.capturePage()).toPNG());
-      await click('Pause'); await until(`document.querySelector('.run-heading').textContent.includes('Paused')`);
-      await click('Resume'); await until(`document.querySelector('.run-heading').textContent.includes('Running')`);
+      await click('Pause'); await until(`document.querySelector('.run-frame-title').textContent.includes('Paused')`);
+      await click('Resume'); await until(`document.querySelector('.run-frame-title').textContent.includes('Running')`);
       runs.push({ runId: 'second-run', crewId: 'ollama:test-model', goal: 'Second independent run', state: 'running', lastSeq: 4 });
       await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
       await until(`document.querySelectorAll('.run-row').length===2`);
@@ -308,18 +312,19 @@ app.once('browser-window-created', (_event, window) => {
       await until(`!!document.querySelector('.stop-confirm')`);
       assert.equal(await js(detailTop), detailBefore, 'The Workbench stop confirm does not push the run down (QA-12)');
       await js(`document.querySelectorAll('.run-row')[1].click()`);
-      await until(`document.querySelector('.run-heading').textContent.includes('Second independent run')`);
+      await until(`document.querySelector('.run-frame-title').textContent.includes('Second independent run')`);
       await until(`document.querySelector('.run-ledger')?.innerText.includes('No usage recorded.')`);
       assert.equal(await js(`!!document.querySelector('.stop-confirm')`), false, 'Switching runs must discard the previous stop confirmation');
       assert.equal(requests.some(request => request.method === 'runs.stop'), false, 'Switching runs cannot stop either run');
+      // Trace keeps what the bottom panel showed; the chosen view survives a reload, as the panel tab did.
+      await runTab('Trace');
       await click('Output');
       const navigationReload = once(contents, 'did-finish-load');
       contents.reload();
       await navigationReload;
-      await until("document.querySelector('.run-heading h1')?.textContent === 'Second independent run'");
-      assert.deepEqual(await js("Array.from(document.querySelectorAll('.editor-tabs [role=tab]'), tab => tab.textContent.trim())"),
-        ['Welcome', 'Owner-entered test prompt', 'Second independent run']);
-      assert.equal(await js("document.querySelector('.bottom-panel [role=tab][aria-selected=true]').textContent.trim()"), 'Output');
+      await until("document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'");
+      assert.equal(await js("document.querySelector('.run-frame-trace-views [aria-pressed=true]')?.textContent"), 'Output');
+      await click('Spans'); await runTab('Crew'); // leave the run as the shared walkthroughs expect it
       await require('./palette-walkthrough.cjs')({ contents, js, until, key, requests });
       await require('./palette-identity-walkthrough.cjs')({ js, until, key, requests, runs, crewDelays, setCatalog: next => { catalog = next; },
         emit: events => transport.emit('batch', { params: events }),
@@ -340,30 +345,32 @@ app.once('browser-window-created', (_event, window) => {
       await require('./status-walkthrough.cjs')({ js, until, runs, win: window, contents,
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await click('Pause');
-      await until(`document.querySelector('.run-toolbar').textContent.includes('Paused')`);
+      await until(`document.querySelector('.run-frame-title').textContent.includes('Paused')`);
       assert.deepEqual(requests.filter(request => request.method === 'runs.pause').at(-1).params, { runId: 'second-run' });
       await require('./inspector-walkthrough.cjs')({ js, until, runs, bigSpans, contents,
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await js(`document.querySelector('.run-row').click()`);
-      await until(`document.querySelector('.run-heading').textContent.includes('Owner-entered test prompt')`);
+      await until(`document.querySelector('.run-frame-title').textContent.includes('Owner-entered test prompt')`);
       assert.equal(await js(`!!document.querySelector('.stop-confirm')`), false);
-      await js(`const filler=document.createElement('div');filler.style.height='2000px';document.querySelector('.run-detail').append(filler);document.querySelector('.editor-main').scrollTop=2000`);
-      assert.equal(await js(`(()=>{const b=[...document.querySelectorAll('.run-toolbar button')].find(b=>b.textContent==='Stop run');const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b})()`), true, 'Stop remains visible and usable while run content scrolls');
+      // RD-05: the run frame fills the editor and never scrolls as a whole, so the header's Stop run is always in view.
+      assert.equal(await js(`(()=>{const b=[...document.querySelectorAll('.run-frame-title button')].find(b=>b.textContent==='Stop run');const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<innerHeight;})()`), true);
+      assert.equal(await js("getComputedStyle(document.querySelector('.editor-main')).overflow"), 'hidden');
       for (const [section, view] of [['settings', 'Settings'], ['connections', 'Models']]) {
         await js(`document.querySelector('[data-section="${section}"]').click()`);
         await until(`document.querySelector('main h1')?.textContent==='${view}'`);
         // The run header belongs to the run tab (UI-39): other views have none.
-        assert.equal(await js(`!!document.querySelector('.run-toolbar')`), false, 'No run header in ' + view);
+        assert.equal(await js(`!!document.querySelector('.run-frame-title')`), false, 'No run header in ' + view);
       }
       await js(`document.querySelector('[aria-label="Runs"]').click()`);
       await click('Stop run'); await click('Keep running');
       assert.equal(requests.some(request => request.method === 'runs.stop'), false);
-      await click('Stop run'); await click('Confirm stop'); await until(`document.querySelector('.run-heading').textContent.includes('Stopped')`);
+      await click('Stop run'); await click('Confirm stop'); await until(`document.querySelector('.run-frame-title').textContent.includes('Stopped')`);
       // A finished run's header offers Export transcript, never a disabled Pause or Stop. Run again sits under the thread.
-      await until(`[...document.querySelectorAll('.run-toolbar button')].map(b => b.textContent).join('|') === 'Export transcript'`);
-      await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
-      await key('w', true);
-      await until(`document.querySelector('.run-heading')?.textContent.includes('Second independent run')`);
+      await until(`[...document.querySelectorAll('.run-frame-title button')].map(b => b.textContent).join('|') === 'Export transcript'`);
+      // RD-05: no tabs to close; the runs list switches runs.
+      await js(`document.querySelector('.run-row[data-run-id="second-run"]').click()`);
+      await until(`document.querySelector('.run-frame-title')?.textContent.includes('Second independent run')`);
+      await runTab('Trace');
       await click('Output');
       transport.emit('batch', {params:{runId:'second-run', events:[
         {seq:8, at:new Date().toISOString(), actor:{kind:'agent',id:'builder'},type:'tool.completed',
@@ -386,8 +393,8 @@ app.once('browser-window-created', (_event, window) => {
       await contents.executeJavaScript("[...document.querySelectorAll('button')].find(b=>b.textContent==='Copy matches').click()", true);
       await until(`document.querySelector('.output-controls [role=status]')?.textContent==='Copied.'`);
       assert.equal(await (process.env.GITHUB_ACTIONS ? require('electron').clipboard.readText() : js('window.testCopied')), '12 checks passed');
-      await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
-      await key('w', true);
+      await click('Spans'); await runTab('Crew'); // the run's view is shared with Native, which opens it next
+      await js(`document.querySelector('.rc-rail [data-section=home]').click()`);
       await until(`document.querySelector('main h1')?.textContent==='RoleCrew AI'`);
       await js(`document.querySelector('[aria-label="Settings"]').click()`);
       await click('Native');
@@ -404,6 +411,8 @@ app.once('browser-window-created', (_event, window) => {
       await until(`document.querySelector('table tbody tr')?.innerText.includes('Waiting for you')`);
       await js(`document.querySelector('table tbody button').click()`);
       await until(`document.querySelector('[aria-label="Run detail"] .approval-card')`);
+      // Native keeps the run's branch, state and crew in the status bar until RD-11; the v0.3 Workbench moved them out (RD-05).
+      assert.equal(await js(`[...document.querySelectorAll('.status-bar > [data-status]')].map(b => b.dataset.status).slice(0, 3).join()`), 'branch,state,crew');
       // QA-12: run actions sit in the run detail header, and the stop confirm opens over the page without moving it.
       assert.deepEqual(await js(`[...document.querySelectorAll('[aria-label="Run detail"] .run-heading [data-action]')].map(b => b.dataset.action)`), ['approval', 'stop']);
       assert.equal(await js(`!!document.querySelector('.run-toolbar [data-action]')`), false, 'No run actions outside the run detail in Native');
@@ -505,7 +514,12 @@ app.once('browser-window-created', (_event, window) => {
       await until(`document.querySelector('main h1')?.textContent==='Models' && document.querySelector('[data-provider-row=ollama]')`);
       assert.equal(await js(`document.documentElement.scrollWidth > innerWidth`), false);
       console.log('Workbench interactions verified'); clearTimeout(timeout); app.exit(0);
-    } catch (error) { console.error(error); app.exit(1); }
+    } catch (error) {
+      console.error(error);
+      // Keep what the window showed when the walkthrough failed, for the CI artifacts.
+      await failureShot().catch(() => {});
+      app.exit(1);
+    }
   });
 });
 startShell();

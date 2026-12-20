@@ -1,9 +1,7 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Icon } from '../design/Icon.js';
-import { AgentOutputPanel, OutputHost } from './AgentOutput.jsx';
-import { spanTiming, traceRange, traceRefresh } from './inspector-model.mjs';
+import { AgentOutputPanel } from './AgentOutput.jsx';
 import { runChecks } from './run-checks.mjs';
 import './run-panel.css';
 
@@ -30,36 +28,7 @@ export function spanSummary(span) {
     tokens: tokens || null, cost: attrs['rolecrew.cost.usd'] ?? null };
 }
 
-// The latest ten spans, newest first. Opening one selects that exact span in the Inspector tab.
-function TracePanel({ run, client, openSpan }) {
-  const [spans, setSpans] = useState(null);
-  const [error, setError] = useState('');
-  const refresh = useRef(null);
-  useEffect(() => {
-    const subscription = traceRefresh(client, run.runId, data => { setSpans(data); setError(''); }, reason => setError(reason.message));
-    refresh.current = subscription;
-    return () => subscription.stop();
-  }, [client, run.runId]);
-  useEffect(() => { refresh.current.request(); }, [client, run.runId, run.lastSeq]);
-  const latest = useMemo(() => [...(spans || [])].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0, 10), [spans]);
-  const range = useMemo(() => traceRange(spans || []), [spans]);
-  if (error) return <div role="alert" className="panel-state"><p>Couldn’t load the trace. {reasonText(error)}</p>
-    <button onClick={() => refresh.current.request()}>Retry</button></div>;
-  if (spans === null) return <p className="panel-state muted" role="status">Loading spans…</p>;
-  if (!latest.length) return <p className="panel-state muted">No spans recorded yet. Spans appear when an agent starts a turn.</p>;
-  return <table className="panel-trace" aria-label="Latest spans"><thead><tr><th scope="col">Span</th><th scope="col">Agent</th>
-    <th scope="col">Time</th><th scope="col">Tokens</th><th scope="col">Cost</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
-    <tbody>{latest.map(span => {
-      const summary = spanSummary(span);
-      return <tr key={span.spanId} data-span-id={span.spanId}>
-        <th scope="row"><span className="span-kind">{summary.kind}</span> {summary.label}</th><td>{summary.agent || '·'}</td>
-        <td>{durationText(spanTiming(span, ...range).duration)}</td><td>{summary.tokens == null ? '·' : number.format(summary.tokens)}</td>
-        <td>{summary.cost == null ? '·' : '$' + summary.cost}</td>
-        <td><button className="row-link" onClick={() => openSpan(span.spanId)}
-          aria-label={'Open ' + summary.kind + ' ' + summary.label + ' in Inspector'}>Open in Inspector</button></td></tr>;
-    })}</tbody></table>;
-}
-
+// The run checks with their status words: the Trace tab's Checks view and the inspector's footer.
 export function ChecksList({ checks }) {
   return <ul className="run-checks" aria-label="Run checks">{checks.map(check => <li key={check.id} className={'check-' + check.status}>
     <span className={'check-status state-' + checkIcons[check.status]}><Icon name={checkIcons[check.status]} />{checkWords[check.status]}</span>
@@ -87,18 +56,16 @@ function EventsPanel({ history, revision }) {
   </div>;
 }
 
-// The bottom panel's run tabs, rendered by the open run so they share its one recorded history.
-export function RunPanel({ run, client, history, revision, error, retry, openSpan }) {
-  const { host, panel, connected } = useContext(OutputHost) || {};
-  if (!host) return null;
+// The run's Checks, Events and Output (RD-05: once the bottom panel, now beside Spans in the Trace tab), read from the
+// open run's one recorded history.
+export function RunPanelView({ panel, run, client, history, revision, error, retry, openSpan, connected }) {
   const caughtUp = history.lastSeq > 0 || run.lastSeq === 0;
   let content;
   if (panel === 'Output') content = <AgentOutputPanel output={history.output} />;
-  else if (panel === 'Trace') content = <TracePanel run={run} client={client} openSpan={openSpan} />;
   else if (error) content = <div role="alert" className="panel-state">
     <p>Couldn’t read this run’s events. {reasonText(error)}</p><button onClick={retry}>Retry</button></div>;
   else if (!caughtUp) content = <p className="panel-state muted" role="status">Loading {panel === 'Checks' ? 'run checks' : 'events'}…</p>;
   else if (panel === 'Checks') content = <ChecksList checks={runChecks({ run, history, connected })} />;
   else content = <EventsPanel history={history} revision={revision} />;
-  return createPortal(content, host);
+  return content;
 }

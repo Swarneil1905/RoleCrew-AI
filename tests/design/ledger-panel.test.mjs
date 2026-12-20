@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ThreadHistory } from '../../src/app/renderer/thread-model.mjs';
 import { spendLabel, stallLabel, summarySpendLabel } from '../../src/app/renderer/ledger-model.mjs';
-import { clampLayout, ledgerBeside } from '../../src/app/renderer/workbench-state.js';
 
 test('ledger replays plan ownership, progress, decisions and precise spend from the run stream', () => {
   const history = new ThreadHistory();
@@ -57,13 +56,6 @@ test('the Ledger tab keeps who recorded each decision and when, and reports stal
   assert.equal(stallLabel(2), '2 of 3');
 });
 
-test('the compact ledger beside the thread follows the window width until the owner chooses', () => {
-  assert.equal(ledgerBeside(clampLayout({}), 1439), false);
-  assert.equal(ledgerBeside(clampLayout({}), 1440), true);
-  assert.equal(ledgerBeside(clampLayout({ ledgerBeside: true }), 1024), true);
-  assert.equal(ledgerBeside(clampLayout({ ledgerBeside: false }), 1920), false);
-  assert.equal(clampLayout({ ledgerBeside: 'yes' }).ledgerBeside, null);
-});
 
 test('the ledger follows goal revisions, names authors honestly and tracks the core stall cycle from its write path', async () => {
   const { readFile } = await import('node:fs/promises');

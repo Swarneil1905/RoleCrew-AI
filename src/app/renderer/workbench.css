@@ -50,11 +50,10 @@ svg { flex: none; vertical-align: middle; }
 .sidebar-footer small { color: var(--text-muted); }
 .resize-handle { flex: none; background: var(--border-subtle); touch-action: none; position: relative; z-index: 1; }
 .resize-handle::after { content: ''; position: absolute; inset: -2px; }
-.resize-handle.vertical { width: 4px; cursor: col-resize; }
-.resize-handle.horizontal { height: 4px; cursor: row-resize; }
+/* The sidebar's handle overlaps the column edge instead of taking width, so the v0.3 columns sit where the canvas puts them. */
+.resize-handle.vertical { width: 4px; margin: 0 -2px; cursor: col-resize; background: transparent; }
 .resize-handle:hover, .resize-handle:focus-visible { background: var(--accent); }
 .editor-column { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
-.editor-tabs { flex: none; background: var(--bg-app); border-bottom: 1px solid var(--border-subtle); overflow-x: auto; }
 .tabs { display: flex; min-height: 35px; width: max-content; min-width: 100%; }
 .tab-wrap { display: flex; align-items: stretch; border-top: 1px solid transparent; border-right: 1px solid var(--border-subtle); }
 .tab-wrap.selected { border-top-color: var(--accent); background: var(--bg-selected); }
@@ -107,17 +106,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflo
   font-size: var(--type-mono-size); }
 .connection-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-12); padding: var(--space-16) 0;
   border-bottom: 1px solid var(--border-subtle); }
-.bottom-panel { flex: none; min-height: 120px; display: flex; flex-direction: column; }
-/* At 200% text scaling the stored panel height would leave no room for the editor. */
-@media (max-height: 480px) { .bottom-panel { height: auto !important; max-height: 28vh; min-height: 0; } }
-.panel-header { display: flex; align-items: stretch; border-bottom: 1px solid var(--border-subtle); }
-.panel-header .tabs { flex: 1; min-width: 0; min-height: 32px; }
-.panel-header .tab-wrap { border-right: 0; }
-.panel-header .tab-wrap button { font-size: var(--type-caps-size); letter-spacing: var(--type-caps-letter-spacing); text-transform: uppercase; }
-.panel-header > button { border: 0; background: transparent; }
-/* Relative, so absolutely placed screen-reader text in the trace table is clipped by this scroller, not by the page. */
-.panel-body { padding: var(--space-16) var(--space-24); overflow: auto; flex: 1; position: relative; }
-.panel-body p { margin-bottom: var(--space-8); }
 .status-bar { min-height: 24px; flex: none; display: flex; flex-wrap: nowrap; align-items: stretch; border-top: 1px solid var(--border-subtle);
   position: relative; z-index: 1; background: var(--bg-app); overflow-x: clip; }
 .status-bar button { border: 0; border-radius: 0; background: transparent; white-space: nowrap; display: flex; align-items: center; gap: var(--space-8);
@@ -135,21 +123,14 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflo
 .sr-only, .nr-agents .model-picker-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 1050px) { .welcome-content { padding: var(--space-24); } .field-grid { grid-template-columns: 1fr; } .run-heading { flex-wrap: wrap; } }
 
-.resize-handle.horizontal::after { left: 0; right: 0; }
 .resize-handle.vertical::after { top: 0; bottom: 0; }
 
-.run-toolbar { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-12);
-  padding: var(--space-8) var(--space-12); border-bottom: 1px solid var(--border-subtle); font-size: var(--type-label-size); }
-.run-toolbar-context { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); color: var(--text-secondary); min-width: 0; flex: 1; }
-.run-toolbar-goal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 32ch; }
 
 .agent-output .output-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .agent-output pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .workbench { min-width: 0; }
 input, textarea, select, .field-grid > label { min-width: 0; }
 
-.panel-header .tabs { overflow-x: auto; width: auto; }
-.panel-header > button { flex: none; }
 .run-participant { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin: 0 var(--space-12) var(--space-8);
   padding: var(--space-8) var(--space-12); border: 1px solid var(--border-subtle); background: var(--bg-selected); }
 .run-participant:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: calc(-1 * var(--focus-width)); }

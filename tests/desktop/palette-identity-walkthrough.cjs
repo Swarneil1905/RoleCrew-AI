@@ -19,7 +19,7 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
   const savedCrew = `document.querySelector('.crew-setup select[aria-label="Saved crew"]')?.value`;
   const current = `[...document.querySelectorAll('.crew-library-row[aria-current=true]')].map(row => row.dataset.agentId).join()`;
 
-  await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
+  await js(`document.querySelector('.runs-list-head .rc-btn').focus()`);
   for (const crew of ['support', 'sales']) {
     await choose(crew, 'palette-crew_' + crew);
     await until(`document.querySelector('.crew-setup h1')?.textContent === 'Crew setup' && ${savedCrew} === '${crew}'`);
@@ -90,7 +90,7 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
       await until(`!!document.querySelector('nav[aria-label="Navigation pane"]')`);
     }
     await choose('reviewer', 'palette-agent_reviewer');
-    await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run' && document.activeElement === ${card}`);
+    await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run' && document.activeElement === ${card}`);
     assert.match(await js(`${card}.textContent`), /Reviewer[\s\S]*Took part in this run · codex · cli\. Not a saved agent\.[\s\S]*Idle/, layout);
     if (layout === 'workbench')
       assert.equal(await js(`document.querySelector('.crew-row[aria-current=true]')?.dataset.agentId`), 'reviewer');
@@ -100,12 +100,12 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
   await js(`${card}.querySelector('button').click()`);
   await until(`!document.querySelector('.run-participant')`);
   await choose('>workbench', 'palette-command_layout_workbench');
-  await until(`!!document.querySelector('.run-subtabs')`);
+  await until(`!!document.querySelector('.run-frame-head')`);
   delete second.agents;
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
 
   // Expand the focused thread row from the palette, then collapse it again.
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run' && !document.querySelector('.crew-row')`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run' && !document.querySelector('.crew-row')`);
   // seq 19 sits below the events the run-tabs walkthrough records next, so its history is unchanged.
   emit({ runId: 'second-run', events: [{ seq: 19, type: 'tool.completed', at: new Date().toISOString(), actor: { kind: 'agent', id: 'lead' },
     payload: { turnId: 'palette', toolCallId: 'grep', name: 'Search', ok: true, argsDigest: 'args-digest' } }] });

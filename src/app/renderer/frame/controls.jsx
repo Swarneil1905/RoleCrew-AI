@@ -35,7 +35,7 @@ export function Tabs({ items, active, onSelect, onClose, label }) {
 export function ResizeHandle({ direction, value, min, max, onChange }) {
   const drag = useRef(null);
   return <div className={`resize-handle ${direction}`} role="separator" tabIndex={0}
-    aria-label={direction === 'vertical' ? 'Resize sidebar' : 'Resize bottom panel'}
+    aria-label={direction === 'vertical' ? 'Resize sidebar' : 'Resize panel'}
     aria-orientation={direction} aria-valuemin={min} aria-valuemax={Math.round(max)} aria-valuenow={Math.round(value)}
     onKeyDown={event => {
       const positive = direction === 'vertical' ? 'ArrowRight' : 'ArrowUp';

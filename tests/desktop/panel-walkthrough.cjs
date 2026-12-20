@@ -1,29 +1,28 @@
 const assert = require('node:assert/strict');
 
-// Bottom panel: latest spans that open the exact span in the Inspector, run checks, a 10,000-event journal with a type
-// filter, and the loading, error and empty states of each run tab.
+// Trace tab (RD-05: what the bottom panel showed): spans, run checks, a 10,000-event journal with a type filter, and the
+// loading, error and empty states of each view.
 module.exports = async function panelWalkthrough({ js, until, runs, journals, faults, requests, emit, shot }) {
-  const tab = name => js(`document.querySelector('#Panel-${name}').click()`);
-  const body = `document.querySelector('#Panel-body')?.textContent`;
-  const runTab = `document.querySelector('.run-subtabs [role=tab][aria-selected=true]')?.textContent`;
+  const label = { Trace: 'Spans' };
+  const tab = async name => {
+    if (await js(`document.querySelector('#Run-inspector')?.getAttribute('aria-selected') !== 'true'`)) await js(`document.querySelector('#Run-inspector').click()`);
+    await until(`!!document.querySelector('.run-frame-trace-views')`);
+    await js(`[...document.querySelectorAll('.run-frame-trace-views button')].find(b => b.textContent === ${JSON.stringify(label[name] || name)}).click()`);
+  };
+  const body = `document.querySelector('#Run-body')?.textContent`;
+  const runTab = `document.querySelector('.run-frame-head [role=tab][aria-selected=true]')?.textContent`;
   const openRun = async (id, title) => {
     await js(`document.querySelector('[data-run-id="${id}"]').click()`);
-    await until(`document.querySelector('.run-heading h1')?.textContent === ${JSON.stringify(title)}`);
+    await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === ${JSON.stringify(title)}`);
   };
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);
-  assert.equal(await js(`!!document.querySelector('.bottom-panel')`), true, 'the bottom panel is open');
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
+  assert.equal(await js(`!!document.querySelector('.bottom-panel')`), false, 'v0.3 has no bottom panel');
 
-  // Trace: the latest spans, each opening that exact span in the Inspector tab.
+  // Spans: the run's spans in the Inspector, under the Trace tab.
   await tab('Trace');
-  await until(`document.querySelectorAll('.panel-trace tbody tr').length === 3`);
-  assert.deepEqual(await js(`[...document.querySelectorAll('.panel-trace thead th')].map(th => th.textContent)`),
-    ['Span', 'Agent', 'Time', 'Tokens', 'Cost', 'Open']);
-  assert.match(await js(`document.querySelector('.panel-trace tr[data-span-id="call"]').textContent`), /chat[\s\S]*1 s[\s\S]*8[\s\S]*\$0\.002/);
-  await js(`document.querySelector('.panel-trace tr[data-span-id="call"] button').click()`);
-  await until(`${runTab} === 'Inspector' && document.activeElement?.dataset.spanId === 'call'
-    && document.activeElement.getAttribute('aria-selected') === 'true'`);
+  await until(`${runTab} === 'Trace' && document.querySelectorAll('.span-list button').length === 3`);
   await js(`document.querySelector('#Run-thread').click()`);
-  await until(`${runTab} === 'Thread'`);
+  await until(`${runTab} === 'Crew'`);
 
   // Checks: the five run checks with their status words.
   await tab('Checks');
@@ -44,7 +43,7 @@ module.exports = async function panelWalkthrough({ js, until, runs, journals, fa
   await tab('Events');
   await until(`${body}.includes('Loading events…')`);
   await tab('Trace');
-  await until(`${body}.includes('Loading spans…')`);
+  await until(`${body}.includes('Loading trace…')`);
   await shot('panel-loading.png');
   await tab('Events');
   const started = Date.now();
@@ -69,13 +68,13 @@ module.exports = async function panelWalkthrough({ js, until, runs, journals, fa
   await tab('Checks');
   await until(`${body}.includes('Couldn’t read this run’s events')`);
   await tab('Trace');
-  await until(`${body}.includes('Couldn’t load the trace. Trace unavailable')`);
+  await until(`${body}.includes('Trace unavailable')`);
   await shot('panel-error.png');
   delete faults['panel-run'];
-  await js(`document.querySelector('#Panel-body [role=alert] button').click()`);
-  await until(`document.querySelectorAll('.panel-trace tbody tr').length === 3`);
+  await js(`document.querySelector('#Run-body [role=alert] button').click()`);
+  await until(`document.querySelectorAll('.span-list button').length === 3`);
   await tab('Events');
-  await js(`document.querySelector('#Panel-body [role=alert] button').click()`);
+  await js(`document.querySelector('#Run-body [role=alert] button').click()`);
   await until(`document.querySelector('.panel-events-viewport')?.getAttribute('aria-rowcount') === '10000'`);
 
   // Empty: a run with no events and no spans yet.
@@ -88,7 +87,7 @@ module.exports = async function panelWalkthrough({ js, until, runs, journals, fa
   await tab('Events');
   await until(`${body}.includes('No events recorded.')`);
   await tab('Trace');
-  await until(`${body}.includes('No spans recorded yet.')`);
+  await until(`${body}.includes('No spans recorded.')`);
   await tab('Checks');
   await until(`document.querySelectorAll('.run-checks li').length === 5`);
   await shot('panel-empty.png');
@@ -96,8 +95,7 @@ module.exports = async function panelWalkthrough({ js, until, runs, journals, fa
   delete faults['panel-run'];
   delete journals['panel-run'];
   runs.splice(runs.findIndex(run => run.runId === 'panel-run'), 1);
-  await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
-  await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', ctrlKey: true, bubbles: true, cancelable: true }))`);
+  await openRun('second-run', 'Second independent run');
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!document.querySelector('[data-run-id="panel-run"]')`);
   await openRun('second-run', 'Second independent run');

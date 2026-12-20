@@ -114,7 +114,7 @@ export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, 
   </section>);
   return <><aside className="rc sidebar runs-list" aria-label="Runs sidebar" data-focus-region style={{ width: layout.sidebarWidth }}>
     <div className="runs-list-head"><h2>Runs</h2>
-      <Button variant="primary" size={30} onClick={newRun} aria-keyshortcuts="Control+N">New run</Button></div>
+      <Button variant="primary" size={30} onClick={() => newRun()} aria-keyshortcuts="Control+N">New run</Button></div>
     <SearchField label="Filter runs" placeholder="Filter runs" value={query} onChange={setQuery} />
     {error && runs.length > 0 && <p className="sidebar-note error" role="alert">Couldn’t refresh runs. Showing the last known list.</p>}
     <div className="run-list" aria-label="Recorded runs">{content}</div>

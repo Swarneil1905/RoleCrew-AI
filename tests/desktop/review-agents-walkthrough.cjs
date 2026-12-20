@@ -54,7 +54,7 @@ module.exports = async function reviewAgentsWalkthrough({ js, until, runs, inbox
   await until(`!!${card('inbox-write')}.querySelector('textarea')`);
   await fill(`${card('inbox-write')}.querySelector('textarea')`, 'Wait for the reviewer.');
   await js(`${card('inbox-write')}.querySelector('.review-meta button').click()`);
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
   await js(`document.querySelector('#Run-thread')?.click()`);
   emit({ runId: 'second-run', events: [{ seq: 41, type: 'rolecrew.approval.requested', at: '2026-11-28T11:00:00Z', actor: { kind: 'system' },
     payload: { approvalId: 'inbox-write', kind: 'write', agentId: 'lead', turnId: 't9', proposalId: 't9/p1', previewId: 'preview-2',
@@ -69,7 +69,7 @@ module.exports = async function reviewAgentsWalkthrough({ js, until, runs, inbox
   await go('review');
   await until(`!!${card('inbox-write')}?.querySelector('textarea')`);
   await js(`${card('inbox-write')}.querySelector('[data-changes]').click()`);
-  await until(`document.querySelector('.run-subtabs [role=tab][aria-selected=true]')?.textContent.startsWith('Diff')
+  await until(`document.querySelector('.run-frame-head [role=tab][aria-selected=true]')?.textContent.startsWith('Changes')
     && document.querySelector('.diff-main')?.textContent.includes('src/Inbox.cs')`);
 
   // Approving from Review sends the thread's decision, and the badge and list update.

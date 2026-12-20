@@ -1,9 +1,8 @@
-import React, { createContext, useState } from 'react';
+import React, { useState } from 'react';
 import { findLines } from './agent-output.mjs';
 
 
 // The bottom panel's host element for the open run's panel content: { host, panel, connected }.
-export const OutputHost = createContext(null);
 
 export function AgentOutputPanel({ output }) {
   const agents = [...output.records.keys()];

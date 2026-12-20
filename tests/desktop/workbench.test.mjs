@@ -1,14 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readLayout, clampLayout, closeTab, runState, selectLayout } from '../../src/app/renderer/workbench-state.js';
+import { readLayout, clampLayout, runState, selectLayout } from '../../src/app/renderer/workbench-state.js';
 
-test('v1 migrates its frame and theme together and preserves panel preferences', () => {
+test('v1 migrates its frame and theme together and keeps the sidebar width', () => {
   for (const theme of ['dark', 'light', 'system']) {
-    const migrated = readLayout(JSON.stringify({version: 1, theme, sidebarWidth: 350, panelOpen: false}));
+    const migrated = readLayout(JSON.stringify({version: 1, theme, sidebarWidth: 350}));
     assert.equal(migrated.version, 2);
     assert.equal(migrated.layout, theme === 'light' ? 'native' : 'workbench');
     assert.equal(migrated.theme, theme);
-    assert.equal(migrated.panelOpen, false);
     assert.equal(migrated.sidebarWidth, 350);
   }
 });
@@ -44,17 +43,11 @@ test('layout recovery ignores corrupt, stale, or out-of-range profile data', () 
   assert.equal(readLayout('{broken').sidebarWidth, 240);
   assert.equal(readLayout('{"version":9,"sidebarWidth":999}').sidebarWidth, 240);
   const layout = readLayout('{"version":1,"sidebarWidth":999,"panelHeight":-1,"sidebarOpen":false}');
+  assert.equal(layout.panelHeight, undefined, 'v0.3 has no bottom panel, so its height is dropped');
   assert.equal(layout.sidebarWidth, 420);
-  assert.equal(layout.panelHeight, 120);
   assert.equal(layout.sidebarOpen, false);
-  assert.equal(clampLayout({ ...layout, panelHeight: 500 }, 640).panelHeight, 320);
 });
 
-test('closing an active editor chooses its neighbor and retains welcome', () => {
-  assert.deepEqual(closeTab(['welcome', 'one', 'two'], 'one', 'one'), { tabs: ['welcome', 'two'], active: 'two' });
-  assert.deepEqual(closeTab(['welcome', 'one'], 'one', 'one'), { tabs: ['welcome'], active: 'welcome' });
-  assert.deepEqual(closeTab(['welcome'], 'welcome', 'welcome'), { tabs: ['welcome'], active: 'welcome' });
-});
 
 test('recorded states map to visible labels, including recovery', () => {
   // Without an end reason a completed run cannot say its goal was met (QA-08); an accepted one reads Done through its ending.

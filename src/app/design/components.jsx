@@ -66,8 +66,8 @@ export function Tabs({ label, tabs, value, onChange }) {
   const focusAt = index => ref.current?.querySelectorAll('[role=tab]')[index]?.focus();
   const options = tabs.map(tab => ({ ...tab, value: tab.id }));
   return <div ref={ref} role="tablist" aria-label={label} className="rc-tabs">
-    {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab" id={`${id}-${tab.id}`} aria-selected={tab.id === value}
-      aria-controls={tab.panel} tabIndex={tab.id === value ? 0 : -1} onClick={() => onChange(tab.id)}
+    {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab" id={tab.domId || `${id}-${tab.id}`} aria-selected={tab.id === value}
+      aria-controls={tab.panel} aria-label={tab.ariaLabel} tabIndex={tab.id === value ? 0 : -1} onClick={() => onChange(tab.id)}
       onKeyDown={event => arrowSelect(event, options, index, onChange, focusAt)}>
       {tab.label}{tab.count != null && <span className="rc-tab-count">{tab.count}</span>}
     </button>)}

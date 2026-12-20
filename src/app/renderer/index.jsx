@@ -7,9 +7,10 @@ import { RunControls } from './run-forms.jsx';
 import { runSpendLabel } from './ledger-model.mjs';
 import { FirstLaunch } from './home/FirstLaunch.jsx';
 
-function RunSpendControls(props) {
+// Native shows the run's spend beside its actions; the v0.3 Workbench header doesn't (the status bar's budget shows it).
+function RunSpendControls({ spend = true, ...props }) {
   return <div className="control-buttons">
-    <span aria-label="Run spend">{runSpendLabel(props.run)}</span>
+    {spend && <span aria-label="Run spend">{runSpendLabel(props.run)}</span>}
     <RunControls {...props} />
   </div>;
 }
