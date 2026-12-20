@@ -86,14 +86,14 @@ function Workspace({ run, client, refresh, view = { tab: 'thread' }, navigate, c
     return briefingOpen ? briefingView() : log;
   }
   if (!native) {
-    // v0.3 (RD-05): Crew shows the plan until the crew graph lands; the conversation, or an open briefing, sits beside.
-    const v3pane = tab => tab === 'thread' ? <LedgerPanel model={history.ledger} revision={history.ledger.revision} />
+    // v0.3 (RD-05): Crew shows an open briefing, or the plan until the crew graph lands; the conversation sits beside.
+    const v3pane = tab => tab === 'thread' ? briefingOpen ? briefingView() : <LedgerPanel model={history.ledger} revision={history.ledger.revision} />
       : tab === 'inspector' && panelTab !== 'Trace' ? <RunPanelView panel={panelTab} run={run} client={client} history={history} revision={revision}
         error={error} retry={retry} connected={connected} openSpan={spanId => select('inspector', { spanId })} />
       : pane(tab);
     return <RunFrame run={run} header={header} files={files} ledger={history.ledger} tab={view.tab} select={tab => select(tab)} pane={v3pane}
       panel={panelTab} setPanel={value => navigate?.({ type: 'selectPanel', panelTab: value })}
-      conversation={briefingOpen ? briefingView() : log} />;
+      conversation={log} />;
   }
   return <div className="run-workspace">
     <div className="run-subtabs"><Tabs label="Run" items={items} active={view.tab} onSelect={tab => select(tab)} /></div>

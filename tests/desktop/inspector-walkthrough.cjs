@@ -25,6 +25,7 @@ module.exports = async function inspectorWalkthrough({ js, until, runs, bigSpans
   await js(`document.querySelector('[data-run-id="big-run"]').click()`);
   await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Thousand spans'`);
   await js(`document.querySelector('#Run-inspector').click()`);
+  await js(`[...document.querySelectorAll('.run-frame-trace-views button')].find(b => b.textContent === 'Spans').click()`);
   const loaded = Date.now();
   await until(`document.querySelectorAll('.span-list [role=treeitem]').length > 10`);
   assert.ok(Date.now() - loaded < 4000, '1,000 spans load promptly');
