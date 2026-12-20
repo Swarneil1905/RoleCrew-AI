@@ -5,6 +5,12 @@
 .rc-brand img { width: 26px; height: 26px; display: block; }
 .rc-brand span { font-weight: 600; }
 .rc-titlebar .rc-command { flex: 1; max-width: 520px; margin: 0 auto; }
+.rc-titlebar .rc-command { min-width: 0; }
+.rc-titlebar .rc-command > span:first-of-type { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rc-titlebar .rc-segmented { flex: none; }
+/* Narrow windows and high zoom: the brand gives up its fixed width, then its name and the shortcut hint; search shrinks last. */
+@media (max-width: 1100px) { .rc-brand { width: auto; } }
+@media (max-width: 720px) { .rc-titlebar { gap: 10px; padding: 0 10px; } .rc-brand span, .rc-titlebar .rc-command .rc-kbd { display: none; } }
 
 .rc-rail { width: 60px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; min-height: 0;
   overflow-y: auto; border-right: 1px solid var(--border-subtle); background: var(--bg-chrome); }
