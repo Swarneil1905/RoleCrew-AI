@@ -52,7 +52,7 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   await until(`${row('test-run')}?.textContent.includes('Paused')`);
   assert.equal(await js(groups), 'Needs you 1: Second independent run / Running 1: Owner-entered test prompt');
   assert.deepEqual(requests.filter(r => r.method === 'runs.pause').at(-1).params, { runId: 'test-run' });
-  assert.equal(await js(`document.querySelector('.run-frame-title h1').textContent`), 'Second independent run', 'Menu actions do not change the open run');
+  assert.equal(await js(`document.querySelector('.run-frame-title h1, .run-heading h1').textContent`), 'Second independent run', 'Menu actions do not change the open run');
 
   // A finished run offers Export transcript and Run again, never Pause or Stop.
   Object.assign(owner, { state: 'completed' });
@@ -81,7 +81,7 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   await js(`[...document.querySelectorAll('.run-menu button')].find(b => b.textContent === 'Run again').click()`);
   await until(`document.querySelector('.new-run textarea')?.value === 'owner-entered test prompt'`);
   await js(`${row('second-run')}.click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
 
   Object.assign(owner, { state: 'running' });
   Object.assign(second, { state: 'running', pendingApprovals: 0 });

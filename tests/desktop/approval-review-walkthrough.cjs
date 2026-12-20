@@ -39,7 +39,7 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!!document.querySelector('[data-run-id="review-run"]')`);
   await js(`document.querySelector('[data-run-id="review-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Review two patches'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Review two patches'`);
   await thread();
 
   // Type a rejection note, then leave and come back through Show changes.
@@ -96,14 +96,14 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
 
   // Another run with an approval of the same id shows no draft; returning replays the journal and keeps the draft.
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
   await js(`document.querySelector('#Run-thread').click()`);
   emit({ runId: 'second-run', events: [{ ...ask(90, 'ask-second', 'Same id in another run', { turnId: 'x' }), runId: 'second-run' }] });
   await until(`!!${card('Same id in another run')}`);
   assert.equal(await js(`!!${card('Same id in another run')}.querySelector('.approval-form')`), false, 'drafts do not leak between runs');
   const subscriptions = requests.filter(request => request.method === 'events.subscribe' && request.params.runId === 'review-run').length;
   await js(`document.querySelector('[data-run-id="review-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Review two patches'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Review two patches'`);
   assert.ok(requests.filter(request => request.method === 'events.subscribe' && request.params.runId === 'review-run').length > subscriptions,
     'the run was reopened from its journal');
   await thread();
@@ -121,5 +121,5 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!document.querySelector('[data-run-id="review-run"]')`);
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
 };

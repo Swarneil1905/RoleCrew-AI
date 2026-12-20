@@ -32,7 +32,7 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!!document.querySelector('[data-run-id="keys-run"]')`);
   await js(`document.querySelector('[data-run-id="keys-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Keyboard map' && document.querySelectorAll('.thread-row').length >= 4`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Keyboard map' && document.querySelectorAll('.thread-row').length >= 4`);
   const focusedRow = `document.activeElement?.closest?.('.thread-row')?.textContent || ''`;
   const decisions = () => requests.filter(request => request.method === 'approvals.decide' && request.params.approvalId.startsWith('keys-'));
 
@@ -69,7 +69,7 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await new Promise(resolve => setTimeout(resolve, 200));
   assert.equal(await js(`document.activeElement.value`), 'Hold jk', 'J and K type into the note');
   assert.equal(await js(sidebar), sidebarBefore, 'Ctrl+B does not fire while typing');
-  assert.equal(await js(`document.querySelector('.run-frame-title h1')?.textContent`), 'Keyboard map', 'Ctrl+N does not fire while typing');
+  assert.equal(await js(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent`), 'Keyboard map', 'Ctrl+N does not fire while typing');
   press('Enter', 'shift');
   typeText('Retry later');
   assert.equal(await js(`document.activeElement.value`), 'Hold jk\nRetry later', 'Shift+Enter adds a line');
@@ -149,5 +149,5 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!document.querySelector('[data-run-id="keys-run"]')`);
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
 };

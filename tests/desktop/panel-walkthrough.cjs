@@ -13,9 +13,9 @@ module.exports = async function panelWalkthrough({ js, until, runs, journals, fa
   const runTab = `document.querySelector('.run-frame-head [role=tab][aria-selected=true]')?.textContent`;
   const openRun = async (id, title) => {
     await js(`document.querySelector('[data-run-id="${id}"]').click()`);
-    await until(`document.querySelector('.run-frame-title h1')?.textContent === ${JSON.stringify(title)}`);
+    await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === ${JSON.stringify(title)}`);
   };
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
   assert.equal(await js(`!!document.querySelector('.bottom-panel')`), false, 'v0.3 has no bottom panel');
 
   // Spans: the run's spans in the Inspector, under the Trace tab.

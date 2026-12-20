@@ -9,7 +9,7 @@ module.exports = async function runTabsWalkthrough({ js, until, emit }) {
   const view = "document.querySelector('#Run-body').getAttribute('aria-label')";
   const at = new Date().toISOString();
   const event = (seq, type, payload, actor = { kind: 'agent', id: 'lead' }) => ({ seq, type, payload, actor, at, runId: 'second-run' });
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run' && ${selected} === 'Crew'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run' && ${selected} === 'Crew'`);
   emit({ runId: 'second-run', events: [
     event(20, 'rolecrew.handoff.started', { handoffId: 'h1', fromAgent: 'lead', toAgent: 'analyst', task: 'Find every header read', inputs: [] }),
     event(21, 'rolecrew.workspace.diff_updated', { proposalId: 'p1', state: 'proposed', files: [
@@ -40,7 +40,7 @@ module.exports = async function runTabsWalkthrough({ js, until, emit }) {
   await until(`${selected}?.startsWith('Plan') && ${view} === 'Plan'`);
 
   await js(`document.querySelector('[data-run-id="test-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Owner-entered test prompt' && ${selected} === 'Crew'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Owner-entered test prompt' && ${selected} === 'Crew'`);
   assert.equal(await js(view), 'Crew', 'each run keeps its own view');
   await press('Tab');
   await until(`${selected} === 'Changes' && document.querySelector('.diff-review').textContent.includes('No file changes recorded')`);
@@ -48,7 +48,7 @@ module.exports = async function runTabsWalkthrough({ js, until, emit }) {
   await until(`${selected} === 'Crew'`);
 
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run' && ${selected}?.startsWith('Plan')`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run' && ${selected}?.startsWith('Plan')`);
   await until(`${view} === 'Plan'`);
 
 };

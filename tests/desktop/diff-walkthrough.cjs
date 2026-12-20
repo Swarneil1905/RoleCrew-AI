@@ -5,7 +5,7 @@ module.exports = async function diffWalkthrough({ js, until, emit, contents, req
   const at = new Date().toISOString();
   const event = (seq, type, payload) => ({ seq, type, payload, actor: { kind: 'agent', id: 'lead' }, at, runId: 'second-run' });
   const large = '@@ -1,1000 +1,1000 @@\n' + Array.from({ length: 2000 }, (_, i) => (i % 2 ? '+' : '-') + 'value_' + Math.floor(i / 2) + ' = compute(' + i + ');').join('\n');
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
   emit({ runId: 'second-run', events: [
     event(30, 'rolecrew.workspace.lease_granted', { agentId: 'lead', branch: 'rolecrew/second-run/lead' }),
     event(31, 'rolecrew.workspace.diff_updated', { proposalId: 'applied-1', state: 'applied', files: [

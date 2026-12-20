@@ -18,7 +18,7 @@ module.exports = async function statusWalkthrough({ js, until, runs, win, conten
     { agentId: 'reviewer', name: 'Reviewer', runtime: 'codex', kind: 'cli', state: 'idle', writes: false },
     { agentId: 'analyst', name: 'Analyst', runtime: 'ollama', kind: 'model', state: 'idle', writes: false }] });
   await refresh();
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run' && ${status('budget')}?.textContent.includes('$0.84 / $5.00')`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run' && ${status('budget')}?.textContent.includes('$0.84 / $5.00')`);
   await until(`${status('health')}?.dataset.health === 'ready'`);
   assert.equal(await js(ids), 'budget,health', 'every item fits at 1280 px, in order');
   assert.ok(await js(`document.querySelector('.status-bar').offsetHeight <= 32`), 'the status bar stays one line');
@@ -44,7 +44,7 @@ module.exports = async function statusWalkthrough({ js, until, runs, win, conten
   await js(`${status('health')}.click()`);
   await until(`document.querySelector('main h1')?.textContent === 'Models'`);
   await js(`document.querySelector('[aria-label="Runs"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
   await js(`document.querySelector('#Run-thread').click()`);
 
   // Narrow (200% zoom at 1000 px): items collapse from the right into More, and the bar still does not wrap.

@@ -23,7 +23,7 @@ module.exports = async function inspectorWalkthrough({ js, until, runs, bigSpans
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!!document.querySelector('[data-run-id="big-run"]')`);
   await js(`document.querySelector('[data-run-id="big-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Thousand spans'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Thousand spans'`);
   await js(`document.querySelector('#Run-inspector').click()`);
   const loaded = Date.now();
   await until(`document.querySelectorAll('.span-list [role=treeitem]').length > 10`);
@@ -83,5 +83,5 @@ module.exports = async function inspectorWalkthrough({ js, until, runs, bigSpans
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!document.querySelector('[data-run-id="big-run"]')`);
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
 };

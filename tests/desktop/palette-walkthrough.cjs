@@ -18,7 +18,7 @@ module.exports = async function paletteWalkthrough({ contents, js, until, key })
   await until(`${status} === '1 result. Owner-entered test prompt, run, Running.'`);
   assert.equal(await js(`document.activeElement.getAttribute('aria-activedescendant')`), await js(`document.querySelector('[role=option][aria-selected=true]').id`));
   await key('Enter');
-  await until(`!document.querySelector('dialog[open]') && document.querySelector('.run-frame-title h1')?.textContent === 'Owner-entered test prompt'`);
+  await until(`!document.querySelector('dialog[open]') && document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Owner-entered test prompt'`);
   assert.equal(await js(`!!document.activeElement.closest('.runs-list-head')`), true, 'Choosing a result returns focus to the opener: ' + await js('document.activeElement.outerHTML.slice(0,120)'));
 
   await js(`document.querySelector('.runs-list-head .rc-btn').focus()`);
@@ -40,7 +40,7 @@ module.exports = async function paletteWalkthrough({ contents, js, until, key })
   await until(`${status}.startsWith('1 result. Second independent run')`);
   press('Escape');
   await until(`!document.querySelector('dialog[open]') && document.activeElement === ${opener}`);
-  assert.equal(await js(`document.querySelector('.run-frame-title h1').textContent`), 'Owner-entered test prompt', 'Escape does not run the result');
+  assert.equal(await js(`document.querySelector('.run-frame-title h1, .run-heading h1').textContent`), 'Owner-entered test prompt', 'Escape does not run the result');
 
   // v0.3 has no menu bar (RD-04). Typing > lists every command with its shortcut, as the Help menu used to.
   await openPalette();
@@ -56,5 +56,5 @@ module.exports = async function paletteWalkthrough({ contents, js, until, key })
   await type('second');
   await until(`${status}.startsWith('1 result.')`);
   await js(`document.querySelector('[role=option]').click()`);
-  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
 };
