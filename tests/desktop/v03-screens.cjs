@@ -16,6 +16,9 @@ const screens = {
   // RD-05 part 2: the run header and tabs, read at the same moment and in UTC, so "started 06:00" matches the canvas.
   '01-run-header': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC',
     open: async page => { await page.locator('.run-card').click(); await page.locator('.run-frame-title h1').waitFor(); } },
+  // RD-05 part 3a: the conversation down to the approval card, read at the same moment and in UTC for the message times.
+  '01-run-conversation': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC',
+    open: async page => { await page.locator('.run-card').click(); await page.locator('.run-conversation .rc-expand').waitFor(); } },
   '00-components': { fixture: 'empty-profile', open: page => page.goto(pathToFileURL(buildGallery()).href).then(() => page.getByRole('heading', { name: 'Components' }).waitFor()) },
 };
 
