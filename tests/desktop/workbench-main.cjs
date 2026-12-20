@@ -204,7 +204,7 @@ app.once('browser-window-created', (_event, window) => {
         ['true', 'false'], 'Home, not Runs, is on once Home has closed New run');
       await js("document.querySelector('#Editor-new').click()");
       await until("document.querySelector('.editor-tabs [aria-selected=true]')?.textContent.trim() === 'New run'");
-      await js(`for (const [selector,value] of [['textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
+      await js(`for (const [selector,value] of [['.new-run textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
       await js("document.querySelector('#Editor-welcome').click()");
       await until("!!document.querySelector('#Editor-body .home')");
       await js("document.querySelector('#Editor-new').click()");
