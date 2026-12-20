@@ -191,11 +191,13 @@ app.once('browser-window-created', (_event, window) => {
       // RD-04: each rail item opens from the keyboard, shows as current and keeps a visible focus ring. Home also closes
       // New run (the draft tab stays), so Home, not Runs, is on afterwards.
       const enter = () => { for (const type of ['keyDown', 'char', 'keyUp']) contents.sendInputEvent({ type, keyCode: type === 'char' ? '\r' : 'Enter' }); };
-      for (const [section, ready] of [['review', '.review-list'], ['crews', 'main h1'], ['connections', 'main h1'], ['settings', '.settings-nav'],
-        ['home', '#Editor-body .home']]) {
+      contents.focus();
+      for (const [section, ready] of [['review', "document.querySelector('main h1')?.textContent === 'Review'"],
+        ['crews', "document.querySelector('main h1')?.textContent === 'Crew setup'"], ['connections', "document.querySelector('main h1')?.textContent === 'Models'"],
+        ['settings', "!!document.querySelector('.settings-nav')"], ['home', "!!document.querySelector('#Editor-body .home')"]]) {
         await js(`document.querySelector('.rc-rail [data-section=${section}]').focus()`);
         enter();
-        await until(`document.querySelector('.rc-rail [data-section=${section}]').getAttribute('aria-pressed') === 'true' && !!document.querySelector('${ready}')`);
+        await until(`document.querySelector('.rc-rail [data-section=${section}]').getAttribute('aria-pressed') === 'true' && ${ready}`);
         assert.equal(await js(`document.activeElement.matches('.rc-rail [data-section=${section}]:focus-visible')`), true, section + ' keeps a visible focus ring');
       }
       assert.equal(await js("!document.querySelector('.new-run') && document.querySelector('.rc-rail [data-section=runs]').getAttribute('aria-pressed')"), 'false');
