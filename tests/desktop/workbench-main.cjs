@@ -200,7 +200,8 @@ app.once('browser-window-created', (_event, window) => {
         await until(`document.querySelector('.rc-rail [data-section=${section}]').getAttribute('aria-pressed') === 'true' && ${ready}`);
         assert.equal(await js(`document.activeElement.matches('.rc-rail [data-section=${section}]:focus-visible')`), true, section + ' keeps a visible focus ring');
       }
-      assert.equal(await js("!document.querySelector('.new-run') && document.querySelector('.rc-rail [data-section=runs]').getAttribute('aria-pressed')"), 'false');
+      assert.deepEqual(await js("['home', 'runs'].map(id => document.querySelector('.rc-rail [data-section=' + id + ']').getAttribute('aria-pressed'))"),
+        ['true', 'false'], 'Home, not Runs, is on once Home has closed New run');
       await key('n', true);
       await until("!!document.querySelector('.new-run')");
       await js(`for (const [selector,value] of [['textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
