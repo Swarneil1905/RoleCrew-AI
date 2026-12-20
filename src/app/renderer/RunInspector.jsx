@@ -88,7 +88,7 @@ export function RunInspector({ run, client, focusSeq, focusSpan, history, connec
   const stats = useMemo(() => traceStats(spans || [], run, live ? now : undefined), [spans, run, live, now]);
   // The run pane is the one scroller (UI-38), so the list scrolls with it and starts this far into the pane's content.
   const [margin, setMargin] = useState(0);
-  const scroller = () => viewport.current?.closest('.run-pane') || viewport.current;
+  const scroller = () => viewport.current?.closest('.run-pane, .run-frame-body') || viewport.current; // the view's scrolling pane, in either layout
   const virtual = useVirtualizer({ count: shown.length, getScrollElement: scroller, estimateSize: () => rowHeight, overscan: 12, scrollMargin: margin });
   useLayoutEffect(() => {
     const list = viewport.current, box = scroller();
