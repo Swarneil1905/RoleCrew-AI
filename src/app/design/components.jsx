@@ -2,7 +2,7 @@
 // Target: docs/design/mockups/v0.3/00-components. Styles: components.css (tokens only).
 // The approval card, composer, thought chain and node canvas follow patterns from 21st.dev (MIT), rebuilt here;
 // see THIRD_PARTY_NOTICES.md.
-import React, { useRef } from 'react';
+import React, { useId, useRef } from 'react';
 
 const cx = (...names) => names.filter(Boolean).join(' ');
 
@@ -29,8 +29,8 @@ export function Button({ variant = 'default', size = 34, className, children, ..
     data-size={size === 34 ? undefined : size} {...props}>{children}</button>;
 }
 
-export function Kbd({ onAccent, children }) {
-  return <span className={cx('rc-kbd', onAccent && 'rc-kbd--on-accent')}>{children}</span>;
+export function Kbd({ onAccent, hidden, children }) {
+  return <span className={cx('rc-kbd', onAccent && 'rc-kbd--on-accent')} aria-hidden={hidden || undefined}>{children}</span>;
 }
 
 export function Chip({ tone = 'neutral', dot, children }) {
@@ -41,9 +41,9 @@ export function Count({ children }) {
   return <span className="rc-count">{children}</span>;
 }
 
-// Arrow keys move between options and select them, like a radio group.
+// Left and right arrows (and Home, End) move between options and select them; both controls are horizontal.
 function arrowSelect(event, options, index, choose, focusAt) {
-  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
   if (!step && event.key !== 'Home' && event.key !== 'End') return;
   event.preventDefault();
   const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : (index + step + options.length) % options.length;
@@ -62,10 +62,11 @@ export function Segmented({ label, options, value, onChange, size = 'lg' }) {
 
 export function Tabs({ label, tabs, value, onChange }) {
   const ref = useRef(null);
+  const id = useId();
   const focusAt = index => ref.current?.querySelectorAll('[role=tab]')[index]?.focus();
   const options = tabs.map(tab => ({ ...tab, value: tab.id }));
   return <div ref={ref} role="tablist" aria-label={label} className="rc-tabs">
-    {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab" id={`tab-${tab.id}`} aria-selected={tab.id === value}
+    {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab" id={`${id}-${tab.id}`} aria-selected={tab.id === value}
       aria-controls={tab.panel} tabIndex={tab.id === value ? 0 : -1} onClick={() => onChange(tab.id)}
       onKeyDown={event => arrowSelect(event, options, index, onChange, focusAt)}>
       {tab.label}{tab.count != null && <span className="rc-tab-count">{tab.count}</span>}
@@ -98,7 +99,8 @@ export function Card({ className, children, ...props }) {
 
 // Three bars: 1 light, 2 medium, 3 strong.
 export function ModelStrength({ level, label }) {
-  return <span className="rc-bars" role="img" aria-label={label ?? `Strength ${level} of 3`}>
+  const decorative = label === '';
+  return <span className="rc-bars" role={decorative ? undefined : 'img'} aria-hidden={decorative || undefined} aria-label={decorative ? undefined : label ?? `Strength ${level} of 3`}>
     {[1, 2, 3].map(bar => <i key={bar} className={bar <= level ? 'on' : undefined} />)}
   </span>;
 }
@@ -113,8 +115,9 @@ export function AgentTile({ role = 'agent', size = 32 }) {
   </span>;
 }
 
-export function Spinner({ label = 'Working' }) {
-  return <svg aria-label={label} role="img" width="12" height="12" viewBox="0 0 24 24" className="rc-spinner">
+// Decorative: the status text next to it says what is happening.
+export function Spinner() {
+  return <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" className="rc-spinner">
     <circle cx="12" cy="12" r="9" fill="none" strokeWidth="3" /><path d="M12 3a9 9 0 0 1 9 9" fill="none" strokeWidth="3" strokeLinecap="round" />
   </svg>;
 }
@@ -174,7 +177,7 @@ export function ThoughtChain({ steps, label = 'Plan' }) {
 // Approve is the primary action; Ctrl+Enter anywhere in the card approves.
 export function ApprovalCard({ role = 'author', title, detail, added, removed, lines = [], onApprove, onReview, onReject }) {
   return <section aria-label="Approval needed" className="rc-approval"
-    onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); onApprove?.(); } }}>
+    onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.repeat) { event.preventDefault(); onApprove?.(); } }}>
     <div className="rc-approval-head">
       <AgentTile role={role} size={26} />
       <div><h3>{title}</h3><p>{detail}</p></div>
@@ -184,7 +187,7 @@ export function ApprovalCard({ role = 'author', title, detail, added, removed, l
     {lines.length > 0 && <div className="rc-mono rc-diff">{lines.map((line, index) =>
       <div key={index} className={line.kind === 'add' ? 'rc-diff-add' : 'rc-diff-del'}>{line.kind === 'add' ? '+' : '−'} {line.text}</div>)}</div>}
     <div className="rc-approval-actions">
-      <Button variant="primary" size={30} onClick={onApprove} aria-keyshortcuts="Control+Enter">Approve <Kbd onAccent>Ctrl ↵</Kbd></Button>
+      <Button variant="primary" size={30} onClick={onApprove} aria-keyshortcuts="Control+Enter">Approve <Kbd onAccent hidden>Ctrl ↵</Kbd></Button>
       <Button size={30} onClick={onReview}>Review changes</Button>
       <i aria-hidden="true" />
       <Button variant="ghost" size={30} onClick={onReject}>Reject</Button>
@@ -193,19 +196,20 @@ export function ApprovalCard({ role = 'author', title, detail, added, removed, l
 }
 
 // Enter sends, Shift+Enter adds a line. Send is off while the message is empty.
-export function Composer({ value, onChange, onSend, onAttach, mention, model, modelLevel = 2, placeholder = 'Message the crew, or @mention one agent' }) {
+// Attach, the @mention chip and the model chip appear only when their handler is given (no unwired controls).
+export function Composer({ value, onChange, onSend, onAttach, mention, onMention, model, modelLevel = 2, onModel, placeholder = 'Message the crew, or @mention one agent' }) {
   const empty = !value?.trim();
   return <div className="rc-composer">
     <textarea aria-label="Message the crew" placeholder={placeholder} rows={1} value={value} onChange={event => onChange?.(event.target.value)}
-      onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (!empty) onSend?.(); } }} />
+      onKeyDown={event => { if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return; event.preventDefault(); if (!empty) onSend?.(); }} />
     <div className="rc-composer-bar">
-      <Button variant="ghost" className="rc-icon-btn" aria-label="Attach files" onClick={onAttach}>
+      {onAttach && <Button variant="ghost" className="rc-icon-btn" aria-label="Attach files" onClick={onAttach}>
         <Glyph size={15}><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7" /></Glyph>
-      </Button>
-      {mention && <Button variant="ghost" className="rc-chip-btn rc-mention">@{mention}</Button>}
-      {model && <Button variant="ghost" className="rc-chip-btn"><ModelStrength level={modelLevel} label={`Model strength ${modelLevel} of 3`} />{model}</Button>}
+      </Button>}
+      {mention && onMention && <Button variant="ghost" className="rc-chip-btn rc-mention" aria-label={`Talking to ${mention}. Change who`} onClick={onMention}>@{mention}</Button>}
+      {model && onModel && <Button variant="ghost" className="rc-chip-btn" aria-label={`Model ${model}. Change model`} onClick={onModel}><ModelStrength level={modelLevel} label="" />{model}</Button>}
       <i aria-hidden="true" />
-      <Kbd>↵</Kbd>
+      <Kbd hidden>↵</Kbd>
       <button type="button" className="rc-send" aria-label="Send" disabled={empty} onClick={onSend}>
         <Glyph size={14} width={2.25}><path d="M12 19V5M5 12l7-7 7 7" /></Glyph>
       </button>

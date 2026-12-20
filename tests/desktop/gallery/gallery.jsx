@@ -31,11 +31,13 @@ function Gallery() {
   const [message, setMessage] = useState('');
   const [motion, setMotion] = useState(true);
   const [log, setLog] = useState('');
+  const [approvals, setApprovals] = useState(0);
 
   return <div className="rc" style={{ width: 1440, height: 900, overflow: 'hidden', padding: '28px 40px', background: 'var(--bg-app)', color: 'var(--text-primary)' }}>
     <h1 style={{ margin: 0, fontSize: 18, lineHeight: '28px', fontWeight: 600 }}>Components</h1>
     <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>Every v0.3 component in each state. The screens build from these.</p>
     <div role="status" data-testid="gallery-log" style={hidden}>{log}</div>
+    <div data-testid="gallery-approvals" style={hidden}>{approvals}</div>
     <div style={{ display: 'grid', gridTemplateColumns: '440px 460px 380px', gap: 40, marginTop: 24, alignItems: 'start' }}>
       <Column>
         <Section title="Buttons">
@@ -117,10 +119,11 @@ function Gallery() {
         <Section title="Approval card">
           <ApprovalCard title="Edit src/Returns.cs" detail="patch-author · nothing is written until you approve" added={14} removed={3}
             lines={[{ kind: 'del', text: 'refunded += line.Quantity;' }, { kind: 'add', text: 'refunded += receipt.RefundedUnits;' }]}
-            onApprove={() => setLog('Approved')} onReview={() => setLog('Review')} onReject={() => setLog('Rejected')} />
+            onApprove={() => { setLog('Approved'); setApprovals(n => n + 1); }} onReview={() => setLog('Review')} onReject={() => setLog('Rejected')} />
         </Section>
         <Section title="Composer">
           <Composer value={message} onChange={setMessage} mention="patch-author" model="qwen3:8b"
+            onAttach={() => setLog('Attach')} onMention={() => setLog('Mention')} onModel={() => setLog('Model')}
             onSend={() => { setLog(`Sent: ${message.trim()}`); setMessage(''); }} />
         </Section>
       </Column>

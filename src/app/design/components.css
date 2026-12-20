@@ -45,7 +45,7 @@
 
 /* Tabs */
 .rc-tabs { display: flex; gap: 24px; }
-.rc-tabs button { padding: 0 0 11px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 450; }
+.rc-tabs button { padding: 0 0 11px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: var(--type-body-weight); }
 .rc-tabs button[aria-selected='true'] { border-bottom-color: var(--accent); color: var(--text-primary); font-weight: 500; }
 .rc-tabs .rc-tab-count { margin-left: 6px; font-size: 11px; color: var(--text-muted); }
 
@@ -161,6 +161,8 @@
 .rc-composer { border-radius: var(--radius-xl); border: 1px solid var(--border-control); background: var(--bg-raised); }
 .rc-composer textarea { display: block; width: 100%; min-height: 38px; border: 0; outline: 0; resize: none; background: transparent; color: var(--text-primary);
   font: inherit; font-size: 13px; padding: 10px 12px 2px; }
+/* The field and the composer draw the focus ring around themselves; their inner box has no outline of its own. */
+.rc-field:focus-within, .rc-composer:focus-within { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
 .rc-composer-bar { display: flex; align-items: center; gap: 4px; padding: 4px 6px 6px; }
 .rc-composer-bar > i { flex: 1; }
 .rc-composer .rc-icon-btn { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: var(--radius-md); }

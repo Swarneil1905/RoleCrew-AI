@@ -72,9 +72,27 @@ test('components work from the keyboard', { timeout: 120000 }, async () => {
     await card.getByRole('button', { name: 'Reject' }).press('Enter');
     assert.equal(await page.getByTestId('gallery-log').textContent(), 'Rejected');
 
-    // Every focusable control shows a visible focus ring.
-    await card.getByRole('button', { name: 'Reject' }).focus();
-    const outline = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
-    assert.equal(outline, 'solid');
+    // Focus rings: buttons draw their own; the search field and the composer draw one around themselves.
+    await card.getByRole('button', { name: 'Review changes' }).focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'solid', 'Reject');
+    await page.getByRole('textbox', { name: 'Filter runs' }).focus();
+    assert.equal(await page.locator('.rc-field').evaluate(el => getComputedStyle(el).outlineStyle), 'solid', 'search field');
+    await box.focus();
+    assert.equal(await page.locator('.rc-composer').evaluate(el => getComputedStyle(el).outlineStyle), 'solid', 'composer');
+
+    // Names: shortcut keys are not read as part of a button's name, and the composer chips say what they change.
+    assert.equal(await card.getByRole('button', { name: 'Approve', exact: true }).count(), 1);
+    await page.getByRole('button', { name: 'Model qwen3:8b. Change model' }).click();
+    assert.equal(await page.getByTestId('gallery-log').textContent(), 'Model');
+
+    // Holding Ctrl+Enter approves once.
+    const before = Number(await page.getByTestId('gallery-approvals').textContent());
+    await card.getByRole('button', { name: 'Review changes' }).focus();
+    await page.keyboard.down('Control');
+    for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await page.keyboard.up('Control');
+    assert.equal(Number(await page.getByTestId('gallery-approvals').textContent()), before + 1);
   } finally { await electron.close(); }
 });
