@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 module.exports = async function reviewAgentsWalkthrough({ js, until, runs, inbox, library, crewFiles, requests, emit, shot }) {
   // Agents left the rail in v0.3 (RD-04); it is one palette command away, as every section is.
   const command = async title => {
-    await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))`);
+    await js(`document.querySelector('.rc-titlebar .rc-command').click()`);
     await until(`!!document.querySelector('dialog.command-palette[open] input')`);
     await js(`{ const input = document.querySelector('dialog.command-palette input');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(title)});
