@@ -58,7 +58,7 @@
 /* Fields */
 .rc-field { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 13px; font-weight: 400; height: 34px; padding: 0 12px; border-radius: var(--radius-md); background: var(--bg-field);
   border: 1px solid var(--border-control); color: var(--text-muted); }
-.rc-field input { flex: 1; min-width: 0; padding: revert; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; }
+.rc-field input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; }
 .rc-command { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--radius-lg); border: 1px solid var(--border-default);
   background: var(--bg-field); color: var(--text-muted); text-align: left; }
 .rc-command > span:first-of-type { flex: 1; }
