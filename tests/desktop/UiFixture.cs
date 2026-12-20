@@ -235,18 +235,20 @@ internal static class UiFixture
         var vault = runs.Start("ollama:fixture", "Runbooks", "Vault key rotation docs\nNorth!B2 = 12 returns from 200 orders\nSouth!B2 = 9 returns from 90 orders",
             null, 0, crews, "analyst-debate").RunId;
         await Finish(vault, 3);
-        timeline.Pin(V03Now.AddDays(-3));
+        timeline.Pin(V03Now.AddDays(-3).AddMinutes(-1));
         runs.Accept(vault);
         timeline.Pin(V03Now.AddDays(-1).AddMinutes(-10));
         var lease = runs.Start("ollama:fixture", "Leases", "Flaky lease test", null, 0, crews, null).RunId;
         await Finish(lease, 1);
-        timeline.Pin(V03Now.AddDays(-1));
+        timeline.Pin(V03Now.AddDays(-1).AddMinutes(-1));
         runs.Accept(lease);
         crews.Save("donor-brief", """
             name: donor-brief
-            mode: delegation
+            mode: huddle
+            speakerSelection: round-robin
             autonomy: approve-everything
             main: {agent: donor-analyst, access: read}
+            subagents: [{agent: draft-critic}]
             """, default);
         timeline.Pin(V03Now.AddMinutes(-12));
         var donor = runs.Start("ollama:fixture", "Development", "Q3 donor retention brief", null, 0, crews, "donor-brief").RunId;
