@@ -63,7 +63,7 @@ async function settleThread(page) {
 async function assertFills(page, label) {
   let result;
   for (let i = 0; i < 20; i++) {
-    result = await page.evaluate(() => [...document.querySelectorAll('.run-pane')].filter(pane => pane.offsetParent).map(pane => {
+    result = await page.evaluate(() => [...document.querySelectorAll('.run-pane, .run-frame-body')].filter(pane => pane.offsetParent).map(pane => {
       const area = pane.closest('.editor-main').getBoundingClientRect();
       const scrolls = el => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1;
       return {gap: Math.round(area.bottom - pane.getBoundingClientRect().bottom),
