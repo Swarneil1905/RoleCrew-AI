@@ -393,6 +393,7 @@ app.once('browser-window-created', (_event, window) => {
       await contents.executeJavaScript("[...document.querySelectorAll('button')].find(b=>b.textContent==='Copy matches').click()", true);
       await until(`document.querySelector('.output-controls [role=status]')?.textContent==='Copied.'`);
       assert.equal(await (process.env.GITHUB_ACTIONS ? require('electron').clipboard.readText() : js('window.testCopied')), '12 checks passed');
+      await click('Spans'); await runTab('Crew'); // the run's view is shared with Native, which opens it next
       await js(`document.querySelector('.rc-rail [data-section=home]').click()`);
       await until(`document.querySelector('main h1')?.textContent==='RoleCrew AI'`);
       await js(`document.querySelector('[aria-label="Settings"]').click()`);
