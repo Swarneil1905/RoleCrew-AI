@@ -1,0 +1,29 @@
+/* v0.3 run (RD-05), matching docs/design/mockups/v0.3/01-run: a 700 px column for the run and the conversation beside it. */
+.run-frame { display: flex; height: 100%; min-height: 0; }
+.run-frame-center { width: 700px; flex: 0 1 700px; min-width: 0; display: flex; flex-direction: column; background: var(--bg-surface);
+  border-right: 1px solid var(--border-subtle); }
+.run-frame-head { flex: none; padding: 16px 28px 0; border-bottom: 1px solid var(--border-subtle); }
+.run-frame-head .rc-tabs { margin-top: 14px; }
+.run-frame-meta { font-size: 12px; color: var(--text-muted); }
+.run-frame-meta .rc-mono { font-size: 12px; }
+.run-frame-title { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.run-frame-title h1 { margin: 0; flex: 1; min-width: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.run-frame-title .rc-chip { flex: none; }
+.run-frame-title .run-controls { flex: none; position: relative; }
+.run-frame-title .control-buttons { display: flex; gap: 8px; }
+/* The run's actions take the design system's 30 px button (RunControls keeps its own markup for the confirm popover). */
+.run-frame-title .control-buttons button { height: 30px; min-height: 0; padding: 0 14px; border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong); background: var(--bg-control); color: var(--text-primary); font-size: 13px; font-weight: 500;
+  display: inline-flex; align-items: center; gap: 8px; }
+.run-frame-title .control-buttons button:hover { background: var(--bg-hover); }
+.run-frame-body { flex: 1; min-height: 0; overflow: auto; }
+.run-frame-trace-views { padding: 12px 28px 0; }
+.run-frame-conversation { flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+/* Narrow windows and high zoom: the conversation goes under the run instead of squeezing both. */
+@media (max-width: 1100px) {
+  .run-frame { flex-direction: column; overflow: auto; }
+  .run-frame-center { width: auto; flex: none; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
+  .run-frame-body { overflow: visible; }
+  .run-frame-conversation { flex: none; }
+}

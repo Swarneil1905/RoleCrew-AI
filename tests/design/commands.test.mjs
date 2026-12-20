@@ -4,12 +4,17 @@ import { commands, commandForKey, fuzzyScore, searchPalette, shortcutLabel } fro
 
 // Spec section 7, in table order.
 const keyboardTable = [
-  ['Command palette', 'Ctrl+K'], ['New run', 'Ctrl+N'], ['Toggle sidebar', 'Ctrl+B'], ['Toggle panel', 'Ctrl+J'],
+  ['Command palette', 'Ctrl+K'], ['New run', 'Ctrl+N'], ['Toggle sidebar', 'Ctrl+B'],
   ['Approve focused approval', 'Ctrl+Enter'], ['Reject with note', 'Ctrl+Shift+Backspace'],
   ['Jump to next item waiting for you', 'Ctrl+Shift+W'], ['Pause or resume run', 'Ctrl+.'], ['Stop run', 'Ctrl+Shift+.'],
   ['Next thread row', 'J'], ['Previous thread row', 'K'], ['Expand or collapse focused thread row', 'Enter'], ['Filter thread', 'F'],
-  ['Next diff file', 'Alt+Down'], ['Previous diff file', 'Alt+Up'], ['Close tab', 'Ctrl+W']
+  ['Next diff file', 'Alt+Down'], ['Previous diff file', 'Alt+Up']
 ];
+// RD-05: v0.3 has no tab strip, split view or bottom panel, so Close tab, Toggle split view and Toggle panel are gone.
+test('commands for the removed tab strip, split view and bottom panel are gone, and Ctrl+W, Ctrl+J and Ctrl+\\ do nothing', () => {
+  for (const id of ['tab.close', 'view.split', 'view.panel']) assert.equal(commands.find(command => command.id === id), undefined, id);
+  for (const [k, code] of [['w'], ['j'], ['\\', 'Backslash']]) assert.equal(commandForKey(key(k, { ctrlKey: true, code })), undefined, k);
+});
 const key = (key, mods = {}) => ({ key, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...mods });
 
 test('every keyboard table action is registered once with its shortcut and is reachable from the palette', () => {
@@ -30,7 +35,6 @@ test('global shortcuts resolve through the registry and never while typing', () 
   assert.equal(commandForKey(key('k', { ctrlKey: true }))?.id, 'palette.open');
   assert.equal(commandForKey(key('K', { ctrlKey: true, shiftKey: false }))?.id, 'palette.open');
   assert.equal(commandForKey(key('W', { ctrlKey: true, shiftKey: true }))?.id, 'thread.nextWaiting');
-  assert.equal(commandForKey(key('w', { ctrlKey: true }))?.id, 'tab.close');
   assert.equal(commandForKey(key('.', { ctrlKey: true }))?.id, 'run.pause');
   assert.equal(commandForKey(key('>', { ctrlKey: true, shiftKey: true, code: 'Period' }))?.id, 'run.stop');
   assert.equal(commandForKey(key('b', { ctrlKey: true, altKey: true })), undefined);
@@ -95,12 +99,8 @@ test('run sub-tab commands go through the navigation reducer and need an open ru
   const byId = id => commands.find(command => command.id === id);
   assert.equal(commandForKey(key('Tab', { ctrlKey: true }))?.id, 'subtab.next');
   assert.equal(commandForKey(key('Tab', { ctrlKey: true, shiftKey: true }))?.id, 'subtab.previous');
-  assert.equal(commandForKey(key('\\', { ctrlKey: true, code: 'Backslash' }))?.id, 'view.split');
-  assert.equal(shortcutLabel(byId('view.split')), 'Ctrl+\\');
-  assert.equal(byId('view.split').when(ctx(null)), false);
-  assert.equal(byId('view.split').when(ctx({ tab: 'inspector' })), false, 'the Inspector is never split');
-  for (const id of ['subtab.next', 'subtab.previous', 'view.split', 'subtab.diff']) byId(id).run(ctx({ tab: 'thread' }));
-  assert.deepEqual(sent, [{ type: 'cycleTab', delta: 1 }, { type: 'cycleTab', delta: -1 }, { type: 'toggleSplit' }, { type: 'selectTab', tab: 'diff' }]);
+  for (const id of ['subtab.next', 'subtab.previous', 'subtab.diff']) byId(id).run(ctx({ tab: 'thread' }));
+  assert.deepEqual(sent, [{ type: 'cycleTab', delta: 1 }, { type: 'cycleTab', delta: -1 }, { type: 'selectTab', tab: 'diff' }]);
 });
 
 test('expanding a thread row is offered only for a focused expandable row', async () => {

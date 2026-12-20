@@ -280,7 +280,6 @@ Use the terms in `docs/product/PRODUCT-SPEC.md` section 4. Never show: "role not
 | Move through thread rows | J / K, Enter expands |
 | Filter thread | F |
 | Next / previous diff file | Alt+Down / Alt+Up |
-| Close tab | Ctrl+W |
 
 No shortcut fires while typing in the composer except Enter, Shift+Enter, Esc and Ctrl+Enter.
 

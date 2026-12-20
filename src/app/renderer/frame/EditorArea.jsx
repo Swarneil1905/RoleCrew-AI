@@ -15,6 +15,9 @@ import { agentState } from '../sidebar-model.mjs';
 import { RunMessage } from '../layouts/RunMessage.jsx';
 import { ReconcileBanner } from '../ReconcileBanner.jsx';
 import { nativeMeta, runTitle } from '../layouts/native-model.mjs';
+import { RunHeader } from './RunFrame.jsx';
+
+const sectionNames = { home: 'Home', settings: 'Settings', connections: 'Models', crews: 'Crew setup', review: 'Review', agents: 'Agents' };
 
 // A run participant chosen from the palette that is not a saved agent: shown by name in the run itself, in both layouts.
 function Participant({ run, target, close }) {
@@ -32,20 +35,20 @@ function Participant({ run, target, close }) {
 }
 
 function RunContent({ native, active, client, run, renderThread, refresh, loading, runView, navigateRun,
-  ledgerBeside, setLedgerBeside, agentTarget, clearAgentTarget, connected, onNewRun, actions }) {
+  agentTarget, clearAgentTarget, connected, onNewRun, actions, panelTab }) {
   if (active === 'welcome') return <div className="detail-content"><h2>Run detail</h2><p>Select a run to see its thread and ledger.</p></div>;
   if (!run && loading) return <div className="detail-content" role="status">Loading run…</div>;
   if (!run) return <div className="detail-content"><h1>Run unavailable</h1><p>Refresh the run list to try again.</p>
     <button onClick={refresh}>Refresh runs</button></div>;
   return <div className="run-detail">
-    <div className={native ? 'run-heading' : 'run-heading sr-only'}><div><div className="eyebrow">{native ? nativeMeta(run) : 'RUN · ' + run.runId}</div>
-      <h1>{runTitle(run.goal)}</h1><Status run={run} /></div>{actions}</div>
+    {native && <div className="run-heading"><div><div className="eyebrow">{nativeMeta(run)}</div>
+      <h1>{runTitle(run.goal)}</h1><Status run={run} /></div>{actions}</div>}
     {agentTarget?.runId === run.runId && <Participant run={run} target={agentTarget} close={clearAgentTarget} />}
     <ReconcileBanner run={run} client={client} refresh={refresh} navigate={navigateRun} />
     {native && <RunMessage key={run.runId} run={run} client={client} refresh={refresh} navigate={navigateRun} />}
     {!renderThread && <RunPreview key={run.runId} run={run} client={client} refresh={refresh} />}
-    {renderThread ? renderThread({ run, client, refresh, view: runView, navigate: navigateRun,
-      ledgerBeside, setLedgerBeside, connected, native, onNewRun }) : <div className="detail-content"><h2>Run details</h2>
+    {renderThread ? renderThread({ run, client, refresh, view: runView, navigate: navigateRun, panelTab,
+      connected, native, onNewRun, header: native ? null : <RunHeader run={run} actions={actions} /> }) : <div className="detail-content"><h2>Run details</h2>
       <dl><dt>Crew</dt><dd>{run.crewId}</dd><dt>Recorded events</dt><dd>{run.lastSeq}</dd></dl></div>}
   </div>;
 }
@@ -67,17 +70,13 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
   const showDraft = active === 'new';
   // The run header belongs to a run: a Workbench run tab, or the run open on the Native Runs page (UI-39).
   const runView = section === 'runs' && !showDraft && active !== 'welcome';
+  // v0.3 Workbench (RD-05) has no Open approval: the approval card is always in the conversation beside the run.
   const controls = run && runView && { run, client, refresh, confirmStop: appearance.settings.confirmStop,
-    onApproval: () => openApproval(run, native, props.openRunAt) };
+    onApproval: () => openApproval(run, native, props.openRunAt), omit: native ? [] : ['approval'] };
   // QA-12: Workbench keeps its run actions in the bar over the run tab; Native puts them in the run detail header.
   const actions = controls && <div key={run.runId}>{renderRunControls ? renderRunControls(controls) : <RunControls {...controls} />}</div>;
   return <>
-    {editorTabs}
-    {!native && controls && <div className="run-toolbar" aria-label="Run controls" role="region">
-      <span className="run-toolbar-context">
-        <span className="run-toolbar-goal" title={run.goal}>{runTitle(run.goal)}</span><Status run={run} /></span>
-      {actions}
-    </div>}
+    {native && editorTabs}
     {run && runView && <RunEnding run={run} client={client} refresh={refresh} onNewRun={props.onNewRun} />}
     {native && props.error && <div className="analyst-message" role="alert"><Icon name="failed" />
       <span>Couldn’t refresh runs.
@@ -86,8 +85,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
       <main className={native && section === 'runs' ? 'editor-main analyst-split' : 'editor-main'}
         data-focus-region={native ? undefined : true} tabIndex={-1}>
         {runList}
-        <section id="Editor-body" role={native ? 'region' : 'tabpanel'} aria-label={native ? (section === 'runs' ? 'Run detail' : section) : undefined}
-          aria-labelledby={native ? undefined : `Editor-${section === 'runs' ? active : section}`}
+        <section id="Editor-body" role="region" aria-label={section === 'runs' ? 'Run detail' : sectionNames[section] || section}
             data-focus-region={native || undefined} tabIndex={native ? -1 : undefined}>
           {section === 'home' && <Home {...homeProps} />}
           {section === 'settings' && <Settings {...appearance} />}
@@ -99,7 +97,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
           {section === 'runs' && active === 'welcome' && !native && <Home {...homeProps} embedded />}
           {runView || (native && section === 'runs' && active === 'welcome')
             ? <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh}
-              actions={native ? actions : null} /> : null}
+              actions={actions} /> : null}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
             defaults={appearance.settings} onUseInRun={props.onNewRun}
             onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}

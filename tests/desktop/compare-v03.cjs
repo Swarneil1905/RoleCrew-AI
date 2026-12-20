@@ -66,6 +66,8 @@ for (const { name, target: targetName = name, regions, done } of manifest.screen
       page.setDefaultTimeout(30000);
       await page.setViewportSize({ width: 1440, height: 900 });
       // A fixture that dates its runs (mockup-v03) names the moment the canvas shows; ages and clocks are read against it.
+      // Windows ignores TZ, so a screen that shows clock times sets the page's zone through the DevTools protocol.
+      if (entry.timezone) await (await page.context().newCDPSession(page)).send('Emulation.setTimezoneOverride', { timezoneId: entry.timezone });
       if (entry.clock) { await page.clock.setFixedTime(new Date(entry.clock)); await page.reload(); }
       await page.locator('.status-bar > [data-status=health]:not([data-health=loading])').waitFor({ timeout: 180000 });
       await entry.open(page);

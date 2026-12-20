@@ -43,7 +43,7 @@ export function RunPreview({ run, client, refresh }) {
           disabled={busy || !preview.packet || !preview.consentScope} aria-busy={busy}>Approve and start</button></>}
   </section>;
 }
-export function RunControls({ run, client, refresh, confirmStop: askFirst = true, onApproval }) {
+export function RunControls({ run, client, refresh, confirmStop: askFirst = true, onApproval, omit = [] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
@@ -78,7 +78,7 @@ export function RunControls({ run, client, refresh, confirmStop: askFirst = true
   // and Escape closes it and returns focus to Stop run.
   function keepGoing() { backToStop.current = true; setConfirmStop(false); }
   return <div className="run-controls" ref={controls}><div className="control-buttons">
-    {headerActions(run).map(name => React.cloneElement(buttons[name], { key: name, 'data-action': name }))}</div>
+    {headerActions(run).filter(name => !omit.includes(name)).map(name => React.cloneElement(buttons[name], { key: name, 'data-action': name }))}</div>
     {saved && <p role="status" className="muted">{saved}</p>}
     {confirmStop && <div className="stop-confirm" role="dialog" aria-label="Confirm stop" aria-describedby={'stop-note-' + run.runId}
       onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); keepGoing(); } }}>

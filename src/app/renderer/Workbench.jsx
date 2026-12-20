@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { RpcClient } from '../protocol/generated/client.ts';
-import { clampLayout, ledgerBeside, readLayout, selectLayout } from './workbench-state.js';
+import { clampLayout, readLayout, selectLayout } from './workbench-state.js';
 import { rerunSeed } from './run-end-model.mjs';
 import { runTitle } from './layouts/native-model.mjs';
 import { navigate, restoreNavigation } from './navigation.js';
@@ -8,7 +8,6 @@ import { useSettings } from './settings/use-settings.js';
 import { TitleBar } from './frame/TitleBar.jsx';
 import { ActivityBar, Rail, railCurrent, railSelect } from './frame/ActivityBar.jsx';
 import { EditorArea } from './frame/EditorArea.jsx';
-import { BottomPanel } from './frame/BottomPanel.jsx';
 import { StatusBar, useConnectionHealth } from './frame/StatusBar.jsx';
 import { workbenchLayout } from './layouts/WorkbenchLayout.jsx';
 import { CommandPalette } from './frame/CommandPalette.jsx';
@@ -40,10 +39,8 @@ export function Workbench({ renderThread, renderRunControls }) {
   const health = useConnectionHealth(client, connected);
   const [draft, setDraft] = useState({});
   const [crewOpened, setCrewOpened] = useState(section === 'crews');
-  const [outputHost, setOutputHost] = useState(null);
   const [query, setQuery] = useState('');
   const [height, setHeight] = useState(innerHeight);
-  const [width, setWidth] = useState(innerWidth);
   const [palette, setPalette] = useState(null);
   const [notice, setNotice] = useState('');
   const [catalog, setCatalog] = useState({ crewIds: [], agentIds: [] });
@@ -77,14 +74,13 @@ export function Workbench({ renderThread, renderRunControls }) {
     try { localStorage.setItem(layoutKey, JSON.stringify(layout)); } catch { /* Layout remains usable when profile storage is unavailable. */ }
   }, [layout]);
   useEffect(() => {
-    function resize() { setHeight(innerHeight); setWidth(innerWidth); setLayout(previous => clampLayout(previous, innerHeight)); }
+    function resize() { setHeight(innerHeight); setLayout(previous => clampLayout(previous, innerHeight)); }
     window.addEventListener('resize', resize); return () => window.removeEventListener('resize', resize);
   }, []);
   const updateLayout = patch => setLayout(previous => ({ ...previous, ...patch }));
   function changeLayout(value) {
     setLayout(previous => selectLayout(previous, value));
   }
-  const setPanel = panelTab => dispatch({ type: 'selectPanel', panelTab });
   const setSection = section => { if (section === 'crews') setCrewOpened(true); dispatch({ type: 'setSection', section }); };
   const openCrew = crewId => { setCrewTarget({ crewId }); setSection('crews'); }; // New run's Edit crew.
   function close(runId) {
@@ -110,8 +106,9 @@ export function Workbench({ renderThread, renderRunControls }) {
     else if (action === 'again') newRun(rerunSeed(run, false));
     else if (!['export', 'pause', 'resume'].includes(action)) {
       open(run);
-      // The run header owns Stop's confirmation and Open approval; press its button once the selected run renders.
-      const press = () => document.querySelector(`.run-toolbar [data-action="${action}"]:not(:disabled)`)?.click();
+      // The run header owns Stop's confirmation; the approval card in the conversation takes Open approval's focus.
+      const press = () => action === 'approval' ? document.querySelector('.approval-card.awaiting button:not(:disabled)')?.focus()
+        : document.querySelector(`.run-frame-title [data-action="${action}"]:not(:disabled), .run-heading [data-action="${action}"]:not(:disabled)`)?.click();
       requestAnimationFrame(() => requestAnimationFrame(press));
     } else {
       const label = runTitle(run.goal);
@@ -133,9 +130,8 @@ export function Workbench({ renderThread, renderRunControls }) {
     dispatch({ type: 'welcome' });
   }
   const rail = { active, navigation, runs, setSection, dispatch, setCreating, newRun };
-  const api = { activeRunId, newRun, closeTab: () => { if (section === 'runs' && active !== 'welcome') close(active); },
+  const api = { activeRunId, newRun,
     openPalette, toggleSidebar: () => setLayout(previous => ({ ...previous, sidebarOpen: !previous.sidebarOpen })),
-    togglePanel: () => setLayout(previous => ({ ...previous, panelOpen: !previous.panelOpen })),
     setLayout: changeLayout, setTheme: theme => updateLayout({ theme }),
     runView: section === 'runs' && activeRunId ? navigation.openRuns.find(item => item.runId === activeRunId) : null,
     navigateRun: dispatch, goTo: id => native ? setSection(id) : railSelect(id, rail) };
@@ -235,16 +231,13 @@ export function Workbench({ renderThread, renderRunControls }) {
       <div className="editor-column">
         <EditorArea regions={regions} section={section} active={active} run={run} client={client}
           refresh={refresh} renderThread={renderThread} renderRunControls={renderRunControls}
-          outputHost={outputHost && { host: outputHost, panel: panelTab, connected }}
           crewOpened={crewOpened} crewTarget={crewTarget} openCrew={openCrew} appearance={appearance} connected={connected} loading={loading} error={error}
           draftOpen={draftOpen} onCreated={onCreated} agentTarget={agentTarget} clearAgentTarget={() => setAgentTarget(null)}
           runs={runs} inboxVersion={inboxVersion} openRunAt={openRunAt} draftCrew={draft.crew || ''} draft={draft} onNewRun={newRun}
           runView={navigation.openRuns.find(item => item.runId === activeRunId)} navigateRun={dispatch}
-          ledgerBeside={ledgerBeside(layout, width)} setLedgerBeside={value => updateLayout({ ledgerBeside: value })} />
-        <BottomPanel panel={panelTab} setPanel={setPanel} layout={layout} updateLayout={updateLayout} height={height}
-          section={section} run={run} refresh={refresh} setOutputHost={setOutputHost} connected={connected} loading={loading} error={error} />
+          panelTab={panelTab} />
       </div>
     </div>
-    <StatusBar run={run} connected={connected} loading={loading} health={health} open={openStatus} />
+    <StatusBar run={run} connected={connected} loading={loading} health={health} open={openStatus} runItems={native} />
   </div>;
 }
