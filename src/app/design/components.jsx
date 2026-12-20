@@ -116,6 +116,10 @@ export function AgentTile({ role = 'agent', size = 32 }) {
 }
 
 // Decorative: the status text next to it says what is happening.
+export function CheckMark({ size = 14 }) {
+  return <Glyph size={size} width={2.25}><path d="m5 12 5 5 9-10" /></Glyph>;
+}
+
 export function Spinner() {
   return <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" className="rc-spinner">
     <circle cx="12" cy="12" r="9" fill="none" strokeWidth="3" /><path d="M12 3a9 9 0 0 1 9 9" fill="none" strokeWidth="3" strokeLinecap="round" />

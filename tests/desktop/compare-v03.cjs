@@ -65,6 +65,8 @@ for (const { name, target: targetName = name, regions, done } of manifest.screen
       await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => w.setPosition(-4000, -4000)));
       page.setDefaultTimeout(30000);
       await page.setViewportSize({ width: 1440, height: 900 });
+      // A fixture that dates its runs (mockup-v03) names the moment the canvas shows; ages and clocks are read against it.
+      if (entry.clock) { await page.clock.setFixedTime(new Date(entry.clock)); await page.reload(); }
       await page.locator('.status-bar > [data-status=health]:not([data-health=loading])').waitFor({ timeout: 180000 });
       await entry.open(page);
       const app = await still(page);

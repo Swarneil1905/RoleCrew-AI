@@ -28,7 +28,7 @@ app.once('browser-window-created', (_, window) => {
     const focused = () => js("document.activeElement.getAttribute('aria-label')");
     try {
       await until("document.querySelector('.status-bar')?.textContent.includes('Core connected')");
-      await js("document.querySelector('.new-run-button').click()");
+      await js("document.querySelector('.runs-list-head .rc-btn').click()");
       await until("[...document.querySelectorAll('.nr-cards button')].some(card => card.textContent.startsWith('Analyst debate'))");
       // UI-57: Edit crew opens the chosen crew in Crew setup.
       await js("[...document.querySelectorAll('.nr-cards button')].find(card => card.textContent.startsWith('Analyst debate')).click()");

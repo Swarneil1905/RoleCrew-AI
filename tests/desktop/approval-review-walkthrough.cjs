@@ -36,7 +36,7 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
   };
   const shown = `document.querySelector('.diff-main')?.textContent`;
 
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!!document.querySelector('[data-run-id="review-run"]')`);
   await js(`document.querySelector('[data-run-id="review-run"]').click()`);
   await until(`document.querySelector('.run-heading h1')?.textContent === 'Review two patches'`);
@@ -120,7 +120,7 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
   await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
   await key('w', true);
   runs.splice(runs.findIndex(run => run.runId === 'review-run'), 1);
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!document.querySelector('[data-run-id="review-run"]')`);
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
   await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);

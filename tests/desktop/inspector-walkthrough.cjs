@@ -20,7 +20,7 @@ module.exports = async function inspectorWalkthrough({ js, until, runs, bigSpans
   bigSpans.splice(0, bigSpans.length, ...spans);
   runs.push({ runId: 'big-run', crewId: 'ollama:test-model', goal: 'Thousand spans', state: 'awaiting_approval', lastSeq: 0, pendingApprovals: 1,
     budgetUsd: '5.00', spentUsd: '0.66' });
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!!document.querySelector('[data-run-id="big-run"]')`);
   await js(`document.querySelector('[data-run-id="big-run"]').click()`);
   await until(`document.querySelector('.run-heading h1')?.textContent === 'Thousand spans'`);
@@ -90,7 +90,7 @@ module.exports = async function inspectorWalkthrough({ js, until, runs, bigSpans
   bigSpans.length = 0;
   await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
   await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', ctrlKey: true, bubbles: true, cancelable: true }))`);
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!document.querySelector('[data-run-id="big-run"]')`);
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
   await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);

@@ -10,6 +10,9 @@ const screens = {
   // RD-03: the component gallery, opened in the app window.
   // RD-04: the title bar and rail, with the waiting run open so Runs is selected and Review shows its badge.
   '01-run-shell': { fixture: 'bug-fix-waiting', open: async page => { await page.locator('.run-row').first().click(); await page.locator('.approval-card.awaiting').waitFor(); } },
+  // RD-05 part 1: the runs list, read half a minute after UiFixture.V03Now (06:02 UTC), so a run started at 06:00 reads 2m.
+  '01-run-list': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z',
+    open: async page => { await page.locator('.run-card').click(); await page.locator('.approval-card.awaiting').waitFor(); } },
   '00-components': { fixture: 'empty-profile', open: page => page.goto(pathToFileURL(buildGallery()).href).then(() => page.getByRole('heading', { name: 'Components' }).waitFor()) },
 };
 

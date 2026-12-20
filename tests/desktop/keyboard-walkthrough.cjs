@@ -29,7 +29,7 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
     event(6, 'rolecrew.approval.requested', { approvalId: 'keys-b', kind: 'command', agentId: 'lead', turnId: 't1', previewId: 'kp',
       detail: 'Run the tests', files: [], rule: 'The runtime requires permission for this operation.' })];
   runs.push({ runId: 'keys-run', crewId: 'ollama:test-model', goal: 'Keyboard map', state: 'awaiting_approval', lastSeq: 6, pendingApprovals: 2 });
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!!document.querySelector('[data-run-id="keys-run"]')`);
   await js(`document.querySelector('[data-run-id="keys-run"]').click()`);
   await until(`document.querySelector('.run-heading h1')?.textContent === 'Keyboard map' && document.querySelectorAll('.thread-row').length >= 4`);
@@ -105,7 +105,7 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   // Ctrl+. pauses and resumes; Ctrl+Shift+. asks before stopping.
   const run = runs.find(item => item.runId === 'keys-run');
   run.state = 'running';
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`document.querySelector('.run-toolbar').textContent.includes('Running')`);
   await js(`document.querySelector('.editor-main').focus()`);
   press('.', 'ctrl');
@@ -152,7 +152,7 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
 
   runs.splice(runs.indexOf(run), 1);
   delete journals['keys-run'];
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!document.querySelector('[data-run-id="keys-run"]')`);
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
   await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);

@@ -9,7 +9,7 @@ using RoleCrew.Runtimes.Model;
 if (args is ["--crew-mcp"]) return await RoleCrew.McpShim.StdioRelay.RunAsync();
 if (args is ["--check-crew-mcp"]) return await CrewMcpCheck.RunAsync();
 #if ROLECREW_DEV_FIXTURES
-string? fixture = args is ["--fixture", "analyst-debate-done" or "bug-fix-waiting" or "empty-profile" or "showcase" or "mockup-v02"] ? args[1] : null;
+string? fixture = args is ["--fixture", "analyst-debate-done" or "bug-fix-waiting" or "empty-profile" or "showcase" or "mockup-v02" or "mockup-v03"] ? args[1] : null;
 if (args.Length != 0 && fixture == null) return 64;
 #else
 if (args.Length != 0) return 64;
@@ -65,7 +65,7 @@ try
     var agents = new AgentLibrary(user, repo);
     using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews, clock: clock, nextId: nextId, connections: directory);
 #if ROLECREW_DEV_FIXTURES
-    if (fixture != null) await UiFixture.SeedAsync(fixture, runs, crews, profile, bootstrap.profilePath);
+    if (fixture != null) await UiFixture.SeedAsync(fixture, runs, crews, profile, bootstrap.profilePath, timeline);
 #endif
     var crewServing = runs.ServeCrewTools(CrewMcpCheck.LocalEndpoint(), stop.Token);
     var catalog = new ModelCatalog(profile, credentials.Read);
@@ -86,6 +86,15 @@ try
     return 0;
 }
 catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
+#if ROLECREW_DEV_FIXTURES
+catch (Exception error)
+{
+    Console.Error.WriteLine("Core startup or transport failed.");
+    if (fixture != null) Console.Error.WriteLine(error); // fixture builds only: say why seeding failed
+    return 1;
+}
+#else
 catch { Console.Error.WriteLine("Core startup or transport failed."); return 1; }
+#endif
 
 internal sealed record Bootstrap(string pipeName, string launchToken, string profilePath);

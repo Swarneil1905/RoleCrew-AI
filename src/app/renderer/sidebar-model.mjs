@@ -1,4 +1,3 @@
-import { runSpendLabel } from './ledger-model.mjs';
 import { ending, headerActions } from './run-end-model.mjs';
 
 const finished = new Set(['completed', 'failed', 'cancelled']);
@@ -22,10 +21,18 @@ export function groupRuns(runs) {
   return groupNames.map(name => ({ name, runs: byGroup.get(name).sort((a, b) => time(b) - time(a)) })).filter(group => group.runs.length);
 }
 
-// A live run shows how long it has been going; a finished one its spend, or how long ago it ended (QA-07).
+// A live run shows how long it has been going; a finished one how long ago it ended (QA-07). v0.3 (RD-05) moved spend
+// out of the list: the run's footer and Ledger show it.
 export function runMeta(run, now = new Date()) {
-  if (finished.has(run.state) && (run.spentUsd != null || Number(run.budgetUsd) === 0)) return runSpendLabel(run);
   return ageSince(finished.has(run.state) ? run.updatedAt : run.createdAt || run.updatedAt, now);
+}
+
+// The line under a run that needs you. The summary carries a count, not the kinds, so it names the count.
+export function waitingNote(run) {
+  if (run.state === 'needs_reconciliation') return 'Check what changed';
+  if (ending(run)?.label === 'Waiting for you') return 'Ready to accept';
+  const count = run.pendingApprovals || 0;
+  return count ? `${count} ${count === 1 ? 'approval' : 'approvals'} waiting` : 'Waiting for you';
 }
 
 export function ageSince(time, now = new Date()) {

@@ -10,9 +10,15 @@ internal static class UiFixture
         // Each restarted host gets a new namespace. Two independent first launches both start at zero.
         private readonly long generation = BeginSession(profile);
         private long sequence;
+        private sealed record Anchor(DateTimeOffset At, long Sequence);
+        private Anchor? anchor;
         internal string NextId() => $"{generation:x16}{Interlocked.Increment(ref sequence):x16}";
-        public override DateTimeOffset GetUtcNow() =>
-            new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero).AddDays(generation).AddMilliseconds(125 * Interlocked.Read(ref sequence));
+        // A seeder can move the clock to a chosen moment (mockup-v03 dates runs days apart); it still advances 125 ms per id.
+        // One immutable anchor, so runtime threads never see half of a move.
+        internal void Pin(DateTimeOffset at) => Volatile.Write(ref anchor, new Anchor(at, Interlocked.Read(ref sequence)));
+        public override DateTimeOffset GetUtcNow() => Volatile.Read(ref anchor) is { } pin
+            ? pin.At.AddMilliseconds(125 * (Interlocked.Read(ref sequence) - pin.Sequence))
+            : new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero).AddDays(generation).AddMilliseconds(125 * Interlocked.Read(ref sequence));
 
         private static long BeginSession(string profile)
         {
@@ -56,7 +62,9 @@ internal static class UiFixture
             ["debate-skeptic"] = "turns: [[{text: 'Compare rates because order volumes differ.'}]]",
             ["debate-editor"] = """turns: [[{text: "South returned 10% (South!B2), compared with 6% at North (North!B2).\nHuddle complete"}]]""",
             ["assistant"] = "turns: [[{text: Working on the checklist.}]]",
-            ["flaky"] = "turns: [[{error: malformed_tool_call}]]"
+            ["flaky"] = "turns: [[{error: malformed_tool_call}]]",
+            // mockup-v03: still working when the screen is captured.
+            ["donor-analyst"] = "turns: [[{delayMs: 3600000}, {text: Brief drafted.}]]"
         };
         if (fixture == "mockup-v02") // The v0.2 mockups name the crew Lead, Researcher and Reviewer.
             foreach (var (id, script) in new Dictionary<string,string> {
@@ -73,9 +81,11 @@ internal static class UiFixture
         return new(scripts, timeline, timeline.NextId);
     }
 
-    internal static async Task SeedAsync(string name, RunService runs, CrewLibrary crews, ProfileConnections? connections = null, string? profile = null)
+    internal static async Task SeedAsync(string name, RunService runs, CrewLibrary crews, ProfileConnections? connections = null, string? profile = null,
+        Timeline? timeline = null)
     {
         if (name == "empty-profile" || runs.List().Count != 0) return;
+        if (name == "mockup-v03") { await SeedV03Async(runs, crews, timeline!, profile!); return; }
         if (name == "showcase") { await SeedShowcaseAsync(runs, crews, connections!, profile!); return; }
         if (name == "mockup-v02") { await SeedMockupAsync(runs, crews, connections!, profile!); return; }
         var debate = name == "analyst-debate-done";
@@ -206,6 +216,65 @@ internal static class UiFixture
             && runs.Get(run).State is not ("completed" or "failed" or "cancelled"))
             await Task.Delay(20, writing.Token);
         if (runs.Get(run).State != "awaiting_approval") throw new InvalidDataException("Mockup run did not reach its expected state.");
+    }
+
+    // The v0.3 canvas (RD-05). The gate reads the screen half a minute after this moment (clock in tests/desktop/v03-screens.cjs),
+    // so ages read 2m, 1d and 3d.
+    internal static readonly DateTimeOffset V03Now = new(2026, 11, 28, 6, 2, 0, TimeSpan.Zero);
+    private static async Task SeedV03Async(RunService runs, CrewLibrary crews, Timeline timeline, string profile)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        async Task Finish(string run, int approvals)
+        {
+            for (int i = 0; i < approvals; ++i)
+            {
+                var packet = runs.Preview(run);
+                runs.Approve(packet.PreviewId, packet.ConsentScope);
+                await runs.WaitAsync(run).WaitAsync(timeout.Token);
+            }
+        }
+        timeline.Pin(V03Now.AddDays(-3).AddMinutes(-20));
+        var vault = runs.Start("ollama:fixture", "Runbooks", "Vault key rotation docs\nNorth!B2 = 12 returns from 200 orders\nSouth!B2 = 9 returns from 90 orders",
+            null, 0, crews, "analyst-debate").RunId;
+        await Finish(vault, 3);
+        timeline.Pin(V03Now.AddDays(-3).AddMinutes(-1));
+        runs.Accept(vault);
+        timeline.Pin(V03Now.AddDays(-1).AddMinutes(-10));
+        var lease = runs.Start("ollama:fixture", "Leases", "Flaky lease test", null, 0, crews, null).RunId;
+        await Finish(lease, 1);
+        timeline.Pin(V03Now.AddDays(-1).AddMinutes(-1));
+        runs.Accept(lease);
+        var agents = Directory.CreateDirectory(Path.Combine(profile, ".rolecrew", "agents")).FullName;
+        foreach (var (id, text) in new[] { ("donor-analyst", "Draft the donor retention brief."), ("draft-critic", "Point out what the draft is missing.") })
+            File.WriteAllText(Path.Combine(agents, id + ".md"), $"---\nname: {id}\ndescription: {text}\nmodel: inherit\n---\n{text}\n");
+        crews.Save("donor-brief", """
+            name: donor-brief
+            mode: huddle
+            speakerSelection: round-robin
+            autonomy: approve-everything
+            main: {agent: donor-analyst, access: write}
+            subagents: [{agent: draft-critic}]
+            """, default);
+        timeline.Pin(V03Now.AddMinutes(-12));
+        var donor = runs.Start("ollama:fixture", "Development", "Q3 donor retention brief", null, 0, crews, "donor-brief").RunId;
+        var start = runs.Preview(donor);
+        runs.Approve(start.PreviewId, start.ConsentScope);
+        crews.Save("bug-fix", """
+            name: bug-fix
+            mode: huddle
+            speakerSelection: round-robin
+            autonomy: approve-everything
+            main: {agent: patch-author, access: write}
+            subagents: [{agent: patch-reviewer}, {agent: debate-skeptic}]
+            """, default);
+        timeline.Pin(V03Now.AddMinutes(-2));
+        var fix = runs.Start("ollama:fixture", "Warehouse", "Fix the returns calculation", null, 0, crews, "bug-fix").RunId;
+        var packet = runs.Preview(fix);
+        runs.Approve(packet.PreviewId, packet.ConsentScope);
+        while (!runs.PendingApprovals(fix).Any(row => row.GetProperty("kind").GetString() == "write"))
+            await Task.Delay(20, timeout.Token);
+        if (runs.Get(donor).State is "completed" or "failed" or "cancelled" || runs.Get(fix).State != "awaiting_approval")
+            throw new InvalidDataException("mockup-v03 runs did not reach their expected states.");
     }
 
     // One finished run for each way a run can stop or fail, so the screenshots show every ending.
