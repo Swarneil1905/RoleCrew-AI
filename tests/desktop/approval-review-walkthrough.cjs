@@ -24,22 +24,22 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
   const decisions = () => requests.filter(request => request.method === 'approvals.decide').length;
   const before = decisions();
   const card = detail => `document.querySelector('.approval-card[aria-label=${JSON.stringify(detail)}]')`;
-  const selected = "document.querySelector('.run-subtabs [role=tab][aria-selected=true]')?.textContent";
+  const selected = "document.querySelector('.run-frame-head [role=tab][aria-selected=true]')?.textContent";
   const thread = async () => {
     await js(`document.querySelector('#Run-thread').click()`);
-    await until(`${selected} === 'Thread' && !!${card('Write the second revision')}`);
+    await until(`${selected} === 'Crew' && !!${card('Write the second revision')}`);
   };
   const changes = async detail => {
     await until(`!!${card(detail)}?.querySelector('[data-changes]')`);
     await js(`${card(detail)}.querySelector('[data-changes]').click()`);
-    await until(`${selected}?.startsWith('Diff') && document.querySelector('.diff-toolbar')`);
+    await until(`${selected}?.startsWith('Changes') && document.querySelector('.diff-toolbar')`);
   };
   const shown = `document.querySelector('.diff-main')?.textContent`;
 
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!!document.querySelector('[data-run-id="review-run"]')`);
   await js(`document.querySelector('[data-run-id="review-run"]').click()`);
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Review two patches'`);
+  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Review two patches'`);
   await thread();
 
   // Type a rejection note, then leave and come back through Show changes.
@@ -96,14 +96,14 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
 
   // Another run with an approval of the same id shows no draft; returning replays the journal and keeps the draft.
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
   await js(`document.querySelector('#Run-thread').click()`);
   emit({ runId: 'second-run', events: [{ ...ask(90, 'ask-second', 'Same id in another run', { turnId: 'x' }), runId: 'second-run' }] });
   await until(`!!${card('Same id in another run')}`);
   assert.equal(await js(`!!${card('Same id in another run')}.querySelector('.approval-form')`), false, 'drafts do not leak between runs');
   const subscriptions = requests.filter(request => request.method === 'events.subscribe' && request.params.runId === 'review-run').length;
   await js(`document.querySelector('[data-run-id="review-run"]').click()`);
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Review two patches'`);
+  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Review two patches'`);
   assert.ok(requests.filter(request => request.method === 'events.subscribe' && request.params.runId === 'review-run').length > subscriptions,
     'the run was reopened from its journal');
   await thread();
@@ -116,12 +116,10 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
   await thread();
   assert.equal(decisions(), before, 'navigation never submits a decision');
 
-  // Leave the shared walkthrough as it was: the review run closes and leaves the run list.
-  await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
-  await key('w', true);
+  // Leave the shared walkthrough as it was: the review run leaves the run list.
   runs.splice(runs.findIndex(run => run.runId === 'review-run'), 1);
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!document.querySelector('[data-run-id="review-run"]')`);
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
 };

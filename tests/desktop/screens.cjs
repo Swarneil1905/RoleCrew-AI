@@ -217,16 +217,11 @@ for (const fixture of fixtures) {
           await row.first().click();
           await page.locator('.approval-card.awaiting').waitFor();
           await capture('thread');
-          // Open approval in the run header lands on the waiting approval's first usable button (UI-39).
-          // Native keeps run actions in the run detail header (QA-12); Workbench in its run controls bar.
-          await (layout === 'native' ? page.getByRole('region', {name: 'Run detail'}).locator('.run-heading')
-            : page.getByRole('region', {name: 'Run controls'})).getByRole('button', {name: 'Open approval'}).click();
-          await page.waitForFunction(native => document.activeElement?.closest(native ? '.analyst-message' : '.approval-card.awaiting'), layout === 'native');
-          if (layout === 'workbench') {
-            const ledgerToggle = page.getByRole('button',{name:'Show ledger beside thread',exact:true});
-            if (await ledgerToggle.getAttribute('aria-pressed') === 'false') await ledgerToggle.click();
-            await page.locator('.thread-with-ledger .run-ledger').waitFor();
-            await capture('thread-with-ledger');
+          // Native's Open approval lands on the waiting request (UI-39, QA-12). The v0.3 Workbench (RD-05) keeps the
+          // approval card in view beside the run, so it has no Open approval.
+          if (layout === 'native') {
+            await page.getByRole('region', {name: 'Run detail'}).locator('.run-heading').getByRole('button', {name: 'Open approval'}).click();
+            await page.waitForFunction(() => document.activeElement?.closest('.analyst-message'));
           }
           await page.keyboard.press('Control+K');
           await page.getByRole('combobox', {name:'Search runs, crews and commands'}).fill('re');
@@ -270,16 +265,8 @@ for (const fixture of fixtures) {
           if (await page.locator('.approval-card.awaiting textarea').inputValue() !== draft) throw new Error('The rejection draft was lost.');
           await capture('approval-draft');
           await page.locator('.approval-card.awaiting').getByRole('button',{name:'Cancel',exact:true}).click();
-          if (layout === 'workbench') {
-            await page.keyboard.press('Control+Backslash');
-            await page.locator('.run-panes.split').waitFor();
-            await page.locator('.approval-card.awaiting').waitFor();
-            await capture('thread-diff-split');
-            await page.keyboard.press('Control+Backslash');
-            await page.locator('.run-panes:not(.split)').waitFor();
-          }
           await page.locator('#Run-ledger').click();
-          await page.locator('.run-pane .ledger-tab').waitFor();
+          await page.locator('#Run-body .ledger-tab').waitFor();
           await capture('ledger');
           await assertFills(page, [layout, width + 'x' + height, 'ledger'].join(' '));
           await page.locator('#Run-inspector').click();
@@ -289,12 +276,16 @@ for (const fixture of fixtures) {
           await assertInspectorClear(page, [layout, width + 'x' + height, 'inspector'].join(' '));
           await page.locator('#Run-thread').click();
           await page.locator('.approval-card.awaiting').waitFor();
-          const panelReady = { Checks: '.run-checks li', Events: '.panel-event', Output: '.panel-host', Trace: '.panel-trace tbody tr' };
-          // The native layout has no bottom panel.
-          for (const name of layout === 'workbench' ? ['Checks','Events','Output','Trace'] : []) {
-            await page.getByRole('tablist',{name:'Panel'}).getByRole('tab',{name,exact:true}).click();
-            await page.locator('.bottom-panel ' + panelReady[name]).first().waitFor();
-            await capture('panel-'+name.toLowerCase());
+          // RD-05: what the bottom panel showed lives in the Workbench Trace tab; Native has none of it.
+          if (layout === 'workbench') {
+            await page.locator('#Run-inspector').click();
+            for (const name of ['Checks', 'Events', 'Output']) {
+              await page.getByRole('group', {name: 'Trace view'}).getByRole('button', {name, exact: true}).click();
+              await page.locator('.run-frame-trace-views [aria-pressed=true]').filter({hasText: name}).waitFor();
+              if (name !== 'Output') await page.locator('#Run-body ' + (name === 'Checks' ? '.run-checks li' : '.panel-event')).first().waitFor();
+              await capture('trace-' + name.toLowerCase());
+            }
+            await page.getByRole('group', {name: 'Trace view'}).getByRole('button', {name: 'Spans', exact: true}).click();
           }
         }
       }

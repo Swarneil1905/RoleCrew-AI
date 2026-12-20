@@ -21,8 +21,10 @@ const traceViews = [{ value: 'Trace', label: 'Spans' }, { value: 'Checks', label
 // until the crew graph lands (RD-05, last part); Trace holds the spans and what the bottom panel used to show.
 export function RunFrame({ run, header, files, ledger, tab, select, pane, panel, setPanel, conversation }) {
   const plan = planCount(ledger);
-  const tabs = [{ id: 'thread', label: 'Crew', panel: 'Run-body' }, { id: 'diff', label: 'Changes', count: files || undefined, panel: 'Run-body' },
-    { id: 'ledger', label: 'Plan', count: plan ?? undefined, panel: 'Run-body' }, { id: 'inspector', label: 'Trace', panel: 'Run-body' }];
+  // Each tab keeps the id its view has had since v0.1 (Run-thread and so on), so links and focus targets still resolve.
+  const tabs = [{ id: 'thread', label: 'Crew' }, { id: 'diff', label: 'Changes', count: files || undefined },
+    { id: 'ledger', label: 'Plan', count: plan ?? undefined }, { id: 'inspector', label: 'Trace' }]
+    .map(item => ({ ...item, domId: 'Run-' + item.id, panel: 'Run-body' }));
   const current = tabs.find(item => item.id === tab) || tabs[0];
   return <div className="run-frame">
     <section className="run-frame-center" aria-label={'Run · ' + runTitle(run.goal)}>

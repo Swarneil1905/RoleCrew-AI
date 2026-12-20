@@ -23,7 +23,7 @@ module.exports = async function inspectorWalkthrough({ js, until, runs, bigSpans
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!!document.querySelector('[data-run-id="big-run"]')`);
   await js(`document.querySelector('[data-run-id="big-run"]').click()`);
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Thousand spans'`);
+  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Thousand spans'`);
   await js(`document.querySelector('#Run-inspector').click()`);
   const loaded = Date.now();
   await until(`document.querySelectorAll('.span-list [role=treeitem]').length > 10`);
@@ -71,27 +71,17 @@ module.exports = async function inspectorWalkthrough({ js, until, runs, bigSpans
   })()`), [true, true, '1688']);
   await shot('inspector-1000.png');
 
-  // The checks under the span list match the bottom panel's Checks tab exactly.
+  // The checks under the span list match the Trace tab's Checks view exactly (RD-05: once the bottom panel's).
   await until(`document.querySelectorAll('.span-table .inspector-checks .run-checks li').length === 5`);
   const footer = await js(`[...document.querySelectorAll('.inspector-checks .run-checks li')].map(li => li.textContent)`);
-  await js(`document.querySelector('#Panel-Checks').click()`);
-  await until(`document.querySelectorAll('.bottom-panel .run-checks li').length === 5`);
-  assert.deepEqual(await js(`[...document.querySelectorAll('.bottom-panel .run-checks li')].map(li => li.textContent)`), footer);
-
-  // The panel's Trace opens the exact span in this tree, expanding its collapsed parent first.
-  await js(`document.querySelector('[data-span-id="turn-9"]')?.focus()`);
-  await js(`document.querySelector('#Run-thread').click()`);
-  await js(`document.querySelector('#Panel-Trace').click()`);
-  await until(`!!document.querySelector('.panel-trace tr[data-span-id="turn-9-chat-98"] button')`);
-  await js(`document.querySelector('.panel-trace tr[data-span-id="turn-9-chat-98"] button').click()`);
-  await until(`document.activeElement?.dataset.spanId === 'turn-9-chat-98' && document.activeElement.getAttribute('aria-selected') === 'true'`);
-  await js(`document.querySelector('#Panel-Output').click()`);
+  await js(`[...document.querySelectorAll('.run-frame-trace-views button')].find(b => b.textContent === 'Checks').click()`);
+  await until(`document.querySelectorAll('#Run-body .run-checks li').length === 5`);
+  assert.deepEqual(await js(`[...document.querySelectorAll('#Run-body .run-checks li')].map(li => li.textContent)`), footer);
+  await js(`[...document.querySelectorAll('.run-frame-trace-views button')].find(b => b.textContent === 'Spans').click()`);
   runs.splice(runs.findIndex(run => run.runId === 'big-run'), 1);
   bigSpans.length = 0;
-  await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
-  await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', ctrlKey: true, bubbles: true, cancelable: true }))`);
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!document.querySelector('[data-run-id="big-run"]')`);
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
 };

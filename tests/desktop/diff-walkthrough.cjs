@@ -5,7 +5,7 @@ module.exports = async function diffWalkthrough({ js, until, emit, contents, req
   const at = new Date().toISOString();
   const event = (seq, type, payload) => ({ seq, type, payload, actor: { kind: 'agent', id: 'lead' }, at, runId: 'second-run' });
   const large = '@@ -1,1000 +1,1000 @@\n' + Array.from({ length: 2000 }, (_, i) => (i % 2 ? '+' : '-') + 'value_' + Math.floor(i / 2) + ' = compute(' + i + ');').join('\n');
-  await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
   emit({ runId: 'second-run', events: [
     event(30, 'rolecrew.workspace.lease_granted', { agentId: 'lead', branch: 'rolecrew/second-run/lead' }),
     event(31, 'rolecrew.workspace.diff_updated', { proposalId: 'applied-1', state: 'applied', files: [
@@ -13,7 +13,7 @@ module.exports = async function diffWalkthrough({ js, until, emit, contents, req
     event(32, 'rolecrew.workspace.diff_updated', { proposalId: 'large-1', state: 'proposed', files: [
       { path: 'src/Generated.cs', added: 1000, removed: 1000, patch: large }] })] });
   await js(`document.querySelector('#Run-diff').click()`);
-  await until(`document.querySelector('#Run-diff').textContent === 'Diff · 2 files' && !!document.querySelector('.diff-files')`);
+  await until(`document.querySelector('#Run-diff').textContent === 'Changes2' && !!document.querySelector('.diff-files')`);
   assert.deepEqual(await js(`[...document.querySelectorAll('.diff-file')].map(f => f.querySelector('.diff-file-path').textContent + ' '
     + f.querySelector('.diff-file-state').textContent + ' ' + f.querySelector('.diff-file-counts').textContent)`),
   ['tests/HeaderTests.cs Applied +2 −0', 'src/Generated.cs Proposed +1000 −1000']);
@@ -48,7 +48,7 @@ module.exports = async function diffWalkthrough({ js, until, emit, contents, req
   // Real key events, so the browser's own PageDown scrolling is what is checked.
   emit({ runId: 'second-run', events: [event(33, 'rolecrew.workspace.diff_updated', { proposalId: 'parser-1', state: 'proposed', files: [
     { path: 'src/Parser.cs', added: 300, removed: 0, patch: '@@ -0,0 +1,300 @@\n' + Array.from({ length: 300 }, (_, i) => '+line ' + i).join('\n') }] })] });
-  await until(`document.querySelector('#Run-diff').textContent === 'Diff · 3 files'`);
+  await until(`document.querySelector('#Run-diff').textContent === 'Changes3'`);
   await js(`document.querySelector('.diff-file[data-path="tests/HeaderTests.cs"]').click()`);
   await until(`document.querySelector('.diff-viewport')?.getAttribute('aria-label') === 'Unified patch for tests/HeaderTests.cs'`);
   await js(`document.querySelector('.diff-viewport').focus()`);
