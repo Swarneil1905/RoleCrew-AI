@@ -7,8 +7,9 @@ export const conversationFilters = ['All', 'To you'];
 // Speaker picks and state sentences are crew activity (Crew and Trace > Events), so they are left out. Handoffs stay
 // until Crew activity lists them with their Inspector link (RD-05 part 4).
 // A dispatch approval (the instruction a member is sent) is kept only while it waits; settled, it is crew activity.
-// A dispatch request is the preview itself (approvalId is the previewId); a write or command request only cites it.
-const isDispatch = request => request.approvalId === request.previewId;
+// The core asks before each member's dispatch with kind every_step ("Send the instruction to ..."); writes and commands
+// have their own kinds, even when they cite the turn's preview.
+const isDispatch = request => request.kind === 'every_step';
 export function conversationItems(history, filter) {
   const tools = new Map(history.rows.filter(row => row.kind === 'tools').map(row => [row.key.slice('tools:'.length), row]));
   const lastMessage = new Map(history.rows.filter(row => row.kind === 'message').map(row => [row.turnId, row]));
