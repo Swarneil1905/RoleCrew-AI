@@ -333,7 +333,7 @@ test('Main flows hold at 150% and 200% text scaling', {timeout: 120000}, async (
           await page.evaluate(() => document.fonts.ready);
           const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           const over = wide > 1 ? await page.evaluate(() => [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1)
-            .filter(e => !e.parentElement.closest('*:not(html):not(body)') || getComputedStyle(e.parentElement).overflowX === 'visible')
+            .filter(e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return false; return true; })
             .sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right).slice(0, 6).map(e => (e.className?.baseVal ?? e.className) + ':' + Math.round(e.getBoundingClientRect().right)).join(' ')) : '';
           assert.ok(wide <= 1, `${layout} ${section} at ${scale * 100}%: page scrolls sideways by ${wide}px ${over}`);
           await page.screenshot({path: path.join(output, `scale-${scale * 100}_${layout}_${section.toLowerCase()}.png`), animations:'disabled'});
