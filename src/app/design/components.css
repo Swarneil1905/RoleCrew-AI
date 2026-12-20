@@ -38,7 +38,7 @@
 /* Segmented control: lg (title bar), md (crew mode), sm (panel filters) */
 .rc-segmented { display: flex; padding: 3px; border-radius: var(--radius-lg); background: var(--bg-field); border: 1px solid var(--border-default); }
 .rc-segmented button { height: 28px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-muted); font-size: 13px;
-  min-height: 0; min-width: 0; line-height: normal; }
+  min-height: 0; min-width: 0; }
 .rc-segmented button[aria-pressed='true'] { background: var(--bg-pressed); color: var(--text-primary); }
 .rc-segmented[data-size='md'] { padding: 2px; border-radius: var(--radius-md); }
 .rc-segmented[data-size='md'] button { height: 26px; padding: 0 10px; font-size: 12px; }
