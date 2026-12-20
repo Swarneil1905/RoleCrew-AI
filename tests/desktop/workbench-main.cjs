@@ -300,7 +300,7 @@ app.once('browser-window-created', (_event, window) => {
       await click('Pause'); await until(`document.querySelector('.run-heading').textContent.includes('Paused')`);
       await click('Resume'); await until(`document.querySelector('.run-heading').textContent.includes('Running')`);
       runs.push({ runId: 'second-run', crewId: 'ollama:test-model', goal: 'Second independent run', state: 'running', lastSeq: 4 });
-      await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+      await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
       await until(`document.querySelectorAll('.run-row').length===2`);
       const detailTop = `document.querySelector('.run-detail').getBoundingClientRect().top`;
       const detailBefore = await js(detailTop);

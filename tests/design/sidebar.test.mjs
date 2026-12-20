@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentState, groupId, groupRuns, runMeta, runMenuItems } from '../../src/app/renderer/sidebar-model.mjs';
+import { agentState, groupId, groupRuns, runMeta, runMenuItems, waitingNote } from '../../src/app/renderer/sidebar-model.mjs';
 
 const now = new Date('2026-12-03T15:00:00');
 const at = text => new Date(text).toISOString();
@@ -39,12 +39,12 @@ test('each end reason lands in one group', () => {
   assert.equal(groupRuns([run('old', 'failed', '2026-11-26T10:00:00')], now)[0].name, 'Stopped or failed');
 });
 
-test('meta shows age while active and spend when done, never $0.00 for unknown spend', () => {
+test('meta shows how long a live run has gone and how long ago a finished one ended (RD-05 moved spend out of the list)', () => {
   assert.equal(runMeta(run('a', 'running', '2026-12-03T14:59:40'), now), 'now');
   assert.equal(runMeta(run('a', 'running', '2026-12-03T14:46:00'), now), '14m');
   assert.equal(runMeta(run('a', 'paused', '2026-12-03T12:00:00'), now), '3h');
   assert.equal(runMeta(run('a', 'paused', '2026-11-30T12:00:00'), now), '3d');
-  assert.equal(runMeta(run('a', 'completed', '2026-12-03T12:00:00', { spentUsd: '0.42' }), now), '$0.42');
+  assert.equal(runMeta(run('a', 'completed', '2026-12-03T12:00:00', { spentUsd: '0.42' }), now), '3h');
   assert.equal(runMeta(run('a', 'completed', '2026-12-03T12:00:00'), now), '3h');
   assert.equal(runMeta({ runId: 'a', state: 'running', updatedAt: 'invalid' }, now), '');
 });
@@ -67,4 +67,11 @@ test('agent states use the spec words and the context menu follows the run state
   assert.deepEqual(items('paused'), ['Resume', 'Stop run…', 'Open Inspector']);
   assert.deepEqual(items('awaiting_approval'), ['Open approval', 'Stop run…', 'Open Inspector']);
   for (const state of ['completed', 'failed', 'cancelled']) assert.deepEqual(items(state), ['Export transcript', 'Run again', 'Open Inspector'], state);
+});
+
+test('a run that needs you says how many approvals wait, from the count the summary carries', () => {
+  assert.equal(waitingNote({ state: 'awaiting_approval', pendingApprovals: 1 }), '1 approval waiting');
+  assert.equal(waitingNote({ state: 'awaiting_approval', pendingApprovals: 3 }), '3 approvals waiting');
+  assert.equal(waitingNote({ state: 'needs_reconciliation', pendingApprovals: 0 }), 'Check what changed');
+  assert.equal(waitingNote({ state: 'awaiting_approval', pendingApprovals: 0 }), 'Waiting for you');
 });

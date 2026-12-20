@@ -7,7 +7,7 @@ module.exports = async function statusWalkthrough({ js, until, runs, win, conten
   const status = id => `document.querySelector('.status-bar > [data-status=${id}]')`;
   const runTab = `document.querySelector('.run-subtabs [role=tab][aria-selected=true]')?.textContent`;
   const second = runs.find(run => run.runId === 'second-run');
-  const refresh = () => js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  const refresh = () => js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   const press = keyCode => { for (const type of ['keyDown', 'char', 'keyUp']) contents.sendInputEvent({ type, keyCode }); };
   const before = win.getSize();
   win.setSize(1280, 800);

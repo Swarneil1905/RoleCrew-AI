@@ -38,7 +38,7 @@ module.exports = async function panelWalkthrough({ js, until, runs, journals, fa
     : { seq: i + 1, at, type: 'rolecrew.agent.state_changed', payload: { agentId: 'lead', state: 'working' }, actor: { kind: 'agent', id: 'lead' } });
   faults['panel-run'] = { subscribe: 'slow', spans: 'slow' };
   runs.push({ runId: 'panel-run', crewId: 'ollama:test-model', goal: 'Panel states', state: 'running', lastSeq: 10000, budgetUsd: '0', spentUsd: '0' });
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!!document.querySelector('[data-run-id="panel-run"]')`);
   await openRun('panel-run', 'Panel states');
   await tab('Events');
@@ -82,7 +82,7 @@ module.exports = async function panelWalkthrough({ js, until, runs, journals, fa
   journals['panel-run'] = [];
   faults['panel-run'] = { spans: 'empty' };
   Object.assign(runs.find(run => run.runId === 'panel-run'), { lastSeq: 0 });
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await openRun('second-run', 'Second independent run');
   await openRun('panel-run', 'Panel states');
   await tab('Events');
@@ -98,7 +98,7 @@ module.exports = async function panelWalkthrough({ js, until, runs, journals, fa
   runs.splice(runs.findIndex(run => run.runId === 'panel-run'), 1);
   await js(`document.querySelector('.editor-tabs [aria-selected=true]').focus()`);
   await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', ctrlKey: true, bubbles: true, cancelable: true }))`);
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!document.querySelector('[data-run-id="panel-run"]')`);
   await openRun('second-run', 'Second independent run');
   await tab('Output');

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 
 // Grouped runs sidebar: live regrouping from recorded events, the active crew, and the keyboard context menu.
 module.exports = async function sidebarWalkthrough({ js, until, key, requests, runs, emit }) {
-  const groups = `[...document.querySelectorAll('.run-group')].map(g => [...g.querySelector('h3').children].map(c => c.textContent).join(' ') + ': '
+  const groups = `[...document.querySelectorAll('.run-group')].map(g => g.dataset.group + ' ' + g.querySelectorAll('.run-row').length + ': '
     + [...g.querySelectorAll('.run-row-title')].map(t => t.textContent).join(' | ')).join(' / ')`;
   await until(`${groups} === 'Running 2: Owner-entered test prompt | Second independent run'`);
   const [owner, second] = runs;
@@ -22,7 +22,7 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   // Multiword groups have whitespace-free ids, so each section's accessible name resolves.
   assert.deepEqual(await js(`[...document.querySelectorAll('.run-group')].map(section => {
     const ids = section.getAttribute('aria-labelledby');
-    return /\\s/.test(ids) ? 'bad id: ' + ids : document.getElementById(ids)?.textContent; })`), ['Needs you1', 'Running1']);
+    return /\\s/.test(ids) ? 'bad id: ' + ids : document.getElementById(ids)?.textContent; })`), ['Needs you, 1 run', 'Running, 1 run']);
   assert.match(await js(`document.querySelector('[data-run-id="second-run"]').textContent`), /Second independent run, Waiting for you/);
 
   const row = id => `document.querySelector('[data-run-id="${id}"]')`;
@@ -56,7 +56,7 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
 
   // A finished run offers Export transcript and Run again, never Pause or Stop.
   Object.assign(owner, { state: 'completed' });
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   // With no end reason the core cannot say the goal was met, so the run reads Ended under its own group (QA-08).
   await until(`${row('test-run')}?.textContent.includes('Ended')`);
   assert.match(await js(groups), /Ended 1: Owner-entered test prompt/);
@@ -77,6 +77,6 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
 
   Object.assign(owner, { state: 'running' });
   Object.assign(second, { state: 'running', pendingApprovals: 0 });
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`${groups} === 'Running 2: Owner-entered test prompt | Second independent run'`);
 };

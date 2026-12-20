@@ -3,8 +3,9 @@ import { Icon } from '../../design/Icon.js';
 import { ResizeHandle } from './controls.jsx';
 import { runStateOf } from '../run-end-model.mjs';
 import { runTitle } from '../layouts/native-model.mjs';
-import { agentStateIn, groupId, groupRuns, runMenuItems, runMeta } from '../sidebar-model.mjs';
+import { agentStateIn, groupId, groupRuns, runMenuItems, runMeta, waitingNote } from '../sidebar-model.mjs';
 import { agentDisplay, crewDisplay } from '../names.mjs';
+import { Button, CheckMark, SearchField, Spinner } from '../../design/components.jsx';
 import '../sidebar.css';
 import { useNow } from '../use-now.js';
 
@@ -32,21 +33,30 @@ function RunMenu({ menu, close, onAction }) {
   </ul>;
 }
 
-function RunRow({ run, selected, open, openMenu, now }) {
+// v0.3 runs list (RD-05): a card for runs that need you, a dot and spinner for running ones, and a mark and age for the rest.
+function RunRow({ run, group, selected, open, openMenu, now }) {
   const { label, icon, text } = runStateOf(run);
   const meta = runMeta(run, new Date(now));
-  return <button className={selected ? 'run-row active' : 'run-row'} aria-current={selected ? 'page' : undefined} data-run-id={run.runId}
-    aria-haspopup="menu" aria-keyshortcuts="Shift+F10" title={text || undefined} onClick={() => open(run)}
-    onContextMenu={event => { event.preventDefault(); openMenu(run, event.currentTarget, event.clientX, event.clientY); }}
-    onKeyDown={event => {
+  const props = { 'aria-current': selected ? 'page' : undefined, 'data-run-id': run.runId, 'aria-haspopup': 'menu', 'aria-keyshortcuts': 'Shift+F10',
+    title: text || undefined, onClick: () => open(run),
+    onContextMenu: event => { event.preventDefault(); openMenu(run, event.currentTarget, event.clientX, event.clientY); },
+    onKeyDown: event => {
       if ((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu') { event.preventDefault(); openMenu(run, event.currentTarget); }
-    }}>
-    <span className={'run-row-state state-' + icon}><Icon name={icon} /></span>
-    <span className="run-row-title">{runTitle(run.goal)}</span><span className="sr-only">, {label}</span>
-    {meta && <span className="run-row-meta"><span className="sr-only">, </span>{meta}</span>}
+    } };
+  const title = <><span className="run-row-title">{runTitle(run.goal)}</span><span className="sr-only">, {label}</span></>;
+  const age = meta && <span className="run-row-meta"><span className="sr-only">, </span>{meta}</span>;
+  if (group === 'Needs you') return <button className="run-row run-card" {...props}>
+    <span className="run-card-line"><span className="run-dot" data-tone="waiting" />{title}{age}</span>
+    <span className="run-card-note">{waitingNote(run)}</span>
   </button>;
+  if (group === 'Running') return <button className="run-row" {...props}><span className="run-dot" data-tone="running" />{title}
+    {run.state === 'paused' ? age : <Spinner />}</button>;
+  return <button className="run-row" {...props}>
+    {icon === 'done' ? <span className="run-mark" data-tone="done"><CheckMark /></span>
+      : <span className={'run-mark state-' + icon}><Icon name={icon} size={14} /></span>}{title}{age}</button>;
 }
 
+// Until the crew graph (RD-05, last part) shows each agent's state, the list keeps the crew under it.
 function Crew({ run, target }) {
   // The run's participant card takes focus; the sidebar marks the same agent as current.
   const current = run && target?.runId === run.runId ? target.agentId : null;
@@ -80,6 +90,11 @@ export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, 
     setMenu(null);
     if (restore) (row?.isConnected ? row : document.querySelector(`[data-run-id="${CSS.escape(menu.run.runId)}"]`))?.focus();
   }
+  useEffect(() => {
+    const listener = event => { if (event.detail?.id === 'runs.refresh') refresh(); };
+    window.addEventListener('rolecrew:command', listener);
+    return () => window.removeEventListener('rolecrew:command', listener);
+  }, [refresh]);
   // Ages are whole minutes, so a 15-second refresh keeps them current without re-rendering every second (QA-07).
   const now = useNow(15000);
   const groups = groupRuns(visibleRuns);
@@ -90,23 +105,20 @@ export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, 
     <button onClick={refresh}>Retry</button></div>;
   else if (!runs.length) content = <p className="sidebar-note">No runs yet. Start one with New run.</p>;
   else if (!groups.length) content = <p className="sidebar-note">No matching runs.</p>;
-  else content = groups.map(group => <section key={group.name} className="run-group" aria-labelledby={groupId(group.name)}>
-    <h3 className="sidebar-section" id={groupId(group.name)}>
-      <span>{group.name}</span><span aria-label={group.runs.length + ' runs'}>{group.runs.length}</span></h3>
-    {group.runs.map(run => <RunRow key={run.runId} run={run} selected={section === 'runs' && run.runId === active} open={open}
+  else content = groups.map(group => <section key={group.name} className="run-group" data-group={group.name} aria-labelledby={groupId(group.name)}>
+    <h3 className="rc-label" id={groupId(group.name)}>{group.name}<span className="sr-only">, {group.runs.length} {group.runs.length === 1 ? 'run' : 'runs'}</span></h3>
+    {group.runs.map(run => <RunRow key={run.runId} run={run} group={group.name} selected={section === 'runs' && run.runId === active} open={open}
       openMenu={openMenu} now={now} />)}
   </section>);
-  const activeRun = runs.find(run => run.runId === active);
-  return <><aside className="sidebar" aria-label="Runs sidebar" data-focus-region style={{ width: layout.sidebarWidth }}>
-    <div className="sidebar-title"><h2>RUNS</h2><button aria-label="Refresh runs" title="Refresh runs" onClick={refresh}>↻</button></div>
-    <button className="new-run-button" onClick={newRun} aria-keyshortcuts="Control+N">＋ New run</button>
-    <label className="search-label"><span className="sr-only">Filter runs</span>
-      <input type="search" placeholder="Filter runs…" value={query} onChange={event => setQuery(event.target.value)} /></label>
+  return <><aside className="rc sidebar runs-list" aria-label="Runs sidebar" data-focus-region style={{ width: layout.sidebarWidth }}>
+    <div className="runs-list-head"><h2>Runs</h2>
+      <Button variant="primary" size={30} onClick={newRun} aria-keyshortcuts="Control+N">New run</Button></div>
+    <SearchField label="Filter runs" placeholder="Filter runs" value={query} onChange={setQuery} />
     {error && runs.length > 0 && <p className="sidebar-note error" role="alert">Couldn’t refresh runs. Showing the last known list.</p>}
     <div className="run-list" aria-label="Recorded runs">{content}</div>
     <span className="sr-only" role="status">{notice}</span>
     {notice && <p className="sidebar-note sidebar-notice" aria-hidden="true">{notice}</p>}
-    <Crew run={activeRun} target={agentTarget} />
+    <Crew run={runs.find(run => run.runId === active)} target={agentTarget} />
     {menu && <RunMenu menu={menu} close={closeMenu} onAction={runAction} />}
   </aside><ResizeHandle direction="vertical" value={layout.sidebarWidth} min={200} max={420} onChange={sidebarWidth => updateLayout({ sidebarWidth })} /></>;
 }

@@ -41,8 +41,8 @@ test('a fresh profile starts dark in Workbench, an invalid theme follows the sys
 });
 
 test('layout recovery ignores corrupt, stale, or out-of-range profile data', () => {
-  assert.equal(readLayout('{broken').sidebarWidth, 260);
-  assert.equal(readLayout('{"version":9,"sidebarWidth":999}').sidebarWidth, 260);
+  assert.equal(readLayout('{broken').sidebarWidth, 240);
+  assert.equal(readLayout('{"version":9,"sidebarWidth":999}').sidebarWidth, 240);
   const layout = readLayout('{"version":1,"sidebarWidth":999,"panelHeight":-1,"sidebarOpen":false}');
   assert.equal(layout.sidebarWidth, 420);
   assert.equal(layout.panelHeight, 120);

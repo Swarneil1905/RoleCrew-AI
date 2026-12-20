@@ -18,6 +18,8 @@ export const commands = [
   { id: 'run.new', title: 'New run', keys: { ctrl: true, key: 'n' }, menu: 'File', run: ctx => ctx.newRun() },
   { id: 'tab.close', title: 'Close tab', keys: { ctrl: true, key: 'w' }, menu: 'File', run: ctx => ctx.closeTab(), when: ctx => !!ctx.activeRunId },
   { id: 'run.export', title: 'Export transcript', menu: 'File', ...runControl('run.export') },
+  // The runs list keeps itself current from run events; this asks the core again, as its Refresh button used to.
+  { id: 'runs.refresh', title: 'Refresh runs', menu: 'Run', run: ctx => ctx.view('runs.refresh'), when: ctx => ctx.exists('.runs-list') },
   { id: 'view.sidebar', title: 'Toggle sidebar', keys: { ctrl: true, key: 'b' }, menu: 'View', run: ctx => ctx.toggleSidebar() },
   { id: 'view.panel', title: 'Toggle panel', keys: { ctrl: true, key: 'j' }, menu: 'View', run: ctx => ctx.togglePanel() },
   { id: 'layout.workbench', title: 'Switch to Workbench layout', menu: 'View', run: ctx => ctx.setLayout('workbench') },

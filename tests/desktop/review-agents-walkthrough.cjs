@@ -14,7 +14,7 @@ module.exports = async function reviewAgentsWalkthrough({ js, until, runs, inbox
     await js(`[...document.querySelectorAll('.command-palette [role=option]')].find(o => o.textContent.startsWith(${JSON.stringify(title)})).click()`);
   };
   const go = section => section === 'agents' ? command('Go to Agents') : js(`document.querySelector('[data-section="${section}"]').click()`);
-  const refresh = () => js(`document.querySelector('[aria-label="Refresh runs"]')?.click()`);
+  const refresh = () => js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   const heading = `document.querySelector('main h1')?.textContent`;
   const badge = `document.querySelector('[data-section="review"]').getAttribute('aria-label')`;
   const card = id => `document.querySelector('.review-list [data-approval-id="${id}"]')`;

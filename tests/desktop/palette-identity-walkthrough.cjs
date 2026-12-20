@@ -82,7 +82,7 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
   const second = runs.find(run => run.runId === 'second-run');
   Object.assign(second, { agents: [
     { agentId: 'reviewer', name: 'Reviewer', runtime: 'codex', kind: 'cli', state: 'idle', writes: false }] });
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   const card = `document.querySelector('.run-participant[aria-label="Participant · Reviewer"]')`;
   for (const layout of ['workbench', 'native']) {
     if (layout === 'native') {
@@ -102,7 +102,7 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
   await choose('>workbench', 'palette-command_layout_workbench');
   await until(`!!document.querySelector('.run-subtabs')`);
   delete second.agents;
-  await js(`document.querySelector('[aria-label="Refresh runs"]').click()`);
+  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
 
   // Expand the focused thread row from the palette, then collapse it again.
   await until(`document.querySelector('.run-heading h1')?.textContent === 'Second independent run' && !document.querySelector('.crew-row')`);
