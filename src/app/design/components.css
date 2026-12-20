@@ -169,3 +169,8 @@
 .rc-send { width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--bg-pressed); color: var(--text-muted);
   display: flex; align-items: center; justify-content: center; }
 .rc-send:not(:disabled) { background: var(--accent-solid); color: var(--text-on-accent); }
+
+/* Under reduced motion the components stop moving, as the canvas does: no animation at all, not a shortened one. */
+@media (prefers-reduced-motion: reduce) {
+  .rc-dots i, .rc-spinner, .rc-wire--flow { animation: none; }
+}
