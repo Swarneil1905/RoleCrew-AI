@@ -8,20 +8,21 @@
 @font-face{font-family:'JetBrains Mono';src:url(../../../../src/app/design/fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2');font-weight:100 800;font-style:normal}
 
 body{margin:0}*{box-sizing:border-box}button{font:inherit;cursor:pointer}
+::placeholder{color:#8A919B;opacity:1}
 .mono{font-family:'JetBrains Mono',Consolas,monospace}
-.btn{height:34px;padding:0 14px;border-radius:10px;border:1px solid #2A2E35;background:#17191D;color:#ECEEF1;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:8px}
+.btn{height:34px;padding:0 14px;border-radius: 10px;border:1px solid #2A2E35;background:#17191D;color:#ECEEF1;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:8px}
 .btn:hover{background:#1C1F24}
 .pri{border-color:transparent;color:#FFF;background:#2F6FE0;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 1px 2px rgba(0,0,0,.3)}
 .pri:hover{background:#2864CE}
 .gho{border-color:transparent;background:transparent;color:#A9AFB8}
-.card{background:#141619;border:1px solid #23262C;border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 12px 32px -16px rgba(0,0,0,.6)}
-.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:500}
-.kbd{font:500 11px 'JetBrains Mono',monospace;padding:1px 6px;border-radius:6px;background:#1C1F24;color:#A9AFB8;border:1px solid #2A2E35}
+.card{background:#141619;border:1px solid #23262C;border-radius: 16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 12px 32px -16px rgba(0,0,0,.6)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius: 999px;font-size:12px;font-weight:500}
+.kbd{font:500 11px 'JetBrains Mono',monospace;padding:1px 6px;border-radius: 6px;background:#1C1F24;color:#A9AFB8;border:1px solid #2A2E35}
 .av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex:none}
-.nav{width:40px;height:40px;border:0;border-radius:11px;background:transparent;color:#8A919B;display:flex;align-items:center;justify-content:center;position:relative}
+.nav{width:40px;height:40px;border:0;border-radius: 10px;background:transparent;color:#8A919B;display:flex;align-items:center;justify-content:center;position:relative}
 .nav:hover{background:#17191D;color:#ECEEF1}.on{background:#1A2438;color:#8AB6FF;box-shadow:inset 0 0 0 1px #24324D}
 .lbl{font-size:12px;font-weight:500;color:#8A919B}
-.bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px}.bars i{width:3px;border-radius:2px;background:#3A3F47}.bars i.f{background:#C9CED6}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px}.bars i{width:3px;border-radius: 2px;background:#3A3F47}.bars i.f{background:#C9CED6}
 @keyframes dot{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-3px);opacity:1}}
 .dots i{width:5px;height:5px;border-radius:50%;background:#8A919B;display:inline-block;animation:dot .9s ease-in-out infinite}
 @media (prefers-reduced-motion: reduce){.dots i{animation:none}}
@@ -69,14 +70,14 @@ body{margin:0}*{box-sizing:border-box}button{font:inherit;cursor:pointer}
 <aside class="card" style="width: 340px; flex: none; padding: 22px; display: flex; flex-direction: column; gap: 16px; margin-top: 60px">
 <h2 style="margin: 0; font-size: 16px; font-weight: 600">Ready to start</h2>
 <div style="display: flex; flex-direction: column; gap: 12px; font-size: 13px">
-<div style="display: flex; justify-content: space-between"><span style="color: #8A919B">Crew</span><span style="display: flex; align-items: center; gap: 8px"><span style="display: flex; gap: 3px"><span style="width: 18px; height: 18px; flex: none; border-radius: 6px; background: #1C1F24; border: 1px solid #2A2E35; color: #E0B062; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="9" height="9" stroke-width="1.75"><path d="M14 4h-8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8 8.5 15.5l.7-3.5z"></path></svg></span><span style="width: 18px; height: 18px; flex: none; border-radius: 6px; background: #1C1F24; border: 1px solid #2A2E35; color: #7FA7EA; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="9" height="9" stroke-width="1.75"><circle cx="11" cy="11" r="6.5"></circle><path d="m8.5 11 1.8 1.8 3.4-3.4M20 20l-4.2-4.2"></path></svg></span></span>Bug fix</span></div>
+<div style="display: flex; justify-content: space-between"><span style="color: #8A919B">Crew</span><span style="display: flex; align-items: center; gap: 8px"><span style="display: flex; gap: 3px"><span style="width: 22px; height: 22px; flex: none; border-radius: 6px; background: #1C1F24; border: 1px solid #2A2E35; color: #E0B062; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" stroke-width="1.75"><path d="M14 4h-8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8 8.5 15.5l.7-3.5z"></path></svg></span><span style="width: 22px; height: 22px; flex: none; border-radius: 6px; background: #1C1F24; border: 1px solid #2A2E35; color: #7FA7EA; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" stroke-width="1.75"><circle cx="11" cy="11" r="6.5"></circle><path d="m8.5 11 1.8 1.8 3.4-3.4M20 20l-4.2-4.2"></path></svg></span></span>Bug fix</span></div>
 <div style="display: flex; justify-content: space-between"><span style="color: #8A919B">Model</span><span class="mono" style="font-size: 12px">qwen3:8b</span></div>
 <div style="display: flex; justify-content: space-between"><span style="color: #8A919B">Workspace</span><span>returns-service</span></div>
 <div style="display: flex; justify-content: space-between"><span style="color: #8A919B">Asks you before</span><span>Writing files</span></div>
 <div style="display: flex; justify-content: space-between"><span style="color: #8A919B">Cost</span><span style="color: #8BD3A8">Free · local</span></div>
 </div>
 <div style="height: 1px; background: #23262C"></div>
-<button class="btn pri" style="height: 42px; justify-content: center; border-radius: 12px; font-size: 14px">Start run <span class="kbd" style="background: rgba(255,255,255,.14); border-color: transparent; color: #FFF">Ctrl ↵</span></button>
+<button class="btn pri" style="height: 42px; justify-content: center; border-radius: 12px; font-size: 14px">Start run <span class="kbd" style="background: rgba(255,255,255,.16); border-color: transparent; color: #FFF">Ctrl ↵</span></button>
 <a href="#" style="text-align: center; font-size: 12px; color: #8A919B">Preview what will be sent</a>
 </aside>
 </div></main>

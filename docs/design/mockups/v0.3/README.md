@@ -1,6 +1,6 @@
 # v0.3 target screens
 
-Eight screens from the v0.3 redesign canvas, the target for issues #301 to #313 (tracking issue #314). Each screen has an offline `.html` page and a `.png` at 1440 x 900. The pages use the fonts the app bundles (`src/app/design/fonts/`), so they render the same way the app does.
+The component set and eight screens from the v0.3 redesign canvas, the target for issues #301 to #313 (tracking issue #314). Each screen has an offline `.html` page and a `.png` at 1440 x 900. The pages use the fonts the app bundles (`src/app/design/fonts/`), so they render the same way the app does.
 
 **The rule for v0.3: the app matches these screens exactly.** Layout, sizes, spacing, colors, radii, type, icons, copy and order. No extra controls, no missing ones, no reworded labels. A difference that remains needs the owner's written sign-off in the PR.
 
@@ -8,6 +8,7 @@ Run names, agents, models, times and prices on these screens are sample data. Bu
 
 | File | Screen | Issue | Gate |
 |---|---|---|---|
+| `00-components` | Every component in each state (`tests/desktop/gallery/`) | #303 | **on** |
 | `01-run` | Run: runs list, crew graph, activity, conversation | #305, #306 | off |
 | `02-home` | Home | #308 | off |
 | `03-new-run` | New run | #308 | off |
@@ -113,6 +114,7 @@ Two choices differ from the first canvas draft, for contrast (WCAG 2.2 AA): the 
 
 | Token | Value |
 |---|---|
+| `radius.2xs` | `2px` |
 | `radius.xs` | `4px` |
 | `radius.sm` | `6px` |
 | `radius.md` | `8px` |

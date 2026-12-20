@@ -77,7 +77,7 @@ test('screens of different sizes fail', () => {
 
 test('every v0.3 target has a 1440 x 900 PNG and an offline HTML page', async () => {
   const manifest = JSON.parse(await readFile(new URL('screens.json', targets), 'utf8'));
-  assert.equal(manifest.screens.length, 8);
+  assert.equal(manifest.screens.length, 9);
   for (const { name, done } of manifest.screens) {
     const png = decode(await readFile(new URL(name + '.png', targets)));
     assert.equal(png.width, 1440, name);
