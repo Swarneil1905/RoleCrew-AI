@@ -1,6 +1,6 @@
 /* v0.3 run (RD-05), matching docs/design/mockups/v0.3/01-run: a 700 px column for the run and the conversation beside it. */
 .run-frame { display: flex; height: 100%; min-height: 0; }
-.run-frame-center { width: 700px; flex: 0 1 700px; min-width: 0; display: flex; flex-direction: column; background: var(--bg-surface);
+.run-frame-center { width: 700px; flex: 0 0 700px; min-width: 0; display: flex; flex-direction: column; background: var(--bg-surface);
   border-right: 1px solid var(--border-subtle); }
 .run-frame-head { flex: none; padding: 16px 28px 0; border-bottom: 1px solid var(--border-subtle); line-height: 20px; }
 .run-frame-head .rc-tabs { margin-top: 14px; }
@@ -27,3 +27,8 @@
   .run-frame-body { overflow: visible; }
   .run-frame-conversation { flex: none; }
 }
+/* The frame fills the editor exactly, so the editor never scrolls (its scrollbar would narrow the 700 px column) and each
+   pane scrolls on its own. */
+.editor-main:has(.run-frame) { overflow: hidden; }
+#Editor-body:has(> .run-detail > .run-frame), .run-detail:has(> .run-frame) { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.run-detail > .run-frame { flex: 1; height: auto; }
