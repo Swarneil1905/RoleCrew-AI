@@ -178,7 +178,7 @@ app.once('browser-window-created', (_event, window) => {
       await key('j', true);
       assert.equal(await js(`!!document.querySelector('.bottom-panel')`), false);
       await key('j', true);
-      await js(`document.querySelector('.activity-bar button').focus()`);
+      await js(`document.querySelector('.rc-rail button').focus()`);
       await key('F6');
       assert.equal(await js(`document.activeElement.closest('[data-focus-region]').getAttribute('aria-label')`), 'Runs sidebar');
       // UI-41: Welcome holds setup and recent runs with one New run button; New run opens its own tab with only the form.
@@ -188,7 +188,23 @@ app.once('browser-window-created', (_event, window) => {
       await until("document.querySelector('.editor-tabs [aria-selected=true]')?.textContent.trim() === 'New run'");
       assert.deepEqual(await js("Array.from(document.querySelectorAll('.editor-tabs [role=tab]'), tab => tab.textContent.trim())"), ['Welcome', 'New run']);
       assert.equal(await js("!!document.querySelector('.new-run') && !document.querySelector('#Editor-body .home')"), true);
-      await js(`for (const [selector,value] of [['textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
+      // RD-04: each rail item opens from the keyboard, shows as current and keeps a visible focus ring. Home also closes
+      // New run (the draft tab stays), so Home, not Runs, is on afterwards.
+      const enter = () => { for (const type of ['keyDown', 'char', 'keyUp']) contents.sendInputEvent({ type, keyCode: type === 'char' ? '\r' : 'Enter' }); };
+      contents.focus();
+      for (const [section, ready] of [['review', "document.querySelector('main h1')?.textContent === 'Review'"],
+        ['crews', "document.querySelector('main h1')?.textContent === 'Crew setup'"], ['connections', "document.querySelector('main h1')?.textContent === 'Models'"],
+        ['settings', "!!document.querySelector('.settings-nav')"], ['home', "!!document.querySelector('#Editor-body .home')"]]) {
+        await js(`document.querySelector('.rc-rail [data-section=${section}]').focus()`);
+        enter();
+        await until(`document.querySelector('.rc-rail [data-section=${section}]').getAttribute('aria-pressed') === 'true' && ${ready}`);
+        assert.equal(await js(`document.activeElement.matches('.rc-rail [data-section=${section}]:focus-visible')`), true, section + ' keeps a visible focus ring');
+      }
+      assert.deepEqual(await js("['home', 'runs'].map(id => document.querySelector('.rc-rail [data-section=' + id + ']').getAttribute('aria-pressed'))"),
+        ['true', 'false'], 'Home, not Runs, is on once Home has closed New run');
+      await js("document.querySelector('#Editor-new').click()");
+      await until("document.querySelector('.editor-tabs [aria-selected=true]')?.textContent.trim() === 'New run'");
+      await js(`for (const [selector,value] of [['.new-run textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
       await js("document.querySelector('#Editor-welcome').click()");
       await until("!!document.querySelector('#Editor-body .home')");
       await js("document.querySelector('#Editor-new').click()");

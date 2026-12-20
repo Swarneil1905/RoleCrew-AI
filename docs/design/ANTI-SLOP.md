@@ -36,7 +36,7 @@ The v0.1 and v0.2 builds have every screen the plan asked for, and they still re
 
 **Seen:** the Windows menu bar (File, Edit, View, Window) above the app's own title bar menu (File, Run, View, Help).
 
-**Rule:** one menu. The app's title bar owns it; the native menu is removed and its keyboard shortcuts stay.
+**Rule:** no menu bar (v0.3, RD-04). The command palette holds every command (Ctrl K; type `>` for the list with shortcuts); the native menu is removed and its keyboard shortcuts stay.
 
 ## 7. Template text that disagrees with the thing it describes
 

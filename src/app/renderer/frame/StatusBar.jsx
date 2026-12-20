@@ -1,7 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Icon } from '../../design/Icon.js';
 import { Status } from './controls.jsx';
-import { budgetMeter, crewCount, fitCount, providerName } from '../status-model.mjs';
+import { allLocal, budgetMeter, crewCount, fitCount, healthLabel } from '../status-model.mjs';
 import { allChecks, healthItems, onCheck, recordCheck } from '../connection-checks.mjs';
 import { checkedLabel } from '../models/models-model.mjs';
 
@@ -27,13 +26,15 @@ export function useConnectionHealth(client, connected) {
   return list ? { state: 'ready', connections: healthItems(list, checks) } : { state: 'loading', connections: [] };
 }
 
+const tone = item => !item.checked ? undefined : item.reachable ? 'ok' : 'failed';
+
 function Health({ connected, loading, health }) {
-  const core = <span className="health-item"><Icon name={connected ? 'done' : 'failed'} />Core
+  const core = <span className="health-item"><span className="rc-status-dot" data-tone={connected ? 'ok' : 'failed'} />Core
     <span className="sr-only">{connected ? ' connected' : loading ? ' connecting' : ' needs attention'}</span></span>;
   if (health.state !== 'ready') return <>{core}{health.state === 'unavailable' && <span className="muted">Connections not set up</span>}</>;
   return <>{core}{health.connections.map(item => <span key={item.connectionId} className="health-item"
     title={[item.message, checkedLabel(item.checkedAt)].filter(Boolean).join('. ') || undefined}>
-    <Icon name={!item.checked ? 'idle' : item.reachable ? 'done' : 'failed'} />{providerName(item.provider)}
+    <span className="rc-status-dot" data-tone={tone(item)} />{healthLabel(item)}
     <span className="sr-only">{!item.checked ? ' checking' : item.reachable ? ' reachable' : ' unreachable'}</span></span>)}</>;
 }
 
@@ -50,13 +51,16 @@ export function StatusBar({ run, connected, loading, health = { state: 'loading'
         low={0.5} high={0.9} optimum={0} aria-hidden="true" />}{meter.label}</span> },
     { id: 'health', label: null, onClick: () => open('connections'), content: <Health connected={connected} loading={loading} health={health} /> }
   ].filter(Boolean);
-  const bar = useRef(null), measure = useRef(null), more = useRef(null), menuList = useRef(null);
+  const bar = useRef(null), measure = useRef(null), more = useRef(null), menuList = useRef(null), local = useRef(null);
   const [visible, setVisible] = useState(items.length);
   const [menu, setMenu] = useState(false);
   const fit = () => {
     if (!bar.current || !measure.current) return;
-    const widths = [...measure.current.children].map(child => child.getBoundingClientRect().width);
-    setVisible(fitCount(widths, bar.current.clientWidth, more.current?.getBoundingClientRect().width || 72));
+    // Items are laid out with a flex gap, beside padding and the Local label, so each takes its width plus one gap.
+    const style = getComputedStyle(bar.current), gap = parseFloat(style.columnGap) || 0;
+    const reserved = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + (local.current ? local.current.getBoundingClientRect().width + gap : 0);
+    const widths = [...measure.current.children].map(child => child.getBoundingClientRect().width + gap);
+    setVisible(fitCount(widths, bar.current.clientWidth - reserved, (more.current?.getBoundingClientRect().width || 72) + gap));
   };
   useLayoutEffect(fit);
   useEffect(() => { if (menu) menuList.current?.querySelector('button')?.focus(); }, [menu]);
@@ -80,6 +84,7 @@ export function StatusBar({ run, connected, loading, health = { state: 'loading'
     <div className="status-measure" ref={measure} aria-hidden="true" inert="">{items.map(item => button(item, { tabIndex: -1 }))}</div>
     {items.slice(0, visible).map(item => button(item))}
     <span className="status-spacer" />
+    {allLocal(health) && !meter && <span className="status-local" ref={local}>Local · no charge</span>}
     {hidden.length > 0 && <div className="status-more">
       <button ref={more} aria-haspopup="menu" aria-expanded={menu} aria-label={'More status, ' + hidden.length + ' items'}
         onClick={() => setMenu(!menu)}>More ({hidden.length})</button>

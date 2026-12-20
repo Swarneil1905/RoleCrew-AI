@@ -17,6 +17,9 @@ export function importBoard(html) {
   const body = html.match(/<x-dc>([\s\S]*?)<\/x-dc>/)?.[1].replace(/<helmet>[\s\S]*?<\/helmet>/, '').trim();
   if (!body) throw new Error('no board body found');
   if (/https?:\/\//.test(styles + body)) throw new Error('the board loads something from the network');
+  // The canvas copy of the RoleCrew logo becomes the app's own file.
+  const page = body.replaceAll('/_blob/060404dd6c785b6a95ad5ce94655408c', '../../../../src/app/brand/rolecrew.png');
+  if (page.includes('/_blob/')) throw new Error('the board uses a canvas asset this script does not map');
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -25,7 +28,7 @@ export function importBoard(html) {
 ${styles.trim()}
 </head>
 <body>
-${body}
+${page}
 </body>
 </html>
 `;

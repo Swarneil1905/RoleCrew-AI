@@ -87,7 +87,7 @@ export function SearchField({ label, placeholder, value, onChange, style }) {
 }
 
 export function CommandSearch({ label = 'Search runs, crews and commands', shortcut = 'Ctrl K', onOpen, style }) {
-  return <button type="button" className="rc-command" style={style} onClick={onOpen} aria-keyshortcuts="Control+K">
+  return <button type="button" className="rc-command" style={style} onClick={onOpen} aria-haspopup="dialog" aria-keyshortcuts="Control+K">
     <Glyph size={16}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Glyph>
     <span>{label}</span><Kbd>{shortcut}</Kbd>
   </button>;

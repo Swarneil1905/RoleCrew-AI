@@ -42,8 +42,8 @@ What makes a screen look vibecoded, so avoid it: rounded cards around everything
 
 | Region | Size | Behavior |
 |---|---|---|
-| Title bar | 36px | Custom title bar with app menu and command search. Window controls are the OS defaults. |
-| Activity bar | 48px | Icons for Runs, Review (count badge), Crews, Agents, Models, Settings (bottom). Selected item has a 2px accent bar on the left. Icon-only buttons have `aria-label`. |
+| Title bar | 48px | Logo and name, command search (Ctrl K), Workbench/Native switch. No menu bar: every command is in the palette. Window controls are the OS defaults. |
+| Rail | 60px | Icons for Home, Runs, Review (count badge), Crews, Models, Settings (bottom), as on the v0.3 boards. Agents and every section are also Go to commands in the palette. Icon-only buttons have `aria-label`. |
 | Sidebar | 264px default, 200 to 400 resizable, collapsible with Ctrl+B | Content depends on the activity item. |
 | Run tabs | 35px | One editor-style tab per open run. Active tab has a 1px accent top border. Middle-click or Ctrl+W closes. |
 | Sub-tabs | 32px | Thread, Diff, Ledger, Inspector for the active run, with counts ("Diff · 2"). Ctrl+Tab cycles. Split view with Ctrl+\\ shows two side by side. |

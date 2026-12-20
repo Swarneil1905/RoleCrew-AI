@@ -8,6 +8,8 @@ const { buildGallery } = require('./build-gallery.cjs');
 
 const screens = {
   // RD-03: the component gallery, opened in the app window.
+  // RD-04: the title bar and rail, with the waiting run open so Runs is selected and Review shows its badge.
+  '01-run-shell': { fixture: 'bug-fix-waiting', open: async page => { await page.locator('.run-row').first().click(); await page.locator('.approval-card.awaiting').waitFor(); } },
   '00-components': { fixture: 'empty-profile', open: page => page.goto(pathToFileURL(buildGallery()).href).then(() => page.getByRole('heading', { name: 'Components' }).waitFor()) },
 };
 

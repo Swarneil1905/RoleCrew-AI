@@ -1,6 +1,7 @@
 {
   "screens": [
     { "name": "00-components", "board": "Components", "issue": 303, "done": true },
+    { "name": "01-run-shell", "target": "01-run", "board": "Run: title bar and rail", "issue": 304, "done": true, "regions": [[0, 0, 1440, 48], [0, 48, 60, 824]] },
     { "name": "01-run", "board": "Run", "issue": 305, "done": false },
     { "name": "02-home", "board": "Home", "issue": 308, "done": false },
     { "name": "03-new-run", "board": "New run", "issue": 308, "done": false },

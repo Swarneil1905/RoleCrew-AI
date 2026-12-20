@@ -17,7 +17,12 @@ async function main() {
     page.setDefaultTimeout(60000);
     await mkdir(output, {recursive: true});
     await page.setViewportSize({width: 1440, height: 900});
-    const nav = name => page.locator('nav').getByRole('button', {name, exact: true}).click();
+    const nav = async name => {
+      if (name !== 'Agents') return page.locator('nav').getByRole('button', {name, exact: true}).click();
+      await page.keyboard.press('Control+K'); // Agents is a palette command in v0.3 (RD-04)
+      await page.getByRole('combobox', {name: 'Search runs, crews and commands'}).fill('Go to Agents');
+      await page.getByRole('option', {name: /^Go to Agents/}).first().click();
+    };
     const shot = async name => {
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({path: path.join(output, name + '.png'), animations: 'disabled', scale: 'css'});

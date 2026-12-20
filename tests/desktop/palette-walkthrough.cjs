@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 
-// Command palette and menu bar: keyboard selection, announcements, Escape, focus return and shared commands.
+// Command palette: keyboard selection, announcements, Escape, focus return and the command list that replaced the menu bar.
 module.exports = async function paletteWalkthrough({ contents, js, until, key }) {
   const press = keyCode => { for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode }); };
   const type = text => js(`(() => { const input = document.activeElement;
@@ -42,19 +42,10 @@ module.exports = async function paletteWalkthrough({ contents, js, until, key })
   await until(`!document.querySelector('dialog[open]') && document.activeElement === ${opener}`);
   assert.equal(await js(`document.querySelector('.run-heading h1').textContent`), 'Owner-entered test prompt', 'Escape does not run the result');
 
-  await js(`document.querySelector('.menu-bar [role=menubar] > li:nth-child(3) > button').focus()`);
-  await key('ArrowDown');
-  await until(`document.activeElement.closest('[role=menu]')?.getAttribute('aria-label') === 'View'`);
-  assert.equal(await js(`document.activeElement.textContent`), 'Command paletteCtrl+K');
-  await key('ArrowLeft');
-  await until(`document.activeElement.closest('[role=menu]')?.getAttribute('aria-label') === 'Run'`);
-  assert.match(await js(`document.querySelector('[role=menu]').innerText`), /Pause or resume run\s*Ctrl\+\./);
-  await key('Escape');
-  await until(`document.activeElement.textContent === 'Run' && !document.querySelector('[role=menu]')`);
-  await js(`document.querySelector('.menu-bar [role=menubar] > li:nth-child(4) > button').click()`);
-  await until(`!!document.querySelector('[role=menu][aria-label=Help]')`);
-  await js(`document.querySelector('[role=menu][aria-label=Help] button').click()`);
-  await until(`document.querySelector('dialog.command-palette[open] input')?.value === '>'`);
+  // v0.3 has no menu bar (RD-04). Typing > lists every command with its shortcut, as the Help menu used to.
+  await openPalette();
+  await type('>');
+  await until(`[...document.querySelectorAll('.palette-option')].some(o => /Pause or resume run\\s*Ctrl\\+\\./.test(o.innerText))`);
   assert.equal(await js(`document.querySelectorAll('.palette-group').length`), 1);
   assert.ok(await js(`document.querySelectorAll('.palette-option kbd').length`) >= 15, 'Keyboard shortcuts lists every shortcut');
   press('Escape');

@@ -123,7 +123,12 @@ for (const fixture of fixtures) {
       assert.match(path.basename(profile), /^rolecrew-ui-fixture-[a-zA-Z0-9]+$/);
       page.setDefaultTimeout(15000);
       const heading = name => page.getByRole('heading', {name, exact: true});
-      const nav = name => page.locator('nav').getByRole('button', {name, exact:true}).click();
+      const nav = async name => {
+        if (name !== 'Agents') return page.locator('nav').getByRole('button', {name, exact:true}).click();
+        await page.keyboard.press('Control+K'); // Agents is a palette command in v0.3 (RD-04)
+        await page.getByRole('combobox', {name:'Search runs, crews and commands'}).fill('Go to Agents');
+        await page.getByRole('option', {name:/^Go to Agents/}).first().click();
+      };
       await mkdir(output, {recursive:true});
       for (const layout of ['workbench', 'native']) {
         await nav('Settings');
@@ -229,10 +234,13 @@ for (const fixture of fixtures) {
           await capture('command-palette');
           await page.keyboard.press('Escape');
           await page.locator('dialog[open]').waitFor({state:'detached'});
-          await page.locator('.menu-bar').getByRole('menuitem', {name:'Run', exact:true}).click();
-          await page.getByRole('menu', {name:'Run'}).waitFor();
-          await capture('run-menu');
+          // v0.3 has no menu bar (RD-04): the run commands are the palette's command list.
+          await page.keyboard.press('Control+K');
+          await page.getByRole('combobox', {name:'Search runs, crews and commands'}).fill('>run');
+          await page.locator('.command-palette [role=status]').filter({hasText:/results?\./}).waitFor();
+          await capture('palette-run-commands');
           await page.keyboard.press('Escape');
+          await page.locator('dialog[open]').waitFor({state:'detached'});
           if (layout === 'workbench') {
             await page.locator('.run-row').first().focus();
             await page.keyboard.press('Shift+F10');
@@ -324,7 +332,10 @@ test('Main flows hold at 150% and 200% text scaling', {timeout: 120000}, async (
           await nav(section);
           await page.evaluate(() => document.fonts.ready);
           const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-          assert.ok(wide <= 1, `${layout} ${section} at ${scale * 100}%: page scrolls sideways by ${wide}px`);
+          const over = wide > 1 ? await page.evaluate(() => [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1)
+            .filter(e => Math.abs(e.getBoundingClientRect().right - document.documentElement.scrollWidth) < 12)
+            .sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right).slice(0, 6).map(e => e.tagName + '.' + (e.className?.baseVal ?? e.className) + ':' + Math.round(e.getBoundingClientRect().right)).join(' ')) : '';
+          assert.ok(wide <= 1, `${layout} ${section} at ${scale * 100}%: page scrolls sideways by ${wide}px ${over}`);
           await page.screenshot({path: path.join(output, `scale-${scale * 100}_${layout}_${section.toLowerCase()}.png`), animations:'disabled'});
         }
       }

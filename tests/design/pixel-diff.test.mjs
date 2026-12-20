@@ -77,12 +77,13 @@ test('screens of different sizes fail', () => {
 
 test('every v0.3 target has a 1440 x 900 PNG and an offline HTML page', async () => {
   const manifest = JSON.parse(await readFile(new URL('screens.json', targets), 'utf8'));
-  assert.equal(manifest.screens.length, 9);
-  for (const { name, done } of manifest.screens) {
-    const png = decode(await readFile(new URL(name + '.png', targets)));
+  assert.equal(manifest.screens.filter(screen => !screen.target).length, 9);
+  for (const { name, target = name, regions, done } of manifest.screens) {
+    for (const [x, y, w, h] of regions ?? []) assert.ok(x >= 0 && y >= 0 && x + w <= 1440 && y + h <= 900, `${name} region fits the screen`);
+    const png = decode(await readFile(new URL(target + '.png', targets)));
     assert.equal(png.width, 1440, name);
     assert.equal(png.height, 900, name);
-    const html = await readFile(new URL(name + '.html', targets), 'utf8');
+    const html = await readFile(new URL(target + '.html', targets), 'utf8');
     assert.doesNotMatch(html, /https?:\/\//, `${name}.html loads nothing from the network`);
     assert.match(html, /src\/app\/design\/fonts\/inter-latin-wght-normal\.woff2/, `${name}.html uses the bundled Inter`);
     if (done) assert.ok(screens[name], `${name} is marked done, so tests/desktop/v03-screens.cjs must say how to open it`);
