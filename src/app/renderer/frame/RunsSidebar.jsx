@@ -49,8 +49,9 @@ function RunRow({ run, group, selected, open, openMenu, now }) {
     <span className="run-card-line"><span className="run-dot" data-tone="waiting" />{title}{age}</span>
     <span className="run-card-note">{waitingNote(run)}</span>
   </button>;
-  if (group === 'Running') return <button className="run-row" {...props}><span className="run-dot" data-tone="running" />{title}
-    {run.state === 'paused' ? age : <Spinner />}</button>;
+  if (group === 'Running') return run.state === 'paused'
+    ? <button className="run-row" {...props}><span className="run-dot" data-tone="paused" />{title}<span className="run-row-meta">Paused</span></button>
+    : <button className="run-row" {...props}><span className="run-dot" data-tone="running" />{title}<Spinner /></button>;
   return <button className="run-row" {...props}>
     {icon === 'done' ? <span className="run-mark" data-tone="done"><CheckMark /></span>
       : <span className={'run-mark state-' + icon}><Icon name={icon} size={16} /></span>}{title}{age}</button>;
@@ -63,7 +64,7 @@ function Crew({ run, target }) {
   if (!run) return null;
   const name = crewDisplay(run);
   return <section className="sidebar-crew" aria-label={'Crew · ' + name}>
-    <h2 className="sidebar-section"><span>Crew · {name}</span><span>{run.agents?.length || 0}</span></h2>
+    <h2><span>Crew · {name}</span><span>{run.agents?.length || 0}</span></h2>
     {!run.agents?.length ? <p className="sidebar-note">No agents recorded yet.</p> : <ul>{run.agents.map(agent => {
       const state = agentStateIn(agent, run);
       return <li key={agent.agentId} className="crew-row" data-agent-id={agent.agentId} tabIndex={-1}

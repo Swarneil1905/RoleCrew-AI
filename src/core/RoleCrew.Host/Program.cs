@@ -86,14 +86,15 @@ try
     return 0;
 }
 catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
+#if ROLECREW_DEV_FIXTURES
 catch (Exception error)
 {
     Console.Error.WriteLine("Core startup or transport failed.");
-#if ROLECREW_DEV_FIXTURES
     if (fixture != null) Console.Error.WriteLine(error); // fixture builds only: say why seeding failed
-#endif
-    GC.KeepAlive(error);
     return 1;
 }
+#else
+catch { Console.Error.WriteLine("Core startup or transport failed."); return 1; }
+#endif
 
 internal sealed record Bootstrap(string pipeName, string launchToken, string profilePath);

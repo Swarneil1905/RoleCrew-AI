@@ -56,7 +56,15 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
 
   // A finished run offers Export transcript and Run again, never Pause or Stop.
   Object.assign(owner, { state: 'completed' });
-  await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
+  // RD-05: the list's Refresh button became the palette's Refresh runs command; run it the way a person would.
+  await js(`document.querySelector('.rc-titlebar .rc-command').click()`);
+  await until(`!!document.querySelector('dialog.command-palette[open] input')`);
+  await js(`{ const input = document.querySelector('dialog.command-palette input');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '>Refresh runs');
+    input.dispatchEvent(new Event('input', { bubbles: true })); }`);
+  await until(`document.querySelector('.command-palette [role=option][aria-selected=true]')?.textContent.startsWith('Refresh runs')`);
+  await key('Enter');
+  await until(`!document.querySelector('dialog[open]')`);
   // With no end reason the core cannot say the goal was met, so the run reads Ended under its own group (QA-08).
   await until(`${row('test-run')}?.textContent.includes('Ended')`);
   assert.match(await js(groups), /Ended 1: Owner-entered test prompt/);

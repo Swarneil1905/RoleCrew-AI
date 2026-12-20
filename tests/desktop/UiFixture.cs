@@ -10,13 +10,14 @@ internal static class UiFixture
         // Each restarted host gets a new namespace. Two independent first launches both start at zero.
         private readonly long generation = BeginSession(profile);
         private long sequence;
-        private DateTimeOffset? pinned;
-        private long pinnedAt;
+        private sealed record Anchor(DateTimeOffset At, long Sequence);
+        private Anchor? anchor;
         internal string NextId() => $"{generation:x16}{Interlocked.Increment(ref sequence):x16}";
         // A seeder can move the clock to a chosen moment (mockup-v03 dates runs days apart); it still advances 125 ms per id.
-        internal void Pin(DateTimeOffset at) { pinnedAt = Interlocked.Read(ref sequence); pinned = at; }
-        public override DateTimeOffset GetUtcNow() => pinned is { } at
-            ? at.AddMilliseconds(125 * (Interlocked.Read(ref sequence) - pinnedAt))
+        // One immutable anchor, so runtime threads never see half of a move.
+        internal void Pin(DateTimeOffset at) => Volatile.Write(ref anchor, new Anchor(at, Interlocked.Read(ref sequence)));
+        public override DateTimeOffset GetUtcNow() => Volatile.Read(ref anchor) is { } pin
+            ? pin.At.AddMilliseconds(125 * (Interlocked.Read(ref sequence) - pin.Sequence))
             : new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero).AddDays(generation).AddMilliseconds(125 * Interlocked.Read(ref sequence));
 
         private static long BeginSession(string profile)
@@ -217,7 +218,8 @@ internal static class UiFixture
         if (runs.Get(run).State != "awaiting_approval") throw new InvalidDataException("Mockup run did not reach its expected state.");
     }
 
-    // The v0.3 canvas (RD-05): the gate pins the page clock to Now, in UTC, so ages read 2m, 1d and 3d.
+    // The v0.3 canvas (RD-05). The gate reads the screen half a minute after this moment (clock in tests/desktop/v03-screens.cjs),
+    // so ages read 2m, 1d and 3d.
     internal static readonly DateTimeOffset V03Now = new(2026, 11, 28, 6, 2, 0, TimeSpan.Zero);
     private static async Task SeedV03Async(RunService runs, CrewLibrary crews, Timeline timeline, string profile)
     {

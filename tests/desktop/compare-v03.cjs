@@ -59,7 +59,6 @@ for (const { name, target: targetName = name, regions, done } of manifest.screen
     assert.ok(entry, `${name} is marked done but tests/desktop/v03-screens.cjs has no entry for it`);
     const env = { ...process.env };
     delete env.ELECTRON_RUN_AS_NODE;
-    env.TZ = 'UTC'; // the canvas shows clock times in UTC, so every machine renders the same text
     const desktop = await _electron.launch({ args: [appDir, '--fixture', entry.fixture, ...flags], env });
     try {
       const page = await desktop.firstWindow();

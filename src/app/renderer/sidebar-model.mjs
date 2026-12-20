@@ -30,6 +30,7 @@ export function runMeta(run, now = new Date()) {
 // The line under a run that needs you. The summary carries a count, not the kinds, so it names the count.
 export function waitingNote(run) {
   if (run.state === 'needs_reconciliation') return 'Check what changed';
+  if (ending(run)?.label === 'Waiting for you') return 'Ready to accept';
   const count = run.pendingApprovals || 0;
   return count ? `${count} ${count === 1 ? 'approval' : 'approvals'} waiting` : 'Waiting for you';
 }

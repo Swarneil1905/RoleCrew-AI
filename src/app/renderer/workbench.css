@@ -39,8 +39,6 @@ svg { flex: none; vertical-align: middle; }
 .sidebar-note { padding: var(--space-8) var(--space-16); color: var(--text-muted); }
 .run-row { display: flex; width: 100%; flex-direction: column; gap: var(--space-4); border: 0; border-left: 2px solid transparent; border-radius: 0;
   padding: var(--space-12) var(--space-16); background: transparent; text-align: left; }
-.run-row.active { background: var(--bg-selected); border-left-color: var(--accent); }
-.run-row-title { overflow: hidden; text-overflow: ellipsis; max-width: 100%; white-space: nowrap; }
 .run-state { display: inline-flex; align-items: center; gap: var(--space-8); font-size: var(--type-label-size); line-height: var(--type-label-line-height); }
 .state-idle, .state-blocked { color: var(--text-muted); }
 .state-working { color: var(--accent); }

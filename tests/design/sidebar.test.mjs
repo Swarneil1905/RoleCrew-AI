@@ -74,4 +74,5 @@ test('a run that needs you says how many approvals wait, from the count the summ
   assert.equal(waitingNote({ state: 'awaiting_approval', pendingApprovals: 3 }), '3 approvals waiting');
   assert.equal(waitingNote({ state: 'needs_reconciliation', pendingApprovals: 0 }), 'Check what changed');
   assert.equal(waitingNote({ state: 'awaiting_approval', pendingApprovals: 0 }), 'Waiting for you');
+  assert.equal(waitingNote({ state: 'completed', endReason: 'crew_finished' }), 'Ready to accept');
 });
