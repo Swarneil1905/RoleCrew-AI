@@ -193,7 +193,8 @@ for (const fixture of fixtures) {
           if (fixture === 'showcase') {
             // A run stopped at its round limit: the Stopped word, the reason and the next step.
             await row.filter({hasText:'Draft the key rotation runbook.'}).first().click();
-            await page.locator('.status-bar :text-is("Stopped"):visible').first().waitFor();
+            // Workbench shows the run's state in the header chip (RD-05); Native keeps it in the status bar.
+            await page.locator((layout === 'native' ? '.status-bar' : '.run-frame-title') + ' :text-is("Stopped"):visible').first().waitFor();
             await page.getByRole('status', {name:'How this run ended'}).getByText('The huddle reached its limit of 1 round.').waitFor();
             await page.getByText('Rotation steps drafted').first().waitFor();
             await capture('stopped');
