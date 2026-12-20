@@ -70,9 +70,14 @@ test('a member\'s dispatch approval leaves the conversation once it is settled',
   let seq = 200;
   const at = '2026-11-28T06:00:09Z', system = { kind: 'system' };
   history.append([
-    { seq: ++seq, at, type: 'rolecrew.approval.requested', payload: { approvalId: 'd2', previewId: 'd2', detail: 'Send the instruction to qwen3:8b' }, actor: system },
+    { seq: ++seq, at, type: 'rolecrew.approval.requested', payload: { approvalId: 'd2', previewId: 'd2', kind: 'every_step', detail: 'Send the instruction to qwen3:8b' }, actor: system },
     { seq: ++seq, at, type: 'rolecrew.approval.decided', payload: { approvalId: 'd2', decision: 'approve' }, actor: { kind: 'user', id: 'owner' } }]);
   assert.ok(!conversationItems(history, 'All').some(item => item.approvalId === 'd2'));
+  // A write request cites the turn's preview; it stays once decided.
+  history.append([
+    { seq: ++seq, at, type: 'rolecrew.approval.requested', payload: { approvalId: 'w2', previewId: 'd2', kind: 'write', detail: 'Write a.cs' }, actor: system },
+    { seq: ++seq, at, type: 'rolecrew.approval.decided', payload: { approvalId: 'w2', decision: 'approve' }, actor: { kind: 'user', id: 'owner' } }]);
+  assert.ok(conversationItems(history, 'All').some(item => item.approvalId === 'w2'));
 });
 
 test('the dispatch preview shows while it waits for the owner', () => {
@@ -97,6 +102,8 @@ test('tool summaries say what happened in words, and count failures', () => {
     'Listed 1 folder · proposed 1 edit');
   assert.equal(toolSummary(calls([{ name: 'search', ok: true }, { name: 'search', ok: false }])), 'Ran 2 searches · 1 failed');
   assert.equal(toolSummary(calls([{ name: 'shell', ok: true }, { name: 'web_fetch', ok: true }])), 'Used 2 other tools');
+  assert.equal(toolSummary(calls([{ name: 'Search', ok: true }, { name: 'grep', ok: true }, { name: 'Read', ok: true }])),
+    'Read 1 file · ran 2 searches');
 });
 
 test('message times are hours and minutes on a 24-hour clock', () => {

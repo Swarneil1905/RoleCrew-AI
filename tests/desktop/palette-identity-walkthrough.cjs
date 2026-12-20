@@ -109,7 +109,8 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
   // seq 19 sits below the events the run-tabs walkthrough records next, so its history is unchanged.
   emit({ runId: 'second-run', events: [{ seq: 19, type: 'tool.completed', at: new Date().toISOString(), actor: { kind: 'agent', id: 'lead' },
     payload: { turnId: 'palette', toolCallId: 'grep', name: 'Search', ok: true, argsDigest: 'args-digest' } }] });
-  const row = `[...document.querySelectorAll('.thread-row')].find(row => row.textContent.includes('1 tool call · Search'))`;
+  // The Workbench conversation says what the tools did (RD-05 part 3).
+  const row = `[...document.querySelectorAll('.thread-row')].find(row => row.textContent.includes('Ran 1 search'))`;
   await until(`!!${row}`);
   await js(`${row}.focus()`);
   for (const expanded of ['true', 'false']) {

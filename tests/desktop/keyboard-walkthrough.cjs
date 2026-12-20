@@ -32,18 +32,19 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!!document.querySelector('[data-run-id="keys-run"]')`);
   await js(`document.querySelector('[data-run-id="keys-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Keyboard map' && document.querySelectorAll('.thread-row').length >= 4`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Keyboard map' && document.querySelectorAll('.thread-row').length >= 3`);
   const focusedRow = `document.activeElement?.closest?.('.thread-row')?.textContent || ''`;
   const decisions = () => requests.filter(request => request.method === 'approvals.decide' && request.params.approvalId.startsWith('keys-'));
 
-  // J and K move through rows, Enter expands a tool row, F focuses the filter.
+  // J and K move through rows, Enter expands a tool row, F focuses the filter. The conversation shows the tool line and the
+  // two waiting approvals; the settled dispatch is crew activity (RD-05 part 3).
   await js(`document.querySelector('.thread-row').focus()`);
   const first = await js(`document.activeElement.dataset.index`);
   press('J');
   await until(`document.activeElement.dataset.index === String(${first} + 1)`);
   press('K');
   await until(`document.activeElement.dataset.index === '${first}'`);
-  await js(`[...document.querySelectorAll('.thread-row')].find(row => row.textContent.includes('tool call')).focus()`);
+  await js(`[...document.querySelectorAll('.thread-row')].find(row => /tool call|Ran 1 search/.test(row.textContent)).focus()`);
   press('Enter');
   await until(`document.activeElement.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') === 'true'`);
   press('F');
