@@ -17,9 +17,15 @@
   border: 1px solid var(--border-strong); background: var(--bg-control); color: var(--text-primary); font-size: 13px; font-weight: 500;
   display: inline-flex; align-items: center; gap: 8px; }
 .run-frame-title .control-buttons button:hover { background: var(--bg-hover); }
-.run-frame-body { flex: 1; min-height: 0; overflow: auto; }
+.run-frame-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+/* Each view fills the body, so virtual lists (diff, events, spans) get a bounded viewport and render only what shows. */
+.run-frame-body > * { flex: 1 1 auto; min-height: 0; }
+.run-frame-body > .run-frame-trace-views { flex: none; }
+.run-frame-body > .run-inspector { padding: var(--space-16) var(--space-24); }
+.run-frame-body > .run-ledger, .run-frame-body > .diff-review { border-inline-start: 0; }
 .run-frame-trace-views { padding: 12px 28px 0; }
 .run-frame-conversation { flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.run-frame-conversation > * { flex: 1 1 auto; min-height: 0; }
 /* Narrow windows and high zoom: the conversation goes under the run instead of squeezing both. */
 @media (max-width: 1100px) {
   .run-frame { flex-direction: column; overflow: auto; }
