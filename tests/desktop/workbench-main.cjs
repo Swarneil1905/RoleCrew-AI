@@ -411,6 +411,8 @@ app.once('browser-window-created', (_event, window) => {
       await until(`document.querySelector('table tbody tr')?.innerText.includes('Waiting for you')`);
       await js(`document.querySelector('table tbody button').click()`);
       await until(`document.querySelector('[aria-label="Run detail"] .approval-card')`);
+      // Native keeps the run's branch, state and crew in the status bar until RD-11; the v0.3 Workbench moved them out (RD-05).
+      assert.equal(await js(`[...document.querySelectorAll('.status-bar > [data-status]')].map(b => b.dataset.status).slice(0, 3).join()`), 'branch,state,crew');
       // QA-12: run actions sit in the run detail header, and the stop confirm opens over the page without moving it.
       assert.deepEqual(await js(`[...document.querySelectorAll('[aria-label="Run detail"] .run-heading [data-action]')].map(b => b.dataset.action)`), ['approval', 'stop']);
       assert.equal(await js(`!!document.querySelector('.run-toolbar [data-action]')`), false, 'No run actions outside the run detail in Native');

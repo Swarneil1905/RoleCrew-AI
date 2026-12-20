@@ -1,6 +1,6 @@
 /* v0.3 run (RD-05), matching docs/design/mockups/v0.3/01-run: a 700 px column for the run and the conversation beside it. */
 .run-frame { display: flex; height: 100%; min-height: 0; }
-.run-frame-center { width: 700px; flex: 0 0 700px; min-width: 0; display: flex; flex-direction: column; background: var(--bg-surface);
+.run-frame-center { width: 700px; flex: 0 1 700px; min-width: 520px; display: flex; flex-direction: column; background: var(--bg-surface);
   border-right: 1px solid var(--border-subtle); }
 .run-frame-head { flex: none; padding: 16px 28px 0; border-bottom: 1px solid var(--border-subtle); line-height: 20px; }
 .run-frame-head .rc-tabs { margin-top: 14px; }
@@ -12,26 +12,31 @@
 .run-frame-title .rc-chip { flex: none; }
 .run-frame-title .run-controls { flex: none; position: relative; }
 .run-frame-title .control-buttons { display: flex; gap: 8px; }
-/* The run's actions take the design system's 30 px button (RunControls keeps its own markup for the confirm popover). */
-.run-frame-title .control-buttons button { height: 30px; min-height: 0; padding: 0 14px; border-radius: var(--radius-lg);
+/* The run's actions take the design system's 30 px button (RunControls keeps its own markup for the confirm popover,
+   whose Confirm stop keeps its danger style). */
+.run-frame-title .run-controls > .control-buttons > button { height: 30px; min-height: 0; padding: 0 14px; border-radius: var(--radius-lg);
   border: 1px solid var(--border-strong); background: var(--bg-control); color: var(--text-primary); font-size: 13px; font-weight: 500;
   display: inline-flex; align-items: center; gap: 8px; }
-.run-frame-title .control-buttons button:hover { background: var(--bg-hover); }
-.run-frame-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.run-frame-title .run-controls > .control-buttons > button:hover:not(:disabled) { background: var(--bg-hover); }
+/* Relative, so absolutely placed screen-reader text inside a view is clipped by this scroller, not by the page (QA-14). */
+.run-frame-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; position: relative; }
 /* Each view fills the body, so virtual lists (diff, events, spans) get a bounded viewport and render only what shows. */
 .run-frame-body > * { flex: 1 1 auto; min-height: 0; }
 .run-frame-body > .run-frame-trace-views { flex: none; }
-.run-frame-body > .run-inspector { padding: var(--space-16) var(--space-24); }
+.run-frame-body > .run-inspector, .run-frame-trace-panel { padding: var(--space-16) var(--space-24); }
+.run-frame-trace-panel { display: flex; flex-direction: column; }
+.run-frame-trace-panel > * { flex: 1 1 auto; min-height: 0; }
 .run-frame-body > .run-ledger, .run-frame-body > .diff-review { border-inline-start: 0; }
 .run-frame-trace-views { padding: 12px 28px 0; }
-.run-frame-conversation { flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.run-frame-conversation { flex: 1 1 440px; min-width: 360px; display: flex; flex-direction: column; min-height: 0; }
 .run-frame-conversation > * { flex: 1 1 auto; min-height: 0; }
 /* Narrow windows and high zoom: the conversation goes under the run instead of squeezing both. */
 @media (max-width: 1100px) {
   .run-frame { flex-direction: column; overflow: auto; }
-  .run-frame-center { width: auto; flex: none; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
+  .run-frame-center { width: auto; min-width: 0; flex: none; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
+  .run-frame-title { flex-wrap: wrap; row-gap: 8px; }
   .run-frame-body { flex: none; height: 70vh; }
-  .run-frame-conversation { flex: none; height: 80vh; }
+  .run-frame-conversation { flex: none; min-width: 0; height: 80vh; }
 }
 /* The frame fills the editor exactly, so the editor never scrolls (its scrollbar would narrow the 700 px column) and each
    pane scrolls on its own. */

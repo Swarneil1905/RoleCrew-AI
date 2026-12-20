@@ -3,7 +3,6 @@ import { Icon } from '../../design/Icon.js';
 import { RunControls, RunPreview } from '../run-forms.jsx';
 import { NewRun } from '../newrun/NewRun.jsx';
 import { Models } from '../models/Models.jsx';
-import { OutputHost } from '../AgentOutput.jsx';
 import { CrewSetup } from '../CrewSetup.jsx';
 import { ReviewInbox } from '../ReviewInbox.jsx';
 import { AgentsScreen } from '../AgentsScreen.jsx';
@@ -55,7 +54,7 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
 
 // Open approval goes to the thread (Workbench) or the run detail (Native) and focuses the approval's first usable button.
 // The thread and the approval preview load after the click, so it looks again for up to a second.
-function openApproval(run, native, openRunAt) {
+export function openApproval(run, native, openRunAt) {
   if (!native) openRunAt(run.runId, { tab: 'thread' });
   const target = native ? '.analyst-message[role=status] button:not(:disabled)' : '.approval-card.awaiting button:not(:disabled)';
   let tries = 60;
@@ -63,7 +62,7 @@ function openApproval(run, native, openRunAt) {
   requestAnimationFrame(focus);
 }
 
-export function EditorArea({ regions, section, active, crewOpened, run, client, refresh, renderRunControls, outputHost, appearance, ...props }) {
+export function EditorArea({ regions, section, active, crewOpened, run, client, refresh, renderRunControls, appearance, ...props }) {
   const { native, runList } = regions;
   const homeProps = { client, connected: props.connected, runs: props.runs || [], onNewRun: props.onNewRun,
     openRun: item => props.openRunAt(item.runId, { tab: 'thread' }), openModels: () => props.navigateRun({ type: 'setSection', section: 'connections' }) };
@@ -80,11 +79,11 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
     {native && props.error && <div className="analyst-message" role="alert"><Icon name="failed" />
       <span>Couldn’t refresh runs.
         {' ' + String(props.error).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}</span><button onClick={refresh}>Retry</button></div>}
-    <OutputHost.Provider value={outputHost}>
       <main className={native && section === 'runs' ? 'editor-main analyst-split' : 'editor-main'}
         data-focus-region={native ? undefined : true} tabIndex={-1}>
         {runList}
-        <section id="Editor-body" role="region" aria-label={section === 'runs' ? 'Run detail' : sectionNames[section] || section}
+        <section id="Editor-body" role="region" aria-label={section !== 'runs' ? sectionNames[section] || section
+          : active === 'welcome' ? 'Home' : active === 'new' ? 'New run' : 'Run detail'}
             data-focus-region={native || undefined} tabIndex={native ? -1 : undefined}>
           {section === 'home' && <Home {...homeProps} />}
           {section === 'settings' && <Settings {...appearance} />}
@@ -107,6 +106,5 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
             openModels={homeProps.openModels} openCrew={props.openCrew} /></div>}
         </section>
       </main>
-    </OutputHost.Provider>
   </>;
 }

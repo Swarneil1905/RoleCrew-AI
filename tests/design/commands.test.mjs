@@ -149,3 +149,13 @@ test('RD-04: every section is a Go to command, so dropping the menu bar and the 
   assert.deepEqual(visited, ['home', 'runs', 'review', 'crews', 'agents', 'connections', 'settings']);
   assert.equal(searchPalette('>go to agents', { commands })[0].command.id, 'go.agents');
 });
+
+test('RD-05: a New run draft is discarded from the palette while one is open', () => {
+  const discard = commands.find(command => command.id === 'run.discardDraft');
+  assert.equal(discard.title, 'Discard New run draft');
+  assert.equal(discard.when({ draftOpen: false }), false);
+  assert.equal(discard.when({ draftOpen: true }), true);
+  let discarded = 0;
+  discard.run({ discardDraft: () => discarded++ });
+  assert.equal(discarded, 1);
+});

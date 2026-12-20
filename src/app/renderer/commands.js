@@ -16,6 +16,8 @@ const runView = (action, extra = () => true) => ({ run: ctx => ctx.navigateRun(a
 export const commands = [
   { id: 'palette.open', title: 'Command palette', keys: { ctrl: true, key: 'k' }, menu: 'View', run: ctx => ctx.openPalette() },
   { id: 'run.new', title: 'New run', keys: { ctrl: true, key: 'n' }, menu: 'File', run: ctx => ctx.newRun() },
+  // RD-05: with no tab strip, a New run draft is discarded from here (the New run form itself is RD-07's).
+  { id: 'run.discardDraft', title: 'Discard New run draft', menu: 'File', run: ctx => ctx.discardDraft(), when: ctx => !!ctx.draftOpen },
   { id: 'run.export', title: 'Export transcript', menu: 'File', ...runControl('run.export') },
   // The runs list keeps itself current from run events; this asks the core again, as its Refresh button used to.
   { id: 'runs.refresh', title: 'Refresh runs', menu: 'Run', run: ctx => ctx.view('runs.refresh'), when: ctx => ctx.exists('.runs-list') },

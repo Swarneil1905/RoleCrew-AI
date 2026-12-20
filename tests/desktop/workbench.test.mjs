@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readLayout, clampLayout, closeTab, runState, selectLayout } from '../../src/app/renderer/workbench-state.js';
+import { readLayout, clampLayout, runState, selectLayout } from '../../src/app/renderer/workbench-state.js';
 
 test('v1 migrates its frame and theme together and keeps the sidebar width', () => {
   for (const theme of ['dark', 'light', 'system']) {
@@ -48,11 +48,6 @@ test('layout recovery ignores corrupt, stale, or out-of-range profile data', () 
   assert.equal(layout.sidebarOpen, false);
 });
 
-test('closing an active editor chooses its neighbor and retains welcome', () => {
-  assert.deepEqual(closeTab(['welcome', 'one', 'two'], 'one', 'one'), { tabs: ['welcome', 'two'], active: 'two' });
-  assert.deepEqual(closeTab(['welcome', 'one'], 'one', 'one'), { tabs: ['welcome'], active: 'welcome' });
-  assert.deepEqual(closeTab(['welcome'], 'welcome', 'welcome'), { tabs: ['welcome'], active: 'welcome' });
-});
 
 test('recorded states map to visible labels, including recovery', () => {
   // Without an end reason a completed run cannot say its goal was met (QA-08); an accepted one reads Done through its ending.

@@ -26,7 +26,7 @@ export function headerMeta(run) {
   return [crewTitle(run), started && 'started ' + started].filter(Boolean).join(' · ');
 }
 
-const tones = { waiting: 'waiting', working: 'accent', done: 'success' };
+const tones = { waiting: 'waiting', working: 'accent', done: 'success', failed: 'danger' };
 export function stateChip(run) {
   const { label, icon } = runStateOf(run);
   return { label, tone: tones[icon] || 'neutral' };

@@ -25,16 +25,18 @@ export function RunFrame({ run, header, files, ledger, tab, select, pane, panel,
   const tabs = [{ id: 'thread', label: 'Crew' }, { id: 'diff', label: 'Changes', count: files || undefined },
     { id: 'ledger', label: 'Plan', count: plan ?? undefined }, { id: 'inspector', label: 'Trace' }]
     .map(item => ({ ...item, domId: 'Run-' + item.id, panel: 'Run-body' }));
+  const spoken = { diff: files === 1 ? 'Changes, 1 file' : `Changes, ${files} files`, ledger: `Plan, ${plan} done` };
   const current = tabs.find(item => item.id === tab) || tabs[0];
   return <div className="run-frame">
     <section className="run-frame-center" aria-label={'Run · ' + runTitle(run.goal)}>
-      <div className="run-frame-head">{header}<Tabs label="Run views" tabs={tabs} value={current.id} onChange={select} /></div>
-      <div className="run-frame-body" id="Run-body" role="tabpanel" aria-label={current.label}>
+      <div className="run-frame-head">{header}<Tabs label="Run views" value={current.id} onChange={select}
+        tabs={tabs.map(item => item.count == null ? item : { ...item, ariaLabel: spoken[item.id] })} /></div>
+      <div className="run-frame-body" id="Run-body" role="tabpanel" aria-labelledby={current.domId}>
         {current.id === 'inspector' && <div className="run-frame-trace-views">
           <Segmented size="sm" label="Trace view" value={panel} onChange={setPanel} options={traceViews} /></div>}
-        {pane(current.id)}
+        {current.id === 'inspector' && panel !== 'Trace' ? <div className="run-frame-trace-panel">{pane(current.id)}</div> : pane(current.id)}
       </div>
     </section>
-    <aside className="run-frame-conversation" aria-label="Conversation">{conversation}</aside>
+    <aside className="run-frame-conversation" aria-label="Conversation" data-focus-region tabIndex={-1}>{conversation}</aside>
   </div>;
 }

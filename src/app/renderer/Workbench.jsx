@@ -7,7 +7,7 @@ import { navigate, restoreNavigation } from './navigation.js';
 import { useSettings } from './settings/use-settings.js';
 import { TitleBar } from './frame/TitleBar.jsx';
 import { ActivityBar, Rail, railCurrent, railSelect } from './frame/ActivityBar.jsx';
-import { EditorArea } from './frame/EditorArea.jsx';
+import { EditorArea, openApproval } from './frame/EditorArea.jsx';
 import { StatusBar, useConnectionHealth } from './frame/StatusBar.jsx';
 import { workbenchLayout } from './layouts/WorkbenchLayout.jsx';
 import { CommandPalette } from './frame/CommandPalette.jsx';
@@ -86,7 +86,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   function close(runId) {
     if (runId === 'new') { setDraftOpen(false); setCreating(false); setDraft({}); } else dispatch({ type: 'closeRun', runId });
     requestAnimationFrame(() => {
-      const next = document.querySelector('.editor-tabs [aria-selected=true], .analyst-runs [aria-current=true]')
+      const next = document.querySelector('.runs-list-head .rc-btn, .analyst-runs [aria-current=true]')
         || document.querySelector('.analyst-runs input');
       next?.focus();
     });
@@ -106,9 +106,10 @@ export function Workbench({ renderThread, renderRunControls }) {
     else if (action === 'again') newRun(rerunSeed(run, false));
     else if (!['export', 'pause', 'resume'].includes(action)) {
       open(run);
-      // The run header owns Stop's confirmation; the approval card in the conversation takes Open approval's focus.
-      const press = () => action === 'approval' ? document.querySelector('.approval-card.awaiting button:not(:disabled)')?.focus()
-        : document.querySelector(`.run-frame-title [data-action="${action}"]:not(:disabled), .run-heading [data-action="${action}"]:not(:disabled)`)?.click();
+      // Open approval waits for the run's history to bring the card; the header owns Stop's confirmation.
+      if (action === 'approval') return openApproval(run, native, openRunAt);
+      const action$ = `[data-action="${action}"]:not(:disabled)`;
+      const press = () => document.querySelector(`.run-frame-title ${action$}, .run-heading ${action$}`)?.click();
       requestAnimationFrame(() => requestAnimationFrame(press));
     } else {
       const label = runTitle(run.goal);
@@ -130,7 +131,7 @@ export function Workbench({ renderThread, renderRunControls }) {
     dispatch({ type: 'welcome' });
   }
   const rail = { active, navigation, runs, setSection, dispatch, setCreating, newRun };
-  const api = { activeRunId, newRun,
+  const api = { activeRunId, newRun, draftOpen, discardDraft: () => close('new'),
     openPalette, toggleSidebar: () => setLayout(previous => ({ ...previous, sidebarOpen: !previous.sidebarOpen })),
     setLayout: changeLayout, setTheme: theme => updateLayout({ theme }),
     runView: section === 'runs' && activeRunId ? navigation.openRuns.find(item => item.runId === activeRunId) : null,
@@ -185,7 +186,7 @@ export function Workbench({ renderThread, renderRunControls }) {
       if (event.key === 'F6') {
         event.preventDefault();
         const regions = [...document.querySelectorAll('[data-focus-region]')];
-        const index = regions.findIndex(region => region.contains(document.activeElement));
+        const index = regions.findLastIndex(region => region.contains(document.activeElement)); // innermost, for nested regions
         const next = regions[(index + (event.shiftKey ? -1 : 1) + regions.length) % regions.length];
         const controls = next?.querySelectorAll('button, [tabindex="0"], input, select, textarea') || [];
         const first = [...controls].find(control => !control.matches(':disabled') && control.getClientRects().length);

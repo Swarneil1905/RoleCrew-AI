@@ -24,6 +24,7 @@ test('the chip uses the run state word and its tone', () => {
   assert.deepEqual(stateChip({ state: 'running' }), { label: 'Running', tone: 'accent' });
   assert.deepEqual(stateChip({ state: 'completed', endReason: 'accepted' }), { label: 'Done', tone: 'success' });
   assert.deepEqual(stateChip({ state: 'paused' }), { label: 'Paused', tone: 'neutral' });
+  assert.equal(stateChip({ state: 'failed' }).tone, 'danger', 'a failed run keeps a colour signal beside its word');
 });
 
 test('the Plan tab counts done steps of the plan, and says nothing before there is one', () => {

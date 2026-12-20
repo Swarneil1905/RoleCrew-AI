@@ -2,14 +2,12 @@ import { startSection } from './settings-model.mjs';
 const sections = ['home', 'runs', 'review', 'crews', 'agents', 'connections', 'settings'];
 const panels = ['Trace', 'Checks', 'Events', 'Output'];
 export const runTabs = ['thread', 'diff', 'ledger', 'inspector'];
-const pairs = ['diff', 'ledger'];
 const validRun = id => typeof id === 'string' && id.length > 0 && id !== 'welcome';
-const newRun = runId => ({ runId, tab: 'thread', split: false, pair: 'diff' });
+const newRun = runId => ({ runId, tab: 'thread' });
 
-// Each open run keeps its sub-tab, whether Thread is split beside Diff or Ledger, and the last deep-link target.
+// Each open run keeps its view and the last deep-link target (RD-05 removed split view).
 function restoreRun(item) {
-  const run = { ...newRun(item.runId), tab: runTabs.includes(item.tab) ? item.tab : 'thread', split: item.split === true,
-    pair: pairs.includes(item.pair) ? item.pair : 'diff' };
+  const run = { ...newRun(item.runId), tab: runTabs.includes(item.tab) ? item.tab : 'thread' };
   if (typeof item.diffPath === 'string' && item.diffPath) {
     run.diffPath = item.diffPath;
     // A string names one revision; null keeps an approval link that cited none, so it still reads as unavailable.
@@ -64,7 +62,7 @@ export function navigate(state, action) {
     case 'selectTab':
       if (!runTabs.includes(action.tab)) return state;
       return updateActive(state, run => {
-        const next = { ...run, tab: action.tab, pair: pairs.includes(action.tab) ? action.tab : run.pair };
+        const next = { ...run, tab: action.tab };
         if (typeof action.diffPath === 'string') {
           next.diffPath = action.diffPath;
           if (typeof action.diffProposal === 'string' || action.diffProposal === null) next.diffProposal = action.diffProposal;
@@ -83,9 +81,8 @@ export function navigate(state, action) {
     case 'cycleTab':
       return updateActive(state, run => {
         const tab = runTabs[(runTabs.indexOf(run.tab) + action.delta + runTabs.length) % runTabs.length];
-        return { ...run, tab, pair: pairs.includes(tab) ? tab : run.pair };
+        return { ...run, tab };
       });
-    case 'toggleSplit': return updateActive(state, run => ({ ...run, split: !run.split }));
     case 'selectPanel': return panels.includes(action.panelTab) ? { ...state, panelTab: action.panelTab } : state;
     case 'setSection': return sections.includes(action.section) ? { ...state, section: action.section } : state;
     default: return state;

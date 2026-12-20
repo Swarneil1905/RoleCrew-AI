@@ -13,5 +13,4 @@
 .run-pane > .run-inspector { padding: var(--space-16) var(--space-24); }
 .run-pane > .diff-review { border-inline-start: 0; }
 .run-thread .row-link { color: var(--accent); margin-left: var(--space-8); }
-@media (max-width: 900px) { .run-panes.split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
-  .run-panes.split > .run-pane + .run-pane { border-inline-start: 0; border-top: 1px solid var(--border-subtle); } }
+

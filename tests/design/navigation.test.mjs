@@ -16,14 +16,13 @@ test('opening and closing tabs retain their order and select the adjacent run', 
   assert.strictEqual(close(two, 'unknown'), two);
 });
 
-test('run tabs, split, panel and section update independently and survive profile reload', () => {
+test('run views, the Trace view and the section update independently and survive profile reload', () => {
   let state = open(empty(), 'one');
   state = navigate(state, { type: 'selectTab', tab: 'diff' });
-  state = navigate(state, { type: 'toggleSplit' });
   state = open(state, 'two');
   state = navigate(state, { type: 'selectPanel', panelTab: 'Output' });
   state = navigate(state, { type: 'setSection', section: 'crews' });
-  assert.deepEqual(state.openRuns, [{ runId: 'one', tab: 'diff', split: true, pair: 'diff' }, { runId: 'two', tab: 'thread', split: false, pair: 'diff' }]);
+  assert.deepEqual(state.openRuns, [{ runId: 'one', tab: 'diff' }, { runId: 'two', tab: 'thread' }]);
   assert.equal(state.panelTab, 'Output');
   assert.equal(state.section, 'crews');
   assert.deepEqual(restoreNavigation(JSON.stringify(state)), state);
@@ -32,10 +31,10 @@ test('run tabs, split, panel and section update independently and survive profil
   assert.equal(welcome.activeRunId, null);
   assert.deepEqual(welcome.openRuns, state.openRuns);
   assert.equal(welcome.section, 'runs');
-  assert.strictEqual(navigate(welcome, { type: 'toggleSplit' }), welcome, 'split needs an open run');
+  assert.strictEqual(navigate(state, { type: 'toggleSplit' }), state, 'RD-05: split view is gone, so the action changes nothing');
 });
 
-test('sub-tabs cycle, split keeps its pair per run, and deep links carry their target', () => {
+test('sub-tabs cycle per run and deep links carry their target', () => {
   let state = open(open(empty(), 'one'), 'two');
   const tabOf = (s, runId) => s.openRuns.find(run => run.runId === runId);
   for (const expected of ['diff', 'ledger', 'inspector', 'thread']) {
@@ -44,13 +43,11 @@ test('sub-tabs cycle, split keeps its pair per run, and deep links carry their t
   }
   state = navigate(state, { type: 'cycleTab', delta: -1 });
   assert.equal(tabOf(state, 'two').tab, 'inspector');
-  state = navigate(state, { type: 'selectTab', tab: 'ledger' });
-  state = navigate(state, { type: 'toggleSplit' });
   state = navigate(state, { type: 'selectTab', tab: 'thread' });
-  assert.deepEqual(tabOf(state, 'two'), { runId: 'two', tab: 'thread', split: true, pair: 'ledger' }, 'Thread keeps the ledger beside it');
-  assert.equal(tabOf(state, 'one').split, false, 'split is per run');
+  assert.deepEqual(tabOf(state, 'two'), { runId: 'two', tab: 'thread' });
+  assert.equal(tabOf(state, 'one').tab, 'thread', 'each run keeps its own view');
   state = navigate(state, { type: 'selectTab', tab: 'diff', diffPath: 'src/Returns.cs' });
-  assert.deepEqual(tabOf(state, 'two'), { runId: 'two', tab: 'diff', split: true, pair: 'diff', diffPath: 'src/Returns.cs' });
+  assert.deepEqual(tabOf(state, 'two'), { runId: 'two', tab: 'diff', diffPath: 'src/Returns.cs' });
   state = navigate(state, { type: 'selectTab', tab: 'inspector', spanSeq: 12 });
   assert.equal(tabOf(state, 'two').spanSeq, 12);
   state = navigate(navigate(state, { type: 'openRun', runId: 'one' }), { type: 'openRun', runId: 'two' });
@@ -83,6 +80,6 @@ test('corrupt, incompatible or partially invalid saved navigation recovers witho
   const saved = { ...empty(), section: 'bad', panelTab: 'unknown', activeRunId: 'missing', split: 'yes',
     openRuns: [null, { runId: 'one', tab: 'bad', split: 'yes', pair: 'inspector', diffPath: 4, spanSeq: -1 }, { runId: 'one', tab: 'diff' },
       { runId: 'welcome' }] };
-  assert.deepEqual(restoreNavigation(JSON.stringify(saved)), { ...empty(), openRuns: [{ runId: 'one', tab: 'thread', split: false, pair: 'diff' }] });
-  assert.equal('split' in empty(), false, 'split is stored per run');
+  assert.deepEqual(restoreNavigation(JSON.stringify(saved)), { ...empty(), openRuns: [{ runId: 'one', tab: 'thread' }] },
+    'saved split and pair fields from before RD-05 are dropped');
 });

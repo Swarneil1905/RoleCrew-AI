@@ -28,7 +28,7 @@ export function spanSummary(span) {
     tokens: tokens || null, cost: attrs['rolecrew.cost.usd'] ?? null };
 }
 
-// The latest ten spans, newest first. Opening one selects that exact span in the Inspector tab.
+// The run checks with their status words: the Trace tab's Checks view and the inspector's footer.
 export function ChecksList({ checks }) {
   return <ul className="run-checks" aria-label="Run checks">{checks.map(check => <li key={check.id} className={'check-' + check.status}>
     <span className={'check-status state-' + checkIcons[check.status]}><Icon name={checkIcons[check.status]} />{checkWords[check.status]}</span>

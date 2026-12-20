@@ -29,12 +29,6 @@ export function selectLayout(previous, layout) {
   }
   return { ...previous, layout };
 }
-export function closeTab(tabs, active, closing) {
-  if (closing === 'welcome') return { tabs, active };
-  const index = tabs.indexOf(closing);
-  const next = tabs.filter(tab => tab !== closing);
-  return { tabs: next, active: active === closing ? next[Math.min(index, next.length - 1)] : active };
-}
 export function runState(state) {
   return ({ planned: { label: 'Planned', icon: 'idle' }, running: { label: 'Running', icon: 'working' },
     awaiting_approval: { label: 'Waiting for you', icon: 'waiting' }, paused: { label: 'Paused', icon: 'idle' },
