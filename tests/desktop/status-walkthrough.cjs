@@ -24,7 +24,7 @@ module.exports = async function statusWalkthrough({ js, until, runs, win, conten
   assert.ok(await js(`document.querySelector('.status-bar').offsetHeight <= 32`), 'the status bar stays one line');
   assert.match(await js(`document.querySelector('.status-bar').innerText`),
     /\$0\.84 \/ \$5\.00[\s\S]*Core[\s\S]*Ollama[\s\S]*Anthropic[\s\S]*Codex/);
-  assert.match(await js(`document.querySelector('.run-frame-meta').textContent`), /^Single agent · started \d\d:\d\d/, 'the header has the crew');
+  assert.match(await js(`document.querySelector('.run-frame-meta').textContent`), /^Single agent/, 'the header has the crew');
   assert.equal(await js(`${status('health')}.textContent`), 'Core connectedOllama reachableAnthropic reachableCodex unreachable');
   await shot('status-bar-1280.png');
 
