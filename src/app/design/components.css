@@ -45,7 +45,8 @@
 
 /* Tabs */
 .rc-tabs { display: flex; gap: 24px; }
-.rc-tabs button { padding: 0 0 11px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: var(--type-body-weight); }
+.rc-tabs button { min-height: 0; min-width: 0; border-radius: 0; padding: 0 0 11px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: var(--type-body-weight); }
+.rc-tabs button:hover:not(:disabled) { background: transparent; color: var(--text-primary); }
 .rc-tabs button[aria-selected='true'] { border-bottom-color: var(--accent); color: var(--text-primary); font-weight: 500; }
 .rc-tabs .rc-tab-count { margin-left: 6px; font-size: 11px; color: var(--text-muted); }
 
