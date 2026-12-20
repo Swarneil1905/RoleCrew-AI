@@ -319,6 +319,7 @@ app.once('browser-window-created', (_event, window) => {
       await navigationReload;
       await until("document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'");
       assert.equal(await js("document.querySelector('.run-frame-trace-views [aria-pressed=true]')?.textContent"), 'Output');
+      await click('Spans'); await runTab('Crew'); // leave the run as the shared walkthroughs expect it
       await require('./palette-walkthrough.cjs')({ contents, js, until, key, requests });
       await require('./palette-identity-walkthrough.cjs')({ js, until, key, requests, runs, crewDelays, setCatalog: next => { catalog = next; },
         emit: events => transport.emit('batch', { params: events }),
