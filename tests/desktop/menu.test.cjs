@@ -66,7 +66,7 @@ test('the app has no native menu, keeps its edit, zoom and full screen keys and 
 
     // The palette reaches the same window actions through the preload bridge (UI-54).
     const viewItem = async name => {
-      await page.keyboard.press('Control+K');
+      await page.locator('.rc-titlebar .rc-command').click();
       await page.getByRole('combobox', {name: 'Search runs, crews and commands'}).fill('>' + name);
       await page.getByRole('option', {name: new RegExp('^' + name)}).first().click();
     };
