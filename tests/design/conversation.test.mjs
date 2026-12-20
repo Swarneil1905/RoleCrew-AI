@@ -65,6 +65,16 @@ test('To you shows what needs the owner, and a settled run start is not shown at
   assert.ok(!conversationItems(history, 'All').some(item => item.approvalId === 'd'));
 });
 
+test('a member\'s dispatch approval leaves the conversation once it is settled', () => {
+  const history = run();
+  let seq = 200;
+  const at = '2026-11-28T06:00:09Z', system = { kind: 'system' };
+  history.append([
+    { seq: ++seq, at, type: 'rolecrew.approval.requested', payload: { approvalId: 'd2', previewId: 'd2', detail: 'Send the instruction to qwen3:8b' }, actor: system },
+    { seq: ++seq, at, type: 'rolecrew.approval.decided', payload: { approvalId: 'd2', decision: 'approve' }, actor: { kind: 'user', id: 'owner' } }]);
+  assert.ok(!conversationItems(history, 'All').some(item => item.approvalId === 'd2'));
+});
+
 test('the dispatch preview shows while it waits for the owner', () => {
   const history = new ThreadHistory();
   history.append([{ seq: 1, at: '2026-11-28T06:00:00Z', type: 'rolecrew.dispatch.previewed',

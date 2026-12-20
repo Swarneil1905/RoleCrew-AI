@@ -289,8 +289,15 @@ internal static class UiFixture
             null, 0, crews, "bug-fix").RunId;
         var packet = runs.Preview(fix);
         runs.Approve(packet.PreviewId, packet.ConsentScope);
-        while (!runs.PendingApprovals(fix).Any(row => row.GetProperty("kind").GetString() == "write"))
+        // Each member runs on its own model, so each turn has its own dispatch to approve before patch-author asks to write.
+        bool Writing() => runs.PendingApprovals(fix).Any(row => row.GetProperty("kind").GetString() == "write");
+        while (!Writing())
+        {
+            if (runs.Get(fix).State == "awaiting_approval" && !Writing())
+                try { var next = runs.Preview(fix); runs.Approve(next.PreviewId, next.ConsentScope); }
+                catch (InvalidOperationException) { } // The write request arrived between the checks.
             await Task.Delay(20, timeout.Token);
+        }
         // The plan the canvas shows as 2 of 4, set once the run waits for the owner, so no stall check sees an idle plan.
         runs.Ledger.SetPlan(fix, [new("plan", "Plan agreed"), new("test", "Failing test written"), new("fix", "Apply the fix"),
             new("review", "Review by patch-reviewer")]);
