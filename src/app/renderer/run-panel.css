@@ -1,10 +1,4 @@
 .panel-state { margin: 0; }
-.panel-trace { width: 100%; border-collapse: collapse; font-size: var(--type-label-size); }
-.panel-trace th, .panel-trace td { text-align: left; padding: var(--space-4) var(--space-8); white-space: nowrap;
-  border-bottom: 1px solid var(--border-subtle); }
-.panel-trace thead th { color: var(--text-muted); font-weight: inherit; }
-.panel-trace tbody th { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; max-width: 40ch; }
-.panel-trace :is(td, th):is(:nth-child(3), :nth-child(4), :nth-child(5)) { text-align: right; font-family: var(--type-mono-font-family); }
 .span-kind { display: inline-block; padding: 0 var(--space-4); border: 1px solid var(--border-control); color: var(--text-secondary);
   font: var(--type-mono-size) var(--type-mono-font-family); }
 .run-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-8); }
@@ -16,4 +10,3 @@
 .panel-event { position: absolute; left: 0; right: 0; height: 22px; display: grid; grid-template-columns: 8ch 10ch minmax(0, 1fr) 16ch;
   gap: var(--space-8); align-items: center; font-size: var(--type-label-size); }
 .panel-event .mono { font-family: var(--type-mono-font-family); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.panel-host { height: 100%; }

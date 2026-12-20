@@ -92,7 +92,6 @@
 .analyst .editor-column { background: var(--bg-app); padding: 0 var(--space-12) var(--space-12) 0; }
 .analyst .editor-main { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-popover); }
 .analyst .thread-filters, .analyst .resize-handle:not(.vertical),
-.analyst .bottom-panel { display: none; }
 .analyst .run-heading { padding: var(--space-16) var(--space-16) var(--space-4); border: 0; }
 .analyst .run-heading > div:first-child { display: flex; flex-direction: column; flex: 1 1 14rem; min-width: 0; }
 /* QA-12: the run actions share the header with the title; in a narrow pane they wrap under it rather than widen the pane. */

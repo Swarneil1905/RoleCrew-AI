@@ -64,7 +64,7 @@ function openApproval(run, native, openRunAt) {
 }
 
 export function EditorArea({ regions, section, active, crewOpened, run, client, refresh, renderRunControls, outputHost, appearance, ...props }) {
-  const { native, runList, editorTabs } = regions;
+  const { native, runList } = regions;
   const homeProps = { client, connected: props.connected, runs: props.runs || [], onNewRun: props.onNewRun,
     openRun: item => props.openRunAt(item.runId, { tab: 'thread' }), openModels: () => props.navigateRun({ type: 'setSection', section: 'connections' }) };
   const showDraft = active === 'new';
@@ -76,7 +76,6 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
   // QA-12: Workbench keeps its run actions in the bar over the run tab; Native puts them in the run detail header.
   const actions = controls && <div key={run.runId}>{renderRunControls ? renderRunControls(controls) : <RunControls {...controls} />}</div>;
   return <>
-    {native && editorTabs}
     {run && runView && <RunEnding run={run} client={client} refresh={refresh} onNewRun={props.onNewRun} />}
     {native && props.error && <div className="analyst-message" role="alert"><Icon name="failed" />
       <span>Couldn’t refresh runs.

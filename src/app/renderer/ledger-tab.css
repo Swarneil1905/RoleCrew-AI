@@ -23,6 +23,3 @@
 .ledger-spend td { text-align: right; font-family: var(--type-mono-font-family); font-variant-numeric: var(--type-numeric-variant); }
 .ledger-spend thead th { color: var(--text-muted); font-weight: var(--type-label-weight); }
 .ledger-stall { margin: var(--space-8) 0 0; display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
-.run-subtabs .ledger-toggle { flex: none; align-self: center; margin-right: var(--space-4); border-color: transparent; background: transparent;
-  color: var(--text-secondary); font-size: var(--type-label-size); }
-.run-subtabs .ledger-toggle[aria-pressed=true] { color: var(--accent); background: var(--bg-selected); }
