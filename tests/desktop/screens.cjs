@@ -167,9 +167,8 @@ for (const fixture of fixtures) {
             await page.getByRole('radio',{name:/Analyst debate/}).waitFor();
             await capture('new-run');
             await nav('Crews');
-            await page.getByRole('button',{name:'Test with fake agents'}).waitFor();
-            await page.getByLabel('Saved crew').selectOption('analyst-debate');
-            await page.waitForFunction(() => document.querySelector('[aria-label="Crew name"]').value === 'analyst-debate');
+            await page.getByRole('button',{name:/^Analyst debate/}).click();
+            await page.getByRole('button',{name:'Edit crew Analyst debate'}).waitFor();
             await capture('crew-setup');
             await nav('Agents');
             await page.locator('.mission').waitFor();

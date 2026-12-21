@@ -22,7 +22,7 @@ const screens = [
   ['02-diff', 'mockup-v02', page => tab(page, 'diff', '.diff-file')],
   ['03-inspector', 'mockup-v02', page => tab(page, 'inspector', '.run-inspector .span-list [role=treeitem]')],
   ['04-new-run', 'mockup-v02', page => page.getByRole('button', { name: /^[＋+\s]*New run$/ }).first().click().then(() => page.getByRole('radio', { name: /Analyst debate/ }).waitFor())],
-  ['05-crew', 'mockup-v02', page => nav(page, 'Crews').then(() => page.getByRole('button', { name: 'Test with fake agents' }).waitFor())],
+  ['05-crew', 'mockup-v02', page => nav(page, 'Crews').then(() => page.getByRole('button', { name: 'Edit crew Bug fix' }).waitFor())],
   ['06-models', 'mockup-v02', page => nav(page, 'Models').then(() => page.locator('[data-provider-row=ollama] .provider-status').waitFor())],
   ['07-settings', 'mockup-v02', page => nav(page, 'Settings').then(() => page.getByRole('heading', { name: 'Settings', exact: true }).waitFor())],
   ['08-native', 'mockup-v02', async page => { await native(page); await page.locator('.analyst-runs tbody button', { hasText: 'CSV import drops' }).click(); }],

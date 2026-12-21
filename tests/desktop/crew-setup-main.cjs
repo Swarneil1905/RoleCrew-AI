@@ -154,6 +154,8 @@ app.once('browser-window-created', (_, window) => {
       window.webContents.reload();
       await until("document.querySelector('.status-bar')?.textContent.includes('Core connected')");
       await click('Crews');
+      await until(field('Edit crew Bug fix'));
+      await click('Edit crew Bug fix');
       await until(savedCrewOption);
       await set('Saved crew', 'setup-test');
       await until(field('Edit setup-lead'));

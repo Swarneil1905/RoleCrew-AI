@@ -199,7 +199,7 @@ app.once('browser-window-created', (_event, window) => {
       const enter = () => { for (const type of ['keyDown', 'char', 'keyUp']) contents.sendInputEvent({ type, keyCode: type === 'char' ? '\r' : 'Enter' }); };
       contents.focus();
       for (const [section, ready] of [['review', "document.querySelector('main h1')?.textContent === 'Review'"],
-        ['crews', "document.querySelector('main h1')?.textContent === 'Crew setup'"], ['connections', "document.querySelector('main h1')?.textContent === 'Models'"],
+        ['crews', "document.querySelector('main h1')?.textContent === 'Crews'"], ['connections', "document.querySelector('main h1')?.textContent === 'Models'"],
         ['settings', "!!document.querySelector('.settings-nav')"], ['home', "!!document.querySelector('#Editor-body .home')"]]) {
         await js(`document.querySelector('.rc-rail [data-section=${section}]').focus()`);
         enter();
@@ -221,8 +221,8 @@ app.once('browser-window-created', (_event, window) => {
       await click('Appearance');
       await js(`document.querySelector('[data-choice="workbench"]').click()`);
       await js('document.querySelector("nav button[aria-label=Crews]").click()');
-      await until("document.querySelector('[aria-label=\"Saved crew\"]:not(:disabled)')");
-      await js("document.querySelector('.runs-list-head .rc-btn').focus()");
+      await until("document.querySelector('.board-list > button[aria-pressed=true]')");
+      await js("document.querySelector('.rc-rail [data-section=crews]').focus()");
       await key('F6');
       assert.equal(await js("document.activeElement.closest('main') !== null && !document.activeElement.closest('[hidden]')"), true);
       await js('document.querySelector("nav button[aria-label=Runs]").click()');

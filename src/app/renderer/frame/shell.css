@@ -30,4 +30,4 @@
 .rc-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--icon-idle); flex: none; }
 .rc-status-dot[data-tone='ok'] { background: var(--state-success); }
 .rc-status-dot[data-tone='failed'] { background: var(--state-danger); }
-.workbench:not(.analyst) .health-item { display: inline-flex; align-items: center; gap: 6px; }
+.workbench:not(.analyst) .health-item { letter-spacing: -.05px; display: inline-flex; align-items: center; gap: 6px; }

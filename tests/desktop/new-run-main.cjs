@@ -115,6 +115,10 @@ app.whenReady().then(async () => {
     assert.equal(await js("document.querySelector('.nr-workspaces [aria-checked=true] .nr-branch').textContent"), 'Couldn’t check');
     await click('Check again');
     await until("document.querySelector('.nr-workspaces [aria-checked=true] .nr-branch').textContent === 'main'");
+    // Returning from Crews must never start a single-agent run for a missing saved crew.
+    await js("window.openDraft({crew:'missing-crew',goal:'Check this goal'})");
+    await until("document.querySelector('.new-run [role=alert]')?.textContent.includes('missing-crew')");
+    assert.equal(await js("document.querySelector('.nr-footer .primary').disabled"), true);
     console.log('New run verified'); app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }
 });

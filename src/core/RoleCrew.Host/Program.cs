@@ -68,10 +68,14 @@ try
     if (fixture != null) await UiFixture.SeedAsync(fixture, runs, crews, profile, bootstrap.profilePath, timeline);
 #endif
     var crewServing = runs.ServeCrewTools(CrewMcpCheck.LocalEndpoint(), stop.Token);
-    var catalog = new ModelCatalog(profile, credentials.Read);
+    HttpMessageHandler? provider = null;
+#if ROLECREW_DEV_FIXTURES
+    if (fixture == "mockup-v03") provider = new UiFixture.V03Provider();
+#endif
+    var catalog = new ModelCatalog(profile, credentials.Read, provider);
     var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken,
         new HostMethods(stop, credentials, runs) { Crews = crews, Agents = agents,
-            Connections = new ConnectionService(profile, credentials, catalog: catalog), Profile = profile, Catalog = catalog,
+            Connections = new ConnectionService(profile, credentials, provider, catalog), Profile = profile, Catalog = catalog,
             Ollama = new OllamaService(profile, catalog) }, Read, journal.LastSequence, new CoreLog(bootstrap.profilePath, credentials.Scrub));
     var serving = server.RunAsync(stop.Token, () => Console.WriteLine("READY"));
     var eof = Task.Run(async () => { while (await Console.In.ReadLineAsync() != null) { } await stop.CancelAsync(); });

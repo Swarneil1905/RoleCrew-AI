@@ -20,7 +20,7 @@ export function loadCrew(file) {
       (value.completionAgent != null && typeof value.completionAgent !== 'string') ||
       (value.maxTokens != null && !Number.isSafeInteger(value.maxTokens)) ||
       [value.main, ...value.subagents].some(member =>
-        ['access', 'worktree', 'runtime', 'instructions'].some(key => member[key] != null && typeof member[key] !== 'string')))
+        ['access', 'worktree', 'runtime', 'instructions', 'model', 'connection'].some(key => member[key] != null && typeof member[key] !== 'string')))
     throw new Error('Check the field types in the crew YAML before opening it.');
   return doc;
 }
