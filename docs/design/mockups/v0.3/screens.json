@@ -8,7 +8,7 @@
     { "name": "01-run-approval", "target": "01-run", "board": "Run: pending edit", "issue": 305, "done": true, "regions": [[1000, 392, 440, 193]] },
     { "name": "01-run-composer", "target": "01-run", "board": "Run: message composer", "issue": 305, "done": true, "regions": [[1000, 776, 440, 96]] },
     { "name": "01-run-stage", "target": "01-run", "board": "Run: live crew and activity", "issue": 306, "done": true, "regions": [[300, 167, 700, 705]] },
-    { "name": "01-run", "board": "Run", "issue": 305, "done": false },
+    { "name": "01-run", "board": "Run", "issue": 305, "done": true },
     { "name": "02-home", "board": "Home", "issue": 308, "done": true },
     { "name": "03-new-run", "board": "New run", "issue": 308, "done": true },
     { "name": "04-review", "board": "Review inbox", "issue": 309, "done": true },

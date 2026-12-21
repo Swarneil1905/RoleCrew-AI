@@ -93,7 +93,7 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
     await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run' && document.activeElement === ${card}`);
     assert.match(await js(`${card}.textContent`), /Reviewer[\s\S]*Took part in this run · codex · cli\. Not a saved agent\.[\s\S]*Idle/, layout);
     if (layout === 'workbench')
-      assert.equal(await js(`document.querySelector('.crew-row[aria-current=true]')?.dataset.agentId`), 'reviewer');
+      assert.equal(await js(`${card}.dataset.agentId`), 'reviewer');
     await new Promise(resolve => setTimeout(resolve, 300)); // Let the closed palette leave the composited frame.
     await shot('palette-participant-' + layout + '.png');
   }
@@ -105,7 +105,7 @@ module.exports = async function paletteIdentityWalkthrough({ js, until, key, req
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
 
   // Expand the focused thread row from the palette, then collapse it again.
-  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run' && !document.querySelector('.crew-row')`);
+  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run' && !document.querySelector('.run-participant')`);
   // seq 19 sits below the events the run-tabs walkthrough records next, so its history is unchanged.
   emit({ runId: 'second-run', events: [{ seq: 19, type: 'tool.completed', at: new Date().toISOString(), actor: { kind: 'agent', id: 'lead' },
     payload: { turnId: 'palette', toolCallId: 'grep', name: 'Search', ok: true, argsDigest: 'args-digest' } }] });

@@ -5,6 +5,7 @@
 .run-frame-head { flex: none; padding: 16px 28px 0; border-bottom: 1px solid var(--border-subtle); line-height: 20px; }
 .run-frame-head .rc-tabs { margin-top: 14px; }
 .run-frame-meta { font-size: 12px; color: var(--text-muted); }
+.run-frame-meta button { margin-left: var(--space-8); vertical-align: middle; font-size: inherit; }
 .run-frame-meta .rc-mono { font-size: 12px; }
 .run-frame-title { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
 .run-frame-title h1 { margin: 0; flex: 1; min-width: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.3px;
