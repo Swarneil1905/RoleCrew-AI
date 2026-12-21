@@ -65,6 +65,26 @@ internal static partial class Program
                 throw new Exception("Invalid approval decision was accepted.");
             }
 
+            foreach (var mode in new[] { "everyCall", "cloudOnly", "never" })
+            {
+                var started = await host.RunsStartAsync(new() { CrewId = crew, WorkspaceId = "repo", Goal = mode,
+                    ModelApproval = mode, Budget = new() { MaxTokens = 200000, MaxUsd = "0" } }, default);
+                var manual = mode == "everyCall";
+                var request = await Pending(started.RunId, !manual);
+                if (request.Kind != (manual ? ApprovalKind.EveryStep : ApprovalKind.Write))
+                    throw new Exception("Model approval changed the write gate.");
+                var history = await host.ApprovalsListAsync(new() { RunId = started.RunId, DecidedOffset = 0 }, default);
+                if (manual ? history.Approvals.Any() : history.Approvals.Single().Automatic != true)
+                    throw new Exception("Model policy did not record the automatic decision.");
+                await host.RunsStopAsync(new() { RunId = started.RunId }, default);
+            }
+            if (RoleCrew.Domain.ModelConsent.Allows("cloudOnly", "ollama", "http://localhost:11434", "gemma4:cloud") ||
+                RoleCrew.Domain.ModelConsent.Allows("cloudOnly", "ollama", "http://10.0.0.1:11434", "test") ||
+                RoleCrew.Domain.ModelConsent.Allows("cloudOnly", "openai", "https://api.openai.com", "test") ||
+                RoleCrew.Domain.ModelConsent.Allows(null, "ollama", "http://localhost:11434", "test") ||
+                !RoleCrew.Domain.ModelConsent.Allows("never", "openai", "https://api.openai.com", "test"))
+                throw new Exception("Cloud, remote Ollama and legacy dispatch boundaries changed.");
+
             var run = (await Start("First draft")).RunId;
             var first = await Pending(run);
             await Decide(first, ApprovalDecision.Edit, "Send the revised packet");

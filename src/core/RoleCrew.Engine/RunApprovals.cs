@@ -117,7 +117,9 @@ public sealed partial class RunService
                 {
                     var prompt = Ledger.Brief(question.Run, string.IsNullOrWhiteSpace(note) ? "The owner says: continue." : "The owner says: " + note);
                     var next = policy.Prepare(Preview(question.Run).Request with { Packet = prompt });
-                    store.AnswerOwnerQuestion(question.Run, id, true, note, PreviewPayload(next), DispatchApproval(next, Workspace(question.Run)));
+                    var followUp = DispatchApproval(next, Workspace(question.Run));
+                    store.AnswerOwnerQuestion(question.Run, id, true, note, PreviewPayload(next), followUp);
+                    ApplyModelPolicy(next, followUp);
                 }
                 else
                 {
@@ -153,8 +155,10 @@ public sealed partial class RunService
         var run = previous.Request.RunId;
         var workspace = Workspace(run);
         var next = policy.Prepare(previous.Request with { Packet = instruction });
-        store.EditApproval(run, id, instruction, lease, DispatchApproval(previous, workspace), PreviewPayload(next), DispatchApproval(next, workspace));
+        var approval = DispatchApproval(next, workspace);
+        store.EditApproval(run, id, instruction, lease, DispatchApproval(previous, workspace), PreviewPayload(next), approval);
         if (lease != null) _ = cancellations[run].CancelAsync();
+        ApplyModelPolicy(next, approval);
     }
 
     private async Task HandlePermission(AttemptLease lease, DispatchPreview preview, PermissionRequested eventData,

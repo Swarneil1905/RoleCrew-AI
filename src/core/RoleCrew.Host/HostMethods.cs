@@ -66,7 +66,7 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     {
         ct.ThrowIfCancellationRequested();
         var maxUsd = p.Budget?.MaxUsd is { } value ? decimal.Parse(value, CultureInfo.InvariantCulture) : 0;
-        var models = new RunModels(p.ConnectionId, p.Model, p.Overrides?.Select(o => new ModelOverride(o.AgentId, o.ConnectionId, o.Model)).ToArray(), (int?)p.MaxRounds);
+        var models = new RunModels(p.ConnectionId, p.Model, p.Overrides?.Select(o => new ModelOverride(o.AgentId, o.ConnectionId, o.Model)).ToArray(), (int?)p.MaxRounds, p.ModelApproval);
         return Task.FromResult(Summary(runs.Start(p.CrewId, p.WorkspaceId, p.Goal, p.Budget?.MaxTokens, maxUsd, Crews, p.CrewFile, models, ct)));
     }
     public override async Task<RunSummary> RunsPauseAsync(RunKey p, CancellationToken ct)

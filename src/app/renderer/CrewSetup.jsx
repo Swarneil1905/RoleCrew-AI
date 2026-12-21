@@ -1,3 +1,4 @@
+import { useChatCatalog } from './use-chat-catalog.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { CrewBoard } from './crew/CrewBoard.jsx';
 import { boardList } from './crew/board-model.mjs';
@@ -26,8 +27,7 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseI
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [result, setResult] = useState(null);
-  const [models, setModels] = useState([]);
-  const [connections, setConnections] = useState([]);
+  const { models, connections } = useChatCatalog(client, connected);
   const [issues, setIssues] = useState([]);
   const [agentName, setAgentName] = useState('');
   const [creating, setCreating] = useState(false);
@@ -51,11 +51,6 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseI
     }, reason => { if (active) setError(reason.message); });
     return () => { active = false; };
   }, [attempt, client, connected]);
-  useEffect(() => {
-    if (!connected) return;
-    Promise.all([client.request('models.list', {}), client.request('connections.list', {})])
-      .then(([catalog, list]) => { setModels(catalog.models); setConnections(list.connections); }, () => {});
-  }, [client, connected]);
   const data = doc.toJS({ maxAliasCount: 0 });
   // Validate the draft as it changes, so each message appears beside its field and in the summary.
   const text = String(doc);

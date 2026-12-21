@@ -28,8 +28,11 @@ export function previewRows({ goal, workspace, rows }) {
     ...rows.map(({ agent, model }) => [agent, model ? model.connectionId + ' · ' + model.modelId : 'Choose a model'])];
 }
 
-export const approvalText = (workspace, card) =>
-  workspace && (!card.id || card.members.some(member => member.writer)) ? 'Model calls and edits' : 'Model calls';
+export function approvalText(workspace, card, policy = 'everyCall') {
+  const writes = workspace && (!card.id || card.members.some(member => member.writer));
+  if (policy === 'never') return writes ? 'Edits' : 'No model calls';
+  return (policy === 'cloudOnly' ? 'Cloud calls' : 'Model calls') + (writes ? ' and edits' : '');
+}
 
 export const tile = name => /editor|draft-critic/.test(name) ? 'editor' : memberRole(null, name);
 export const folderName = path => path.split(/[\\/]/).filter(Boolean).pop() || 'No folder';

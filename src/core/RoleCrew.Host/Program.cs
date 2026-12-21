@@ -63,16 +63,17 @@ try
     var directory = new ProfileConnectionDirectory(profile);
     var crews = new CrewLibrary(user, repo) { KnownConnections = () => directory.Ids.ToHashSet(StringComparer.Ordinal) };
     var agents = new AgentLibrary(user, repo);
-    using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews, clock: clock, nextId: nextId, connections: directory);
-#if ROLECREW_DEV_FIXTURES
-    if (fixture != null) await UiFixture.SeedAsync(fixture, runs, crews, profile, bootstrap.profilePath, timeline);
-#endif
-    var crewServing = runs.ServeCrewTools(CrewMcpCheck.LocalEndpoint(), stop.Token);
     HttpMessageHandler? provider = null;
 #if ROLECREW_DEV_FIXTURES
     if (fixture == "mockup-v03") provider = new UiFixture.V03Provider();
 #endif
     var catalog = new ModelCatalog(profile, credentials.Read, provider);
+    using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews, clock: clock, nextId: nextId, connections: directory)
+        { ConfirmLocalModel = catalog.ConfirmLocal };
+#if ROLECREW_DEV_FIXTURES
+    if (fixture != null) await UiFixture.SeedAsync(fixture, runs, crews, profile, bootstrap.profilePath, timeline);
+#endif
+    var crewServing = runs.ServeCrewTools(CrewMcpCheck.LocalEndpoint(), stop.Token);
     var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken,
         new HostMethods(stop, credentials, runs) { Crews = crews, Agents = agents,
 #if ROLECREW_DEV_FIXTURES

@@ -8,7 +8,7 @@ export const maxShown = 100;
 export function buildOptions(models, providers, query = '') {
   const needle = query.trim().toLowerCase();
   const names = new Map(providers.map(provider => [provider.id, provider.name]));
-  const matches = models.filter(m => m.enabled !== false
+  const matches = models.filter(m => m.enabled !== false && !m.embeddingsOnly
     && (!needle || `${m.name} ${m.modelId} ${names.get(m.connectionId) ?? m.provider}`.toLowerCase().includes(needle)));
   const shown = matches.slice(0, maxShown);
   const groups = providers.filter(p => p.configured).map(provider => ({ provider,

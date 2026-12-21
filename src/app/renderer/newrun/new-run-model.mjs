@@ -42,7 +42,8 @@ export const remember = (list, path) => [path, ...list.filter(item => item !== p
 
 // The model each member will use: the user's pick, else the crew file's, else the run default.
 export function effective(card, picked, fallback, models) {
-  const find = value => value && models.find(m => m.connectionId === value.connectionId && m.modelId === value.modelId);
+  const find = value => value && models.find(m => !m.embeddingsOnly && m.enabled !== false
+    && m.connectionId === value.connectionId && m.modelId === value.modelId);
   return card.members.map(member => {
     const value = picked[member.agent] || member.value;
     return { ...member, picked: !!picked[member.agent], value, model: find(value) || (value ? null : fallback) };
@@ -135,7 +136,7 @@ export function blockers(rows, providers, fallback, needsFiles = true, delegates
 
 // The model New run starts with: a local one that can call tools, else any local one, so a fresh install runs without a key.
 export function defaultModel(models) {
-  const local = models.filter(m => m.connectionId === 'ollama' && m.enabled !== false);
+  const local = models.filter(m => m.connectionId === 'ollama' && m.location !== 'cloud' && m.enabled !== false && !m.embeddingsOnly);
   return local.find(m => m.supportsTools === true) || local[0] || null;
 }
 

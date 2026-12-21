@@ -73,14 +73,15 @@ public sealed partial class RunService : IDisposable
         // The crew file's limit is the owner's ceiling: say so instead of quietly running with less than was asked for.
         if (maxTokens > crew?.MaxTokens)
             throw new ArgumentException($"The crew file limits a run to {crew.MaxTokens} tokens. Raise maxTokens in the crew file to give this run more.");
-        return Start(crewId, workspace, goal, maxTokens ?? crew?.MaxTokens ?? 16000, maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew, connection, model);
+        return Start(crewId, workspace, goal, maxTokens ?? crew?.MaxTokens ?? 16000, maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew, connection, model, models?.ModelApproval);
     }
 
     public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy) =>
         Start(crewId, workspace, goal, maxTokens, maxUsd, autonomy, null, null, null);
 
-    private RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy, CrewLaunch? crew, string? defaultConnection = null, string? defaultModel = null)
+    private RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy, CrewLaunch? crew, string? defaultConnection = null, string? defaultModel = null, string? modelApproval = null)
     {
+        if (modelApproval is not (null or "everyCall" or "cloudOnly" or "never")) throw new ArgumentException("Choose a model approval policy.");
         var (fallbackConnection, fallbackModel) = defaultModel == null ? DefaultModel(crewId, null) : (defaultConnection!, defaultModel);
         if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(goal) || goal.Length > 100000 || maxTokens <= 0 || maxUsd < 0)
             throw new ArgumentException("Workspace, goal and a positive token budget are required.");
@@ -99,6 +100,7 @@ public sealed partial class RunService : IDisposable
         var crewScope = crew == null ? crewId : "crew:" + crew.Name;
         var created = JsonSerializer.SerializeToNode(new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
             budgetUsd = maxUsd.ToString(CultureInfo.InvariantCulture), crewFile = crew?.Name, maxTokens, maxRounds = crew?.MaxRounds, completionAgent = crew?.CompletionAgent, speakerSelection = crew?.SpeakerSelection, lead = MemberRecord(lead), workers })!.AsObject();
+        if (modelApproval != null) created["modelApproval"] = modelApproval;
         if (copy != null) created["plainCopy"] = copy; // Only plain-folder runs carry it, so recorded repository runs stay byte-identical.
         Write(run, "run.created", created);
         var recorded = store.Read(run)[0].Data.Payload;
@@ -122,8 +124,7 @@ public sealed partial class RunService : IDisposable
                 var approval = DispatchApproval(preview, workspace);
                 store.PublishDispatch(run, PreviewPayload(preview), approval, "planned", huddle == null ? null :
                     SpeakerChoice(lead.AgentId, huddle, "The crew's main agent opens the huddle."));
-                var rule = approval.GetProperty("savableRuleId").GetString()!;
-                if (store.HasCrewRule(rule)) Launch(preview, preview.ConsentScope, approval, rule, automatic: true);
+                ApplyModelPolicy(preview, approval, allowSaved: true);
             }
         }
         catch
@@ -187,6 +188,27 @@ public sealed partial class RunService : IDisposable
     public JsonElement PreviewJson(string id) => PreviewPayload(Preview(id));
 
     public void Approve(string previewId, string consentScope) => Decide(previewId, "approve", null, consentScope, null);
+
+    // Production also requires the provider catalog to confirm a local model. Unknown destinations ask.
+    public Func<string, string, bool>? ConfirmLocalModel { private get; init; }
+
+    private bool AllowsModel(DispatchPreview preview)
+    {
+        var p = preview.Request;
+        var mode = ModelConsent.Read(store.RunCreated(p.RunId));
+        return ModelConsent.Allows(mode, p.Provider, p.Endpoint, p.Model) &&
+            (mode == "never" || ConfirmLocalModel == null || ConfirmLocalModel(p.Endpoint, p.Model));
+    }
+
+    private void ApplyModelPolicy(DispatchPreview preview, JsonElement approval, bool allowSaved = false)
+    {
+        var p = preview.Request;
+        var mode = ModelConsent.Read(store.RunCreated(p.RunId));
+        if (AllowsModel(preview))
+            Launch(preview, preview.ConsentScope, approval, null, automatic: true);
+        else if (allowSaved && mode != "everyCall" && approval.GetProperty("savableRuleId").GetString() is { } rule && store.HasCrewRule(rule))
+            Launch(preview, preview.ConsentScope, approval, rule, automatic: true);
+    }
 
     private void Launch(DispatchPreview preview, string consentScope, JsonElement approval, string? rule, bool automatic, string? note = null)
     {
@@ -271,7 +293,9 @@ public sealed partial class RunService : IDisposable
             var previous = Preview(run);
             var reply = OwnerContinuation(previous);
             var preview = policy.Prepare(reply == null ? previous.Request : previous.Request with { Packet = reply });
-            store.PublishDispatch(run, PreviewPayload(preview), DispatchApproval(preview, Workspace(run)), "paused");
+            var approval = DispatchApproval(preview, Workspace(run));
+            store.PublishDispatch(run, PreviewPayload(preview), approval, "paused");
+            ApplyModelPolicy(preview, approval);
             return Get(run);
         }
     }
@@ -306,9 +330,11 @@ public sealed partial class RunService : IDisposable
             if (ct.IsCancellationRequested || store.RunState(run) != "running") return;
             try
             {
-                // The ledger changes the packet. Only an owner decision on the new preview may start its turn.
+                // The changed ledger needs a fresh preview and policy check.
                 var next = policy.Prepare(preview.Request with { Packet = input });
-                store.PublishDispatch(run, PreviewPayload(next), DispatchApproval(next, Workspace(run)), "running");
+                var approval = DispatchApproval(next, Workspace(run));
+                store.PublishDispatch(run, PreviewPayload(next), approval, "running");
+                ApplyModelPolicy(next, approval);
             }
             catch (Exception)
             {

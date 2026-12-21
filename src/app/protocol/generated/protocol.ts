@@ -45,9 +45,17 @@ export interface CrewRunMember {
   connection?: string | null;
 }
 
+export interface StageLink {
+  fromAgent: string;
+  toAgent: string;
+  label: string;
+  state: "working" | "waiting" | "done";
+}
+
 export interface RunCreated {
   crewId: string;
   budgetUsd?: Usd | null;
+  modelApproval?: "everyCall" | "cloudOnly" | "never" | null;
   crewSnapshotHash: string;
   crewFile?: string | null;
   lead?: CrewRunMember | null;
@@ -85,6 +93,7 @@ export interface ModelInfo {
   location: ModelLocation;
   contextWindow: number | null;
   supportsTools: boolean | null;
+  embeddingsOnly?: boolean | null;
   supportsVision: boolean | null;
   inputPerMillion: Usd | null;
   outputPerMillion: Usd | null;
@@ -411,6 +420,7 @@ export interface ErrorRecorded {
 }
 
 interface WireEventFields {
+  stage?: StageLink | null;
   eventId: string;
   runId: string;
   seq: number;
@@ -901,6 +911,7 @@ export interface RunOverride {
 }
 
 export interface StartRun {
+  modelApproval?: "everyCall" | "cloudOnly" | "never" | null;
   crewId: string;
   workspaceId: string;
   goal: string;

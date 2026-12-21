@@ -26,14 +26,14 @@ function StarterCards({ cards, card, setCrewId, openCrew, show }) {
   </Card>;
 }
 
-function Summary({ card, model, workspace, ready, cost, busy, show, rounds, budget }) {
+function Summary({ card, modelApproval, model, workspace, ready, cost, busy, show, rounds, budget }) {
   return <aside className="rc-card launch-summary">
     <h2>{ready ? 'Ready to start' : 'Run summary'}</h2>
     <div>
       <div>Crew<span><Tiles card={card} />{card.name}</span></div>
       <div>Model<span className="rc-mono">{model}</span></div>
       <div>Workspace<span>{folderName(workspace)}</span></div>
-      <div>Asks you before<span>{approvalText(!!workspace, card)}</span></div>
+      <div>Asks you before<span>{approvalText(!!workspace, card, modelApproval)}</span></div>
       <div>Cost<span data-free={cost === 'Free · local'}>{cost}</span></div>
       {rounds && <div>Round limit<span>{rounds}</span></div>}
       {budget && <div>Budget<span>{budget.maxTokens.toLocaleString('en-US')} tokens{Number(budget.maxUsd) > 0 && ' · $' + budget.maxUsd}</span></div>}
@@ -112,7 +112,8 @@ export function Launch(props) {
       }}>
       {home ? <>
         <div className="launch-heading"><h1>What should your crew work on?</h1>
-          <p>Agents run on this computer. Nothing is sent anywhere without your approval.</p></div>
+          <p>{props.modelApproval === 'never' ? 'Model calls can send data to cloud providers without asking again.'
+            : 'Agents run on this computer. Nothing is sent anywhere without your approval.'}</p></div>
         <Composer {...shared} />
         {feedback}
         <Dashboard {...props} show={show} />

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useChatCatalog } from '../use-chat-catalog.js';
 import { providersFor } from '../crew/crew-fields.mjs';
 import { CrewCards } from './CrewCards.jsx';
 import { AgentsSection } from './AgentsSection.jsx';
@@ -27,14 +28,15 @@ function Footer({ rows, card, providers, busy, ready, error, consent, approved, 
 // A stable default, so an effect that depends on the seed runs only when a new seed arrives.
 const NO_SEED = {};
 export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', seed = NO_SEED, openModels, askCloud = true,
-  runBudget = null, openCrew, surface = 'native', ...home }) {
+  modelApproval = 'cloudOnly', runBudget = null, openCrew, surface = 'native', ...home }) {
   const [touched, setTouched] = useState({});
   const touch = (field = 'model') => setTouched(previous => ({ ...previous, [field]: true }));
   const chooseCrew = id => { setCrewId(id); touch('crew'); };
   const [submitted, setSubmitted] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [loadedSeed, setLoadedSeed] = useState(null);
-  const [cards, setCards] = useState([]), [models, setModels] = useState([]), [connections, setConnections] = useState([]);
+  const [cards, setCards] = useState([]);
+  const { models, connections, catalogError } = useChatCatalog(client, connected);
   const [crewId, setCrewId] = useState(initialCrew), [goal, setGoal] = useState(''), [picked, setPicked] = useState({});
   const [fallback, setFallback] = useState(null), [approved, setApproved] = useState([]);
   const [recent, setRecent] = useState(() => readRecent(localStorage));
@@ -59,18 +61,21 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     let active = true;
     setLoadedSeed(null);
     const ask = method => client.request(method, {});
-    Promise.all([ask('crews.catalog'), ask('models.list'), ask('connections.list')]).then(async ([catalog, list, conns]) => {
+    Promise.all([ask('crews.catalog'), ask('connections.list')]).then(async ([catalog, conns]) => {
       const agentModels = Object.fromEntries((catalog.agentModels || []).map(row => [row.agentId, row.model]));
       const ids = conns.connections.map(connection => connection.connectionId);
       const files = await Promise.all(catalog.crewIds.map(id => client.request('crews.get', { crewId: id })
         .then(file => crewCard(id, file, agentModels, ids), () => crewCard(id, { yaml: '' }))));
       if (!active) return;
       if (surface !== 'native' && !initialCrew && !seed.goal && !seed.crew && files.some(item => item.id === 'bug-fix')) setCrewId('bug-fix');
-      setLoadedSeed(seed); setCards(files); setModels(list.models); setConnections(conns.connections); setLoadError('');
-      setFallback(current => current || defaultModel(list.models));
+      setLoadedSeed(seed); setCards(files); setLoadError('');
+
     }, reason => { if (active) setLoadError(errorText(reason)); });
     return () => { active = false; };
   }, [client, connected, seed]);
+  useEffect(() => {
+    setFallback(current => current ? models.find(m => m.modelId === current.modelId && m.connectionId === current.connectionId) || null : defaultModel(models));
+  }, [models]);
   const providers = useMemo(() => providersFor(connections), [connections]);
   const card = cards.find(item => item.id === crewId) || singleCard;
   const runLimit = budget || defaultBudget(card, runBudget);
@@ -113,7 +118,8 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     if (busy || !ready) return;
     setBusy(true); setError('');
     try {
-      const result = await client.request('runs.start', startParams({ card, rows, fallback, goal, workspace, rounds, budget: runLimit }));
+      const result = await client.request('runs.start',
+        { ...startParams({ card, rows, fallback, goal, workspace, rounds, budget: runLimit }), modelApproval });
       if (workspace) {
         const next = remember(recent, workspace.trim());
         localStorage.setItem(recentKey, JSON.stringify(next)); setRecent(next);
@@ -121,11 +127,11 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
       setApproved([]); onCreated(result);
     } catch (reason) { setError(errorText(reason)); } finally { setBusy(false); }
   }
-  if (surface !== 'native') return <Launch {...home} client={client} connected={connected} home={surface === 'home'}
+  if (surface !== 'native') return <Launch {...home} modelApproval={modelApproval} client={client} connected={connected} home={surface === 'home'}
     goal={goal} setGoal={setGoal} card={card} cards={cards} setCrewId={chooseCrew} rows={rows} models={models} fallback={fallback}
     setFallback={setFallback} setPicked={setPicked} providers={providers} issues={visibleIssues} openModels={openModels} openCrew={openCrew}
     workspace={workspace} places={places} statuses={statuses} choose={choose} pickFolder={path => path ? pickFolder(path) : setWorkspace('')}
-    recheck={recheck} start={start} ready={ready} busy={busy} error={error} loadError={loadError}
+    recheck={recheck} start={start} ready={ready} busy={busy} error={error} loadError={loadError || catalogError}
     submitted={submitted} touched={touched} touch={touch}
     missing={current && crewId !== card.id ? crewId : ''} consent={askCloud ? gate.text : ''} approved={!gate.required}
     onApprove={on => setApproved(on ? to : [])} budget={runLimit} rounds={rounds} />;
@@ -135,7 +141,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
       <textarea required rows={3} onBlur={() => touch('goal')} value={goal}
         onChange={event => setGoal(event.target.value)} placeholder="Describe the goal in a sentence or two." /></label>
     {current && crewId !== card.id && <p role="alert" className="error">Couldn’t find {crewId}. Choose a saved crew.</p>}
-    {loadError && <p role="alert" className="error">Couldn’t load crews and models. {loadError}</p>}
+    {(loadError || catalogError) && <p role="alert" className="error">Couldn’t load crews and models. {loadError || catalogError}</p>}
     <section aria-labelledby="nr-crew"><h2 id="nr-crew">Crew</h2><CrewCards cards={cards} selected={crewId} onSelect={chooseCrew} /></section>
     <AgentsSection card={card} rows={rows} models={models} providers={providers} fallback={fallback} onFallback={model => { setFallback(model); touch(); }}
       onPick={(agent, model) => { setPicked(current => ({ ...current, [agent]: model })); touch(); }} onSetUp={() => openModels?.()}

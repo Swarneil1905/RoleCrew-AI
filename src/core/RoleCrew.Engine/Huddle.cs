@@ -81,8 +81,7 @@ public sealed partial class RunService
         var approval = DispatchApproval(next, Workspace(run));
         store.ContinueHuddleTurn(lease, PreviewPayload(next), approval,
             JsonSerializer.SerializeToElement(new { turnId = lease.TurnId, agentId = current.Request.AgentId }));
-        var rule = approval.GetProperty("savableRuleId").GetString()!;
-        if (store.HasCrewRule(rule)) Launch(next, next.ConsentScope, approval, rule, automatic: true);
+        ApplyModelPolicy(next, approval, allowSaved: true);
     }
 
     private void AdvanceHuddle(AttemptLease lease, DispatchPreview current, JsonElement created, string strategy)
@@ -151,8 +150,7 @@ public sealed partial class RunService
         }
         var approval = DispatchApproval(preview, Workspace(run));
         store.CompleteHuddleTurn(lease, (PreviewPayload(preview), approval, SpeakerChoice(choice.AgentId, strategy, choice.Reason)));
-        var rule = approval.GetProperty("savableRuleId").GetString()!;
-        if (store.HasCrewRule(rule)) Launch(preview, preview.ConsentScope, approval, rule, automatic: true);
+        ApplyModelPolicy(preview, approval, allowSaved: true);
     }
 
     private static bool HuddlePacketTooLarge(string packet) => JsonEncodedText.Encode(packet).EncodedUtf8Bytes.Length > 768 * 1024;
@@ -180,7 +178,9 @@ public sealed partial class RunService
             next = policy.Prepare(next.Request with { Packet = packet });
         }
         var stop = store.HuddleBudgetStop(next);
-        store.AnswerOwnerQuestion(run, id, true, note, PreviewPayload(next), DispatchApproval(next, Workspace(run)),
+        var approval = DispatchApproval(next, Workspace(run));
+        store.AnswerOwnerQuestion(run, id, true, note, PreviewPayload(next), approval,
             SpeakerChoice(next.Request.AgentId, strategy, "The owner continued the huddle after a repeated point."), stop);
+        if (stop == null) ApplyModelPolicy(next, approval);
     }
 }

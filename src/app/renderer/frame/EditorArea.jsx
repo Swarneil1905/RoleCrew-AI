@@ -108,6 +108,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
                 props.navigateRun({ type: 'welcome' });
               }}
               defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud}
+              modelApproval={appearance.settings.modelApproval}
               runBudget={appearance.settings.runBudget} inboxVersion={props.inboxVersion} />}
           {runView || (native && section === 'runs' && active === 'welcome')
             ? <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh}
@@ -119,7 +120,8 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
           {(showDraft || props.draftOpen) && <div hidden={section !== 'runs' || !showDraft}>
             <NewRun surface={native ? 'native' : 'form'} client={client} connected={props.connected} onCreated={props.onCreated}
             initialCrew={props.draftCrew} seed={props.draft}
-            defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud} runBudget={appearance.settings.runBudget}
+            defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud}
+              modelApproval={appearance.settings.modelApproval} runBudget={appearance.settings.runBudget}
             openModels={homeProps.openModels} openCrew={props.openCrew} /></div>}
         </section>
       </main>
