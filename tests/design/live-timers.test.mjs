@@ -23,14 +23,15 @@ test('the writer check names the crew writer before any branch exists', () => {
   assert.deepEqual([none.status, none.detail], ['pass', 'No agent in this crew can write']);
 });
 
-test('a local run is free while a turn is still open, in the check, the header and the status bar', () => {
+test('a zero budget does not turn unreported usage into free usage', () => {
   const run = { budgetUsd: '0', spentUsd: null };
   const budget = check(runChecks({ run, history: new ThreadHistory(), connected: true }), 'budget');
-  assert.deepEqual([budget.status, budget.detail], ['pass', 'Local run, no charge']);
-  assert.equal(runSpendLabel(run), 'Free, local');
+  assert.deepEqual([budget.status, budget.detail], ['warn', 'Price unknown for some usage']);
+  assert.equal(runSpendLabel(run), 'Cost unknown');
+  assert.equal(runSpendLabel({ ...run, spentUsd: '0' }), 'Free, local');
   assert.equal(runSpendLabel({ budgetUsd: '5.00', spentUsd: null }), 'Price unknown');
   assert.equal(runSpendLabel({ budgetUsd: '5.00', spentUsd: '0.84' }), '$0.84');
-  assert.equal(budgetMeter(run).label, 'Local · no charge');
+  assert.equal(budgetMeter(run).label, 'Cost unknown');
 });
 
 test('ruler labels never repeat, whatever the run length', () => {

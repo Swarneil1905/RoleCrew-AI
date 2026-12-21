@@ -27,6 +27,7 @@
 .workbench:not(.analyst) .status-bar button, .workbench:not(.analyst) .status-bar .status-local { min-height: 0; height: auto; padding: 0; gap: 6px;
   font-size: 12px; color: inherit; line-height: 20px; }
 .workbench:not(.analyst) .status-bar > [data-status='health'] { gap: 16px; }
+.status-bar button.status-local { font-family: var(--type-body-font-family); letter-spacing: var(--type-body-letter-spacing); }
 .rc-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--icon-idle); flex: none; }
 .rc-status-dot[data-tone='ok'] { background: var(--state-success); }
 .rc-status-dot[data-tone='failed'] { background: var(--state-danger); }

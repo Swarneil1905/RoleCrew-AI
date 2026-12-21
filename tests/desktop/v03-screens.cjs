@@ -296,6 +296,14 @@ const screens = {
     await page.locator('.composer-hint').filter({ hasText: 'Sent.' }).waitFor();
     assert.equal(await input.inputValue(), '');
   } },
+  '01-run': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC', open: async page => {
+    await page.locator('.run-card').click();
+    await page.locator('.run-graph .rc-wire--flow').waitFor();
+    await page.locator('.rc-approval [data-approve]:enabled').waitFor();
+    await page.locator('.rc-composer').getByLabel('Send to').selectOption('patch-author');
+    await page.locator('.rc-composer').getByText('qwen3:8b').waitFor();
+    await page.mouse.move(0, 0);
+  } },
   '01-run-stage': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC',
     open: async page => {
       await page.locator('.run-row', { hasText: 'Q3 donor retention brief' }).click();

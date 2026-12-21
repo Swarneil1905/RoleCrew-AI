@@ -24,8 +24,6 @@ function writerCheck(history, run) {
 
 function budgetCheck(run) {
   const title = 'Budget under limit';
-  if (run.budgetUsd != null && Number(run.budgetUsd) === 0 && Number(run.spentUsd ?? 0) === 0)
-    return { id: 'budget', title, status: 'pass', detail: 'Local run, no charge' };
   if (run.budgetUsd == null) return { id: 'budget', title, status: 'warn', detail: 'No budget recorded', fix: 'Set a budget when you start a run.' };
   if (run.spentUsd == null) return { id: 'budget', title, status: 'warn', detail: 'Price unknown for some usage',
     fix: 'Check the Ledger spend section for unpriced usage.' };

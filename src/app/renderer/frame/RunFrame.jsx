@@ -1,15 +1,20 @@
 import React from 'react';
 import { Chip, Segmented, Tabs } from '../../design/components.jsx';
+import { BudgetMeter } from './controls.jsx';
+import { budgetMeter } from '../status-model.mjs';
 import { headerMeta, planCount, stateChip, workspaceName } from '../run-header-model.mjs';
 import { runTitle } from '../layouts/native-model.mjs';
 import './run-frame.css';
 
 // v0.3 run header (RD-05): who and when, the goal, the state, and the run's own actions.
-export function RunHeader({ run, actions }) {
+export function RunHeader({ run, actions, onBudget }) {
+  const meter = budgetMeter(run);
   const chip = stateChip(run);
   const workspace = workspaceName(run);
   return <div className="run-frame-heading">
-    <div className="run-frame-meta">{headerMeta(run)}{workspace && <> · <span className="rc-mono">{workspace}</span></>}</div>
+    <div className="run-frame-meta">{headerMeta(run)}{workspace && <> · <span className="rc-mono">{workspace}</span></>}
+      {meter && !meter.inFooter && <button data-status="budget" onClick={onBudget} aria-label={'Budget ' + meter.label + '. Open Ledger spend'}>
+        <BudgetMeter meter={meter} /></button>}</div>
     <div className="run-frame-title"><h1>{runTitle(run.goal)}</h1><Chip tone={chip.tone} dot>{chip.label}</Chip>{actions}</div>
   </div>;
 }

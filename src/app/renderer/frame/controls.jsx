@@ -3,6 +3,11 @@ import { Icon } from '../../design/Icon.js';
 import { runState } from '../workbench-state.js';
 import { runStateOf } from '../run-end-model.mjs';
 
+export function BudgetMeter({ meter }) {
+  return <span className={'budget-meter budget-' + meter.level}>{meter.ratio != null && <meter min={0} max={1} value={Math.min(1, meter.ratio)}
+        low={0.5} high={0.9} optimum={0} aria-hidden="true" />}{meter.label}</span>;
+}
+
 export function Status({ state, run }) {
   const { label, icon } = run ? runStateOf(run) : runState(state);
   return <span className={`run-state state-${icon}`}><Icon name={icon} />{label}</span>;

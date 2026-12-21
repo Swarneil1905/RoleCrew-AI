@@ -4,7 +4,7 @@ import { Button, CanvasToolbar, ConnectorLayer, EdgeLabel, NodeCard, ThoughtChai
 import { memberRole } from './conversation-model.mjs';
 import { fitView, zoomBy } from './crew/crew-model.mjs';
 import { runSpendLabel } from './ledger-model.mjs';
-import { agentNames } from './names.mjs';
+import { agentDisplay, agentNames, crewDisplay } from './names.mjs';
 import { ageSince } from './sidebar-model.mjs';
 import { stageView, stageLayout } from './run-stage-model.mjs';
 import { handoffTraceEvents } from './thread-model.mjs';
@@ -104,6 +104,13 @@ export function RunStage({ run, history, error, retry, readArtifact, openSpan, m
   const names = agentNames(run);
   const steps = view.steps.map(step => step.request ? { ...step, items: [requestDetail(step.request, history, names)] } : step);
   return <div className="run-stage">
+    {!!run.agents?.length && <div className="sr-only stage-roster">
+      Crew · {crewDisplay(run)}
+      <ul>{run.agents.map(agent => <li key={agent.agentId}>
+        {agentDisplay(agent, run)} · {agent.model || 'Model unknown'} · {agent.runtime} · {agent.kind}
+        {agent.writes && ' · Writer'}
+      </li>)}</ul>
+    </div>}
     {nodes.length > 0 && <Graph view={view} history={history} motion={motion} toggle={toggleMotion} />}
     <section className="run-activity" aria-label="Activity">
       <header><h2>Activity</h2><TurnTime run={run} history={history} turns={turns} /></header>

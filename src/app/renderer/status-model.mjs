@@ -1,10 +1,11 @@
 import { summarySpendLabel } from './ledger-model.mjs';
 
-// Budget meter for the status bar: warning from half the limit, danger from 90%.
+// Budget meter for the run header and Native status bar: warning from half the limit, danger from 90%.
 export function budgetMeter(run) {
   if (!run || run.budgetUsd == null) return null;
   const limit = Number(run.budgetUsd);
-  if (limit === 0 && Number(run.spentUsd ?? 0) === 0) return { label: 'Local · no charge', level: 'ok', ratio: null };
+  if (limit === 0 && run.spentUsd == null) return { label: 'Cost unknown', inFooter: true, level: 'ok', ratio: null };
+  if (limit === 0 && Number(run.spentUsd) === 0) return { label: 'Local · no charge', inFooter: true, level: 'ok', ratio: null };
   if (run.spentUsd == null) return { label: 'Price unknown / ' + summarySpendLabel(run.budgetUsd), level: 'ok', ratio: null };
   const ratio = limit > 0 ? Number(run.spentUsd) / limit : 1;
   return { label: summarySpendLabel(run.spentUsd) + ' / ' + summarySpendLabel(run.budgetUsd), ratio,

@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Status } from './controls.jsx';
+import { BudgetMeter, Status } from './controls.jsx';
 import { allLocal, budgetMeter, crewCount, fitCount, healthLabel } from '../status-model.mjs';
 import { allChecks, healthItems, onCheck, recordCheck } from '../connection-checks.mjs';
 import { checkedLabel } from '../models/models-model.mjs';
@@ -47,9 +47,8 @@ export function StatusBar({ run, connected, loading, health = { state: 'loading'
       content: <><span aria-hidden="true">⎇</span>{run.worktreeBranch || 'No worktree yet'}</> },
     run && runItems && { id: 'state', label: null, onClick: () => open('thread'), content: <Status run={run} /> },
     run && runItems && { id: 'crew', label: crewCount(run) + '. Open Inspector', onClick: () => open('inspector'), content: crewCount(run) },
-    meter && { id: 'budget', label: 'Budget ' + meter.label + '. Open Ledger spend', onClick: () => open('ledger'),
-      content: <span className={'budget-meter budget-' + meter.level}>{meter.ratio != null && <meter min={0} max={1} value={Math.min(1, meter.ratio)}
-        low={0.5} high={0.9} optimum={0} aria-hidden="true" />}{meter.label}</span> },
+    meter && runItems && { id: 'budget', label: 'Budget ' + meter.label + '. Open Ledger spend', onClick: () => open('ledger'),
+      content: <BudgetMeter meter={meter} /> },
     { id: 'health', label: null, onClick: () => open('connections'), content: <Health connected={connected} loading={loading} health={health} /> }
   ].filter(Boolean);
   const bar = useRef(null), measure = useRef(null), more = useRef(null), menuList = useRef(null), local = useRef(null);
@@ -71,7 +70,8 @@ export function StatusBar({ run, connected, loading, health = { state: 'loading'
     return () => observer.disconnect();
   }, []);
   const hidden = items.slice(visible);
-  const button = (item, props = {}) => <button key={item.id} data-status={item.id} data-health={item.id === 'health' ? health.state : undefined}
+  const button = (item, props = {}) => <button key={item.id}
+    data-status={item.id} data-health={item.id === 'health' ? health.state : undefined}
     aria-label={item.label || undefined}
     onClick={() => { setMenu(false); item.onClick(); }} {...props}>{item.content}</button>;
   function menuKey(event) {
@@ -85,6 +85,8 @@ export function StatusBar({ run, connected, loading, health = { state: 'loading'
     <div className="status-measure" ref={measure} aria-hidden="true" inert="">{items.map(item => button(item, { tabIndex: -1 }))}</div>
     {items.slice(0, visible).map(item => button(item))}
     <span className="status-spacer" />
+    {!runItems && meter?.inFooter && <button className="status-local" ref={local} onClick={() => open('ledger')}
+      aria-label={meter.label + '. Open Ledger spend'}>{meter.label}</button>}
     {allLocal(health) && !meter && <span className="status-local" ref={local}>Local · no charge</span>}
     {hidden.length > 0 && <div className="status-more">
       <button ref={more} aria-haspopup="menu" aria-expanded={menu} aria-label={'More status, ' + hidden.length + ' items'}

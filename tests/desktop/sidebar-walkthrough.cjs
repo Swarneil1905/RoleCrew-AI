@@ -13,12 +13,16 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   emit({ runId: 'second-run', events: [{ seq: 5, type: 'run.state_changed', payload: { from: 'running', to: 'awaiting_approval', reason: 'Approval needed' },
     actor: { kind: 'system' }, at: new Date().toISOString() }] });
   await until(`${groups} === 'Needs you 1: Second independent run / Running 1: Owner-entered test prompt'`);
-  const crew = await js(`document.querySelector('.sidebar-crew').textContent`);
+  assert.equal(await js("!!document.querySelector('.sidebar-crew')"), false);
+  const crew = await js(`document.querySelector('.run-stage .stage-roster').textContent`);
   assert.match(crew, /Crew · Sales crew/);
   // Two agents on one provider show their own models; an interrupted write awaits reconciliation instead of reading Idle.
-  assert.match(crew, /Lead[\s\S]*llama3\.2:3b[\s\S]*ollama[\s\S]*model[\s\S]*Writer[\s\S]*Waiting for you/);
-  assert.match(crew, /Analyst[\s\S]*qwen2\.5:7b[\s\S]*ollama[\s\S]*Writer[\s\S]*Needs reconciliation/);
-  assert.match(crew, /Reviewer[\s\S]*Model unknown[\s\S]*codex[\s\S]*cli[\s\S]*Idle/);
+  assert.match(crew, /Lead[\s\S]*llama3\.2:3b[\s\S]*ollama[\s\S]*model[\s\S]*Writer/);
+  assert.match(crew, /Analyst[\s\S]*qwen2\.5:7b[\s\S]*ollama[\s\S]*Writer/);
+  assert.match(crew, /Reviewer[\s\S]*Model unknown[\s\S]*codex[\s\S]*cli/);
+  const graph = await js(`document.querySelector('.stage-drawing').getAttribute('aria-label')`);
+  assert.match(graph, /Analyst, Needs reconciliation/);
+  assert.match(graph, /Reviewer, Idle/);
   // Multiword groups have whitespace-free ids, so each section's accessible name resolves.
   assert.deepEqual(await js(`[...document.querySelectorAll('.run-group')].map(section => {
     const ids = section.getAttribute('aria-labelledby');

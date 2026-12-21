@@ -3,8 +3,7 @@ import { Icon } from '../../design/Icon.js';
 import { ResizeHandle } from './controls.jsx';
 import { runStateOf } from '../run-end-model.mjs';
 import { runTitle } from '../layouts/native-model.mjs';
-import { agentStateIn, groupId, groupRuns, runMenuItems, runMeta, waitingNote } from '../sidebar-model.mjs';
-import { agentDisplay, crewDisplay } from '../names.mjs';
+import { groupId, groupRuns, runMenuItems, runMeta, waitingNote } from '../sidebar-model.mjs';
 import { Button, CheckMark, SearchField, Spinner } from '../../design/components.jsx';
 import '../sidebar.css';
 import { useNow } from '../use-now.js';
@@ -57,30 +56,8 @@ function RunRow({ run, group, selected, open, openMenu, now }) {
       : <span className={'run-mark state-' + icon}><Icon name={icon} size={16} /></span>}{title}{age}</button>;
 }
 
-// Until the crew graph (RD-05, last part) shows each agent's state, the list keeps the crew under it.
-function Crew({ run, target }) {
-  // The run's participant card takes focus; the sidebar marks the same agent as current.
-  const current = run && target?.runId === run.runId ? target.agentId : null;
-  if (!run) return null;
-  const name = crewDisplay(run);
-  return <section className="sidebar-crew" aria-label={'Crew · ' + name}>
-    <h2><span>Crew · {name}</span><span>{run.agents?.length || 0}</span></h2>
-    {!run.agents?.length ? <p className="sidebar-note">No agents recorded yet.</p> : <ul>{run.agents.map(agent => {
-      const state = agentStateIn(agent, run);
-      return <li key={agent.agentId} className="crew-row" data-agent-id={agent.agentId} tabIndex={-1}
-        aria-current={current === agent.agentId || undefined}>
-        <span className="provider-mark" aria-hidden="true">{(agent.runtime || '?').slice(0, 2).toUpperCase()}</span>
-        <span className="crew-name"><strong>{agentDisplay(agent, run)}</strong><small>{agent.model || 'Model unknown'}</small>
-          <span className="sr-only">, {agent.runtime === 'unknown' ? 'runtime unknown' : agent.runtime}</span></span>
-        <span className="crew-badges"><span className="kind-badge">{agent.kind}</span>{agent.writes && <span className="kind-badge writer">Writer</span>}</span>
-        <span className={'crew-state state-' + state.icon}><Icon name={state.icon} />{state.label}</span>
-      </li>;
-    })}</ul>}
-  </section>;
-}
-
 export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, error, refresh, query, setQuery, newRun, active, section, open,
-  runAction, notice, agentTarget }) {
+  runAction, notice }) {
   const [menu, setMenu] = useState(null);
   function openMenu(run, row, x, y) {
     const bounds = row.getBoundingClientRect();
@@ -120,7 +97,6 @@ export function RunsSidebar({ layout, updateLayout, runs, visibleRuns, loading, 
     <div className="run-list" aria-label="Recorded runs">{content}</div>
     <span className="sr-only" role="status">{notice}</span>
     {notice && <p className="sidebar-note sidebar-notice" aria-hidden="true">{notice}</p>}
-    <Crew run={runs.find(run => run.runId === active)} target={agentTarget} />
     {menu && <RunMenu menu={menu} close={closeMenu} onAction={runAction} />}
   </aside><ResizeHandle direction="vertical" value={layout.sidebarWidth} min={200} max={420} onChange={sidebarWidth => updateLayout({ sidebarWidth })} /></>;
 }

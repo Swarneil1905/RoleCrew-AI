@@ -24,7 +24,8 @@ function Participant({ run, target, close }) {
   const agent = run.agents?.find(item => item.agentId === target.agentId);
   const state = agentState(agent?.state);
   useEffect(() => { if (!document.querySelector('dialog[open]')) card.current?.focus(); }, [target]);
-  return <section className="run-participant" ref={card} tabIndex={-1} aria-label={'Participant · ' + (agent?.name || target.agentId)}>
+  return <section className="run-participant" data-agent-id={target.agentId}
+    ref={card} tabIndex={-1} aria-label={'Participant · ' + (agent?.name || target.agentId)}>
     <strong>{agent?.name || target.agentId}</strong>
     <span className="muted">Took part in this run{agent?.runtime && agent.runtime !== 'unknown' ? ' · ' + agent.runtime : ''}
       {agent?.kind ? ' · ' + agent.kind : ''}. Not a saved agent.</span>
@@ -48,7 +49,9 @@ function RunContent({ native, compact, active, client, run, renderThread, refres
     {native && !compact && <RunMessage key={run.runId} run={run} client={client} refresh={refresh} navigate={navigateRun} />}
     {!renderThread && <RunPreview key={run.runId} run={run} client={client} refresh={refresh} />}
     {renderThread ? renderThread({ run, client, refresh, summaryActions: compact && actions, view: runView, navigate: navigateRun, panelTab,
-      connected, native, onNewRun, header: native ? null : <RunHeader run={run} actions={actions} /> }) : <div className="detail-content"><h2>Run details</h2>
+      connected, native, onNewRun, header: native ? null : <RunHeader run={run} actions={actions}
+        onBudget={() => navigateRun({ type: 'selectTab', tab: 'ledger', ledgerSection: 'spend-by-agent' })} /> })
+      : <div className="detail-content"><h2>Run details</h2>
       <dl><dt>Crew</dt><dd>{run.crewId}</dd><dt>Recorded events</dt><dd>{run.lastSeq}</dd></dl></div>}
   </div>;
 }
