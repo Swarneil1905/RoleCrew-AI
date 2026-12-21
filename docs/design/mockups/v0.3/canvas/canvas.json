@@ -1,0 +1,26 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Crews.dc.html": { "h": 900, "title": "Crews", "w": 1440, "x": 0, "y": 2360 },
+    "Home.dc.html": { "h": 900, "title": "Home", "w": 1440, "x": 0, "y": 1340 },
+    "Main.dc.html": { "h": 900, "title": "Run", "w": 1440, "x": 1520, "y": 0 },
+    "Models.dc.html": { "h": 900, "title": "Models", "w": 1440, "x": 1520, "y": 2360 },
+    "Native.dc.html": { "h": 900, "title": "Native: runs table", "w": 1440, "x": 0, "y": 3380 },
+    "NewRun.dc.html": { "h": 900, "title": "New run", "w": 1440, "x": 1520, "y": 1340 },
+    "Review.dc.html": { "h": 900, "title": "Review inbox", "w": 1440, "x": 3040, "y": 1340 },
+    "Settings.dc.html": { "h": 900, "title": "Settings", "w": 1440, "x": 3040, "y": 2360 },
+    "Today.dc.html": { "h": 900, "title": "Today (v0.3, fixture run)", "w": 1440, "x": 0, "y": 0 },
+    "Components.dc.html": { "h": 900, "title": "Components", "w": 1440, "x": 1520, "y": 3380 }
+  },
+  "createdOnFiles": { "at": "2026-12-19T18:20:00Z", "v": 1 },
+  "designSystems": [],
+  "launch": { "view": "canvas" },
+  "notes": {
+    "heading": { "kind": "title1", "maxW": 2960, "text": "Run screen: today vs redesign", "w": 240, "x": 0, "y": -260 },
+    "sections": { "kind": "title1", "maxW": 4480, "text": "Every section, same system", "w": 240, "x": 0, "y": 1080 }
+  },
+  "order": ["Today.dc.html", "Main.dc.html", "Home.dc.html", "NewRun.dc.html", "Review.dc.html", "Crews.dc.html", "Models.dc.html", "Settings.dc.html", "Native.dc.html", "Components.dc.html"],
+  "pages": [],
+  "title": "RoleCrew run screen redesign"
+}

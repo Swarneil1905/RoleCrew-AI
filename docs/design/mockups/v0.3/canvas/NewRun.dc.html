@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New run</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}*{box-sizing:border-box}button{font:inherit;cursor:pointer}
+::placeholder{color:#8A919B;opacity:1}
+.mono{font-family:'JetBrains Mono',Consolas,monospace}
+.btn{height:34px;padding:0 14px;border-radius: 10px;border:1px solid #2A2E35;background:#17191D;color:#ECEEF1;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{background:#1C1F24}
+.pri{border-color:transparent;color:#FFF;background:#2F6FE0;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 1px 2px rgba(0,0,0,.3)}
+.pri:hover{background:#2864CE}
+.gho{border-color:transparent;background:transparent;color:#A9AFB8}
+.card{background:#141619;border:1px solid #23262C;border-radius: 16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 12px 32px -16px rgba(0,0,0,.6)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius: 999px;font-size:12px;font-weight:500}
+.kbd{font:500 11px 'JetBrains Mono',monospace;padding:1px 6px;border-radius: 6px;background:#1C1F24;color:#A9AFB8;border:1px solid #2A2E35}
+.av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex:none}
+.nav{width:40px;height:40px;border:0;border-radius: 10px;background:transparent;color:#8A919B;display:flex;align-items:center;justify-content:center;position:relative}
+.nav:hover{background:#17191D;color:#ECEEF1}.on{background:#1A2438;color:#8AB6FF;box-shadow:inset 0 0 0 1px #24324D}
+.lbl{font-size:12px;font-weight:500;color:#8A919B}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px}.bars i{width:3px;border-radius: 2px;background:#3A3F47}.bars i.f{background:#C9CED6}
+@keyframes dot{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-3px);opacity:1}}
+.dots i{width:5px;height:5px;border-radius:50%;background:#8A919B;display:inline-block;animation:dot .9s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.dots i{animation:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; flex-direction: column; background: #0E0F11; color: #ECEEF1; font-family: Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 20px; font-weight: 450; letter-spacing: -0.05px; overflow: hidden">
+<header style="height: 48px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid #1C1F24; background: #0C0D0F">
+<div style="display: flex; align-items: center; gap: 10px; width: 304px"><img src="/_blob/060404dd6c785b6a95ad5ce94655408c" alt="" style="width: 26px; height: 26px; display: block"><span style="font-weight: 600">RoleCrew AI</span></div>
+<button style="flex: 1; max-width: 520px; margin: 0 auto; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; border: 1px solid #23262C; background: #131518; color: #8A919B; text-align: left"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span style="flex: 1">Search runs, crews and commands</span><span class="kbd">Ctrl K</span></button>
+<div role="group" aria-label="Layout" style="display: flex; padding: 3px; border-radius: 10px; background: #131518; border: 1px solid #23262C"><button aria-pressed="true" style="height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: #23262C; color: #ECEEF1; font-size: 13px">Workbench</button><button aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #8A919B; font-size: 13px">Native</button></div>
+</header>
+<div style="flex: 1; display: flex; min-height: 0">
+<nav aria-label="Sections" style="width: 60px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; border-right: 1px solid #1C1F24; background: #0C0D0F">
+<button class="nav" aria-label="Home" title="Home"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></button>
+<button class="nav on" aria-label="Runs" title="Runs"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg></button>
+<button class="nav" aria-label="Review, 1 waiting" title="Review"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="m9 14 2 2 4-4"></path></svg><span style="position: absolute; top: 6px; right: 6px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px; background: #E8B04B; color: #1A1305; font-size: 10px; font-weight: 700; line-height: 15px">1</span></button>
+<button class="nav" aria-label="Crews" title="Crews"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg></button>
+<button class="nav" aria-label="Models" title="Models"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"></path><path d="M15 8V2"></path><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"></path><path d="M9 8V2"></path></svg></button>
+<div style="flex: 1"></div>
+<button class="nav" aria-label="Settings" title="Settings"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+</nav>
+<main style="flex: 1; min-width: 0; overflow: auto; background: #111214">
+<div style="max-width: 1120px; margin: 0 auto; padding: 32px 40px; display: flex; gap: 28px; align-items: flex-start">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+<div><div style="font-size: 12px; color: #8A919B">Runs / New</div><h1 style="margin: 4px 0 0; font-size: 26px; line-height: 34px; font-weight: 600; letter-spacing: -0.5px">New run</h1></div>
+<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 10px"><label for="goal" style="font-weight: 600">Goal</label>
+<textarea id="goal" rows="3" style="width: 100%; border-radius: 12px; border: 1px solid #3D6FD9; box-shadow: 0 0 0 4px rgba(91,155,255,.12); background: #0F1113; color: #ECEEF1; font: inherit; font-size: 16px; line-height: 22px; padding: 12px 14px; outline: 0; resize: none">Find why the March returns report double counts refunds, and fix it with a test.</textarea>
+<div style="font-size: 12px; color: #8A919B">Be specific about what done looks like. The crew reads this first.</div></div>
+<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center"><h2 style="margin: 0; flex: 1; font-size: 14px; font-weight: 600">Crew</h2><a href="#" style="font-size: 12px; color: #8AB6FF">Edit crews</a></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<button aria-pressed="true" style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid #3D6FD9; background: #1A2438; box-shadow: 0 0 0 3px rgba(91,155,255,.12); color: #ECEEF1; text-align: left"><span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="display: flex; gap: 3px"><span style="width: 22px; height: 22px; flex: none; border-radius: 6px; background: #1C1F24; border: 1px solid #2A2E35; color: #E0B062; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" stroke-width="1.75"><path d="M14 4h-8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8 8.5 15.5l.7-3.5z"></path></svg></span><span style="width: 22px; height: 22px; flex: none; border-radius: 6px; background: #1C1F24; border: 1px solid #2A2E35; color: #7FA7EA; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" stroke-width="1.75"><circle cx="11" cy="11" r="6.5"></circle><path d="m8.5 11 1.8 1.8 3.4-3.4M20 20l-4.2-4.2"></path></svg></span></span><span style="flex: 1"></span><span class="chip" style="height: 20px; padding: 0 8px; font-size: 11px; background: #1C1F24; color: #A9AFB8">Huddle</span></span><span style="font-weight: 600">Bug fix</span><span style="font-size: 12px; line-height: 18px; color: #8A919B">One agent writes the patch and a test, another reviews it.</span></button>
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid #23262C; background: #141619;  color: #ECEEF1; text-align: left"><span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="display: flex; gap: 3px"><span style="width: 22px; height: 22px; flex: none; border-radius: 6px; background: #1C1F24; border: 1px solid #2A2E35; color: #C9CED6; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" stroke-width="1.75"><rect x="5" y="7" width="14" height="11" rx="3"></rect><path d="M12 3v4M9.5 12h.01M14.5 12h.01"></path></svg></span></span><span style="flex: 1"></span><span class="chip" style="height: 20px; padding: 0 8px; font-size: 11px; background: #1C1F24; color: #A9AFB8">Direct</span></span><span style="font-weight: 600">Single agent</span><span style="font-size: 12px; line-height: 18px; color: #8A919B">One model works on the goal on its own.</span></button>
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid #23262C; background: #141619;  color: #ECEEF1; text-align: left"><span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="display: flex; gap: 3px"><span style="width: 22px; height: 22px; flex: none; border-radius: 6px; background: #1C1F24; border: 1px solid #2A2E35; color: #A890E8; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" stroke-width="1.75"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"></path></svg></span><span style="width: 22px; height: 22px; flex: none; border-radius: 6px; background: #1C1F24; border: 1px solid #2A2E35; color: #74C29E; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" stroke-width="1.75"><circle cx="12" cy="12" r="8.5"></circle><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.5M12 16.6h.01"></path></svg></span><span style="width: 22px; height: 22px; flex: none; border-radius: 6px; background: #1C1F24; border: 1px solid #2A2E35; color: #E08AA8; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" stroke-width="1.75"><path d="M5 6h14M5 11h14M5 16h9"></path></svg></span></span><span style="flex: 1"></span><span class="chip" style="height: 20px; padding: 0 8px; font-size: 11px; background: #1C1F24; color: #A9AFB8">Huddle</span></span><span style="font-weight: 600">Analyst debate</span><span style="font-size: 12px; line-height: 18px; color: #8A919B">Analyst, skeptic and editor argue toward a cited brief.</span></button>
+</div></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Model</h2>
+<button style="height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 10px; border: 1px solid #2A2E35; background: #0F1113; color: #ECEEF1; text-align: left"><span class="bars"><i class="f" style="height: 5px"></i><i class="f" style="height: 9px"></i><i class="" style="height: 12px"></i></span><span class="mono" style="flex: 1; font-size: 13px">qwen3:8b</span><span style="font-size: 12px; color: #8A919B">41K · Tools</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" stroke-width="2"><path d="m6 9 6 6 6-6"></path></svg></button>
+<div style="font-size: 12px; color: #8A919B">Each agent can use its own model in Crews.</div></div>
+<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Workspace</h2>
+<button style="height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 10px; border: 1px solid #2A2E35; background: #0F1113; color: #ECEEF1; text-align: left"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" stroke-width="1.75" style="color: #8AB6FF"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span style="flex: 1">returns-service</span><span class="mono" style="font-size: 11px; color: #8A919B">main</span></button>
+<div style="font-size: 12px; color: #8A919B">Git repo. Changes go to a new branch you review.</div></div>
+</div></div>
+<aside class="card" style="width: 340px; flex: none; padding: 22px; display: flex; flex-direction: column; gap: 16px; margin-top: 60px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Ready to start</h2>
+<div style="display: flex; flex-direction: column; gap: 12px; font-size: 13px">
+<div style="display: flex; justify-content: space-between"><span style="color: #8A919B">Crew</span><span style="display: flex; align-items: center; gap: 8px"><span style="display: flex; gap: 3px"><span style="width: 22px; height: 22px; flex: none; border-radius: 6px; background: #1C1F24; border: 1px solid #2A2E35; color: #E0B062; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" stroke-width="1.75"><path d="M14 4h-8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8 8.5 15.5l.7-3.5z"></path></svg></span><span style="width: 22px; height: 22px; flex: none; border-radius: 6px; background: #1C1F24; border: 1px solid #2A2E35; color: #7FA7EA; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" stroke-width="1.75"><circle cx="11" cy="11" r="6.5"></circle><path d="m8.5 11 1.8 1.8 3.4-3.4M20 20l-4.2-4.2"></path></svg></span></span>Bug fix</span></div>
+<div style="display: flex; justify-content: space-between"><span style="color: #8A919B">Model</span><span class="mono" style="font-size: 12px">qwen3:8b</span></div>
+<div style="display: flex; justify-content: space-between"><span style="color: #8A919B">Workspace</span><span>returns-service</span></div>
+<div style="display: flex; justify-content: space-between"><span style="color: #8A919B">Asks you before</span><span>Writing files</span></div>
+<div style="display: flex; justify-content: space-between"><span style="color: #8A919B">Cost</span><span style="color: #8BD3A8">Free · local</span></div>
+</div>
+<div style="height: 1px; background: #23262C"></div>
+<button class="btn pri" style="height: 42px; justify-content: center; border-radius: 12px; font-size: 14px">Start run <span class="kbd" style="background: rgba(255,255,255,.16); border-color: transparent; color: #FFF">Ctrl ↵</span></button>
+<a href="#" style="text-align: center; font-size: 12px; color: #8A919B">Preview what will be sent</a>
+</aside>
+</div></main>
+</div>
+<footer style="height: 28px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-top: 1px solid #1C1F24; background: #0C0D0F; color: #8A919B; font-size: 12px">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #62C98E"></span>Core</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #62C98E"></span>Ollama · 6 models</span>
+<span style="flex: 1"></span><span>Local · no charge</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
