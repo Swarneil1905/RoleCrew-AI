@@ -709,6 +709,7 @@ export interface WorkspaceKey {
 
 export interface ApprovalFilter {
   runId?: string | null;
+  decidedOffset?: number | null;
 }
 
 export interface RunAgentSummary {
@@ -827,6 +828,10 @@ export interface PendingApproval {
   proposalId?: string | null;
   seq?: number | null;
   requestedAt?: UtcTimestamp | null;
+  decision?: ApprovalDecision | null;
+  decidedAt?: UtcTimestamp | null;
+  automatic?: boolean | null;
+  note?: string | null;
   detail: string;
 }
 
@@ -940,6 +945,7 @@ export interface ExportResult {
 
 export interface ApprovalList {
   approvals: Array<PendingApproval>;
+  nextOffset?: number | null;
 }
 
 export interface DecideApproval {

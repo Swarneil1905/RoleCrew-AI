@@ -62,6 +62,27 @@ function launchScreen(home) {
 const screens = {
   '02-home': launchScreen(true),
   '03-new-run': launchScreen(false),
+  '04-review': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC', open: async page => {
+    await page.locator('nav [data-section=review]').click();
+    await page.locator('.review-detail code').getByText(/receipt.RefundedUnits/).waitFor();
+    await page.mouse.move(0, 0);
+  }, verify: async page => {
+    const detail = page.locator('.review-detail');
+    assert.equal(await detail.getByRole('switch').count(), 0);
+    await page.getByRole('button', { name: 'Waiting', exact: true }).press('Control+Enter');
+    await detail.getByRole('button', { name: 'Side by side' }).click();
+    await detail.locator('.rc-patch-split').waitFor();
+    await detail.getByRole('button', { name: 'Unified' }).click();
+    const id = await page.locator('.review-list li').getAttribute('data-approval-id');
+    await page.keyboard.press('Control+Enter');
+    await page.waitForFunction(async key => !(await window.rolecrew.request('approvals.list', {})).approvals
+      .some(item => item.approvalId === key), id, { timeout: 10000 });
+    await page.getByRole('button', { name: 'Decided', exact: true }).click();
+    await page.locator('.review-list li').first().waitFor();
+    assert.equal(await page.locator('.review-list li').first().getAttribute('data-approval-id'), id);
+    await detail.getByText('Approved', { exact: true }).waitFor();
+    assert.equal(await detail.locator('[data-approve]').count(), 0);
+  } },
   '05-crews': { fixture: 'mockup-v03', open: async page => {
     const health = page.locator('.status-bar > [data-status=health]');
     assert.match(await health.innerText(), /Ollama · 6 models/);

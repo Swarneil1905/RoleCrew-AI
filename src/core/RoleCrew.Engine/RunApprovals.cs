@@ -71,6 +71,10 @@ public sealed partial class RunService
         }
     }
 
+    public IReadOnlyList<(string RunId, JsonElement Request, long Seq, DateTimeOffset At,
+        string Decision, string? Note, DateTimeOffset DecidedAt, bool Automatic)> DecidedInbox(string? run, long offset)
+        => store.DecidedInbox(run, offset);
+
     public IReadOnlyList<JsonElement> PendingApprovals(string run) => PendingInbox(run).Select(e => e.Request).ToArray();
 
     public void Decide(string id, string decision, string? note, string? consentScope, string? alwaysAllowRuleId)

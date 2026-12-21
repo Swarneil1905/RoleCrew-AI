@@ -1,0 +1,18 @@
+.rc-patch + .rc-patch { border-top: 1px solid var(--border-subtle); }
+.rc-patch-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; flex-wrap: wrap; font-size: 12px; }
+.rc-patch-head svg { color: var(--text-muted); }
+.rc-patch-path { font-weight: 450; letter-spacing: inherit; flex: 1; min-width: 6em; padding: 0; border: 0; background: transparent; font-family: var(--type-mono-font-family);
+  text-align: left; overflow-wrap: anywhere; color: var(--text-primary); min-height: 0; }
+.rc-patch-path:hover { text-decoration: underline; }
+.rc-patch-head .rc-mono { color: var(--state-success); }
+.rc-patch-head .rc-mono + .rc-mono { color: var(--state-danger); }
+.rc-patch-head .rc-btn { font-size: 12px; min-height: 0; }
+.rc-patch-body, .rc-patch > p { display: block; margin: 0; border-top: 1px solid var(--border-subtle); background: var(--bg-app);
+  padding: 8px 0; overflow: auto; color: var(--text-muted); font: 450 12px/22px var(--type-mono-font-family); }
+.rc-patch > p { padding-inline: 14px; }
+.rc-patch-line { display: flex; min-width: 100%; width: max-content; padding: 0 14px; white-space: pre; }
+.rc-patch-line > span:first-child { min-width: 36px; padding-right: 6px; color: var(--text-muted); }
+.rc-patch-line[data-kind=del] { background: var(--diff-del-bg); color: var(--diff-del-text); }
+.rc-patch-line[data-kind=add] { background: var(--diff-add-bg); color: var(--diff-add-text); }
+.rc-patch-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rc-patch-split .rc-patch-line { width: auto; white-space: pre-wrap; overflow-wrap: anywhere; }

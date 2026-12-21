@@ -43,6 +43,18 @@ public sealed partial class SqliteEventStore
         return PendingEntries(db, run);
     });
 
+    // Keep the request position for patch links. Expired requests have no decision event.
+    public IReadOnlyList<(string RunId, JsonElement Request, long Seq, DateTimeOffset At,
+        string Decision, string? Note, DateTimeOffset DecidedAt, bool Automatic)> DecidedInbox(string? run, long offset) =>
+        Transaction(false, db => db.Query("""
+            SELECT a.run_id,e.payload,e.seq,e.ts,a.status,a.note,d.ts,d.actor_kind
+            FROM events d JOIN approvals a ON a.run_id=d.run_id AND a.approval=json_extract(d.payload,'$.approvalId')
+            JOIN events e ON e.run_id=a.run_id AND e.seq=a.seq
+            WHERE d.type='rolecrew.approval.decided' AND ($p0 IS NULL OR a.run_id=$p0)
+            ORDER BY d.ts DESC,d.run_id,d.seq DESC LIMIT 21 OFFSET $p1
+            """, r => (r.GetString(0), JsonSerializer.Deserialize<JsonElement>(r.GetString(1)), r.GetInt64(2), r.GetDateTimeOffset(3),
+                r.GetString(4), DbSession.Optional(r, 5), r.GetDateTimeOffset(6), r.GetString(7) == "system"), run, offset));
+
     public IReadOnlyList<JsonElement> PendingApprovals(string run) => PendingInbox(run)
         .Where(entry => entry.Request.HasValue).Select(entry => entry.Request!.Value).ToArray();
 
