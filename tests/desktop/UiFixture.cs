@@ -5,6 +5,28 @@ namespace RoleCrew.Host;
 
 internal static class UiFixture
 {
+    // The v0.3 status bar and model picker must be identical with or without Ollama on the test machine.
+    // Feed the ordinary connection probe and catalog the same local provider responses.
+    internal sealed class V03Provider : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            var json = request.RequestUri?.AbsolutePath switch
+            {
+                "/api/tags" => """
+                    {"models":[{"name":"qwen3:8b"},{"name":"gemma3:4b"},{"name":"qwen3:4b"},
+                               {"name":"qwen3:14b"},{"name":"llama3.2:3b"},{"name":"gemma3:12b"}]}
+                    """,
+                "/api/show" when (await request.Content!.ReadAsStringAsync(ct)).Contains("qwen3:8b", StringComparison.Ordinal)
+                    => """{"capabilities":["completion","tools"],"model_info":{"qwen3.context_length":40960}}""",
+                "/api/show" => """{"capabilities":["completion"]}""",
+                _ => throw new HttpRequestException("Unexpected fixture provider request.")
+            };
+            return new HttpResponseMessage { Content = new StringContent(json) };
+        }
+    }
+
     internal sealed class Timeline(string profile) : TimeProvider
     {
         // Each restarted host gets a new namespace. Two independent first launches both start at zero.

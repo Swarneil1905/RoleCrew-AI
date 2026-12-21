@@ -9,6 +9,8 @@ const assert = require('node:assert/strict');
 
 const screens = {
   '05-crews': { fixture: 'mockup-v03', open: async page => {
+    const health = page.locator('.status-bar > [data-status=health]');
+    assert.match(await health.innerText(), /Ollama · 6 models/);
     await page.locator('nav [data-section=crews]').click();
     await page.mouse.move(0, 0);
     const key = name => page.getByRole('button', { name, exact: true }).press('Enter');
