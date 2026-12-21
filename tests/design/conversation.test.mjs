@@ -85,6 +85,7 @@ test('a member\'s dispatch approval leaves the conversation once it is settled',
     { seq: ++seq, at, type: 'rolecrew.approval.requested', payload: { approvalId: 'w2', previewId: 'd2', kind: 'write', detail: 'Write a.cs' }, actor: system },
     { seq: ++seq, at, type: 'rolecrew.approval.decided', payload: { approvalId: 'w2', decision: 'approve' }, actor: { kind: 'user', id: 'owner' } }]);
   assert.ok(conversationItems(history, 'All').some(item => item.approvalId === 'w2'));
+  assert.ok(!conversationItems(history, 'To you').some(item => item.approvalId === 'w2'), 'a settled write no longer needs you');
 });
 
 test('the dispatch preview shows while it waits for the owner', () => {

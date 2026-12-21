@@ -1,6 +1,6 @@
 import { roleOf } from './crew/crew-model.mjs';
 
-// The v0.3 Workbench conversation (RD-05 part 3). To you: what asks for the owner's answer.
+// The v0.3 Workbench conversation (RD-05 part 3). To you: the approvals still waiting for the owner.
 export const conversationFilters = ['All', 'To you'];
 
 // What the owner and the agents said, and the approvals. A turn's tool calls ride on that turn's last message.
@@ -20,7 +20,7 @@ export function conversationItems(history, filter) {
     else if (row.kind === 'message') items.push(lastMessage.get(row.turnId) === row && tools.has(row.turnId) ? { ...row, tools: tools.get(row.turnId) } : row);
     else if (row.kind === 'tools' && !lastMessage.has(row.key.slice('tools:'.length))) items.push(row);
   }
-  return filter === 'To you' ? items.filter(item => item.approvalId) : items;
+  return filter === 'To you' ? items.filter(item => item.approvalId && item.pending) : items;
 }
 
 // A member's tile (AgentTile role) from its role as the crew editor reads it (QA-11): a writer is an author, and so on.

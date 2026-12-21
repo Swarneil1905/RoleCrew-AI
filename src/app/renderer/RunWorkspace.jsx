@@ -66,8 +66,9 @@ function Workspace({ run, client, refresh, view = { tab: 'thread' }, navigate, c
   const items = [{ id: 'thread', label: 'Conversation' }, { id: 'diff', label: files ? `Changes · ${files} ${files === 1 ? 'file' : 'files'}` : 'Changes' },
     { id: 'ledger', label: 'Plan' }, { id: 'inspector', label: 'Trace' }];
   const composer = <Composer run={run} client={client} refresh={refresh} onNewRun={onNewRun} />;
-  // Workbench shows the v0.3 conversation; there a briefing is offered once the run is done. Native keeps the full log.
-  const openBriefing = native || run.state === 'completed' ? () => { setBriefing(true); select('thread'); } : undefined;
+  // Workbench shows the v0.3 conversation; there a briefing is offered once the run has ended, however it ended. Native keeps the log.
+  const ended = ['completed', 'failed', 'cancelled'].includes(run.state);
+  const openBriefing = native || ended ? () => { setBriefing(true); select('thread'); } : undefined;
   const log = <ThreadLog runId={run.runId} names={agentNames(run)} composer={composer} openBriefing={openBriefing} variant={native ? 'log' : 'conversation'}
     history={history} revision={revision} error={error} retry={retry}
     readArtifact={readArtifact} openSpan={spanSeq => select('inspector', { spanSeq })}

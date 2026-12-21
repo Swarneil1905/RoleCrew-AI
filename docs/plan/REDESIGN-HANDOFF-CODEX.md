@@ -30,7 +30,7 @@ When a target must change (the canvas shows something the engine can't do honest
 | #304 RD-04 | Title bar, rail, status bar, gate `01-run-shell` | #319 |
 | #305 RD-05 part 1 | Runs list, `mockup-v03` fixture, gate `01-run-list` | #320 |
 | #305 RD-05 part 2 | Run header and tabs (Crew, Changes, Plan, Trace), Trace replaces the bottom panel, gate `01-run-header` | #321 |
-| #305 RD-05 part 3a | Conversation header (All / To you) and messages, tool line, gate `01-run-conversation` | see `claude/issue-305-conversation` |
+| #305 RD-05 part 3a | Conversation header (All / To you) and messages, tool line, gate `01-run-conversation`; this handoff | #322 |
 
 ## Next, in order
 
@@ -50,13 +50,14 @@ Work one issue (or one part) per branch, `codex/issue-<N>-<short-name>`, one PR 
 3. Tests first: a unit test for any new model logic (`tests/design/*.test.mjs`), and the gate entry in `screens.json` plus its open step in `v03-screens.cjs`.
 4. Seed the state in the `mockup-v03` fixture from real engine behaviour (scripted agents in `UiFixture.cs`). If the canvas shows something the engine does not do, change the canvas, not the engine's honesty.
 5. Build with the components in `src/app/design/components.jsx` and the tokens in `tokens.css`. Add a component there if the canvas has a pattern it lacks, styled in `components.css`.
-6. Run the gate until it passes, then the rest, one Electron suite at a time (they flake when run side by side): `npm test --prefix src/app`, `node --test tests/design/*.test.mjs`, `npm run test:desktop --prefix src/app`, then `npm run build:fixture-core --prefix src/app` and the fixture suites (menu, home, new-run, thread, models, composer, model-picker, run-ending, sidecar, lifecycle), `node tests/desktop/screens-cli.cjs --compare`, `node --test tests/desktop/screens.cjs` and `node --test tests/desktop/compare-v03.cjs`. `test:desktop` rebuilds the normal core, so rebuild the fixture core after it.
+6. Run the gate until it passes, then the rest, one Electron suite at a time (they flake when run side by side): `npm test --prefix src/app`, `node --test tests/design/*.test.mjs`, `npm run test:desktop --prefix src/app`, then `npm run build:fixture-core --prefix src/app` and each fixture suite as `node --test tests/desktop/<name>.test.cjs` for menu, home, new-run, thread, models, composer, model-picker, run-ending, sidecar and lifecycle, `node tests/desktop/screens-cli.cjs --compare`, `node --test tests/desktop/screens.cjs` and `node --test tests/desktop/compare-v03.cjs`. `test:desktop` rebuilds the normal core, so rebuild the fixture core after it.
 7. Put the app screenshot beside the target crop in the PR, with each difference listed as fixed, kept (and why) or moved to an issue. Have a separate review session check the diff against the issue, the target and `ANTI-SLOP.md`.
 
 ## Known traps
 
 - Global `button`, `label` and `input` rules in the app's base styles enlarge design-system controls. Components reset `min-height` and `min-width` (see `.rc-tabs button`, `.rc-segmented button`).
-- Icons come in 16 and 20 px only, except the role glyphs inside `AgentTile`.
+- Icons come in 16 and 20 px only. The exceptions are glyphs drawn inside a component at the canvas's size: the role glyphs in `AgentTile` and the 11 px chevron in `ExpandChip`.
+- If the machine sleeps or a build is cut off, the fixture core can be left broken: the app then waits on "Core connected" and every Electron suite times out. Rebuild it with `npm run build:fixture-core --prefix src/app`.
 - Renderer files stay under 250 lines and 160 characters a line (`tests/design/renderer-size.test.mjs`); put new logic in its own `*-model.mjs`.
 - The gate pins the clock (`clock`) and the time zone (`timezone`, applied through CDP because Windows ignores `TZ`) for screens that show times.
 - In a crew run, each speaking turn opens a new fake session, so a scripted agent can't have a second turn. Shape the crew (who is main, roster order) instead.
