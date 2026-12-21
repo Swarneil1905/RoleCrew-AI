@@ -28,6 +28,8 @@ app.whenReady().then(async () => {
   try {
     await win.loadURL(pathToFileURL(page).href);
     await until("document.querySelectorAll('.nr-card[role=radio]').length === 4");
+    await js('window.finishProbe()');
+    await until("document.querySelector('section[aria-labelledby=nr-agents] input')?.value === 'qwen3'");
     // Empty: goal first, Single agent selected, nothing to preview yet.
     assert.equal(await js("document.querySelector('.new-run h1').textContent"), 'New run');
     assert.equal(await js("document.querySelector('.nr-title').textContent"), 'Goal');
@@ -73,7 +75,7 @@ app.whenReady().then(async () => {
     await until("!document.querySelector('.nr-footer .primary').disabled");
     await click('Start run');
     await until("window.log.length === 2");
-    assert.deepEqual(await js('window.log'), [{ crewId:'anthropic:claude-opus', crewFile:'mixed', workspaceId:'C:\\Work\\ledger', goal:'Fix the returns total', connectionId:'anthropic', model:'claude-opus',
+    assert.deepEqual(await js('window.log'), [{ modelApproval:'cloudOnly', crewId:'anthropic:claude-opus', crewFile:'mixed', workspaceId:'C:\\Work\\ledger', goal:'Fix the returns total', connectionId:'anthropic', model:'claude-opus',
       overrides: [{agentId:'lead',connectionId:'anthropic',model:'claude-opus'}, {agentId:'researcher',connectionId:'ollama',model:'qwen3'}] }, 'created r1']);
     assert.deepEqual(await js("JSON.parse(localStorage.getItem('rolecrew.workspaces.recent.v1'))"), ['C:\\Work\\ledger']);
 

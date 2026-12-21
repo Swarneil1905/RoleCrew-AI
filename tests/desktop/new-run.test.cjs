@@ -16,6 +16,7 @@ test('Electron new run starts a mixed cloud and local crew without typing a mode
       import React from 'react';
       import {createRoot} from 'react-dom/client';
       import {NewRun} from './newrun/NewRun.jsx';
+      import {recordCheck} from './connection-checks.mjs';
       import '../design/styles.css';
       import './workbench.css';
       const mixed = 'name: mixed\\nmode: delegation\\nmaxTokens: 20000\\nmain: { agent: lead, runtime: model, connection: anthropic, model: claude-opus, access: write }\\nsubagents:\\n  - { agent: researcher, runtime: ollama, model: qwen3, access: read }\\n';
@@ -26,12 +27,14 @@ test('Electron new run starts a mixed cloud and local crew without typing a mode
         {connectionId:'anthropic',modelId:'claude-opus',name:'Claude Opus',provider:'Anthropic',location:'cloud',inputPerMillion:'15',outputPerMillion:'75',enabled:true},
         {connectionId:'ollama',modelId:'qwen3',name:'qwen3',provider:'Ollama',location:'local',inputPerMillion:null,outputPerMillion:null,enabled:true},
         {connectionId:'openai',modelId:'gpt-x',name:'GPT X',provider:'OpenAI',location:'cloud',inputPerMillion:'2',outputPerMillion:'8',enabled:true}];
+      let loaded = false;
+      window.finishProbe = () => { loaded = true; recordCheck('ollama', {reachable:true}); };
       window.log = [];
       window.rolecrewFolders = { choose: async () => 'C:\\\\Work\\\\ledger' };
       const client = { async request(method, params) {
         if (method === 'crews.catalog') return {crewIds:['mixed','unready','codexed'],agentIds:[],agentModels:[]};
         if (method === 'crews.get') return {crewId:params.crewId, yaml:files[params.crewId]};
-        if (method === 'models.list') return {models};
+        if (method === 'models.list') return {models:loaded ? models : []};
         if (method === 'connections.list') return {connections:[{connectionId:'ollama',credentialStored:false},{connectionId:'anthropic',credentialStored:true}]};
         if (method === 'workspaces.open') {
           if (params.path.endsWith('Slow') && !window.slowOnce) { window.slowOnce = true; throw new Error('RPC request timed out.'); }

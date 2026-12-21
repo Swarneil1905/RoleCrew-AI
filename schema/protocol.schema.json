@@ -78,11 +78,23 @@
       "required": ["agentId", "model"],
       "additionalProperties": false
     },
+    "StageLink": {
+      "type": "object",
+      "properties": {
+        "fromAgent": {"type": "string"},
+        "toAgent": {"type": "string"},
+        "label": {"type": "string"},
+        "state": {"type": "string", "enum": ["working", "waiting", "done"]}
+      },
+      "required": ["fromAgent", "toAgent", "label", "state"],
+      "additionalProperties": false
+    },
     "RunCreated": {
       "type": "object",
       "properties": {
         "crewId": {"type": "string", "minLength": 1},
         "budgetUsd": {"anyOf": [{"$ref": "#/$defs/Usd"},{"type": "null"}]},
+        "modelApproval": {"anyOf": [{"type": "string", "enum": ["everyCall", "cloudOnly", "never"]},{"type": "null"}]},
         "crewSnapshotHash": {"type": "string", "minLength": 1},
         "crewFile": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "lead": {"anyOf": [{"$ref": "#/$defs/CrewRunMember"},{"type": "null"}]},
@@ -131,6 +143,7 @@
         "location": {"$ref": "#/$defs/ModelLocation"},
         "contextWindow": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 9007199254740991}, {"type": "null"}]},
         "supportsTools": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+        "embeddingsOnly": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
         "supportsVision": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
         "inputPerMillion": {"anyOf": [{"$ref": "#/$defs/Usd"}, {"type": "null"}]},
         "outputPerMillion": {"anyOf": [{"$ref": "#/$defs/Usd"}, {"type": "null"}]},
@@ -596,6 +609,7 @@
     "WireEvent": {
       "type": "object",
       "properties": {
+        "stage": {"anyOf": [{"$ref": "#/$defs/StageLink"},{"type": "null"}]},
         "eventId": {"type": "string", "minLength": 1},
         "runId": {"type": "string", "minLength": 1},
         "seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
@@ -1047,6 +1061,7 @@
     "StartRun": {
       "type": "object",
       "properties": {
+        "modelApproval": {"anyOf": [{"type": "string", "enum": ["everyCall", "cloudOnly", "never"]},{"type": "null"}]},
         "crewId": {"type": "string", "minLength": 1},
         "workspaceId": {"type": "string", "minLength": 1},
         "goal": {"type": "string"},

@@ -21,7 +21,7 @@ public delegate Task<string?> HandoffConsent(DispatchPreview preview, Cancellati
 
 public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, Func<string> nextId, ArtifactStore artifacts,
     DispatchPolicy policy, HandoffConsent consent, Action<DispatchPreview>? prepared = null,
-    Func<AttemptLease, DispatchPreview, Usage, CancellationToken, Task>? onWorkerUsage = null)
+    Func<AttemptLease, DispatchPreview, Usage, CancellationToken, Task>? onWorkerUsage = null, Func<DispatchPreview, bool>? allowModel = null)
 {
     public async Task RunAsync(string run, string goal, ReadOnlyParticipant lead, ReadOnlyWorker worker, CancellationToken ct)
     {
@@ -86,7 +86,8 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
             catch (InvalidOperationException) { /* Already settled. */ }
         }
         string? scope;
-        try { scope = await consent(preview, ct); }
+        var automatic = allowModel?.Invoke(preview) == true;
+        try { scope = automatic ? preview.ConsentScope : await consent(preview, ct); }
         catch { Settle("The handoff was not answered."); throw; }
         if (scope == null)
         {
@@ -100,7 +101,7 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
             throw new InvalidOperationException("The lead's attempt expired before the packet was approved.");
         }
         DispatchPreview authorized;
-        try { authorized = store.ApproveDispatch(preview.PreviewId, scope, approval, null, false, null); }
+        try { authorized = store.ApproveDispatch(preview.PreviewId, scope, approval, null, automatic, null); }
         catch (DispatchBudgetExceededException ex) { Settle(ex.Message); throw; }
         catch { Settle("The consent did not cover this packet."); throw; }
         var sent = authorized.Request.Packet;

@@ -91,12 +91,26 @@ public sealed record CrewRunMember
     public string? Connection { get; init; }
 }
 
+public sealed record StageLink
+{
+    [JsonPropertyName("fromAgent")]
+    public required string FromAgent { get; init; }
+    [JsonPropertyName("toAgent")]
+    public required string ToAgent { get; init; }
+    [JsonPropertyName("label")]
+    public required string Label { get; init; }
+    [JsonPropertyName("state")]
+    public required string State { get; init; }
+}
+
 public sealed record RunCreated
 {
     [JsonPropertyName("crewId")]
     public required string CrewId { get; init; }
     [JsonPropertyName("budgetUsd")]
     public string? BudgetUsd { get; init; }
+    [JsonPropertyName("modelApproval")]
+    public string? ModelApproval { get; init; }
     [JsonPropertyName("crewSnapshotHash")]
     public required string CrewSnapshotHash { get; init; }
     [JsonPropertyName("crewFile")]
@@ -174,6 +188,8 @@ public sealed record ModelInfo
     public required long? ContextWindow { get; init; }
     [JsonPropertyName("supportsTools")]
     public required bool? SupportsTools { get; init; }
+    [JsonPropertyName("embeddingsOnly")]
+    public bool? EmbeddingsOnly { get; init; }
     [JsonPropertyName("supportsVision")]
     public required bool? SupportsVision { get; init; }
     [JsonPropertyName("inputPerMillion")]
@@ -813,6 +829,8 @@ public sealed record ErrorRecorded
 [JsonDerivedType(typeof(ErrorRecordedEvent), "error.recorded")]
 public abstract record WireEvent
 {
+    [JsonPropertyName("stage")]
+    public StageLink? Stage { get; init; }
     [JsonPropertyName("eventId")]
     public required string EventId { get; init; }
     [JsonPropertyName("runId")]
@@ -1471,6 +1489,8 @@ public sealed record RunOverride
 
 public sealed record StartRun
 {
+    [JsonPropertyName("modelApproval")]
+    public string? ModelApproval { get; init; }
     [JsonPropertyName("crewId")]
     public required string CrewId { get; init; }
     [JsonPropertyName("workspaceId")]

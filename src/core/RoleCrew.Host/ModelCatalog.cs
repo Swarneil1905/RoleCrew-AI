@@ -11,7 +11,7 @@ namespace RoleCrew.Host;
 /// <summary>Models per connection with capabilities and prices. Lists are cached per connection and refreshed on test or on demand.</summary>
 public sealed class ModelCatalog(ProfileConnections connections, Func<string, string?> readKey, HttpMessageHandler? handler = null)
 {
-    private sealed record Raw(string Id, string Name, long? Context, bool? Tools, bool? Vision, string? Input, string? Output, ModelLocation Where);
+    private sealed record Raw(string Id, string Name, long? Context, bool? Tools, bool? Vision, string? Input, string? Output, ModelLocation Where, bool? EmbeddingsOnly = null);
     private readonly ConcurrentDictionary<string, IReadOnlyList<Raw>> cache = new();
     private readonly HttpClient http = new(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(5) })
         { Timeout = Timeout.InfiniteTimeSpan };
@@ -43,10 +43,14 @@ public sealed class ModelCatalog(ProfileConnections connections, Func<string, st
     {
         if (connections.Find(connectionId) is not { } connection) return null;
         var raw = cache.GetValueOrDefault(connectionId)?.FirstOrDefault(r => r.Id == modelId)
-            ?? new Raw(modelId, modelId, null, null, null, null, null, connection.Provider == "ollama" ? ModelLocation.Local : ModelLocation.Cloud);
+            ?? new Raw(modelId, modelId, null, null, null, null, null, ConnectionTarget.IsLocal(connection.Provider, connection.Endpoint, modelId) ? ModelLocation.Local : ModelLocation.Cloud);
         var info = Describe(connection, raw, connections.Preferences());
         return (info.Location, info.PriceSource);
     }
+
+    public bool ConfirmLocal(string endpoint, string model) => connections.List().Any(connection =>
+        connection.Provider == "ollama" && connection.Endpoint == endpoint &&
+        cache.GetValueOrDefault(connection.ConnectionId)?.Any(m => m.Id == model && m.Where == ModelLocation.Local) == true);
 
     public void Forget(string connectionId) => cache.TryRemove(connectionId, out _);
 
@@ -67,10 +71,14 @@ public sealed class ModelCatalog(ProfileConnections connections, Func<string, st
         else if (source == PriceSource.Unknown && BundledPrices.Find(connection.Provider, raw.Id) is { } bundled)
         { input = bundled.Input; output = bundled.Output; asOf = bundled.AsOf; source = PriceSource.Bundled; }
         if (prefs.Prices.TryGetValue(key, out var mine)) { (input, output) = mine; source = PriceSource.User; asOf = null; }
+        var embeddings = raw.EmbeddingsOnly ?? raw.Id.Split('/').Last().Split(':')[0].ToLowerInvariant() switch {
+            "nomic-embed-text" or "mxbai-embed-large" or "all-minilm" or "embeddinggemma" or "text-embedding-ada-002" => true,
+            var name => name.StartsWith("text-embedding-", StringComparison.Ordinal)
+        };
         return new() { ModelId = raw.Id, Name = raw.Name, ConnectionId = connection.ConnectionId, Provider = connection.Provider,
             Location = raw.Where, ContextWindow = raw.Context, SupportsTools = raw.Tools, SupportsVision = raw.Vision,
             InputPerMillion = input, OutputPerMillion = output, PriceSource = source, PriceAsOf = asOf,
-            Enabled = prefs.Enabled.GetValueOrDefault(key, true) };
+            EmbeddingsOnly = embeddings, Enabled = prefs.Enabled.GetValueOrDefault(key, true) };
     }
 
     private async Task<IReadOnlyList<Raw>> FetchAsync(ProviderConnection connection, CancellationToken ct)
@@ -86,7 +94,7 @@ public sealed class ModelCatalog(ProfileConnections connections, Func<string, st
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || !response.IsSuccessStatusCode) return [];
         using var body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(timeout.Token), cancellationToken: timeout.Token);
-        var models = Parse(connection.Provider, body.RootElement);
+        var models = Parse(connection.Provider, connection.Endpoint, body.RootElement);
         // /api/tags says nothing about tool use or context length; /api/show does, one model at a time (QA-03).
         return local ? await Task.WhenAll(models.Select(raw => ShowAsync(connection.Endpoint, raw, timeout.Token))) : models;
     }
@@ -102,24 +110,30 @@ public sealed class ModelCatalog(ProfileConnections connections, Func<string, st
             using var body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
             var root = body.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return raw;
-            bool? tools = null, vision = null;
+            bool? tools = null, vision = null, embeddings = null;
             if (root.TryGetProperty("capabilities", out var capabilities) && capabilities.ValueKind == JsonValueKind.Array)
             {
                 var names = capabilities.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.String).Select(c => c.GetString()).ToHashSet();
                 (tools, vision) = (names.Contains("tools"), names.Contains("vision"));
+                if (names.Contains("completion")) embeddings = false;
+                else if (names.Contains("embedding")) embeddings = true;
             }
             long? context = null;
             if (root.TryGetProperty("model_info", out var info) && info.ValueKind == JsonValueKind.Object)
                 foreach (var field in info.EnumerateObject())
                     if (field.Name.EndsWith(".context_length", StringComparison.Ordinal) && field.Value.ValueKind == JsonValueKind.Number && field.Value.TryGetInt64(out var length))
                     { context = length; break; }
-            return raw with { Context = context ?? raw.Context, Tools = tools ?? raw.Tools, Vision = vision ?? raw.Vision };
+            return raw with { Where = Remote(root) ? ModelLocation.Cloud : raw.Where, EmbeddingsOnly = embeddings, Context = context ?? raw.Context, Tools = tools ?? raw.Tools, Vision = vision ?? raw.Vision };
         }
         // An older Ollama without /api/show, or one model that fails to load, leaves that model's capabilities unknown.
         catch (Exception e) when (e is HttpRequestException or JsonException) { return raw; }
     }
 
-    private static IReadOnlyList<Raw> Parse(string provider, JsonElement root)
+    private static bool Remote(JsonElement model) =>
+        (model.TryGetProperty("remote_host", out var host) && host.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(host.GetString())) ||
+        (model.TryGetProperty("remote_model", out var remote) && remote.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(remote.GetString()));
+
+    private static IReadOnlyList<Raw> Parse(string provider, string endpoint, JsonElement root)
     {
         static string? Text(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
         static IEnumerable<JsonElement> Items(JsonElement root, string name) =>
@@ -129,7 +143,8 @@ public sealed class ModelCatalog(ProfileConnections connections, Func<string, st
         {
             case "ollama":
                 foreach (var m in Items(root, "models").Where(m => Text(m, "name") != null))
-                    result.Add(new(Text(m, "name")!, Text(m, "name")!, null, null, null, null, null, ModelLocation.Local));
+                    result.Add(new(Text(m, "name")!, Text(m, "name")!, null, null, null, null, null,
+                        Remote(m) || !ConnectionTarget.IsLocal(provider, endpoint, Text(m, "name")!) ? ModelLocation.Cloud : ModelLocation.Local));
                 break;
             case "openrouter":
                 foreach (var m in Items(root, "data").Where(m => Text(m, "id") != null))

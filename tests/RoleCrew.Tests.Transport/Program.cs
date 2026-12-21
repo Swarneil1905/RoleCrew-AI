@@ -13,6 +13,25 @@ using (var gate = new SemaphoreSlim(1))
     var frame = await PipeFraming.ReadAsync(stream, default);
     if (frame?.GetProperty("text").GetString() != "complete frame") throw new Exception("Cancelled subscription truncated a frame.");
 }
+// Replay a pre-stage request and round-trip the additive wire metadata without rewriting the journal.
+var oldEvent = JsonSerializer.SerializeToElement(new {
+    eventId = "e", runId = "r", seq = 1, type = "rolecrew.approval.requested", version = 1,
+    actor = new { kind = "system" }, at = DateTimeOffset.UtcNow,
+    payload = new { approvalId = "a", agentId = "author", kind = "write", detail = "Edit", rule = (string?)null }
+});
+var stage = new StageProjection();
+var link = stage.Append(oldEvent.GetProperty("type").GetString()!, oldEvent.GetProperty("payload"));
+var replay = oldEvent.Deserialize<WireEvent>(ProtocolWire.Options)! with {
+    Stage = JsonSerializer.SerializeToElement(link).Deserialize<StageLink>(ProtocolWire.Options)
+};
+var roundTrip = JsonSerializer.SerializeToElement<WireEvent>(replay, ProtocolWire.Options).Deserialize<WireEvent>(ProtocolWire.Options)!;
+if (roundTrip.Stage is not { FromAgent: "author", ToAgent: "you", State: "waiting", Label: "Edit" } || oldEvent.TryGetProperty("stage", out _))
+    throw new Exception("Stage metadata failed to replay or round-trip.");
+
+if (stage.Append("turn.started", JsonSerializer.SerializeToElement(new { turnId = "t", agentId = "author" }))?.state != "working" ||
+    stage.Append("turn.completed", JsonSerializer.SerializeToElement(new { turnId = "t", stopReason = "completed" }))?.state != "done")
+    throw new Exception("A normal turn must link working and done to its original agent.");
+
 var large = new PendingApproval { ApprovalId = "large", RunId = "run", Kind = ApprovalKind.Command,
     Detail = new string('x', 960000), Decision = ApprovalDecision.Reject, Note = new string('n', 100000) };
 var small = large with { ApprovalId = "small", Detail = "Run tests", Note = "Wait" };
@@ -32,6 +51,19 @@ store.Append("run", 0,
     Event("run.state_changed", new { from = "planned", to = "running", reason = "started" }),
     Event("run.state_changed", new { from = "running", to = "paused", reason = "paused" }));
 var journal = new CommittedEvents(args[1]);
+store.Append("old-stage", 0,
+    Event("run.created", new { crewId = "crew", crewSnapshotHash = "snapshot", goal = "test", workspace = "workspace" }),
+    Event("rolecrew.handoff.started", new { handoffId = "h", fromAgent = "lead", toAgent = "reviewer", task = "Read", inputs = Array.Empty<string>() }),
+    Event("rolecrew.handoff.completed", new { handoffId = "h", artifactId = "a", status = "completed" }));
+using (var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
+{
+    await foreach (var item in journal.ReadAsync("old-stage", 2, limit.Token))
+    {
+        if (item.Deserialize<WireEvent>(ProtocolWire.Options)?.Stage is not { FromAgent: "reviewer", ToAgent: "lead", State: "done" })
+            throw new Exception("Resumed handoff lost its sender.");
+        break;
+    }
+}
 using var stop = new CancellationTokenSource();
 var server = new PipeRpcServer(name, "fixture-token", new Fixture(), Read, journal.LastSequence, new CoreLog(args[1], text => text.Replace("fixture-secret", "[redacted]")));
 await server.RunAsync(stop.Token, () => Console.WriteLine("READY"));

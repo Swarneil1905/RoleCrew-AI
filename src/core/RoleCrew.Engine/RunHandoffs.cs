@@ -78,7 +78,7 @@ public sealed partial class RunService
                         }
                         throw new OperationCanceledException("The owner stopped the worker at its budget checkpoint.", token);
                     }
-                });
+                }, AllowsModel);
             return await round.HandoffAsync(leadLease, turn.Agent, new(agentId, session, destination), nextId(),
                 task, inputs, artifactKind, ct);
         }

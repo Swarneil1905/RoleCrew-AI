@@ -15,6 +15,10 @@ public sealed class CommittedEvents(string profilePath, Func<string, string>? re
         [EnumeratorCancellation] CancellationToken ct)
     {
         if (after > store.LastSequence(run)) throw new ArgumentOutOfRangeException(nameof(after));
+        var stage = new StageProjection();
+        if (after > 0)
+            foreach (var entry in store.Read(run).TakeWhile(e => e.Seq <= after))
+                stage.Append(entry.Data.Type, entry.Data.Payload);
         while (!ct.IsCancellationRequested)
         {
             foreach (var item in store.Read(run, after))
@@ -22,7 +26,7 @@ public sealed class CommittedEvents(string profilePath, Func<string, string>? re
                 var data = item.Data;
                 var json = JsonSerializer.Serialize(new { version = data.Version, runId = item.RunId, seq = item.Seq,
                     eventId = data.EventId, type = data.Type, actor = new { kind = data.Actor.Kind, id = data.Actor.Id },
-                    at = data.At, payload = data.Payload, causationId = data.CausationId, correlationId = data.CorrelationId });
+                    at = data.At, payload = data.Payload, stage = stage.Append(data.Type, data.Payload), causationId = data.CausationId, correlationId = data.CorrelationId });
                 using var document = JsonDocument.Parse(json);
                 yield return document.RootElement.Clone();
                 after = item.Seq;

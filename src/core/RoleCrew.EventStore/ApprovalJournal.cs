@@ -132,7 +132,14 @@ public sealed partial class SqliteEventStore
         var run = preview.Request.RunId;
         if (State(db, run) != "awaiting_approval") throw new InvalidOperationException("Run is no longer awaiting approval.");
         var expected = approval.GetProperty("savableRuleId").GetString();
-        if ((savedRule != null && expected != savedRule) || (automatic && (savedRule == null || !HasCrewRule(db, savedRule))))
+        if (automatic && savedRule == null)
+        {
+            var created = JsonSerializer.Deserialize<JsonElement>((string)db.Scalar("SELECT payload FROM events WHERE run_id=$p0 AND seq=1", run)!);
+            if (!ModelConsent.Allows(ModelConsent.Read(created), preview.Request.Provider, preview.Request.Endpoint, preview.Request.Model))
+                throw new InvalidOperationException("The run requires approval for this destination.");
+            note = "Approved by the run’s model settings.";
+        }
+        else if (savedRule != null && (expected != savedRule || (automatic && !HasCrewRule(db, savedRule))))
             throw new InvalidOperationException("No matching saved rule for this packet.");
         EnsureDispatchRequest(db, run, id, approval);
         Decision(db, run, id, "approve", note, savedRule, automatic);

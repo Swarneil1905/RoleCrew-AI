@@ -10,6 +10,12 @@ const assert = require('node:assert/strict');
 const sampleGoal = 'Find why the March returns report double counts refunds, and fix it with a test.';
 function launchScreen(home) {
   return { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC', open: async (page, desktop) => {
+    // The New run board shows the owner's Every call preference. Home uses the default.
+    if (!home) {
+      await page.evaluate(() => localStorage.setItem('rolecrew.settings.v1', JSON.stringify({ version: 1, modelApproval: 'everyCall' })));
+      await page.reload();
+      await page.locator('.status-bar > [data-status=health]:not([data-health=loading])').waitFor();
+    }
     const profile = await desktop.evaluate(({ app }) => app.getPath('userData'));
     const folder = require('node:path').join(profile, 'returns-service');
     await page.evaluate(path => localStorage.setItem('rolecrew.workspaces.recent.v1', JSON.stringify([path])), folder);

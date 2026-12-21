@@ -37,8 +37,11 @@ export const settingDefs = [
     'Token limit for each new run, kept under the crew’s own limit. Empty uses the crew’s limit, or 16,000 tokens.', { kind: 'number' }),
   row('crewBudget', 'runs', 'Defaults for new crews', 'Default crew budget (tokens)',
     'Token limit filled in for a new crew. Empty uses 16,000 tokens.', { kind: 'number' }),
-  row('askCloud', 'runs', 'Cloud providers', 'Ask before calls that leave this computer',
-    'Confirm before a run sends data to a cloud provider. Cloud calls are billed to your key.',
+  row('modelApproval', 'runs', 'Approvals', 'Ask before sending to a model',
+    'Applies to new runs. File permissions stay separate. “Never” allows paid cloud calls without a prompt.',
+    { kind: 'select', options: [['everyCall', 'Every call'], ['cloudOnly', 'Cloud only'], ['never', 'Never']] }),
+  row('askCloud', 'runs', 'Cloud providers', 'Confirm cloud providers at launch',
+    'Review recipients before starting a run. Cloud calls may be billed separately.',
     { kind: 'toggle' }),
   { id: 'local', category: 'privacy', section: 'What stays local', label: 'Runs, ledgers and transcripts', kind: 'info',
     description: 'Run history, spend records, approvals and diffs stay on this computer. Nothing is uploaded.' },
@@ -55,7 +58,7 @@ export const settingDefs = [
 ];
 
 export const defaultSettings = { version: 1, startView: 'last', defaultWorkspace: '', confirmStop: true, density: 'comfortable',
-  autonomy: 'approve-key-steps', runBudget: null, crewBudget: null, askCloud: true, textSize: 100, codeFont: 'jetbrains' };
+  autonomy: 'approve-key-steps', runBudget: null, crewBudget: null, askCloud: true, modelApproval: 'cloudOnly', textSize: 100, codeFont: 'jetbrains' };
 
 const pick = (value, allowed, fallback) => allowed.includes(value) ? value : fallback;
 const whole = value => Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -71,6 +74,7 @@ export function readSettings(text) {
     density: pick(value.density, ['comfortable', 'compact'], d.density),
     autonomy: pick(value.autonomy, autonomies.map(item => item[0]), d.autonomy),
     runBudget: whole(value.runBudget), crewBudget: whole(value.crewBudget),
+    modelApproval: pick(value.modelApproval, ['everyCall', 'cloudOnly', 'never'], d.modelApproval),
     askCloud: typeof value.askCloud === 'boolean' ? value.askCloud : d.askCloud,
     textSize: pick(Number(value.textSize), textSizes, d.textSize), codeFont: pick(value.codeFont, Object.keys(codeFonts), d.codeFont) };
 }

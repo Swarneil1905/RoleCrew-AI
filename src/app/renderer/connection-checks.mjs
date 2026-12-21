@@ -7,8 +7,10 @@ const listeners = new Set();
 export function recordCheck(connectionId, result, checkedAt = new Date().toISOString()) {
   if (result == null) checks.delete(connectionId);
   else checks.set(connectionId, { ...result, checkedAt });
-  for (const listener of listeners) listener();
+  for (const listener of listeners) listener(connectionId, result);
 }
+
+export const chatModels = models => models.filter(m => m.enabled !== false && !m.embeddingsOnly);
 
 export const lastCheck = connectionId => checks.get(connectionId) ?? null;
 export const allChecks = () => Object.fromEntries(checks);
