@@ -246,6 +246,26 @@ const screens = {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     assert.equal(await motion(), 'none');
   } },
+  '01-run-approval': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC', open: async page => {
+    await page.locator('.run-card').click();
+    await page.locator('.run-conversation .rc-approval [data-approve]:enabled').waitFor();
+    await page.mouse.move(0, 0);
+  }, verify: async page => {
+    const card = page.locator('.run-conversation .rc-approval');
+    await card.locator('[data-packet]').click();
+    await page.getByRole('dialog').getByText('Edit instruction').click();
+    await page.getByLabel('Replacement instruction').fill('Keep the original.');
+    await page.locator('.approval-card').getByText('Cancel', { exact: true }).click();
+    await card.getByRole('button', { name: 'Review changes' }).press('Enter');
+    await page.locator('.diff-review [role=status]').filter({ hasText: 'src/Returns.cs' }).waitFor();
+    await page.locator('#Run-thread').click();
+    await card.getByRole('button', { name: 'Reject', exact: true }).press('Enter');
+    await page.getByLabel('Rejection note').fill('Keep the original.');
+    await page.locator('.approval-card').getByText('Cancel', { exact: true }).click();
+    await card.locator('[data-approve]').press('Control+Enter');
+    await page.waitForFunction(async () => !(await window.rolecrew.request('approvals.list', {})).approvals
+      .some(item => item.files?.includes('src/Returns.cs')));
+  } },
   '01-run-stage': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC',
     open: async page => {
       await page.locator('.run-row', { hasText: 'Q3 donor retention brief' }).click();

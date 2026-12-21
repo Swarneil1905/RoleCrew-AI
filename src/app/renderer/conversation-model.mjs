@@ -1,4 +1,15 @@
+import { diffFiles, parsePatch, resolveRevision } from './diff-model.mjs';
 import { roleOf } from './crew/crew-model.mjs';
+
+// Only summarize a single cited edit. Other requests keep the full approval form.
+export function editPreview({ pending, request, requestSeq }, diffs) {
+  if (!pending || request?.kind !== 'write' || request.files?.length !== 1 || !request.proposalId || !Number.isSafeInteger(requestSeq)) return null;
+  const path = request.files[0];
+  const { revision } = resolveRevision(diffFiles(diffs), path, request.proposalId, diffs, requestSeq);
+  if (!revision?.patch) return null;
+  const lines = parsePatch(revision.patch).filter(line => line.kind === 'add' || line.kind === 'del').slice(0, 2);
+  return lines.length ? { path, added: revision.added, removed: revision.removed, lines } : null;
+}
 
 // The v0.3 Workbench conversation (RD-05 part 3). To you: the approvals still waiting for the owner.
 export const conversationFilters = ['All', 'To you'];
