@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clearDraft, readDraft, saveDraft } from './approval-drafts.mjs';
-import { approveParams, canApprove as canApproveRow } from './review-model.mjs';
+import { approveParams, canApprove as canApproveRow, reusable, ruleScope } from './review-model.mjs';
 import './approval.css';
 
 const stateLabels = { approve: 'Approved', reject: 'Rejected', edit: 'Instruction revised' };
@@ -40,7 +40,7 @@ export function PacketSheet({ row, onClose }) {
 }
 
 // A draft survives remounts for the same run and approval; it is dropped once the decision is recorded.
-function useDraft(runId, row) {
+export function useDraft(runId, row) {
   const [draft, setDraft] = useState(() => readDraft(runId, row.approvalId));
   useEffect(() => { if (!row.pending) clearDraft(runId, row.approvalId); }, [runId, row.approvalId, row.pending]);
   const update = change => setDraft(current => {
@@ -109,14 +109,15 @@ export function ApprovalRow({ row, runId, showPacket, showChanges, decide, submi
         {request && (!dispatch || request.savableRuleId) && <button type="button" disabled={busy} onClick={() => selectMode('edit')}>Edit instruction</button>}
         <button type="button" data-reject disabled={busy} aria-keyshortcuts="Control+Shift+Backspace"
           onClick={() => selectMode('reject')}>{request ? 'Reject with note' : 'Reject'}</button>
-        {request?.savableRuleId && <button type="button" disabled={busy || !canApprove} onClick={() => selectMode('allow')}>Always allow for this crew</button>}
+        {reusable(row) && <button type="button" disabled={busy || !canApprove} onClick={() => selectMode('allow')}>Always allow for this crew</button>}
       </>}
     </div>
     {row.pending && mode && <form className="approval-form" onSubmit={event => {
       event.preventDefault();
-      if (mode === 'allow') submit('approve', request.savableRuleId); else submit(mode);
+      if (mode === 'allow') { if (reusable(row)) submit('approve', request.savableRuleId); }
+      else submit(mode);
     }}>
-      {mode === 'allow' ? <p>Allow {row.actor} to repeat “{row.text}” for this crew under rule <code>{request.savableRuleId}</code>?</p>
+      {mode === 'allow' ? <p>{ruleScope}</p>
         : needsNote ? <label>{mode === 'edit' ? 'Replacement instruction' : 'Rejection note'}<textarea autoFocus={chosen.current} required rows={2}
           onKeyDown={submitOnCtrlEnter}
           value={note} disabled={busy} onChange={event => setNote(event.target.value)} /></label>

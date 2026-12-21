@@ -1,5 +1,47 @@
-.review-list { list-style: none; margin: var(--space-16) 0 0; padding: 0; display: grid; gap: var(--space-16); }
-.review-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-12); margin-bottom: var(--space-8); color: var(--text-secondary); }
+#Editor-body:has(> .review-inbox) { height: 100%; container-type: inline-size; }
+.review-inbox { display: flex; height: 100%; min-height: 0; color: var(--text-primary); background: var(--bg-surface);
+  font: var(--type-body-weight) var(--type-body-size)/var(--type-body-line-height) var(--type-body-font-family);
+  letter-spacing: var(--type-body-letter-spacing); container-type: inline-size; }
+.review-inbox button { min-height: 0; }
+.review-sidebar { flex: none; width: 360px; display: flex; flex-direction: column; gap: 14px; padding: 18px 12px;
+  background: var(--bg-sidebar); border-right: 1px solid var(--border-subtle); overflow: auto; }
+.review-head { display: flex; align-items: center; padding: 0 6px; }
+.review-head h1 { flex: 1; margin: 0; font: inherit; font-size: 18px; font-weight: 600; }
+.review-head .rc-chip { background: var(--tint-waiting); border: 0; }
+.review-sidebar .rc-segmented button { flex: 1; }
+.review-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.review-list button { width: 100%; display: flex; gap: 12px; padding: 12px; border-radius: var(--radius-xl);
+  border: 1px solid transparent; background: transparent; color: var(--text-primary); text-align: left; }
+.review-list button:hover { background: var(--bg-hover); }
+.review-list button[aria-pressed=true] { border-color: var(--state-waiting-border); background: var(--bg-control); }
+.review-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.review-title > span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-weight: 500; }
+.review-title > span + span { font-size: 12px; color: var(--text-muted); font-weight: 450; }
+.review-age { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 11px; color: var(--text-muted); }
+.review-age .rc-chip { height: 20px; padding: 0 8px; font-size: inherit; }
+.review-body { flex: 1; min-width: 0; overflow: auto; padding: 28px 40px; }
+.review-detail { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; overflow-wrap: anywhere; }
+.review-who { display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: 13px; }
+.review-who h2 { margin: 0; font: 600 20px/28px var(--type-body-font-family); letter-spacing: -.3px; color: var(--text-primary); }
+.review-summary { padding: 16px 18px; font-size: 14px; line-height: 22px; color: var(--text-body); white-space: pre-wrap; }
+.review-summary pre { white-space: pre-wrap; max-height: 35vh; overflow: auto; }
+.review-patch { overflow: hidden; padding: 0; }
+.review-actions, .review-actions form, .review-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.review-actions { position: sticky; bottom: 0; padding: 16px 18px; font-size: 13px; color: var(--text-secondary); }
+.review-actions > :first-child { flex: 1 1 160px; }
+.review-actions label, .review-actions form > p { flex: 1 0 100%; }
+.review-actions textarea { display: block; width: 100%; margin-top: 6px; }
+.review-actions .rc-btn--primary { padding: 0 18px; }
+@container (max-width: 1080px) {
+  .review-sidebar { width: 300px; }
+  .review-body { padding: 20px; }
+  .review-actions { position: static; }
+}
+@container (max-width: 740px) {
+  .review-inbox > .review-sidebar { width: 100%; max-height: 36%; border-right: none; border-bottom: 1px solid var(--border-subtle); }
+  .review-body { padding: 12px; }
+}
+@container (max-width: 740px) { .review-inbox { flex-direction: column; } }
 .activity-bar button { position: relative; }
 .activity-badge { position: absolute; top: var(--space-2); right: var(--space-2); min-width: 16px; padding: 0 var(--space-4); border-radius: var(--radius-md);
   background: var(--state-waiting); color: var(--bg-app); font: 600 10px/16px var(--type-mono-font-family); text-align: center; }

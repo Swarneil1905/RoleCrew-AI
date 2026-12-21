@@ -46,12 +46,17 @@ test('Electron thread scrolls 10,000 rows, filters and expands recorded calls', 
           update(v=>v+1);
         };
         window.ask = (id, legacy = false) => {
-          const previewId = 'packet-' + id;
+          const previewId = id === 'b' ? id : 'packet-' + id;
           add('rolecrew.dispatch.previewed', { previewId, packet:'Analyze returns', consentScope:'scope-'+id, provider:'ollama', model:'local' });
+          if (id === 'b') {
+            add('rolecrew.approval.requested', { approvalId:id, previewId, agentId:'Analyst', kind:'every_step',
+              detail:'Send the instruction to local', files:[], savableRuleId:'rule-b' });
+            update(v=>v+1); return;
+          }
           if (legacy) { update(v=>v+1); return; }
           add('rolecrew.approval.decided', { approvalId:previewId, decision:'approve' });
           add('rolecrew.approval.requested', { approvalId:id, turnId:'t', previewId, agentId:'Analyst', kind:'write',
-            detail:'Write report '+id, files:['reports/output.csv'], rule:'Review file writes', savableRuleId:'rule-'+id });
+            detail:'Write report '+id, files:['reports/output.csv'], rule:'Review file writes' });
           update(v=>v+1);
         };
         const [tab, setTab] = useState('thread');

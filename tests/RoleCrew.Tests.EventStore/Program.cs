@@ -136,6 +136,10 @@ internal static partial class Program
         };
         db.AppendTurn(lease, db.Read(Run).Count, entries);
         db.Append(Run, db.Read(Run).Count, Event("a2", "rolecrew.approval.decided", new { approvalId = "gate", decision = "approve", note = "yes" }));
+        var decision = db.DecidedInbox(null, 0).Single();
+        Check(decision.Request.GetProperty("detail").GetString() == "Save" && decision.Decision == "approve" && decision.Note == "yes",
+            "decision history joins the original request and the recorded decision");
+        Check(db.DecidedInbox(Run, 1).Count == 0 && db.DecidedInbox("another", 0).Count == 0, "decision history respects offset and run");
         var before = db.Snapshot(Run);
         Check(before.Thread.Single().Text == "€42\n第二行" && before.Thread.Single().Complete, "thread deltas retain Unicode in order");
         Check(before.Ledger.Single().Value == "Refund" && before.Approvals.Single().Status == "approve", "ledger and owner decision project from events");

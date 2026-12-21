@@ -12,13 +12,19 @@ Run names, agents, models, times and prices on these screens are sample data. Bu
 | `01-run` | Run: runs list, crew graph, activity, conversation | #305, #306 | regions including `01-run-stage` |
 | `02-home` | Home | #308 | **on** |
 | `03-new-run` | New run | #308 | **on** |
-| `04-review` | Review inbox | #309 | off |
+| `04-review` | Review inbox | #309 | on |
 | `05-crews` | Crews: node canvas, test-run bar, inspector | #307 | **on** |
 | `06-models` | Models | #310 | off |
 | `07-settings` | Settings | #310 | off |
 | `08-native` | Native layout, light theme | #311 | off |
 
 `01-run-motion.png` and `05-crews-motion.png` show the only motion on these screens: the dashed flow on the connector that carries the current hand-off, and the working spinner, at 0, 0.4 and 0.8 seconds. Both stop under `prefers-reduced-motion`.
+
+## Review inbox (#309)
+
+The board shows the single pending edit from `mockup-v03`. The file totals and patch excerpt come from the proposal recorded before the request.
+The test file was already applied. The run has no recorded test result. File edits always require a one-time decision.
+Only eligible model requests offer a reusable rule. The instruction, agent, crew, workspace, model, destination, prices and limits must match.
 
 ## Crew tests (#307)
 

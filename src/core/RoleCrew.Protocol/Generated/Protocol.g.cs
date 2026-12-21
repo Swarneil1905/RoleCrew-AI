@@ -1135,6 +1135,8 @@ public sealed record ApprovalFilter
 {
     [JsonPropertyName("runId")]
     public string? RunId { get; init; }
+    [JsonPropertyName("decidedOffset")]
+    public long? DecidedOffset { get; init; }
 }
 
 public sealed record RunAgentSummary
@@ -1343,6 +1345,14 @@ public sealed record PendingApproval
     public long? Seq { get; init; }
     [JsonPropertyName("requestedAt")]
     public DateTimeOffset? RequestedAt { get; init; }
+    [JsonPropertyName("decision")]
+    public ApprovalDecision? Decision { get; init; }
+    [JsonPropertyName("decidedAt")]
+    public DateTimeOffset? DecidedAt { get; init; }
+    [JsonPropertyName("automatic")]
+    public bool? Automatic { get; init; }
+    [JsonPropertyName("note")]
+    public string? Note { get; init; }
     [JsonPropertyName("detail")]
     public required string Detail { get; init; }
 }
@@ -1539,6 +1549,8 @@ public sealed record ApprovalList
 {
     [JsonPropertyName("approvals")]
     public required IReadOnlyList<PendingApproval> Approvals { get; init; }
+    [JsonPropertyName("nextOffset")]
+    public long? NextOffset { get; init; }
 }
 
 public sealed record DecideApproval

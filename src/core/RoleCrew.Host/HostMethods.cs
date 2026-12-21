@@ -142,6 +142,24 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public override Task<ApprovalList> ApprovalsListAsync(ApprovalFilter p, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (p.DecidedOffset is long offset)
+        {
+            var history = runs.DecidedInbox(p.RunId, offset);
+            var page = new List<PendingApproval>();
+            var available = PipeFraming.MaxBytes - 4096;
+            foreach (var entry in history.Take(20))
+            {
+                var item = ToApproval(entry.RunId, entry.Request) with {
+                    Seq = entry.Seq, RequestedAt = entry.At, SavableRuleId = null,
+                    Decision = Enum.Parse<RoleCrew.Protocol.ApprovalDecision>(entry.Decision, true),
+                    DecidedAt = entry.DecidedAt, Note = entry.Note, Automatic = entry.Automatic
+                };
+                available -= JsonSerializer.SerializeToUtf8Bytes(item, ProtocolWire.Options).Length + 1;
+                if (available < 0 && page.Count > 0) break;
+                page.Add(item);
+            }
+            return Task.FromResult(new ApprovalList { Approvals = page, NextOffset = page.Count < history.Count ? offset + page.Count : null });
+        }
         var approvals = runs.PendingInbox(p.RunId).Select(entry => ToApproval(entry.RunId, entry.Request) with { Seq = entry.Seq, RequestedAt = entry.At }).ToArray();
         return Task.FromResult(new ApprovalList { Approvals = approvals });
     }

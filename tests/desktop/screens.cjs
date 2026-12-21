@@ -216,9 +216,9 @@ for (const fixture of fixtures) {
             await capture('briefing');
             continue;
           }
-          // The fixture's pending write in the cross-run inbox, with the same approval card as the thread.
+          // The fixture's pending write in the cross-run inbox, with the exact patch recorded before the request.
           await nav(/^Review, 1 waiting$/);
-          await page.locator('.review-list .approval-card.awaiting').waitFor();
+          await page.locator('.review-detail .rc-patch-body').waitFor();
           await capture('review');
           await nav('Agents');
           await page.locator('.mission-card').first().waitFor();
@@ -300,6 +300,21 @@ for (const fixture of fixtures) {
             await page.locator('#Run-thread').click();
           }
         }
+      }
+      if (fixture === 'bug-fix-waiting') {
+        await page.locator('nav [data-section=review]').click();
+        const detail = page.locator('.review-detail');
+        const id = await page.locator('.review-list li').getAttribute('data-approval-id');
+        await detail.getByRole('button', { name: 'Reject with note' }).click();
+        const note = 'Keep the original until the receipts are checked.';
+        await detail.getByLabel('Rejection note').fill(note);
+        await detail.getByLabel('Rejection note').press('Control+Enter');
+        await page.waitForFunction(async key => !(await window.rolecrew.request('approvals.list', {})).approvals
+          .some(item => item.approvalId === key), id);
+        await page.getByRole('button', { name: 'Decided', exact: true }).click();
+        await detail.getByText('Rejected', { exact: true }).waitFor();
+        await detail.getByText(note, { exact: true }).waitFor();
+        assert.equal(await page.locator('.review-list li').first().getAttribute('data-approval-id'), id);
       }
       assert.deepEqual(axeReport.filter(r => r.violations.length), [], 'axe serious or critical violations');
     } finally {

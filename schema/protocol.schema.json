@@ -782,7 +782,10 @@
     },
     "ApprovalFilter": {
       "type": "object",
-      "properties": {"runId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}},
+      "properties": {
+        "runId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
+        "decidedOffset": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991},{"type": "null"}]}
+      },
       "required": [],
       "additionalProperties": false
     },
@@ -935,6 +938,10 @@
         "proposalId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "seq": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 9007199254740991},{"type": "null"}]},
         "requestedAt": {"anyOf": [{"$ref": "#/$defs/UtcTimestamp"},{"type": "null"}]},
+        "decision": {"anyOf": [{"$ref": "#/$defs/ApprovalDecision"},{"type": "null"}]},
+        "decidedAt": {"anyOf": [{"$ref": "#/$defs/UtcTimestamp"},{"type": "null"}]},
+        "automatic": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+        "note": {"anyOf": [{"type": "string"},{"type": "null"}]},
         "detail": {"type": "string"}
       },
       "required": ["approvalId", "runId", "kind", "detail"],
@@ -1095,7 +1102,10 @@
     },
     "ApprovalList": {
       "type": "object",
-      "properties": {"approvals": {"type": "array", "items": {"$ref": "#/$defs/PendingApproval"}}},
+      "properties": {
+        "approvals": {"type": "array", "items": {"$ref": "#/$defs/PendingApproval"}},
+        "nextOffset": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991},{"type": "null"}]}
+      },
       "required": ["approvals"],
       "additionalProperties": false
     },

@@ -45,15 +45,16 @@ module.exports = async function reviewAgentsWalkthrough({ js, until, runs, inbox
   await go('review');
   await until(`document.querySelectorAll('.review-list > li').length === 2`);
   assert.deepEqual(await js(`[...document.querySelectorAll('.review-list > li')].map(li => li.dataset.approvalId)`), ['inbox-write', 'inbox-cmd']);
-  assert.match(await js(`${card('inbox-write')}.textContent`), /Open Second independent run[\s\S]*lead[\s\S]*\$0\.10 est\.[\s\S]*Write src\/Inbox\.cs/);
+  const detail = "document.querySelector('.review-detail')";
+  assert.match(await js(`${card('inbox-write')}.textContent`), /Edit Inbox.cs.*Second independent run.*File edit/);
+  assert.match(await js(`${detail}.textContent`), /lead.*Write src\/Inbox\.cs/);
   await shot('review-inbox.png');
 
-  // The same approval in the run's thread shows the same card, and an unsent rejection note is shared between both places.
-  const inboxButtons = await js(`[...${card('inbox-write')}.querySelectorAll('.approval-actions button')].map(b => b.textContent)`);
-  await js(`[...${card('inbox-write')}.querySelectorAll('button')].find(b => b.textContent === 'Reject with note').click()`);
-  await until(`!!${card('inbox-write')}.querySelector('textarea')`);
-  await fill(`${card('inbox-write')}.querySelector('textarea')`, 'Wait for the reviewer.');
-  await js(`${card('inbox-write')}.querySelector('.review-meta button').click()`);
+  // An unsent rejection follows the same request to the run's thread.
+  await js(`${detail}.querySelector('[data-reject]').click()`);
+  await until(`!!${detail}.querySelector('textarea')`);
+  await fill(`${detail}.querySelector('textarea')`, 'Wait for the reviewer.');
+  await js(`${detail}.querySelector('[data-open-run]').click()`);
   await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
   await js(`document.querySelector('#Run-thread')?.click()`);
   emit({ runId: 'second-run', events: [{ seq: 41, type: 'rolecrew.approval.requested', at: '2026-11-28T11:00:00Z', actor: { kind: 'system' },
@@ -62,32 +63,66 @@ module.exports = async function reviewAgentsWalkthrough({ js, until, runs, inbox
   const threadCard = `document.querySelector('.thread-viewport .approval-card[aria-label="Write src/Inbox.cs"]')`;
   await until(`!!${threadCard}?.querySelector('textarea')`);
   assert.equal(await js(`${threadCard}.querySelector('textarea').value`), 'Wait for the reviewer.', 'the draft follows the approval');
-  assert.deepEqual(await js(`[...${threadCard}.querySelectorAll('.approval-actions button')].map(b => b.textContent)`), inboxButtons,
-    'Review and Thread show the same approval actions');
+
 
   // Show changes from Review opens the run's Diff at the cited proposal.
   await go('review');
-  await until(`!!${card('inbox-write')}?.querySelector('textarea')`);
-  await js(`${card('inbox-write')}.querySelector('[data-changes]').click()`);
+  await until(`!!${detail}?.querySelector('textarea')`);
+  await js(`${detail}.querySelector('[data-changes]').click()`);
   await until(`document.querySelector('.run-frame-head [role=tab][aria-selected=true]')?.textContent.startsWith('Changes')
     && document.querySelector('.diff-main')?.textContent.includes('src/Inbox.cs')`);
 
   // Approving from Review sends the thread's decision, and the badge and list update.
   await go('review');
   await until(`!!${card('inbox-cmd')}`);
-  await js(`${card('inbox-cmd')}.querySelector('[data-approve]').click()`);
+  await js(`${card('inbox-cmd')}.querySelector('button').click()`);
+  await until(`${detail}?.textContent.includes('Run the test suite') && !!${detail}.querySelector('[data-approve]:enabled')`);
+  await js(`${detail}.querySelector('[data-approve]').click()`);
   await until(`${badge} === 'Review, 1 waiting' && document.querySelectorAll('.review-list > li').length === 1`);
   assert.deepEqual(requests.filter(r => r.method === 'approvals.decide').at(-1).params, { approvalId: 'inbox-cmd', decision: 'approve' });
   // A new request elsewhere updates the badge live.
-  inbox.push({ approvalId: 'inbox-late', runId: 'test-run', kind: 'write', agentId: 'tester', detail: 'Write notes.md', files: ['notes.md'],
+  inbox.push({ approvalId: 'inbox-late', runId: 'test-run', kind: 'write', agentId: 'tester', detail: 'Write notes.md', files: ['notes.md', 'src/Notes.cs'],
     rule: 'The runtime requires permission for this operation.', estUsd: null, previewId: 'preview-1', seq: 42, requestedAt: '2026-11-28T12:00:00Z' });
   first.pendingApprovals = 1;
   emit({ runId: 'test-run', events: [{ seq: 42, type: 'rolecrew.approval.requested', at: '2026-11-28T12:00:00Z', actor: { kind: 'system' },
     payload: inbox.at(-1) }] });
   await until(`${badge} === 'Review, 2 waiting' && document.querySelector('.review-list > li')?.dataset.approvalId === 'inbox-late'`);
-  inbox.length = 0; first.pendingApprovals = 0; second.pendingApprovals = 0;
+  await js(`${card('inbox-late')}.querySelector('button').click()`);
+  await until(`!!${detail}?.querySelector('[aria-expanded=false]')`);
+  await js(`${detail}.querySelector('[aria-expanded=false]').click()`);
+  await until(`!!${detail}.querySelector('[aria-expanded=true]')`);
+  await js(`${detail}.querySelector('[data-reject]').click()`);
+  await fill(`${detail}.querySelector('textarea')`, 'Keep the original.');
+  await js(`${detail}.querySelector('form').requestSubmit()`);
+  await until(`${badge} === 'Review, 1 waiting' && !${card('inbox-late')}`);
+  assert.deepEqual(requests.filter(r => r.method === 'approvals.decide').at(-1).params,
+    { approvalId: 'inbox-late', decision: 'reject', note: 'Keep the original.' });
+  assert.equal(first.pendingApprovals, 0);
+  inbox.splice(0);
+  second.pendingApprovals = 0;
+  inbox.push({ runId: 'test-run', approvalId: 'question', kind: 'ask_human', detail: 'Which month?' });
+  first.pendingApprovals = 1;
+  await refresh();
+  await until(`!!${card('question')} && ${detail}?.textContent.includes('Your answer')`);
+  await fill(`${detail}.querySelector('textarea')`, 'March');
+  await js(`${detail}.querySelector('form').requestSubmit()`);
+  await until(`${badge} === 'Review'`);
+  assert.equal(requests.filter(r => r.method === 'approvals.decide').at(-1).params.note, 'March');
   await refresh();
   await until(`${badge} === 'Review' && !!document.querySelector('.review-inbox')?.textContent.includes('Nothing is waiting for you')`);
+
+  inbox.push({ runId: 'test-run', approvalId: 'preview-1', kind: 'every_step', previewId: 'preview-1',
+    detail: 'Send the instruction to local', savableRuleId: 'private-rule-key' });
+  first.pendingApprovals = 1;
+  await refresh();
+  await until(`!!${detail}?.querySelector('[role=switch]')`);
+  await js(`${detail}.querySelector('[role=switch]').click()`);
+  assert.doesNotMatch(await js(`${detail}.textContent`), /private-rule-key/);
+  assert.match(await js(`${detail}.textContent`), /prices and limits must match/);
+  await js(`${detail}.querySelector('[data-approve]').click()`);
+  await until(`${badge} === 'Review' && !${card('preview-1')}`);
+  assert.deepEqual(requests.filter(r => r.method === 'approvals.decide').at(-1).params,
+    { approvalId: 'preview-1', decision: 'approve', consentScope: 'exact-test-consent', alwaysAllowRuleId: 'private-rule-key' });
 
   // Agents: scope, provider, model, kind, runtime and where each is used; the editor validates before saving.
   library.push({ agentId: 'researcher', scope: 'repo', markdown: '---\nname: researcher\ndescription: Reads sources\nmodel: qwen3:14b\n---\nRead only.' },

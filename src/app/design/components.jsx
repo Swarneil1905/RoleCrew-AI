@@ -24,6 +24,10 @@ const ROLE_GLYPHS = {
 export const ROLES = Object.keys(ROLE_GLYPHS);
 export const TILE_SIZES = [22, 26, 32, 36];
 
+export function FileMark() {
+  return <Glyph size={15}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></Glyph>;
+}
+
 export function Button({ variant = 'default', size = 34, className, children, ...props }) {
   return <button type="button" className={cx('rc-btn', variant !== 'default' && `rc-btn--${variant}`, className)}
     data-size={size === 34 ? undefined : size} {...props}>{children}</button>;

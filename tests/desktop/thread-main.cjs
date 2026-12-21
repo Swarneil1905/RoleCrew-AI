@@ -53,12 +53,13 @@ app.whenReady().then(async () => {
     await until("window.decisions.length === 1");
     assert.deepEqual(await evaluate('window.decisions[0]'), {approvalId:'a',decision:'reject',note:'Use the draft folder.'});
     await evaluate("window.ask('b')");
-    await until("document.body.innerText.includes('Write report b')");
+    await until("document.body.innerText.includes('Send the instruction to local')");
     await click('Always allow for this crew');
     assert.equal(await evaluate("window.decisions.length"),1);
+    assert.equal(await evaluate("document.body.innerText.includes('rule-b')"), false);
     await click('Confirm crew rule');
     await until("window.decisions.length === 2");
-    assert.deepEqual(await evaluate('window.decisions[1]'), {approvalId:'b',decision:'approve',alwaysAllowRuleId:'rule-b'});
+    assert.deepEqual(await evaluate('window.decisions[1]'), {approvalId:'b',decision:'approve',consentScope:'scope-b',alwaysAllowRuleId:'rule-b'});
     await evaluate("window.ask('c')");
     await until("document.body.innerText.includes('Write report c')");
     await click('Edit instruction');
