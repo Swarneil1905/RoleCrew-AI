@@ -87,7 +87,7 @@ public sealed partial class RunService : IDisposable
         var run = nextId();
         // A missing folder passes so a run can be recorded before the folder exists. QA-10: a plain folder gets a private git copy
         // under the profile, which agents read and writers branch from; the folder itself changes only when the owner accepts.
-        var copy = Directory.Exists(workspace) && WorkspaceTools.For(workspace) == null
+        var copy = workspace != WorkspaceTools.TextOnly && Directory.Exists(workspace) && WorkspaceTools.For(workspace) == null
             ? PlainFolderCopy.CreateAsync(workspace, Path.Combine(profileRoot, "copies", run)).GetAwaiter().GetResult() : null;
         // A Single agent run is one agent on the goal. With files to work on, it can change them the way a crew's writer does (QA-12).
         var hasFiles = WorkspaceTools.For(copy ?? workspace) != null;

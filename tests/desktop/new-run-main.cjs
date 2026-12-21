@@ -71,16 +71,17 @@ app.whenReady().then(async () => {
     assert.equal(await js("document.querySelector('.nr-footer .primary').disabled"), true);
     await js("document.querySelector('.nr-consent input').click()");
     await until("!document.querySelector('.nr-footer .primary').disabled");
-    await click('Preview run');
+    await click('Start run');
     await until("window.log.length === 2");
-    assert.deepEqual(await js('window.log'), [{ crewId:'anthropic:claude-opus', crewFile:'mixed', workspaceId:'C:\\Work\\ledger', goal:'Fix the returns total', connectionId:'anthropic', model:'claude-opus' }, 'created r1']);
+    assert.deepEqual(await js('window.log'), [{ crewId:'anthropic:claude-opus', crewFile:'mixed', workspaceId:'C:\\Work\\ledger', goal:'Fix the returns total', connectionId:'anthropic', model:'claude-opus',
+      overrides: [{agentId:'lead',connectionId:'anthropic',model:'claude-opus'}, {agentId:'researcher',connectionId:'ollama',model:'qwen3'}] }, 'created r1']);
     assert.deepEqual(await js("JSON.parse(localStorage.getItem('rolecrew.workspaces.recent.v1'))"), ['C:\\Work\\ledger']);
 
     // QA-01: a refused start shows the core's own sentence, and editing the form clears it.
     await js('window.failNext = true; window.log.length = 0');
     await js("document.querySelector('.nr-consent input').click()");
     await until("!document.querySelector('.nr-footer .primary').disabled");
-    await click('Preview run');
+    await click('Start run');
     await until("document.querySelector('.nr-footer .error')");
     assert.equal(await text('.nr-footer .error'), 'Choose a folder that is a git repository.');
     await type('Fix the returns total today');

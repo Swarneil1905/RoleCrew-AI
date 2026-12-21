@@ -26,11 +26,12 @@ function stored(key) {
 }
 
 export function Workbench({ renderThread, renderRunControls }) {
+  const [showEmptyList, setShowEmptyList] = useState(false);
   const [creating, setCreating] = useState(false), [draftOpen, setDraftOpen] = useState(false);
   const [layout, setLayout] = useState(() => clampLayout(readLayout(stored(layoutKey)), innerHeight));
   const [settings, updateSettings] = useSettings();
   const [navigation, dispatch] = useReducer(navigate, null, () => restoreNavigation(stored(navigationKey), settings.startView));
-  const { activeRunId, panelTab } = navigation, section = navigation.section === 'home' && layout.layout !== 'native' ? 'runs' : navigation.section;
+  const { activeRunId, panelTab } = navigation, section = navigation.section;
   const active = activeRunId ?? (creating ? 'new' : 'welcome'); // draftOpen keeps the New run tab and its draft while another tab is in front.
   const [runs, setRuns] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -205,7 +206,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const visibleRuns = runs.filter(item => `${item.goal} ${item.runId}`.toLowerCase().includes(query.toLowerCase()));
   const native = layout.layout === 'native';
   const compose = native ? nativeLayout : workbenchLayout;
-  const regions = compose({ layout, updateLayout, active, navigation, section, visibleRuns, runs, open, newRun,
+  const regions = compose({ showEmptyList, layout, updateLayout, active, navigation, section, visibleRuns, runs, open, newRun,
     refresh, loading, error, query, setQuery, close, runAction, notice, agentTarget, draftOpen,
     selectEditor: id => { setCreating(id === 'new'); dispatch(id === 'welcome' || id === 'new' ? { type: 'welcome' } : { type: 'openRun', runId: id }); } });
   // Review badge and inbox follow the run summaries, which refresh on every approval event.
@@ -230,7 +231,7 @@ export function Workbench({ renderThread, renderRunControls }) {
           select={id => railSelect(id, rail)} />}
       {regions.sidebar}
       <div className="editor-column">
-        <EditorArea regions={regions} section={section} active={active} run={run} client={client}
+        <EditorArea showList={() => setShowEmptyList(true)} regions={regions} section={section} active={active} run={run} client={client}
           refresh={refresh} renderThread={renderThread} renderRunControls={renderRunControls}
           crewOpened={crewOpened} crewTarget={crewTarget} openCrew={openCrew} appearance={appearance} connected={connected} loading={loading} error={error}
           draftOpen={draftOpen} onCreated={onCreated} agentTarget={agentTarget} clearAgentTarget={() => setAgentTarget(null)}

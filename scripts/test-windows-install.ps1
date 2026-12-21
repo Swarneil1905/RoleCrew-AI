@@ -71,10 +71,16 @@ try {
             $skipName = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Skip')
             $skip = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $skipName)
             if ($skip) { $skip.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
-            # The crew cards live in the New run tab, which Welcome's New run button opens.
-            $newRunName = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'New run')
-            $newRun = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $newRunName)
-            if ($newRun) { try { $newRun.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() } catch {} }
+            # Home's View all reveals the sidebar. Both actions are ordinary buttons that support Invoke.
+            foreach ($label in 'New run', 'View all') {
+                $name = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $label)
+                $button = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $name)
+                if ($button) {
+                    $invoke = $null
+                    if ($button.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) { $invoke.Invoke() }
+                    break
+                }
+            }
         }
         if ($preset) { break }
     } while ([DateTime]::UtcNow -lt $deadline)

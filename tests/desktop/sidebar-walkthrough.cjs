@@ -80,6 +80,10 @@ module.exports = async function sidebarWalkthrough({ js, until, key, requests, r
   await until(`document.activeElement.textContent === 'Export transcript'`);
   await js(`[...document.querySelectorAll('.run-menu button')].find(b => b.textContent === 'Run again').click()`);
   await until(`document.querySelector('.new-run textarea')?.value === 'owner-entered test prompt'`);
+  await js("document.querySelector('.rc-rail [data-section=home]').click()");
+  await until("document.querySelector('.launch-recent .launch-link')");
+  await js("document.querySelector('.launch-recent .launch-link').click()");
+  await until("document.querySelector('.runs-list')");
   await js(`${row('second-run')}.click()`);
   await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
 

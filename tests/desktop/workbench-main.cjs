@@ -56,6 +56,7 @@ transport.request = async (method, params) => {
   if (method === 'inspector.blob' && params.previewId === 'trace-preview') return {content:'Approved test input'};
   if (method === 'inspector.blob') return {content:'Test artifact content'};
   if (method === 'runs.export') return params.replay ? {artifactId:'replay.json',replayedTurns:2} : {artifactId:'transcript.json'};
+  if (method === 'system.checks') return { checks: [] };
   if (method === 'runs.list') {
     if (listError) throw new Error(listError);
     return { runs };
@@ -150,6 +151,9 @@ app.once('browser-window-created', (_event, window) => {
     const click = text => js(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(text)}).click()`);
     const key = (key, ctrlKey = false) => js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(key)},ctrlKey:${ctrlKey},bubbles:true,cancelable:true}))`);
     try {
+      await until("document.querySelector('.launch-home .launch-recent')");
+      assert.equal(await js("!!document.querySelector('.sidebar')"), false);
+      await click('View all');
       await until(`document.querySelector('.sidebar-note')?.textContent.includes('No runs yet')`);
       const scheme = "getComputedStyle(document.documentElement).colorScheme";
       assert.equal(await js("document.documentElement.dataset.theme"), "dark", "a fresh Workbench profile starts dark");
@@ -157,7 +161,9 @@ app.once('browser-window-created', (_event, window) => {
       await click('Appearance');
       await js(`document.querySelector('[data-choice="system"]').click()`);
       await until("document.documentElement.dataset.theme === 'system'");
-      await js(`document.querySelector('[data-section="runs"]').click()`);
+      await js(`document.querySelector('[data-section="home"]').click()`);
+      await click('View all');
+      await until("document.querySelector('.sidebar')");
       nativeTheme.themeSource = "light";
       await until(scheme + " === 'light'");
       nativeTheme.themeSource = "dark";
@@ -168,6 +174,7 @@ app.once('browser-window-created', (_event, window) => {
       const screenshotDir = path.resolve(__dirname, '../../artifacts/workbench');
       mkdirSync(screenshotDir, { recursive: true });
       writeFileSync(path.join(screenshotDir, 'dark-1280.png'), (await contents.capturePage()).toPNG());
+      await js("document.querySelector('.rc-rail button').focus()");
       await key('b', true);
       assert.equal(await js(`!!document.querySelector('.sidebar')`), false);
       await key('b', true);
@@ -180,6 +187,19 @@ app.once('browser-window-created', (_event, window) => {
       const reloaded = once(contents, 'did-finish-load');
       contents.reload();
       await reloaded;
+      await until("document.querySelector('.launch-home .launch-recent')");
+      // View all must focus the filter when the sidebar mounts, before the next keyboard action.
+      const focusedOnOpen = await js(`new Promise(resolve => {
+        const observer = new MutationObserver(() => {
+          const filter = document.querySelector('.runs-list input');
+          if (!filter) return;
+          observer.disconnect();
+          resolve(document.activeElement === filter);
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        document.querySelector('.launch-recent .launch-link').click();
+      })`);
+      assert.equal(focusedOnOpen, true, 'View all focuses Filter runs when the sidebar appears');
       await until(`document.querySelector('[aria-label="Resize sidebar"]')?.getAttribute('aria-valuenow')==='256'`);
       // RD-05: v0.3 has no bottom panel; Ctrl+J does nothing.
       await key('j', true);
@@ -187,9 +207,9 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('.rc-rail button').focus()`);
       await key('F6');
       assert.equal(await js(`document.activeElement.closest('[data-focus-region]').getAttribute('aria-label')`), 'Runs sidebar');
-      // UI-41: Home holds setup and recent runs with one New run button; New run opens with only the form (RD-05: no tab strip).
+      // RD-08: Home offers four suggestions. Ctrl+N opens the full form without a tab strip.
       assert.equal(await js("!!document.querySelector('#Editor-body .home') && !document.querySelector('.new-run') && !document.querySelector('.home-crews')"), true);
-      assert.equal(await js("[...document.querySelectorAll('#Editor-body button')].filter(b => b.textContent.trim() === 'New run').length"), 1);
+      assert.equal(await js("document.querySelectorAll('.launch-suggestions button').length"), 4);
       await key('n', true);
       await until(newRunShown);
       assert.equal(await js("!!document.querySelector('.editor-tabs')"), false, 'v0.3 has no editor tab strip');
@@ -208,12 +228,12 @@ app.once('browser-window-created', (_event, window) => {
       }
       assert.deepEqual(await js("['home', 'runs'].map(id => document.querySelector('.rc-rail [data-section=' + id + ']').getAttribute('aria-pressed'))"),
         ['true', 'false'], 'Home, not Runs, is on once Home has closed New run');
-      await js("document.querySelector('.runs-list-head .rc-btn').click()");
+      await key('n', true);
       await until(newRunShown);
       await js(`for (const [selector,value] of [['.new-run textarea','owner-entered test prompt']]) { const element=document.querySelector(selector);const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;setter.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true})); }`);
       await js("document.querySelector('.rc-rail [data-section=home]').click()");
       await until("!!document.querySelector('#Editor-body .home')");
-      await js("document.querySelector('.runs-list-head .rc-btn').click()");
+      await key('n', true);
       await until("document.querySelector('.new-run textarea')?.value === 'owner-entered test prompt'"); // a plain New run keeps the draft
       await click('Native');
       await until("document.querySelector('.analyst .new-run textarea')?.value === 'owner-entered test prompt'");
@@ -227,13 +247,13 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js("document.activeElement.closest('main') !== null && !document.activeElement.closest('[hidden]')"), true);
       await js('document.querySelector("nav button[aria-label=Runs]").click()');
       assert.equal(await js("document.querySelector('.new-run textarea').value"), 'owner-entered test prompt');
-      assert.match(await js("document.querySelector('.nr-workspaces [aria-checked=true]').textContent"), /test workspace/);
+      assert.match(await js("document.querySelector('.launch-options [aria-label^=Workspace]').textContent"), /test workspace/);
       await js(`document.querySelector('.new-run textarea').focus()`);
       await key('b', true);
-      assert.equal(await js(`!!document.querySelector('.sidebar')`), true, 'Typing must not trigger Workbench shortcuts');
-      await until(`[...document.querySelectorAll('.nr-cards button')].some(card => card.textContent.startsWith('sales'))`);
-      await js(`[...document.querySelectorAll('.nr-cards button')].find(card => card.textContent.startsWith('sales')).click()`);
-      await click('Preview run →');
+      assert.equal(await js("JSON.parse(localStorage.getItem('rolecrew.workbench.layout.v1')).sidebarOpen"), true, 'Typing must not trigger Workbench shortcuts');
+      await until(`[...document.querySelectorAll('.launch-choices button')].some(card => card.getAttribute('aria-label') === 'sales')`);
+      await js(`[...document.querySelectorAll('.launch-choices button')].find(card => card.getAttribute('aria-label') === 'sales').click()`);
+      await js("document.querySelector('.launch-form').requestSubmit()");
       await until(`!!document.querySelector('.thread-row .approval-card')`);
       assert.equal(requests.find(request => request.method === 'runs.start').params.crewFile, 'sales');
       assert.match(await js(`document.querySelector('.approval-card').textContent`), /Price unknown/);
@@ -396,7 +416,7 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await (process.env.GITHUB_ACTIONS ? require('electron').clipboard.readText() : js('window.testCopied')), '12 checks passed');
       await click('Spans'); await runTab('Crew'); // the run's view is shared with Native, which opens it next
       await js(`document.querySelector('.rc-rail [data-section=home]').click()`);
-      await until(`document.querySelector('main h1')?.textContent==='RoleCrew AI'`);
+      await until(`document.querySelector('main h1')?.textContent==='What should your crew work on?'`);
       await js(`document.querySelector('[aria-label="Settings"]').click()`);
       await click('Native');
       await until(`document.documentElement.dataset.theme==='light'`);

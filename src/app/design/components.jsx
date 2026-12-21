@@ -116,8 +116,20 @@ export function AgentTile({ role = 'agent', size = 32 }) {
 }
 
 // Decorative: the status text next to it says what is happening.
-export function CheckMark({ size = 14 }) {
-  return <Glyph size={size} width={2.25}><path d="m5 12 5 5 9-10" /></Glyph>;
+export function CheckMark({ size = 14, width = 2.25 }) {
+  return <Glyph size={size} width={width}><path d="m5 12 5 5 9-10" /></Glyph>;
+}
+
+export function FolderMark({ size = 14 }) {
+  return <Glyph size={size}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></Glyph>;
+}
+
+export function NextMark() {
+  return <Glyph size={15} width={2.25}><path d="M5 12h14M13 6l6 6-6 6" /></Glyph>;
+}
+
+export function DownMark({ size = 14 }) {
+  return <Glyph size={size} width={2}><path d="m6 9 6 6 6-6" /></Glyph>;
 }
 
 export function Spinner() {

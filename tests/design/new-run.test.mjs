@@ -120,12 +120,13 @@ test('the first default model is one that can call tools', () => {
   assert.equal(defaultModel([{ ...tooled, enabled: false }, { connectionId: 'openai', modelId: 'x', supportsTools: true }]), null);
 });
 
-test('the start request carries the lead model and one override per changed member, never typed text', () => {
+test('the start request carries the lead model and every resolved crew model, never typed text', () => {
   const picked = { reviewer: models[2] };
   const rows = effective(card, picked, models[1], models);
   assert.deepEqual(startParams({ card, rows, fallback: models[1], goal: ' fix it ', workspace: ' C:\work ', picked }), {
     crewId: 'anthropic:claude-opus', crewFile: 'mixed', workspaceId: 'C:\work', goal: 'fix it', connectionId: 'anthropic', model: 'claude-opus',
-    overrides: [{ agentId: 'reviewer', connectionId: 'openai', model: 'gpt-x' }] });
+    overrides: [{ agentId: 'lead', connectionId: 'anthropic', model: 'claude-opus' },
+      { agentId: 'researcher', connectionId: 'ollama', model: 'qwen3' }, { agentId: 'reviewer', connectionId: 'openai', model: 'gpt-x' }] });
   const single = effective(singleCard, {}, models[1], models);
   assert.deepEqual(startParams({ card: singleCard, rows: single, fallback: models[1], goal: 'g', workspace: 'w', picked: {} }),
     { crewId: 'ollama:qwen3', workspaceId: 'w', goal: 'g', connectionId: 'ollama', model: 'qwen3' });

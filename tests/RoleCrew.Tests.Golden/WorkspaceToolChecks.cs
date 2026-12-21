@@ -43,6 +43,7 @@ internal static partial class Program
         {
             MakeRepository(folder, ("src/Sales.cs", "var header = reader.ReadLine();\nneedle here\n"), ("README.md", "# Sales\n"));
             File.WriteAllText(Path.Combine(folder, "src", "Sales.cs"), "uncommitted edit\n");
+            Expect(WorkspaceTools.For("rolecrew:text-only") == null, "A text-only run got file tools.");
             Expect(WorkspaceTools.For(Path.Combine(folder, "missing")) == null, "A folder that is not a repository got tools.");
             var tools = WorkspaceTools.For(folder) ?? throw new Exception("A git workspace got no tools.");
             JsonElement Args(object value) => JsonSerializer.SerializeToElement(value);

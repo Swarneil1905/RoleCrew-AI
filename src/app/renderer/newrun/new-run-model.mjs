@@ -7,14 +7,22 @@ const crewNames = { 'analyst-debate': 'Analyst debate', 'bug-fix': 'Bug fix', 'w
 export const crewName = id => crewNames[id] || id;
 
 // A crew card from its saved file. A file that does not parse still gets a card, with no members, so it can be chosen and fixed.
-export function crewCard(id, file) {
+export function crewCard(id, file, agentModels = {}, connections = []) {
+  function saved(member) {
+    const raw = Object.hasOwn(agentModels, member.agent) && agentModels[member.agent];
+    if (!raw || raw === 'inherit') return pickerValue(member);
+    const cut = raw.indexOf(':');
+    const qualified = cut > 0 && connections.includes(raw.slice(0, cut));
+    const connectionId = member.connection || (member.runtime === 'ollama' || !qualified ? 'ollama' : raw.slice(0, cut));
+    return { connectionId, modelId: member.model || (qualified ? raw.slice(cut + 1) : raw) };
+  }
   try {
     const data = loadCrew(file).toJS({ maxAliasCount: 0 });
     const members = [data.main, ...data.subagents].map((member, index) => ({
-      agent: member.agent, main: index === 0, mark: cardMark(member), writer: member.access === 'write', value: pickerValue(member),
+      agent: member.agent, main: index === 0, mark: cardMark(member), writer: member.access === 'write', value: saved(member),
       runtime: member.runtime }));
     return { id, name: crewName(id), description: typeof data.description === 'string' ? data.description : '',
-      mode: data.mode, maxTokens: data.maxTokens || 16000, limit: data.maxTokens ?? null, members };
+      mode: data.mode, autonomy: data.autonomy, maxTokens: data.maxTokens || 16000, limit: data.maxTokens ?? null, members };
   } catch { return { id, name: crewName(id), description: '', mode: '', maxTokens: 16000, limit: null,
     members: [] }; }
 }
@@ -103,7 +111,7 @@ export function cloudApproval(to, askCloud, approved = []) {
 }
 
 // Members whose model cannot be used: the model is unknown, or its provider is not set up.
-export function blockers(rows, providers, fallback) {
+export function blockers(rows, providers, fallback, needsFiles = true, delegates = false) {
   const ready = new Set(providers.filter(p => p.configured).map(p => p.id));
   const issues = [];
   for (const row of rows) {
@@ -115,7 +123,9 @@ export function blockers(rows, providers, fallback) {
     else {
       // QA-03: every agent reads the workspace through tools. Unknown support does not block; a CLI agent brings its own tools.
       const model = row.value ? row.model : fallback;
-      if (model?.supportsTools === false && !cli(row))
+      if (!needsFiles && delegates && row.main && model?.supportsTools === false && !cli(row))
+        issues.push({ agent: row.agent, text: 'Choose a model with tools so the lead can delegate work.' });
+      if (needsFiles && model?.supportsTools === false && !cli(row))
         issues.push({ agent: row.agent,
           text: `${model.name || model.modelId} cannot use tools, so ${row.agent} could not read the workspace. Pick a model with the Tools badge.` });
     }
@@ -129,11 +139,12 @@ export function defaultModel(models) {
   return local.find(m => m.supportsTools === true) || local[0] || null;
 }
 
-export function startParams({ card, rows, fallback, goal, workspace, picked, rounds, budget }) {
+export function startParams({ card, rows, fallback, goal, workspace, rounds, budget }) {
   const lead = rows.find(row => row.main)?.model || fallback;
-  const overrides = rows.filter(row => picked[row.agent])
-    .map(row => ({ agentId: row.agent, connectionId: picked[row.agent].connectionId, model: picked[row.agent].modelId }));
-  return { crewId: `${lead.connectionId}:${lead.modelId}`, ...(card.id && { crewFile: card.id }), workspaceId: workspace.trim(),
+  // Pin all displayed models. A saved crew or its agents may change while the draft is open.
+  const overrides = rows.filter(row => card.id && !cli(row))
+    .map(row => ({ agentId: row.agent, connectionId: row.model.connectionId, model: row.model.modelId }));
+  return { crewId: `${lead.connectionId}:${lead.modelId}`, ...(card.id && { crewFile: card.id }), workspaceId: workspace.trim() || 'rolecrew:text-only',
     goal: goal.trim(), connectionId: lead.connectionId, model: lead.modelId, ...(overrides.length && { overrides }), ...(rounds && { maxRounds: rounds }),
     ...(budget && { budget }) };
 }

@@ -20,7 +20,8 @@ export function clockTime(value) {
 export const startedAt = run => clockTime(run.createdAt);
 
 // The folder the run works in, by its last path part.
-export const workspaceName = run => String(run.workspace || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';
+export const workspaceName = run => run.workspace === 'rolecrew:text-only' ? 'No folder'
+  : String(run.workspace || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';
 
 export function headerMeta(run) {
   const started = startedAt(run);

@@ -28,11 +28,13 @@ app.once('browser-window-created', (_, window) => {
     const focused = () => js("document.activeElement.getAttribute('aria-label')");
     try {
       await until("document.querySelector('.status-bar')?.textContent.includes('Core connected')");
+      await js("document.querySelector('.launch-recent .launch-link').click()");
+      await until("document.querySelector('.runs-list-head .rc-btn')");
       await js("document.querySelector('.runs-list-head .rc-btn').click()");
-      await until("[...document.querySelectorAll('.nr-cards button')].some(card => card.textContent.startsWith('Analyst debate'))");
+      await until("[...document.querySelectorAll('.launch-choices button')].some(card => card.getAttribute('aria-label') === 'Analyst debate')");
       // UI-57: Edit crew opens the chosen crew in Crew setup.
-      await js("[...document.querySelectorAll('.nr-cards button')].find(card => card.textContent.startsWith('Analyst debate')).click()");
-      await js("[...document.querySelectorAll('.new-run button')].find(b => b.textContent === 'Edit crew').click()");
+      await js("[...document.querySelectorAll('.launch-choices button')].find(card => card.getAttribute('aria-label') === 'Analyst debate').click()");
+      await js("[...document.querySelectorAll('.new-run button')].find(b => b.textContent === 'Edit crews').click()");
       await until("document.querySelector('[aria-label=\"Crew name\"]')?.value === 'analyst-debate'");
       await until(savedCrewOption);
       await set('Saved crew', 'setup-test');
@@ -49,7 +51,7 @@ app.once('browser-window-created', (_, window) => {
       assert.doesNotMatch(await row('setup-reviewer'), /Local|API|CLI/);
       assert.equal(await js(field('Use in new run') + '.disabled'), false);
       await click('Use in new run');
-      await until("document.querySelector('.new-run .nr-cards [aria-checked=true]')?.textContent.startsWith('setup-test')");
+      await until("document.querySelector('.new-run .launch-choices [aria-checked=true]')?.getAttribute('aria-label') === 'setup-test'");
       await click('Crews');
       await until(field('Edit setup-lead'));
       // UI-42: a card shows only its agent's settings; empty canvas or Crew settings shows only the crew's.

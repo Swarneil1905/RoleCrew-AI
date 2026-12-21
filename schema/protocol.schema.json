@@ -1047,7 +1047,7 @@
         "crewFile": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "connectionId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "model": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
-        "overrides": {"anyOf": [{"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/RunOverride"}},{"type": "null"}]},
+        "overrides": {"anyOf": [{"type": "array", "maxItems": 65, "items": {"$ref": "#/$defs/RunOverride"}},{"type": "null"}]},
         "maxRounds": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 100},{"type": "null"}]}
       },
       "required": ["crewId", "workspaceId", "goal"],

@@ -232,6 +232,9 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public override Task<ConnectionTest> ConnectionsTestAsync(ConnectionKey p, CancellationToken ct) => Service.TestAsync(p.ConnectionId, ct);
     public override Task<Empty> ConnectionsRemoveAsync(ConnectionKey p, CancellationToken ct) { ct.ThrowIfCancellationRequested(); Service.Remove(p.ConnectionId); return Task.FromResult(new Empty()); }
     // The screens that wait on a slow check show the last result first. Only this core's memory holds it; a new core has none until a check runs.
+#if ROLECREW_DEV_FIXTURES
+    internal SetupChecks? FixtureChecks { get; init; }
+#endif
     private SetupChecks? lastChecks;
     private OllamaStatus? lastOllama;
     // Stamped when the check starts, so a slow older check never replaces a newer one.
@@ -245,6 +248,9 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
     public override async Task<SetupChecks> SystemChecksAsync(Empty p, CancellationToken ct)
     {
         var started = Now();
+#if ROLECREW_DEV_FIXTURES
+        if (FixtureChecks != null) return Keep(ref lastChecks, FixtureChecks with { CheckedAt = started }, c => c.CheckedAt);
+#endif
         return Keep(ref lastChecks, (await SetupProbe.RunAsync(RoleCrew.Runtimes.Model.ModelProviders.All[0].Endpoint, SetupHttp, ct)) with { CheckedAt = started }, c => c.CheckedAt);
     }
     public override Task<SetupChecks> SystemLastChecksAsync(Empty p, CancellationToken ct) => Task.FromResult(lastChecks ?? new SetupChecks { Checks = [] });

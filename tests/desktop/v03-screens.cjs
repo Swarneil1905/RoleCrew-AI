@@ -7,7 +7,61 @@ const { pathToFileURL } = require('node:url');
 const { buildGallery } = require('./build-gallery.cjs');
 const assert = require('node:assert/strict');
 
+const sampleGoal = 'Find why the March returns report double counts refunds, and fix it with a test.';
+function launchScreen(home) {
+  return { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC', open: async (page, desktop) => {
+    const profile = await desktop.evaluate(({ app }) => app.getPath('userData'));
+    const folder = require('node:path').join(profile, 'returns-service');
+    await page.evaluate(path => localStorage.setItem('rolecrew.workspaces.recent.v1', JSON.stringify([path])), folder);
+    await page.locator('nav [data-section=home]').click();
+    if (!home) await page.keyboard.press('Control+n');
+    const form = page.locator(home ? '.launch-home' : '.launch-form');
+    await form.getByRole('button', { name: /Workspace/ }).click();
+    await page.getByRole('radio', { name: /returns-service/ }).click();
+    await page.getByRole('button', { name: 'Close workspace' }).click();
+    await form.getByRole('button', { name: /Model/ }).click();
+    await page.getByRole('button', { name: 'Use lead model for everyone' }).click();
+    await page.getByRole('button', { name: 'Close models' }).click();
+    assert.deepEqual(await form.getByRole('alert').allTextContents(), []);
+    await form.getByLabel('Goal', { exact: true }).fill(sampleGoal);
+    if (home) {
+      await form.getByText('6 models', { exact: true }).waitFor();
+      await form.getByText('Unknown', { exact: true }).waitFor();
+    } else {
+      const count = () => page.evaluate(async () => (await window.rolecrew.request('runs.list', {})).runs.length);
+      const before = await count();
+      await form.getByText('Preview what will be sent').click();
+      await page.getByRole('dialog').getByText(sampleGoal, { exact: true }).waitFor();
+      await page.keyboard.press('Escape');
+      assert.equal(await count(), before);
+      await form.getByText('Ready to start').waitFor();
+    }
+    await page.mouse.move(0, 0);
+  }, verify: async page => {
+    if (home) {
+      await page.getByRole('button', { name: 'Debate a decision' }).click();
+      assert.equal(await page.locator('.launch-home textarea').inputValue(), 'Debate a decision');
+      return;
+    }
+    const form = page.locator('.launch-form');
+    await form.getByRole('radio', { name: 'Single agent' }).click();
+    await form.getByRole('button', { name: /Workspace/ }).click();
+    await page.getByText('Use no folder for a text-only goal').click();
+    const goal = form.getByLabel('Goal', { exact: true });
+    await goal.fill('');
+    await goal.press('Control+Enter');
+    await form.getByText('Enter a goal.').waitFor();
+    await goal.fill('Describe what a refund means.');
+    await form.getByText('Ready to start').waitFor();
+    await goal.press('Control+Enter');
+    await page.waitForFunction(async () => (await window.rolecrew.request('runs.list', {})).runs
+      .some(run => run.goal === 'Describe what a refund means.' && run.workspace === 'rolecrew:text-only'), null, { timeout: 10000 });
+  } };
+}
+
 const screens = {
+  '02-home': launchScreen(true),
+  '03-new-run': launchScreen(false),
   '05-crews': { fixture: 'mockup-v03', open: async page => {
     const health = page.locator('.status-bar > [data-status=health]');
     assert.match(await health.innerText(), /Ollama · 6 models/);

@@ -40,6 +40,7 @@ export const stopConfirm = run => ({ stop: 'Confirm stop', keep: run.state === '
 const usd = value => (Number(value || 0) * 2).toFixed(9).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 const doubled = run => ({ maxTokens: Math.min(Number.MAX_SAFE_INTEGER, run.maxTokens * 2), maxUsd: usd(run.budgetUsd) });
 
-export const rerunSeed = (run, raise) => ({ goal: run.goal, workspace: run.workspace || '', crew: run.crewFile || '',
+export const rerunSeed = (run, raise) => ({ goal: run.goal,
+  workspace: run.workspace === 'rolecrew:text-only' ? '' : run.workspace || '', crew: run.crewFile || '',
   rounds: raise && run.endReason !== 'budget' ? Math.min(MAX_ROUNDS, (run.maxRounds || 1) * 2) : undefined,
   budget: raise && run.endReason === 'budget' && run.maxTokens > 0 ? doubled(run) : undefined });
