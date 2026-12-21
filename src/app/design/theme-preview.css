@@ -1,0 +1,9 @@
+.rc-theme-preview { position: relative; width: 112px; height: 64px; border-radius: var(--radius-md); display: grid;
+  grid-template-columns: 18px 1fr; grid-template-rows: 8px 8px 1fr; gap: 4px; padding: 8px; overflow: hidden;
+  background: var(--bg-app); color: var(--text-primary); }
+.rc-theme-preview:not([data-theme]) { color: var(--text-muted); }
+.rc-theme-preview > span { position: absolute; inset: 0 50% 0 0; background: var(--bg-app); }
+.rc-theme-preview > span + span { inset: 0 0 0 50%; }
+.rc-theme-preview i { background: currentColor; border-radius: var(--radius-xs); opacity: .6; }
+.rc-theme-preview i:first-of-type { grid-row: 1 / -1; opacity: .5; }
+.rc-theme-preview i:last-of-type { width: 60%; opacity: .35; }

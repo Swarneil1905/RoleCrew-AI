@@ -31,6 +31,7 @@ app.whenReady().then(async () => {
     // Loading: the provider list is held until released.
     await win.loadURL(pathToFileURL(page).href + '?hold');
     await until("document.body.innerText.includes('Loading providers')");
+    assert.equal(await js("document.querySelectorAll('.provider-status').length"), 0, 'loading does not claim providers are missing');
     await shot('loading');
     await js('window.release()');
     // Unreachable Ollama, every cloud provider not set up.
@@ -77,6 +78,8 @@ app.whenReady().then(async () => {
     await click('Test connection');
     await line('Connected');
     await row('kimi');
+    await until("document.querySelector('.provider-detail[aria-label=Kimi]')");
+    assert.equal(await js("document.querySelectorAll('.provider-detail').length"), 1, 'switching removes the previous provider form');
     await line('Not tested in this session');
     await row('openai');
 

@@ -187,7 +187,8 @@ for (const fixture of fixtures) {
             await capture('agents');
             await nav('Models');
             await heading('Models').waitFor();
-            await page.locator('[data-provider-row=ollama] .provider-status').waitFor();
+            await page.getByRole('button', { name: 'Test again', exact: true }).waitFor();
+            await page.locator('[data-provider-row=ollama] i:is([data-status=connected], [data-status=unreachable])').waitFor();
             await capture('connections');
             await nav('Settings');
             await heading('Settings').waitFor();

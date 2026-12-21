@@ -5,7 +5,7 @@ import { commands, shortcutLabel } from '../../src/app/renderer/commands.js';
 
 test('the seven categories come in the specified order', () => {
   assert.deepEqual(categories.map(category => category.label),
-    ['General', 'Appearance', 'Runs and approvals', 'Privacy and data', 'Updates', 'Keyboard', 'About']);
+    ['General', 'Runs and approvals', 'Appearance', 'Privacy and data', 'Keyboard', 'Updates', 'About']);
 });
 
 test('every setting has a label, a description and a known category', () => {
@@ -60,6 +60,7 @@ test('start-up view picks the opening section, and last used keeps the saved one
 
 test('search matches label and description across categories, all words required', () => {
   const ids = query => searchSettings(query).map(def => def.id);
+  assert.ok(ids('File approvals').includes('fileApprovals'));
   assert.ok(ids('theme').includes('theme'));
   assert.ok(ids('THEME').includes('theme'));
   assert.ok(ids('billed').length > 0, 'a word only in a description still matches');

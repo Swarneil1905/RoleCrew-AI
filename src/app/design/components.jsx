@@ -78,14 +78,14 @@ export function Tabs({ label, tabs, value, onChange }) {
   </div>;
 }
 
-export function Switch({ label, checked, onChange, disabled }) {
-  return <button type="button" role="switch" aria-label={label} aria-checked={checked} disabled={disabled} className="rc-switch"
+export function Switch({ label, checked, onChange, disabled, large }) {
+  return <button type="button" role="switch" aria-label={label} aria-checked={checked} disabled={disabled} className={cx('rc-switch', large && 'rc-switch--large')}
     onClick={() => onChange(!checked)}><span /></button>;
 }
 
-export function SearchField({ label, placeholder, value, onChange, style }) {
+export function SearchField({ label, placeholder, value, onChange, style, iconSize = 15 }) {
   return <label className="rc-field" style={style}>
-    <Glyph size={15}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Glyph>
+    <Glyph size={iconSize}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Glyph>
     <input aria-label={label} placeholder={placeholder} value={value} onChange={event => onChange?.(event.target.value)} />
   </label>;
 }

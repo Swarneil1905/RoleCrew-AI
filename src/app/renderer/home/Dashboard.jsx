@@ -11,7 +11,7 @@ function Metric({ label, value, note, tone }) {
     <div data-tone={tone || ''}><strong>{value}</strong><small>{note}</small></div></Card>;
 }
 
-function Computer({ client, connected, models, openModels }) {
+function Computer({ client, connected, catalog, openModels }) {
   const [checks, setChecks] = useState(null);
   const [error, setError] = useState('');
   const [retry, refresh] = useState(0);
@@ -26,7 +26,7 @@ function Computer({ client, connected, models, openModels }) {
   const core = name => ['Ollama', 'Git'].includes(name);
   const optional = checks?.filter(row => !core(row.name) && row.status !== 'found');
   const ready = checks?.filter(row => core(row.name) && row.status === 'found').length === 2;
-  const count = models.filter(model => model.connectionId === 'ollama').length;
+  const count = catalog.filter(model => model.connectionId === 'ollama').length;
   function detail(row) {
     if (row.status !== 'found') return row.status === 'needs_sign_in' ? 'Sign in' : 'Not found';
     if (row.name === 'Ollama') return count + (count === 1 ? ' model' : ' models');

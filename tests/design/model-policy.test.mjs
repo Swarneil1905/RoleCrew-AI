@@ -4,7 +4,21 @@ import { buildOptions } from '../../src/app/design/model-picker.js';
 import { defaultModel, effective, singleCard } from '../../src/app/renderer/newrun/new-run-model.mjs';
 import { readSettings } from '../../src/app/renderer/settings-model.mjs';
 import { approvalText } from '../../src/app/renderer/newrun/launch-model.mjs';
-import { chatModels } from '../../src/app/renderer/connection-checks.mjs';
+import { chatModels, notifyCatalogChange, onCatalogChange } from '../../src/app/renderer/connection-checks.mjs';
+
+test('saved model choices refresh all mounted pickers and detach on close', () => {
+  let changes = 0;
+  const closeDraft = onCatalogChange(() => changes++);
+  const closeCrew = onCatalogChange(() => changes++);
+  notifyCatalogChange();
+  assert.equal(changes, 2);
+  closeDraft();
+  notifyCatalogChange();
+  assert.equal(changes, 3);
+  closeCrew();
+  notifyCatalogChange();
+  assert.equal(changes, 3);
+});
 
 test('desktop defaults to cloud approval without silently opting existing profiles into Never', () => {
   assert.equal(readSettings(null).modelApproval, 'cloudOnly');

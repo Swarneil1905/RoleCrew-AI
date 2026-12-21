@@ -1,8 +1,8 @@
 // Settings catalog and persistence. `store: 'layout'` rows live in the layout profile (workbench-state.js);
 // `store: 'settings'` rows live in this file's profile. Search runs over the same catalog the screen renders.
 export const categories = [
-  { id: 'general', label: 'General' }, { id: 'appearance', label: 'Appearance' }, { id: 'runs', label: 'Runs and approvals' },
-  { id: 'privacy', label: 'Privacy and data' }, { id: 'updates', label: 'Updates' }, { id: 'keyboard', label: 'Keyboard' },
+  { id: 'general', label: 'General' }, { id: 'runs', label: 'Runs and approvals' }, { id: 'appearance', label: 'Appearance' },
+  { id: 'privacy', label: 'Privacy and data' }, { id: 'keyboard', label: 'Keyboard' }, { id: 'updates', label: 'Updates' },
   { id: 'about', label: 'About' }
 ];
 
@@ -37,6 +37,8 @@ export const settingDefs = [
     'Token limit for each new run, kept under the crew’s own limit. Empty uses the crew’s limit, or 16,000 tokens.', { kind: 'number' }),
   row('crewBudget', 'runs', 'Defaults for new crews', 'Default crew budget (tokens)',
     'Token limit filled in for a new crew. Empty uses 16,000 tokens.', { kind: 'number' }),
+  { id: 'fileApprovals', category: 'general', section: 'Approvals', label: 'File approvals', kind: 'info',
+    description: 'Your crew’s autonomy setting controls when it asks before writing files.' },
   row('modelApproval', 'runs', 'Approvals', 'Ask before sending to a model',
     'Applies to new runs. File permissions stay separate. “Never” allows paid cloud calls without a prompt.',
     { kind: 'select', options: [['everyCall', 'Every call'], ['cloudOnly', 'Cloud only'], ['never', 'Never']] }),

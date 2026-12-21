@@ -3,10 +3,10 @@ import pkg from '../../package.json';
 import { DiagnosticsSettings } from '../DiagnosticsSettings.jsx';
 
 const layouts = [['workbench', 'Workbench', 'Runs, files and panels side by side'], ['native', 'Native', 'One quiet column']];
-const themes = [['dark', 'Dark'], ['light', 'Light'], ['system', 'Match Windows']];
+export const themes = [['dark', 'Dark'], ['light', 'Light'], ['system', 'Match Windows']];
 
 // Radio group pattern: one tab stop on the checked choice; arrow keys move and select.
-function Choice({ name, value, options, onChange, plain }) {
+export function Choice({ name, value, options, onChange, plain, preview }) {
   function keyDown(event) {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (!step) return;
@@ -18,6 +18,7 @@ function Choice({ name, value, options, onChange, plain }) {
   return <div className="setting-choices" role="radiogroup" aria-label={name} onKeyDown={keyDown}>
     {options.map(([id, label, hint]) => <button key={id} role="radio" aria-checked={value === id} aria-label={label}
       tabIndex={value === id ? 0 : -1} className={plain ? 'setting-choice plain' : 'setting-choice'} data-choice={id} onClick={() => onChange(id)}>
+      {preview && preview(id)}
       {!plain && <span className={'setting-thumb thumb-' + id} aria-hidden="true"><i /><i /><i /></span>}
       <span>{label}</span>{hint && <small className="muted">{hint}</small>}</button>)}
   </div>;
