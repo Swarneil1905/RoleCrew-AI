@@ -266,6 +266,36 @@ const screens = {
     await page.waitForFunction(async () => !(await window.rolecrew.request('approvals.list', {})).approvals
       .some(item => item.files?.includes('src/Returns.cs')));
   } },
+  '01-run-composer': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC', open: async page => {
+    await page.locator('.run-card').click();
+    const recipient = page.locator('.run-conversation').getByLabel('Send to');
+    await recipient.selectOption('patch-author');
+    await page.locator('.rc-composer').getByText('qwen3:8b').waitFor();
+    await page.mouse.move(0, 0);
+  }, verify: async page => {
+    const form = page.locator('.run-conversation .rc-composer');
+    const input = form.getByRole('textbox', { name: 'Message the crew' });
+    const recipient = form.getByLabel('Send to');
+    assert.equal(await recipient.inputValue(), 'patch-author');
+    assert.equal(await form.getByRole('button', { name: 'Send' }).isDisabled(), true);
+    await recipient.selectOption('all');
+    assert.equal(await form.getByText('qwen3:8b').count(), 0);
+    await input.fill('Check both receipts');
+    await input.press('Shift+Enter');
+    assert.equal(await input.inputValue(), 'Check both receipts\n');
+    const height = await input.evaluate(el => el.offsetHeight);
+    await input.press('Shift+Enter');
+    assert.ok(await input.evaluate(el => el.offsetHeight) > height);
+    await recipient.selectOption('patch-author');
+    await input.press('Control+Enter');
+    await page.locator('.composer-hint').filter({ hasText: 'Sent.' }).waitFor();
+    assert.equal(await input.inputValue(), '');
+    await input.fill('Check the next receipt');
+    await input.blur();
+    await form.getByRole('button', { name: 'Send' }).click();
+    await page.locator('.composer-hint').filter({ hasText: 'Sent.' }).waitFor();
+    assert.equal(await input.inputValue(), '');
+  } },
   '01-run-stage': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC',
     open: async page => {
       await page.locator('.run-row', { hasText: 'Q3 donor retention brief' }).click();
