@@ -171,7 +171,8 @@ for (const fixture of fixtures) {
               await page.locator('.launch-home').waitFor();
               await capture('home');
               // The clean-install check uses this path to verify the bundled crew catalog.
-              await nav('Runs');
+              await page.getByRole('button', {name:'View all', exact:true}).click();
+              await page.getByRole('button', {name:'New run', exact:true}).click();
             } else await page.getByRole('button',{name:/^[＋+\s]*New run$/}).first().click();
             await page.getByRole('radio',{name:/Analyst debate/}).waitFor();
             await capture('new-run');
