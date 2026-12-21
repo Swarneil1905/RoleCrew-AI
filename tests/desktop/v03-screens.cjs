@@ -44,6 +44,11 @@ const screens = {
       assert.equal(await size(), fitted);
       await toolbar.getByText('Pause motion').press('Enter');
       assert.equal(await animation(), 'none');
+      await page.locator('#Run-ledger').click();
+      await page.locator('.ledger-tab').waitFor();
+      await page.locator('#Run-thread').click();
+      await graph.waitFor();
+      assert.equal(await animation(), 'none', 'returning to Crew respects Pause motion');
       await toolbar.getByText('Play motion').press('Enter');
       assert.equal(await animation(), 'rc-flow');
       await page.emulateMedia({ reducedMotion: 'reduce' });

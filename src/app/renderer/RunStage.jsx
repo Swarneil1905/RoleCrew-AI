@@ -96,8 +96,7 @@ function requestDetail(row, history, names) {
   return <>{actor + ' asked to edit '}<span className="rc-mono">{path}</span>{file && ` (+${file.added} −${file.removed})`}</>;
 }
 
-export function RunStage({ run, history, error, retry, readArtifact, openSpan }) {
-  const [motion, setMotion] = useState(true);
+export function RunStage({ run, history, error, retry, readArtifact, openSpan, motion, toggleMotion }) {
   if (error) return <p role="alert">Couldn’t load crew activity. <Button onClick={retry}>Retry</Button></p>;
   if (!history.lastSeq && run.lastSeq) return <p role="status">Loading crew activity…</p>;
   const view = stageView(history, run);
@@ -105,7 +104,7 @@ export function RunStage({ run, history, error, retry, readArtifact, openSpan })
   const names = agentNames(run);
   const steps = view.steps.map(step => step.request ? { ...step, items: [requestDetail(step.request, history, names)] } : step);
   return <div className="run-stage">
-    {nodes.length > 0 && <Graph view={view} history={history} motion={motion} toggle={() => setMotion(!motion)} />}
+    {nodes.length > 0 && <Graph view={view} history={history} motion={motion} toggle={toggleMotion} />}
     <section className="run-activity" aria-label="Activity">
       <header><h2>Activity</h2><TurnTime run={run} history={history} turns={turns} /></header>
       {steps.length > 0 && <ThoughtChain label="Run activity" steps={steps} />}

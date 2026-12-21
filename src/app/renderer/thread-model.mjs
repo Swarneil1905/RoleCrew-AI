@@ -21,6 +21,7 @@ export class ThreadHistory {
   handoffEvents = null;
   lastSeq = 0;
   dispatchDecision = null;
+  heldQuestions = new Set();
   lastApprovalSeq = 0;
   working = null; // { agent, since } from turn.started until the model's first text, a tool call or the turn's end (QA-02).
   members = new Map(); // agentId → { model, instructions, writes }, from run.created.
@@ -102,8 +103,15 @@ export class ThreadHistory {
             // QA-06: an owner-facing sentence and no raw state word. The approval card already says Needs you.
             const sentence = stateSentence(p, event.actor);
             if (sentence) Object.assign(this.row(event, 'state'), { text: sentence, state: '' });
+            // Recovery defers turnless questions until the core asks again, without a second request event.
+            if (p.to === 'awaiting_approval') {
+              for (const row of this.heldQuestions) Object.assign(row, { pending: true, state: 'Needs you', note: null });
+              this.heldQuestions.clear();
+            }
             if (['paused','cancelled','failed','completed','needs_reconciliation'].includes(p.to)) {
+              this.heldQuestions.clear();
               for (const row of this.visible('Needs you')) {
+                if (p.to === 'needs_reconciliation' && row.request?.kind === 'ask_human' && !row.request.turnId) this.heldQuestions.add(row);
                 row.pending = false;
                 row.state = 'Closed';
                 row.note = p.reason;
@@ -180,6 +188,7 @@ export class ThreadHistory {
         case 'rolecrew.approval.requested':
         case 'rolecrew.approval.decided': {
           const row = this.row(event, 'decision', p.approvalId);
+          this.heldQuestions.delete(row);
           if (event.type.endsWith('requested')) this.lastApprovalSeq = event.seq;
           if (event.type.endsWith('requested')) Object.assign(row, {
             approvalId: p.approvalId, actor: p.agentId || row.actor, request: p, requestSeq: event.seq,

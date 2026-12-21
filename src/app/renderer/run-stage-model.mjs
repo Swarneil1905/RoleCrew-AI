@@ -7,15 +7,19 @@ const busy = state => ['thinking', 'working', 'waiting'].includes(state);
 // Fold committed events once, inside ThreadHistory's sequence guard. The sender of turn.started can be the system.
 export class RunStage {
   states = new Map();
-  turns = 0;
-  open = new Map();
+  turnAgents = new Map();
+  selections = 0;
+  continued = 0;
   delegated = new Map();
   checked = new Set();
   reads = 0;
   tests = 0;
 
+  // Match RunSummaries: retries reuse a turn id. Tool follow-ups do not use a new speaking position.
+  get turns() { return Math.max(this.turnAgents.size - this.continued, this.selections); }
+
   append({ type, payload: p, actor }) {
-    const agent = p.agentId ?? this.open.get(p.turnId) ?? actor.id;
+    const agent = p.agentId ?? this.turnAgents.get(p.turnId) ?? actor.id;
     switch (type) {
       case 'rolecrew.agent.state_changed':
         this.states.set(p.agentId, p.state);
@@ -35,11 +39,15 @@ export class RunStage {
         break;
       }
       case 'rolecrew.huddle.speaker_selected':
+        this.selections++;
+        this.speaker = p.agentId;
+        break;
+      case 'rolecrew.huddle.continued':
+        this.continued++;
         this.speaker = p.agentId;
         break;
       case 'turn.started':
-        this.turns++;
-        this.open.set(p.turnId, agent);
+        this.turnAgents.set(p.turnId, agent);
         this.states.set(agent, 'thinking');
         this.checked.delete(agent);
         break;
@@ -53,14 +61,18 @@ export class RunStage {
         break;
       case 'turn.completed':
       case 'turn.interrupted':
-        if (agent) this.states.set(agent, type === 'turn.interrupted' ? 'retryable' : agentState(p.stopReason).icon);
-        this.open.delete(p.turnId);
+        if (agent) {
+          const outcome = ['failed', 'cancelled'].includes(p.stopReason) ? p.stopReason : 'done';
+          this.states.set(agent, type === 'turn.interrupted' ? (p.mayHaveWritten ? 'uncertain' : 'retryable') : outcome);
+        }
         if (this.speaker === agent) this.speaker = null;
+        break;
+      case 'rolecrew.turn.reconciled':
+        if (agent) this.states.set(agent, { already_applied: 'done', retry: 'retryable', stop: 'stopped' }[p.decision]);
         break;
       case 'run.state_changed':
         this.runState = p.to;
         if (inactive.has(p.to)) {
-          this.open.clear();
           this.delegated.clear();
           this.speaker = null;
           for (const [id, state] of this.states) {
@@ -107,27 +119,29 @@ export function stageView(history, run) {
   }
   for (const id of stage.states.keys()) if (id && !roster.has(id)) roster.set(id, {});
   const [lead] = roster.keys();
+  const requesters = pending.map(row => row.request?.agentId ?? row.preview?.agentId ?? lead);
   const next = ledger.plan.find(item => (ledger.statuses.get(item.id) ?? 'pending') === 'pending')?.owner;
   const nodes = [...roster].map(([id, member]) => {
-    const waiting = pending.some(row => (row.request?.agentId ?? row.preview?.agentId ?? lead) === id);
+    const waiting = requesters.includes(id);
     // A summary can lag behind the approval decision. Only the open journal request can light the owner link.
     const raw = stage.states.get(id) ?? (member.state === 'awaiting_approval' ? 'idle' : member.state) ?? 'idle';
     const { icon, label } = agentState(waiting ? 'waiting' : stopped && busy(raw) ? 'stopped' : raw);
     const upNext = !stopped && icon === 'idle' && next === id;
     const status = upNext ? 'Next in plan' : label;
-    return { id, name: names[id] || id, member, status, state: icon, upNext };
+    return { id, name: names[id] || id, member, status, state: icon, upNext, uncertain: raw === 'uncertain' };
   });
-  const waiting = pending.length ? nodes.find(n => n.state === 'waiting' && n.status === 'Waiting for you') : null;
+  const waiting = requesters[0];
   const handoff = [...stage.delegated.values()].reverse().find(h => busy(stage.states.get(h.toAgent)));
   const speaker = stage.speaker && busy(stage.states.get(stage.speaker)) ? stage.speaker : null;
-  const target = !stopped && (waiting?.id ?? handoff?.toAgent ?? speaker);
-  const links = nodes.map(({ id, state, upNext }) => {
+  const target = !stopped && (waiting ?? handoff?.toAgent ?? speaker);
+  const links = nodes.map(({ id, state, upNext, uncertain }) => {
     if (id === target && waiting) return { from: id, to: null, tone: 'waiting', label: 'approval', flow: true };
     const from = id === lead ? null : lead;
     if (id === target && id !== lead) return { from: handoff?.fromAgent ?? lead, to: id, tone: 'accent',
       label: handoff ? 'handoff' : 'turn', flow: true };
     if (state === 'idle') return { from, to: id, tone: 'pending', label: upNext ? 'next' : 'idle' };
-    return { from, to: id, tone: 'line', label: stage.checked.has(id) ? 'checked' : agentState(state).label };
+    const label = uncertain ? 'check' : state === 'waiting' ? 'wait' : stage.checked.has(id) ? 'checked' : agentState(state).label;
+    return { from, to: id, tone: 'line', label };
   });
   const count = pending.length;
   const owner = { id: null, name: 'You', state: count ? 'waiting' : 'idle',

@@ -107,3 +107,59 @@ test('a round-robin speaker takes the active link until the turn ends', () => {
   assert.equal(add('message.started', { turnId: 't', messageId: 'msg' }).nodes[2].status, 'Working');
   assert.deepEqual(active(add('turn.completed', { turnId: 't', stopReason: 'completed' })), []);
 });
+
+test('an interrupted write stays uncertain until its recorded reconciliation, including on replay', () => {
+  for (const [decision, status] of [['already_applied', 'Done'], ['retry', 'Interrupted'], ['stop', 'Stopped']]) {
+    const { add, events } = journal();
+    add('turn.started', { turnId: 't', agentId: 'writer' });
+    add('turn.interrupted', { turnId: 't', mayHaveWritten: true, reason: 'crash' });
+    const uncertain = add('run.state_changed', { to: 'needs_reconciliation' });
+    assert.equal(uncertain.nodes[2].status, 'Needs reconciliation');
+    assert.equal(uncertain.links[2].label, 'check');
+    assert.deepEqual(active(uncertain), []);
+    add('rolecrew.turn.reconciled', { turnId: 't', decision });
+    const resolved = add('run.state_changed', { to: decision === 'stop' ? 'cancelled' : 'running' });
+    const replay = new ThreadHistory();
+    replay.append(events);
+    assert.equal(resolved.nodes[2].status, status);
+    assert.deepEqual(stageView(replay, {}), resolved);
+    if (decision === 'retry') assert.equal(add('turn.started', { turnId: 't', agentId: 'writer' }).turns, 1);
+  }
+});
+
+test('tool continuations keep the same speaker and count as one speaking turn', () => {
+  const { add } = journal();
+  add('rolecrew.huddle.speaker_selected', { agentId: 'writer' });
+  add('turn.started', { turnId: 'a', agentId: 'writer' });
+  add('turn.completed', { turnId: 'a', stopReason: 'completed' });
+  add('rolecrew.huddle.continued', { turnId: 'a', agentId: 'writer' });
+  const approve = add('rolecrew.approval.requested', { approvalId: 'p', kind: 'every_step', agentId: 'writer' });
+  assert.equal(approve.turns, 1);
+  assert.deepEqual(active(approve), [['writer', null, 'waiting', 'approval']]);
+  add('rolecrew.approval.decided', { approvalId: 'p', decision: 'approve' });
+  const follow = add('turn.started', { turnId: 'b', agentId: 'writer' });
+  assert.equal(follow.turns, 1);
+  assert.deepEqual(active(follow), [['lead', 'writer', 'accent', 'turn']]);
+});
+
+test('a turnless owner question waits behind an uncertain write and reopens only after recovery', () => {
+  for (const stop of [false, true]) {
+    const { history, add } = journal();
+    add('turn.started', { turnId: 't', agentId: 'writer' });
+    add('rolecrew.approval.requested', { approvalId: 'q', kind: 'ask_human', turnId: null, agentId: 'writer', detail: 'Which region?' });
+    add('run.state_changed', { to: 'awaiting_approval' });
+    add('turn.interrupted', { turnId: 't', mayHaveWritten: true, reason: 'crash' });
+    add('run.state_changed', { from: 'awaiting_approval', to: 'needs_reconciliation' });
+    assert.equal(history.visible('Needs you').length, 0);
+    add('rolecrew.turn.reconciled', { turnId: 't', decision: stop ? 'stop' : 'already_applied' });
+    const result = add('run.state_changed', { to: stop ? 'cancelled' : 'running' });
+    assert.deepEqual(active(result), []);
+    if (stop) assert.equal(history.visible('Needs you').length, 0);
+    else {
+      const restored = add('run.state_changed', { to: 'awaiting_approval' });
+      assert.equal(history.visible('Needs you')[0]?.approvalId, 'q');
+      assert.deepEqual(active(restored), [['writer', null, 'waiting', 'approval']]);
+      assert.deepEqual(active(add('rolecrew.approval.decided', { approvalId: 'q', decision: 'approve' })), []);
+    }
+  }
+});
