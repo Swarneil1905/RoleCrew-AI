@@ -170,7 +170,8 @@ for (const fixture of fixtures) {
               await nav('Home');
               await page.locator('.launch-home').waitFor();
               await capture('home');
-              await page.keyboard.press('Control+n');
+              // The clean-install check uses this path to verify the bundled crew catalog.
+              await nav('Runs');
             } else await page.getByRole('button',{name:/^[＋+\s]*New run$/}).first().click();
             await page.getByRole('radio',{name:/Analyst debate/}).waitFor();
             await capture('new-run');
