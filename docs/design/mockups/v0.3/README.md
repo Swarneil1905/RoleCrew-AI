@@ -35,9 +35,9 @@ Screens not marked done are skipped. A screen issue turns its gate on: add the e
 
 ## Changing a target
 
-Targets change in the canvas first, never by hand here. Save the board, then run `node scripts/import-canvas-board.mjs <board.dc.html> <name>`, render the `.png` at 1440 x 900 and say in the PR what changed and why.
+Targets change in the canvas first, never by hand here. The boards are in `canvas/` (`Main.dc.html` is the Run screen). Edit the board, then run `node scripts/import-canvas-board.mjs docs/design/mockups/v0.3/canvas/<board>.dc.html <name>`, render the `.png` with `python scripts/render-v03-targets.py` and say in the PR what changed and why.
 
-Canvas: claude.ai/artifact/3FYATKn1qksN1BjDwpnzjM (needs the owner's claude.ai account; everything needed to build is in these files).
+The same boards also live on the owner's claude.ai canvas (claude.ai/artifact/3FYATKn1qksN1BjDwpnzjM). From December 2026 the copies in `canvas/` are the ones to edit.
 
 ## Tokens
 

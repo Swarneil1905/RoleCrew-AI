@@ -262,7 +262,8 @@ app.once('browser-window-created', (_event, window) => {
       await until(`document.activeElement.matches('[data-packet]')`);
       await js(`document.querySelector('.approval-card').closest('article').focus()`);
       await key('Enter', true);
-      await until(`document.querySelector('.approval-card').textContent.includes('Approved')`);
+      // RD-05 part 3: once settled, the run's dispatch leaves the conversation; what was sent stays in Trace.
+      await until(`!document.querySelector('.run-frame-conversation .approval-card')`);
       assert.deepEqual(requests.find(request => request.method === 'approvals.decide').params, { approvalId: 'preview-1', decision: 'approve', note: 'exact-test-consent' });
       emitEvents([
         event(3, 'rolecrew.ledger.updated', {section:'plan', op:'set', value:JSON.stringify({id:'trace',text:'Trace sales receipts',owner:'analyst'})}),

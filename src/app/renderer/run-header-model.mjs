@@ -13,10 +13,11 @@ export function crewTitle(run) {
 }
 
 // Hours and minutes in the viewer's own clock, 24-hour, as on the canvas.
-export function startedAt(run) {
-  const at = new Date(run.createdAt);
+export function clockTime(value) {
+  const at = new Date(value);
   return Number.isNaN(at.getTime()) ? '' : at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
+export const startedAt = run => clockTime(run.createdAt);
 
 // The folder the run works in, by its last path part.
 export const workspaceName = run => String(run.workspace || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';

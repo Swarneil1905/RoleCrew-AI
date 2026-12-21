@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, us
 import { ArtifactDetails, TraceDialog } from './HandoffTrace.jsx';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { filters, handoffTraceEvents } from './thread-model.mjs';
+import { conversationFilters, conversationItems, memberRole, toolSummary } from './conversation-model.mjs';
+import { clockTime } from './run-header-model.mjs';
 import { ApprovalRow, PacketSheet } from './ApprovalRow.jsx';
 import { WorkingLine } from './WorkingLine.jsx';
+import { AgentMessage, Button, ExpandChip, OwnerMessage, Segmented } from '../design/components.jsx';
 import './thread.css';
 
 const toolLabel = call => call.summary ? call.name + ' · ' + call.summary : call.name;
@@ -32,7 +35,33 @@ function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrac
       {row.state && <span className={'thread-state' + (row.pending ? ' pending' : '')}>{row.state}</span>}</>}</div></>;
 }
 
-export function ThreadLog({ runId, names, composer, history, revision, error, retry, onDecision, readArtifact, openBriefing, showChanges, openSpan }) {
+// `code` spans in agent text, as models write them. Nothing else is parsed.
+const withCode = text => String(text).split(/`([^`\n]+)`/).map((part, index) => index % 2 ? <code key={index}>{part}</code> : part);
+
+// The v0.3 Workbench conversation (RD-05 part 3): the owner on the right, each agent with its tile, model and time,
+// a turn's tool calls as one line under its message, and the approvals.
+function ConversationItem({ row, history, names, expanded, toggle, approval, handoff }) {
+  if (row.approvalId) return <ApprovalRow row={row} {...approval} />;
+  if (row.kind === 'handoff') return <div className="conversation-handoff">
+    <Row row={row} names={names} expanded={expanded} toggle={toggle} approval={approval} {...handoff} /></div>;
+  if (row.kind === 'user') return <OwnerMessage>{row.text}</OwnerMessage>;
+  const member = history.members.get(row.actor);
+  const tools = row.kind === 'tools' ? row : row.tools;
+  const calls = tools ? [...tools.calls.values()] : [];
+  return <AgentMessage role={memberRole(member, row.actor)} name={names?.[row.actor] || row.actor}
+    meta={[member?.model, clockTime(row.at)].filter(Boolean).join(' · ')}>
+    {row.kind === 'message' && <p>{withCode(row.text)}{row.state === 'Partial' && <span className="thread-state">Partial</span>}</p>}
+    {tools && <ExpandChip expanded={expanded} onClick={toggle}>{toolSummary(tools)}</ExpandChip>}
+    {tools && expanded && <ul className="conversation-tools">{calls.map(call => <li key={call.toolCallId}>
+      <span className="rc-mono">{toolLabel(call)}</span> · {call.ok == null ? 'Running' : call.ok ? 'Completed' : 'Failed'}
+      {call.failure && <div>{call.failure}</div>}</li>)}</ul>}
+  </AgentMessage>;
+}
+const expandable = row => ['tools', 'handoff'].includes(row?.kind) || !!row?.tools;
+
+export function ThreadLog({ runId, names, composer, history, revision, error, retry, onDecision, readArtifact, openBriefing, showChanges, openSpan,
+  variant = 'log' }) {
+  const conversation = variant === 'conversation';
   const [filter, setFilter] = useState('All');
   const [expanded, setExpanded] = useState(new Set());
   const [newActivity, setNewActivity] = useState(false);
@@ -45,7 +74,7 @@ export function ThreadLog({ runId, names, composer, history, revision, error, re
   const [, updateApproval] = useReducer(value => value + 1, 0);
   const summary = useRef(''), announceTimer = useRef(0);
   const viewport = useRef(null), following = useRef(true), pendingFocus = useRef(null), latestCommand = useRef(null);
-  const rows = useMemo(() => history.visible(filter), [history, filter, revision]);
+  const rows = useMemo(() => conversation ? conversationItems(history, filter) : history.visible(filter), [history, filter, revision, conversation]);
   useEffect(() => {
     const titles = [];
     for (const row of history.visible('Needs you')) {
@@ -116,7 +145,7 @@ export function ThreadLog({ runId, names, composer, history, revision, error, re
     if (e.key === 'Enter' && current === e.target && rows[index].approvalId) {
       e.preventDefault(); current.querySelector('[data-packet]')?.click(); return;
     }
-    if (e.key === 'Enter' && current === e.target && ['tools','handoff'].includes(rows[index].kind)) {
+    if (e.key === 'Enter' && current === e.target && expandable(rows[index])) {
       e.preventDefault(); toggle(rows[index].key); return;
     }
     if (e.key === 'f') { e.preventDefault(); focusFilter(); return; }
@@ -132,7 +161,7 @@ export function ThreadLog({ runId, names, composer, history, revision, error, re
     const index = Number(from?.closest?.('[data-index]')?.dataset.index ?? (virtual.range?.startIndex ?? 0) - 1);
     if (id === 'thread.expand') {
       const row = rows[index];
-      if (from?.closest?.('[data-index]') && ['tools', 'handoff'].includes(row?.kind)) { toggle(row.key); pendingFocus.current = index; }
+      if (from?.closest?.('[data-index]') && expandable(row)) { toggle(row.key); pendingFocus.current = index; }
       return;
     }
     if (id === 'thread.next' || id === 'thread.previous') return moveTo(index + (id === 'thread.next' ? 1 : -1));
@@ -155,13 +184,21 @@ export function ThreadLog({ runId, names, composer, history, revision, error, re
     const node = viewport.current.querySelector('[data-index="' + target + '"]');
     if (node) { node.focus({ preventScroll:true }); pendingFocus.current = null; }
   }
-  return <section className="run-thread" aria-label="Conversation thread">
+  const approvalFor = row => ({ runId, decide, submission: submissions.current.get(row.key), showPacket: (row, trigger) => setSheet({ row, trigger }),
+    showChanges });
+  const handoffFor = row => ({ artifact: history.artifacts.get(row.artifact), readArtifact, openSpan,
+    openTrace: (trace, trigger) => setTraceView({ trace, trigger, events: handoffTraceEvents(row.trace, trace) }) });
+  const choose = label => { following.current = true; setNewActivity(false); setFilter(label); };
+  return <section className={'run-thread ' + (conversation ? 'run-conversation' : 'run-log')}
+    aria-label={conversation ? 'Conversation' : 'Conversation thread'}>
     <span className="thread-announcement" role="status">{announcement}</span>
-    <div className="thread-filters" role="group" aria-label="Filter thread">{filters.map(label =>
-      <button key={label} type="button" aria-pressed={filter === label} onClick={() => {
-        following.current = true; setNewActivity(false); setFilter(label);
-      }}>{label}</button>)}
-      {openBriefing && <button onClick={openBriefing}>Briefing</button>}</div>
+    {conversation ? <div className="conversation-head"><h2>Conversation</h2>
+      {openBriefing && <Button variant="ghost" size={26} onClick={openBriefing}>Briefing</Button>}
+      <div className="thread-filters"><Segmented label="Show" size="sm" value={filter} onChange={choose}
+        options={conversationFilters.map(label => ({ value: label, label }))} /></div></div>
+    : <div className="thread-filters" role="group" aria-label="Filter thread">{filters.map(label =>
+      <button key={label} type="button" aria-pressed={filter === label} onClick={() => choose(label)}>{label}</button>)}
+      {openBriefing && <button onClick={openBriefing}>Briefing</button>}</div>}
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
     <span className="thread-announcement" role="alert">{approvalNotice}</span>
     <div className="thread-viewport" role="log" aria-label="Run events" aria-live="off" tabIndex={0} ref={viewport}
@@ -170,15 +207,15 @@ export function ThreadLog({ runId, names, composer, history, revision, error, re
         following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
         if (following.current) setNewActivity(false);
       }}>
-      {!rows.length && <p className="thread-empty">{filter === 'All' ? 'No conversation yet.' : 'No matching activity.'}</p>}
+      {!rows.length && <p className="thread-empty">
+        {filter === 'All' ? 'No conversation yet.' : conversation ? 'Nothing needs you.' : 'No matching activity.'}</p>}
       <div className="thread-spacer" style={{ height }}>{items.map(item => {
         const row = rows[item.index];
         return <article className="thread-row" key={item.key} data-index={item.index} ref={virtual.measureElement} tabIndex={-1}
           style={{ transform: 'translateY(' + item.start + 'px)' }}>
-          <Row row={row} names={names} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)} artifact={history.artifacts.get(row.artifact)}
-            readArtifact={readArtifact} openSpan={openSpan}
-            openTrace={(trace, trigger) => setTraceView({ trace, trigger, events: handoffTraceEvents(row.trace, trace) })}
-            approval={{ runId, decide, submission: submissions.current.get(row.key), showPacket: (row, trigger) => setSheet({ row, trigger }), showChanges }} />
+          {conversation ? <ConversationItem row={row} history={history} names={names} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)}
+            approval={approvalFor(row)} handoff={handoffFor(row)} />
+          : <Row row={row} names={names} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)} {...handoffFor(row)} approval={approvalFor(row)} />}
         </article>;
       })}</div>
     </div>

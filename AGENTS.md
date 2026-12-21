@@ -15,7 +15,7 @@ Never let two sessions write to the same branch at the same time. Never review a
 ## Read before you code
 
 1. The issue (goal, acceptance criteria, the mockup and spec section it names). No acceptance criteria means stop and ask.
-2. The current plan: `docs/plan/UI-COMPLETION-PLAN.md` for v0.2 work; `docs/plan/ENGINEERING-HANDOFF.md` for what last shipped.
+2. The current plan: `docs/plan/REDESIGN-HANDOFF-CODEX.md` for the v0.3 redesign (what is done, what is next, known traps); `docs/plan/UI-COMPLETION-PLAN.md` for v0.2 work; `docs/plan/ENGINEERING-HANDOFF.md` for what last shipped.
 3. For the area you touch:
    - Product concepts and vocabulary: `docs/product/PRODUCT-SPEC.md`
    - Screens, layouts, tokens, components, copy, keyboard: `docs/design/UI-UX-SPEC.md`

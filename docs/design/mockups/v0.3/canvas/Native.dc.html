@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Native runs table</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}*{box-sizing:border-box}button{font:inherit;cursor:pointer}
+::placeholder{color:#8A919B;opacity:1}
+.mono{font-family:'JetBrains Mono',Consolas,monospace}
+.btn{height:34px;padding:0 14px;border-radius: 10px;border:1px solid #2A2E35;background:#17191D;color:#ECEEF1;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{background:#1C1F24}
+.pri{border-color:transparent;color:#FFF;background:#2F6FE0;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 1px 2px rgba(0,0,0,.3)}
+.pri:hover{background:#2864CE}
+.gho{border-color:transparent;background:transparent;color:#A9AFB8}
+.card{background:#141619;border:1px solid #23262C;border-radius: 16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 12px 32px -16px rgba(0,0,0,.6)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius: 999px;font-size:12px;font-weight:500}
+.kbd{font:500 11px 'JetBrains Mono',monospace;padding:1px 6px;border-radius: 6px;background:#1C1F24;color:#A9AFB8;border:1px solid #2A2E35}
+.av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex:none}
+.nav{width:40px;height:40px;border:0;border-radius: 10px;background:transparent;color:#8A919B;display:flex;align-items:center;justify-content:center;position:relative}
+.nav:hover{background:#17191D;color:#ECEEF1}.on{background:#1A2438;color:#8AB6FF;box-shadow:inset 0 0 0 1px #24324D}
+.lbl{font-size:12px;font-weight:500;color:#8A919B}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px}.bars i{width:3px;border-radius: 2px;background:#3A3F47}.bars i.f{background:#C9CED6}
+@keyframes dot{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-3px);opacity:1}}
+.dots i{width:5px;height:5px;border-radius:50%;background:#8A919B;display:inline-block;animation:dot .9s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.dots i{animation:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; flex-direction: column; background: #0E0F11; color: #ECEEF1; font-family: Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 20px; font-weight: 450; letter-spacing: -0.05px; overflow: hidden">
+<div style="flex: 1; display: flex; min-height: 0; background: #F6F7F9; color: #18202B">
+<nav aria-label="Sections" style="width: 220px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 16px 12px; border-right: 1px solid #E6E9EE">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px"><img src="/_blob/060404dd6c785b6a95ad5ce94655408c" alt="" style="width: 26px; height: 26px; display: block"><span style="font-weight: 600">RoleCrew AI</span></div>
+<button style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent;  color: #4B5563; font-weight: 450; text-align: left"><span style="flex: 1">Home</span></button><button style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: 10px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(16,24,40,.08), 0 0 0 1px #E6E9EE; color: #18202B; font-weight: 600; text-align: left"><span style="flex: 1">Runs</span></button><button style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent;  color: #4B5563; font-weight: 450; text-align: left"><span style="flex: 1">Review</span><span class="chip" style="height: 20px; padding: 0 7px; background: #FDF1D8; color: #7A4A00; font-size: 11px">1</span></button><button style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent;  color: #4B5563; font-weight: 450; text-align: left"><span style="flex: 1">Crews</span></button><button style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent;  color: #4B5563; font-weight: 450; text-align: left"><span style="flex: 1">Agents</span></button><button style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent;  color: #4B5563; font-weight: 450; text-align: left"><span style="flex: 1">Models</span></button>
+<div style="flex: 1"></div><button style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent;  color: #4B5563; font-weight: 450; text-align: left"><span style="flex: 1">Settings</span></button></nav>
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 24px 28px; gap: 18px">
+<div style="display: flex; align-items: center; gap: 10px"><h1 style="margin: 0; flex: 1; font-size: 26px; font-weight: 600; letter-spacing: -0.5px">Runs</h1>
+<label style="display: flex; align-items: center; gap: 8px; height: 36px; width: 260px; padding: 0 12px; border-radius: 10px; border: 1px solid #697381; background: #FFFFFF; color: #5C6573"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" stroke-width="1.75"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input aria-label="Search runs" placeholder="Search runs" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #18202B; font: inherit; font-size: 13px"></label>
+<button class="btn" style="background: #FFFFFF; border-color: #697381; color: #18202B">Export</button><button class="btn pri">New run</button></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+<div style="padding: 14px 16px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(16,24,40,.06), 0 0 0 1px #E6E9EE"><div style="font-size: 12px; color: #5C6573">Needs you</div><div style="font-size: 24px; font-weight: 600; margin-top: 4px; color: #7A4A00">1</div></div>
+<div style="padding: 14px 16px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(16,24,40,.06), 0 0 0 1px #E6E9EE"><div style="font-size: 12px; color: #5C6573">Working</div><div style="font-size: 24px; font-weight: 600; margin-top: 4px; color: #245FC0">1</div></div>
+<div style="padding: 14px 16px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(16,24,40,.06), 0 0 0 1px #E6E9EE"><div style="font-size: 12px; color: #5C6573">Done this week</div><div style="font-size: 24px; font-weight: 600; margin-top: 4px">10</div></div>
+<div style="padding: 14px 16px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(16,24,40,.06), 0 0 0 1px #E6E9EE"><div style="font-size: 12px; color: #5C6573">Spent today</div><div style="font-size: 24px; font-weight: 600; margin-top: 4px">$0.84</div></div>
+</div>
+<div style="flex: 1; min-height: 0; display: flex; gap: 16px">
+<div style="flex: 1; min-width: 0; border-radius: 12px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(16,24,40,.06), 0 0 0 1px #E6E9EE; overflow: auto">
+<table style="width: 100%; border-collapse: collapse; font-size: 13px"><thead><tr style="text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #5C6573"><th style="padding: 10px 16px; font-weight: 600">Status</th><th style="padding: 10px 16px; font-weight: 600">Run</th><th style="padding: 10px 16px; font-weight: 600">Crew</th><th style="padding: 10px 16px; font-weight: 600">Step</th><th style="padding: 10px 16px; font-weight: 600; text-align: right">Spend</th><th style="padding: 10px 16px; font-weight: 600; text-align: right">Updated</th></tr></thead><tbody>
+<tr style="background: #E2EBFA;"><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE"><span class="chip" style="background: #FDF1D8; color: #7A4A00"><span style="width: 6px; height: 6px; border-radius: 50%; background: #7A4A00"></span>Needs you</span></td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; font-weight: 500">Fix the returns calculation</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; color: #4B5563">Bug fix</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; color: #4B5563">1 approval waiting</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; text-align: right; font-variant-numeric: tabular-nums">$0.00</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; text-align: right; color: #5C6573">2 min</td></tr>
+<tr style=""><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE"><span class="chip" style="background: #E2EBFA; color: #245FC0"><span style="width: 6px; height: 6px; border-radius: 50%; background: #245FC0"></span>Working</span></td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; font-weight: 500">Q3 donor retention brief</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; color: #4B5563">Analyst debate</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; color: #4B5563">Skeptic is replying</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; text-align: right; font-variant-numeric: tabular-nums">$0.19</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; text-align: right; color: #5C6573">now</td></tr>
+<tr style=""><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE"><span class="chip" style="background: #E3F3E7; color: #17663A"><span style="width: 6px; height: 6px; border-radius: 50%; background: #17663A"></span>Done</span></td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; font-weight: 500">Rename store regions</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; color: #4B5563">Writer + critic</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; color: #4B5563">Accepted by you</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; text-align: right; font-variant-numeric: tabular-nums">$0.09</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; text-align: right; color: #5C6573">38 min</td></tr>
+<tr style=""><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE"><span class="chip" style="background: #FBE6E5; color: #AF252A"><span style="width: 6px; height: 6px; border-radius: 50%; background: #AF252A"></span>Failed</span></td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; font-weight: 500">Upgrade chart library</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; color: #4B5563">Bug fix</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; color: #4B5563">Budget reached</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; text-align: right; font-variant-numeric: tabular-nums">$0.84</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; text-align: right; color: #5C6573">1 hr</td></tr>
+<tr style=""><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE"><span class="chip" style="background: #E3F3E7; color: #17663A"><span style="width: 6px; height: 6px; border-radius: 50%; background: #17663A"></span>Done</span></td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; font-weight: 500">Summarize call center notes</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; color: #4B5563">Single agent</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; color: #4B5563">Accepted by you</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; text-align: right; font-variant-numeric: tabular-nums">$0.00</td><td style="padding: 12px 16px; border-top: 1px solid #E6E9EE; text-align: right; color: #5C6573">2 hr</td></tr>
+</tbody></table></div>
+<aside style="width: 380px; flex: none; border-radius: 12px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(16,24,40,.06), 0 0 0 1px #E6E9EE; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+<div><div style="font-size: 12px; color: #5C6573">Bug fix crew · started 06:00</div><h2 style="margin: 4px 0 0; font-size: 18px; font-weight: 600">Fix the returns calculation</h2></div>
+<div style="display: flex; gap: 8px"><button class="btn" style="height: 30px; background: #FFFFFF; border-color: #697381; color: #18202B; font-size: 12px">Pause</button><button class="btn" style="height: 30px; background: #FFFFFF; border-color: #697381; color: #18202B; font-size: 12px">Stop run</button></div>
+<div style="padding: 14px; border-radius: 12px; background: #FDF1D8; box-shadow: inset 0 0 0 1px #E2C98F; display: flex; flex-direction: column; gap: 10px"><div style="font-weight: 600">patch-author wants to edit Returns.cs</div><div style="font-size: 13px; color: #4B5563">Sums refunds once per receipt. +14 −3</div><div style="display: flex; gap: 8px"><button class="btn pri pill" style="height: 30px; font-size: 12px">Approve</button><button class="btn pill" style="height: 30px; font-size: 12px; background: #FFFFFF; border-color: #E2C98F; color: #18202B">Review changes</button></div></div>
+<div style="font-size: 13px; line-height: 21px; color: #4B5563"><b style="font-weight: 600">patch-author</b> Found it. Returns.cs adds refunded units once per line instead of once per receipt. I wrote a failing test first, then the fix.</div>
+</aside></div></main></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

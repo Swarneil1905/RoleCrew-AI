@@ -66,6 +66,20 @@ internal static class UiFixture
             // mockup-v03: still working when the screen is captured.
             ["donor-analyst"] = "turns: [[{delayMs: 3600000}, {text: Brief drafted.}]]"
         };
+        if (fixture == "mockup-v03") // The v0.3 run canvas: the skeptic asks first, then patch-author answers and asks to write.
+            foreach (var (id, script) in new Dictionary<string,string> {
+                ["debate-skeptic"] = "turns: [[{text: 'Are refunds already deduplicated upstream? If they are, the fix belongs there.'}]]",
+                ["patch-author"] = """
+                    turns:
+                    - - tool: {name: read_file, args: '{"path":"src/Returns.cs"}'}
+                      - tool: {name: read_file, args: '{"path":"tests/ReturnsTests.cs"}'}
+                      - tool: {name: run_tests, args: '{"filter":"RefundedUnitsCountOncePerReceipt"}'}
+                      - text: "They are not. `Returns.cs` adds refunded units for each line. I wrote a failing test first."
+                      - patch: {path: tests/ReturnsTests.cs, added: 9, removed: 0, state: applied, unified: "@@ -40,0 +41,9 @@\n+[Fact]\n+public void RefundedUnitsCountOncePerReceipt() =>\n+    Assert.Equal(2, Returns.Refunded(TwoLineReceipt));"}
+                      - patch: {id: fix, path: src/Returns.cs, added: 14, removed: 3, unified: "@@ -12 +12 @@\n-refunded += line.Quantity;\n+refunded += receipt.RefundedUnits;"}
+                      - permission: {kind: Write, detail: Apply the fix, paths: [src/Returns.cs], proposal: fix}
+                    """
+            }) scripts[id] = script;
         if (fixture == "mockup-v02") // The v0.2 mockups name the crew Lead, Researcher and Reviewer.
             foreach (var (id, script) in new Dictionary<string,string> {
                 ["lead"] = """
@@ -259,20 +273,31 @@ internal static class UiFixture
         var donor = runs.Start("ollama:fixture", "Development", "Q3 donor retention brief", null, 0, crews, "donor-brief").RunId;
         var start = runs.Preview(donor);
         runs.Approve(start.PreviewId, start.ConsentScope);
+        // A huddle's main member speaks first, so the skeptic is main here: the conversation opens with its question (RD-05 part 3).
         crews.Save("bug-fix", """
             name: bug-fix
             mode: huddle
             speakerSelection: round-robin
             autonomy: approve-everything
-            main: {agent: patch-author, access: write}
-            subagents: [{agent: patch-reviewer}, {agent: debate-skeptic}]
+            main: {agent: debate-skeptic, connection: ollama, model: "qwen3:4b"}
+            subagents:
+            - {agent: patch-author, access: write, connection: ollama, model: "qwen3:8b"}
+            - {agent: patch-reviewer, connection: ollama, model: "gemma3:4b"}
             """, default);
         timeline.Pin(V03Now.AddMinutes(-2));
-        var fix = runs.Start("ollama:fixture", "Warehouse", "Fix the returns calculation", null, 0, crews, "bug-fix").RunId;
+        var fix = runs.Start("ollama:fixture", "Warehouse", "Fix the returns calculation\nRefunded units are counted twice when a receipt has more than one line.",
+            null, 0, crews, "bug-fix").RunId;
         var packet = runs.Preview(fix);
         runs.Approve(packet.PreviewId, packet.ConsentScope);
-        while (!runs.PendingApprovals(fix).Any(row => row.GetProperty("kind").GetString() == "write"))
+        // Each member runs on its own model, so each turn has its own dispatch to approve before patch-author asks to write.
+        bool Writing() => runs.PendingApprovals(fix).Any(row => row.GetProperty("kind").GetString() == "write");
+        while (!Writing())
+        {
+            if (runs.Get(fix).State == "awaiting_approval" && !Writing())
+                try { var next = runs.Preview(fix); runs.Approve(next.PreviewId, next.ConsentScope); }
+                catch (InvalidOperationException) { } // The write request arrived between the checks.
             await Task.Delay(20, timeout.Token);
+        }
         // The plan the canvas shows as 2 of 4, set once the run waits for the owner, so no stall check sees an idle plan.
         runs.Ledger.SetPlan(fix, [new("plan", "Plan agreed"), new("test", "Failing test written"), new("fix", "Apply the fix"),
             new("review", "Review by patch-reviewer")]);

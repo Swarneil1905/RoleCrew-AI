@@ -37,7 +37,8 @@
 
 /* Segmented control: lg (title bar), md (crew mode), sm (panel filters) */
 .rc-segmented { display: flex; padding: 3px; border-radius: var(--radius-lg); background: var(--bg-field); border: 1px solid var(--border-default); }
-.rc-segmented button { height: 28px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-muted); font-size: 13px; }
+.rc-segmented button { height: 28px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-muted); font-size: 13px;
+  min-height: 0; min-width: 0; }
 .rc-segmented button[aria-pressed='true'] { background: var(--bg-pressed); color: var(--text-primary); }
 .rc-segmented[data-size='md'] { padding: 2px; border-radius: var(--radius-md); }
 .rc-segmented[data-size='md'] button { height: 26px; padding: 0 10px; font-size: 12px; }
@@ -178,3 +179,20 @@
 @media (prefers-reduced-motion: reduce) {
   .rc-dots i, .rc-spinner, .rc-wire--flow { animation: none; }
 }
+
+/* Conversation (RD-05 part 3) */
+.rc-owner-msg { align-self: flex-end; max-width: 320px; padding: 8px 12px; border-radius: var(--radius-xl); background: var(--bg-selected);
+  border: 1px solid var(--border-accent); color: var(--text-primary); font-size: 13px; line-height: 20px; white-space: pre-line; overflow-wrap: anywhere; }
+.rc-agent-msg { display: flex; gap: 10px; }
+.rc-agent-msg-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rc-agent-msg-head { display: flex; align-items: baseline; gap: 8px; }
+.rc-agent-msg-name { font-weight: 600; font-size: 13px; color: var(--text-primary); }
+.rc-agent-msg-meta { font-size: 11px; color: var(--text-muted); }
+.rc-agent-msg-body > p { margin: 0; color: var(--text-body); font-size: 13px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rc-agent-msg-body code { font-family: var(--type-mono-font-family); font-size: 12px; padding: 0 4px; border-radius: var(--radius-sm);
+  background: var(--bg-muted); border: 1px solid var(--border-default); }
+.rc-expand { align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default); background: transparent; color: var(--text-muted); font-size: 12px; min-height: 0; min-width: 0; }
+.rc-expand:hover { color: var(--text-primary); background: var(--bg-hover); }
+.rc-expand svg { transition: transform var(--motion-duration) var(--motion-easing); }
+.rc-expand[aria-expanded='true'] svg { transform: rotate(90deg); }

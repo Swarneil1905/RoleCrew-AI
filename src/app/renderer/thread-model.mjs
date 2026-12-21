@@ -21,6 +21,7 @@ export class ThreadHistory {
   dispatchDecision = null;
   lastApprovalSeq = 0;
   working = null; // { agent, since } from turn.started until the model's first text, a tool call or the turn's end (QA-02).
+  members = new Map(); // agentId → { model, instructions, writes }, from run.created.
 
   visible(filter) {
     if (filter === 'All') return this.rows;
@@ -117,6 +118,8 @@ export class ThreadHistory {
         }
         case 'run.created':
           this.huddleStrategy = p.speakerSelection;
+          for (const member of [p.lead, ...(Array.isArray(p.workers) ? p.workers : [])])
+            if (member?.agentId) this.members.set(member.agentId, { model: member.model, instructions: member.instructions, writes: member.writes });
           break;
         case 'rolecrew.huddle.speaker_selected':
           Object.assign(this.row(event, 'decision'), { text: p.agentId + ' speaks next', note: p.reason });

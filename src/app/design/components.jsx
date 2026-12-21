@@ -178,6 +178,28 @@ export function ThoughtChain({ steps, label = 'Plan' }) {
   </ol>;
 }
 
+// The conversation (RD-05 part 3). The owner's words sit on the right; an agent's start with its tile, name and model · time.
+export function OwnerMessage({ children }) {
+  return <div className="rc-owner-msg">{children}</div>;
+}
+
+export function AgentMessage({ role, name, meta, children }) {
+  return <div className="rc-agent-msg">
+    <AgentTile role={role} size={26} />
+    <div className="rc-agent-msg-body">
+      <div className="rc-agent-msg-head"><span className="rc-agent-msg-name">{name}</span>{meta && <span className="rc-agent-msg-meta">{meta}</span>}</div>
+      {children}
+    </div>
+  </div>;
+}
+
+// A one-line summary that opens to show its details, such as a turn's tool calls.
+export function ExpandChip({ expanded, onClick, children }) {
+  return <button type="button" className="rc-expand" aria-expanded={!!expanded} onClick={onClick}>
+    <Glyph size={11} width={2}><path d="m9 6 6 6-6 6" /></Glyph>{children}
+  </button>;
+}
+
 // Approve is the primary action; Ctrl+Enter anywhere in the card approves.
 export function ApprovalCard({ role = 'author', title, detail, added, removed, lines = [], onApprove, onReview, onReject }) {
   return <section aria-label="Approval needed" className="rc-approval"
