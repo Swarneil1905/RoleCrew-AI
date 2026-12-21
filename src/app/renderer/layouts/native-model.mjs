@@ -1,11 +1,12 @@
 import { crewDisplay, isSingleAgent } from '../names.mjs';
-import { runSpendLabel, summarySpendLabel } from '../ledger-model.mjs';
+import { crewName } from '../newrun/new-run-model.mjs';
+import { spendLabel, summarySpendLabel, usdUnits } from '../ledger-model.mjs';
 import { ageSince } from '../sidebar-model.mjs';
 import { ending } from '../run-end-model.mjs';
 
 const finished = new Set(['completed', 'failed', 'cancelled']);
 // A completed run reaches these words only when it was recorded before end reasons existed, so it reads Ended, not Done (QA-08).
-const statusText = { planned: 'Planned', running: 'Working', awaiting_approval: 'Waiting for you', paused: 'Paused',
+const statusText = { planned: 'Planned', running: 'Working', awaiting_approval: 'Needs you', paused: 'Paused',
   needs_reconciliation: 'Needs reconciliation', completed: 'Ended', failed: 'Failed', cancelled: 'Stopped' };
 // Tone drives the dot and the status text colour. Tokens only, so light and dark both work.
 const tones = { awaiting_approval: 'waiting', needs_reconciliation: 'waiting', failed: 'danger', running: 'working', planned: 'working',
@@ -23,12 +24,15 @@ export function runTitle(goal) {
 }
 export const firstLine = run => runTitle(run.goal);
 export const tone = run => run.pendingApprovals > 0 ? 'waiting' : ending(run)?.tone || tones[run.state] || 'muted';
-export const statusLabel = run => run.pendingApprovals > 0 && run.state !== 'awaiting_approval' ? 'Waiting for you'
+export const statusLabel = run => run.pendingApprovals > 0 ? 'Needs you'
   : ending(run)?.label || statusText[run.state] || 'Status unknown';
-export const crewLabel = run => crewDisplay(run);
-export const stepLabel = run => run.stepLabel || (finished.has(run.state) ? ending(run)?.label || statusText[run.state] : '');
-export const spendCell = run => run.spentUsd == null && Number(run.budgetUsd) !== 0 ? '—' : runSpendLabel(run);
-export const updatedCell = (run, now) => ageSince(run.updatedAt, now);
+export const crewLabel = run => crewName(crewDisplay(run));
+export const stepLabel = run => run.pendingApprovals > 0 ? run.pendingApprovals + (run.pendingApprovals === 1 ? ' approval waiting' : ' approvals waiting')
+  : ending(run)?.label === 'Done' ? 'Accepted by you' : run.stepLabel || (finished.has(run.state) ? ending(run)?.label || statusText[run.state] : '');
+const known = usd => /^\d+(\.\d{1,9})?$/.test(usd);
+export const spendCell = run => known(run.spentUsd) ? summarySpendLabel(String(run.spentUsd)) : 'Unknown';
+export const updatedCell = (run, now) => ageSince(run.updatedAt, now)
+  .replace(/m$/, ' min').replace(/h$/, ' hr').replace(/^(\d+)d$/, (_, d) => d + (d === '1' ? ' day' : ' days'));
 
 const keyOf = {
   status: run => statusLabel(run), goal: run => firstLine(run).toLowerCase(), crew: run => crewLabel(run).toLowerCase(),
@@ -46,18 +50,41 @@ export function sortRuns(runs, key, direction) {
 }
 
 export function todaySpend(runs, now = new Date()) {
-  const day = value => { const d = new Date(value); return Number.isNaN(+d) ? '' : d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
-  const today = day(now);
-  const priced = runs.filter(run => run.spentUsd != null && day(run.updatedAt) === today);
-  return priced.length ? summarySpendLabel(priced.reduce((sum, run) => sum + Number(run.spentUsd), 0).toFixed(4)) : null;
+  const start = new Date(now).setHours(0, 0, 0, 0);
+  const today = runs.filter(run => Date.parse(run.updatedAt) >= start && Date.parse(run.updatedAt) <= now);
+  // Run summaries have no per-day breakdown for a run that crossed midnight.
+  if (today.some(run => !known(run.spentUsd) || (Number(run.spentUsd) !== 0 && !(Date.parse(run.createdAt) >= start)))) return 'Unknown';
+  return spendLabel({ priced: 1, usd: today.reduce((sum, run) => sum + usdUnits(String(run.spentUsd)), 0n) });
+}
+
+export function nativeStats(runs, now) {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+  const needs = runs.filter(run => tone(run) === 'waiting').length;
+  const working = runs.filter(run => run.state === 'running' && tone(run) !== 'waiting').length;
+  const done = runs.filter(run => ending(run)?.label === 'Done' && Date.parse(run.updatedAt) >= start && Date.parse(run.updatedAt) <= now).length;
+  return { needs, working, done, spent: todaySpend(runs, now) };
 }
 
 // The line under the run title: crew and when it started.
 export function nativeMeta(run) {
   const at = new Date(run.createdAt);
-  const time = Number.isNaN(+at) ? '' : ' · started ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  return crewLabel(run) + (isSingleAgent(run) ? '' : ' crew') + time;
+  const time = Number.isNaN(+at) ? '' : ' · started ' + at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return crewLabel(run) + (isSingleAgent(run) || /crew$/i.test(crewLabel(run)) ? '' : ' crew') + time;
 }
+
+export async function exportListed(runs, exportOne) {
+  const failed = [];
+  for (const item of runs) {
+    try { await exportOne(item); }
+    catch { failed.push(firstLine(item)); }
+  }
+  return failed.length ? 'Saved ' + (runs.length - failed.length) + ' of ' + runs.length + ' transcripts. Couldn’t export ' + failed.join(', ') + '.'
+    : 'Saved ' + runs.length + ' transcripts.';
+}
+
+export const readyForEdit = (item, lastSeq, error) => !item.proposalId || (!error && lastSeq >= item.seq);
 
 const asks = new Map([['command', 'wants to run a command.'], ['spawn', 'wants to start a subagent.'], ['budget', 'wants to go past the budget.'],
   ['every_step', 'wants to take the next step.'], ['ask_human', 'has a question for you.']]);

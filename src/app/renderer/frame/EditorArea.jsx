@@ -33,20 +33,21 @@ function Participant({ run, target, close }) {
   </section>;
 }
 
-function RunContent({ native, active, client, run, renderThread, refresh, loading, runView, navigateRun,
+function RunContent({ native, compact, active, client, run, renderThread, refresh, loading, runView, navigateRun,
   agentTarget, clearAgentTarget, connected, onNewRun, actions, panelTab }) {
   if (active === 'welcome') return <div className="detail-content"><h2>Run detail</h2><p>Select a run to see its thread and ledger.</p></div>;
   if (!run && loading) return <div className="detail-content" role="status">Loading run…</div>;
   if (!run) return <div className="detail-content"><h1>Run unavailable</h1><p>Refresh the run list to try again.</p>
     <button onClick={refresh}>Refresh runs</button></div>;
-  return <div className="run-detail">
-    {native && <div className="run-heading"><div><div className="eyebrow">{nativeMeta(run)}</div>
+  // Keep the workspace mounted so expanding a summary keeps the same history subscription.
+  return <div className={compact ? undefined : 'run-detail'}>
+    {native && !compact && <div className="run-heading"><div><div className="eyebrow">{nativeMeta(run)}</div>
       <h1>{runTitle(run.goal)}</h1><Status run={run} /></div>{actions}</div>}
-    {agentTarget?.runId === run.runId && <Participant run={run} target={agentTarget} close={clearAgentTarget} />}
-    <ReconcileBanner run={run} client={client} refresh={refresh} navigate={navigateRun} />
-    {native && <RunMessage key={run.runId} run={run} client={client} refresh={refresh} navigate={navigateRun} />}
+    {!compact && agentTarget?.runId === run.runId && <Participant run={run} target={agentTarget} close={clearAgentTarget} />}
+    {!compact && <ReconcileBanner run={run} client={client} refresh={refresh} navigate={navigateRun} />}
+    {native && !compact && <RunMessage key={run.runId} run={run} client={client} refresh={refresh} navigate={navigateRun} />}
     {!renderThread && <RunPreview key={run.runId} run={run} client={client} refresh={refresh} />}
-    {renderThread ? renderThread({ run, client, refresh, view: runView, navigate: navigateRun, panelTab,
+    {renderThread ? renderThread({ run, client, refresh, summaryActions: compact && actions, view: runView, navigate: navigateRun, panelTab,
       connected, native, onNewRun, header: native ? null : <RunHeader run={run} actions={actions} /> }) : <div className="detail-content"><h2>Run details</h2>
       <dl><dt>Crew</dt><dd>{run.crewId}</dd><dt>Recorded events</dt><dd>{run.lastSeq}</dd></dl></div>}
   </div>;
@@ -55,7 +56,7 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
 // Open approval goes to the thread (Workbench) or the run detail (Native) and focuses the approval's first usable button.
 // The thread and the approval preview load after the click, so it looks again for up to a second.
 export function openApproval(run, native, openRunAt) {
-  if (!native) openRunAt(run.runId, { tab: 'thread' });
+  openRunAt(run.runId, { tab: 'thread' });
   const target = native ? '.analyst-message[role=status] button:not(:disabled)' : '.approval-card.awaiting button:not(:disabled)';
   let tries = 60;
   const focus = () => { const button = document.querySelector(target); if (button) button.focus(); else if (--tries) requestAnimationFrame(focus); };
@@ -63,7 +64,7 @@ export function openApproval(run, native, openRunAt) {
 }
 
 export function EditorArea({ regions, section, active, crewOpened, run, client, refresh, renderRunControls, appearance, ...props }) {
-  const { native, runList } = regions;
+  const { native, runList, compact } = regions;
   // Move focus in the same commit that opens the list. A later frame can steal focus from the next keystroke.
   const focusFilter = useRef(false);
   useLayoutEffect(() => {
@@ -78,7 +79,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
   const runView = section === 'runs' && !showDraft && active !== 'welcome';
   // v0.3 Workbench (RD-05) has no Open approval: the approval card is always in the conversation beside the run.
   const controls = run && runView && { run, client, refresh, confirmStop: appearance.settings.confirmStop,
-    onApproval: () => openApproval(run, native, props.openRunAt), omit: native ? [] : ['approval'], spend: !!native };
+    onApproval: () => openApproval(run, native, props.openRunAt), omit: native && !compact ? [] : ['approval'], spend: !!native && !compact };
   // QA-12: Workbench keeps its run actions in the bar over the run tab; Native puts them in the run detail header.
   const actions = controls && <div key={run.runId}>{renderRunControls ? renderRunControls(controls) : <RunControls {...controls} />}</div>;
   return <>
@@ -86,7 +87,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
     {native && props.error && <div className="analyst-message" role="alert"><Icon name="failed" />
       <span>Couldn’t refresh runs.
         {' ' + String(props.error).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}</span><button onClick={refresh}>Retry</button></div>}
-      <main className={native && section === 'runs' ? 'editor-main analyst-split' : 'editor-main'}
+      <main className={runList ? 'editor-main analyst-split' : 'editor-main'} data-summary={compact || undefined}
         data-focus-region={native ? undefined : true} tabIndex={-1}>
         {runList}
         <section id="Editor-body" role="region" aria-label={section !== 'runs' ? sectionNames[section] || section
@@ -111,7 +112,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
               modelApproval={appearance.settings.modelApproval}
               runBudget={appearance.settings.runBudget} inboxVersion={props.inboxVersion} />}
           {runView || (native && section === 'runs' && active === 'welcome')
-            ? <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh}
+            ? <RunContent {...props} native={native} compact={compact} run={run} active={active} client={client} refresh={refresh}
               actions={actions} /> : null}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
             defaults={appearance.settings} onUseInRun={props.onNewRun}

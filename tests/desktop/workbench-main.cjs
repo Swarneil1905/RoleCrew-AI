@@ -237,6 +237,10 @@ app.once('browser-window-created', (_event, window) => {
       await until("document.querySelector('.new-run textarea')?.value === 'owner-entered test prompt'"); // a plain New run keeps the draft
       await click('Native');
       await until("document.querySelector('.analyst .new-run textarea')?.value === 'owner-entered test prompt'");
+      await js("document.querySelector('.native-nav [data-section=runs]').click()");
+      await until("document.querySelector('.analyst-runs table')");
+      await js("document.querySelector('.native-commands .rc-btn--primary').click()");
+      await until("document.querySelector('.analyst .new-run textarea')?.value === 'owner-entered test prompt'");
       await js('document.querySelector("nav button[aria-label=Settings]").click()');
       await click('Appearance');
       await js(`document.querySelector('[data-choice="workbench"]').click()`);
@@ -429,10 +433,19 @@ app.once('browser-window-created', (_event, window) => {
       // QA-12: Native has no manual Refresh; the table follows the core on its own.
       assert.equal(await js(`[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Refresh')`), false, 'Native has no Refresh button');
       runs[0].state = 'awaiting_approval';
-      await until(`document.querySelector('table tbody tr')?.innerText.includes('Waiting for you')`);
+      await until(`document.querySelector('table tbody tr')?.innerText.includes('Needs you')`);
       await js(`document.querySelector('table tbody button').click()`);
+      await until("document.querySelector('.native-summary h2 button')");
+      await js("document.querySelector('.native-summary h2 button').click()");
       await until(`document.querySelector('[aria-label="Run detail"] .approval-card')`);
-      // Native keeps the run's branch, state and crew in the status bar until RD-11; the v0.3 Workbench moved them out (RD-05).
+      const subscriptions = () => requests.filter(request => request.method === 'events.subscribe').length;
+      const beforeSummary = subscriptions();
+      await js("document.querySelector('table tbody button').click()");
+      await until("document.querySelector('.native-summary h2 button')");
+      await js("document.querySelector('.native-summary h2 button').click()");
+      await until("document.querySelector('.run-detail .approval-card')");
+      assert.equal(subscriptions(), beforeSummary, 'Expanding a summary keeps the recorded history');
+      // The expanded run still has a status bar.
       assert.equal(await js(`[...document.querySelectorAll('.status-bar > [data-status]')].map(b => b.dataset.status).slice(0, 3).join()`), 'branch,state,crew');
       // QA-12: run actions sit in the run detail header, and the stop confirm opens over the page without moving it.
       assert.deepEqual(await js(`[...document.querySelectorAll('[aria-label="Run detail"] .run-heading [data-action]')].map(b => b.dataset.action)`), ['approval', 'stop']);
@@ -448,7 +461,8 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js(`document.activeElement.dataset.action`), 'stop', 'Escape returns focus to Stop run');
       assert.match(await js(`document.querySelector('.analyst-message[role="status"]').innerText`), /waiting for you[\s\S]*request in the conversation/i);
       assert.deepEqual(await js(`[...document.querySelectorAll('[aria-label="Run commands"] button')].map(b => b.textContent)`),
-        ['New run', 'Pause all', 'Filter', 'Export transcripts']);
+        ['Export', 'New run']);
+      assert.ok(await js(`!!document.querySelector('[aria-label="Run commands"] input[aria-label="Search runs"]')`));
       assert.deepEqual(await js(`[...document.querySelectorAll('.run-subtabs [role=tab]')].map(b => b.textContent)`),
         ['Conversation', 'Changes', 'Plan', 'Trace']);
       await js(`document.querySelector('thead th:nth-child(2) button').click()`);
@@ -465,6 +479,8 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('.analyst-message button').click()`);
       await until(`!document.querySelector('.analyst-message[role="alert"]')`);
       await js(`document.querySelectorAll('table tbody button')[1].click()`);
+      await until("document.querySelector('.native-summary h2 button')");
+      await js("document.querySelector('.native-summary h2 button').click()");
       await until(`document.querySelector('.run-heading h1')?.innerText==='Second independent run'`);
       assert.equal(await js(`!!document.querySelector('.analyst-message[role="status"]')`), false);
       runs[1].state = 'awaiting_approval';

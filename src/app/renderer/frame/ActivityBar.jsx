@@ -1,4 +1,5 @@
 import React from 'react';
+import { Chip } from '../../design/components.jsx';
 import { Icon } from '../../design/Icon.js';
 export { railCurrent, railSelect } from './rail-model.mjs';
 
@@ -21,20 +22,20 @@ export function Rail({ current, select, waiting = 0 }) {
   </nav>;
 }
 
-// Native's navigation pane (RD-11 replaces it with the Native board's own sidebar).
 export function ActivityBar({ expanded, section, setSection, waiting = 0, onToggle }) {
   const item = ([id, name, icon]) => {
     const label = id === 'review' && waiting ? name + ', ' + waiting + ' waiting' : name;
     return <button key={id} aria-label={label} aria-pressed={section === id} title={label} onClick={() => setSection(id)} data-section={id}>
-      <Icon name={icon} size={20} />{expanded && <span>{name}</span>}
-      {id === 'review' && waiting > 0 && <span className="activity-badge" aria-hidden="true">{waiting > 99 ? '99+' : waiting}</span>}
+      {expanded ? <span>{name}</span> : <Icon name={icon} size={20} />}
+      {id === 'review' && waiting > 0 && <Chip tone="waiting">{waiting}</Chip>}
     </button>;
   };
-  return <nav className={expanded ? 'activity-bar expanded' : 'activity-bar'} aria-label="Navigation pane" data-focus-region>
+  return <nav className={expanded ? 'rc native-nav expanded' : 'rc native-nav'} aria-label="Navigation pane" data-focus-region>
     <button className="nav-toggle" aria-label={expanded ? 'Collapse navigation pane' : 'Expand navigation pane'} aria-expanded={expanded}
-      onClick={onToggle}><span aria-hidden="true">☰</span></button>
+      title={expanded ? 'Collapse navigation pane' : 'Expand navigation pane'} onClick={onToggle}>
+      <img src="../brand/rolecrew.png" alt="" />{expanded && <span>RoleCrew AI</span>}
+    </button>
     {[['home', 'Home', 'home'], ...destinations].map(item)}
     <span className="activity-spacer" />{item(['settings', 'Settings', 'settings'])}
-    <span className="local-indicator" title="Local desktop">RC</span>
   </nav>;
 }

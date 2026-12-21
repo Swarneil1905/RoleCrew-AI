@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { SummaryRequest } from './SummaryRequest.jsx';
 import { Icon } from '../../design/Icon.js';
 import { approveParams, canApprove, inboxRow } from '../review-model.mjs';
 import { barMessage, messageFor } from './native-model.mjs';
 
 // The bar above the run detail: the open approval with its two quick actions, then a confirmation to dismiss, or the reason a run stopped.
 // The caller keys it by run, so a confirmation never follows you to another run.
-export function RunMessage({ run, client, refresh, navigate }) {
+export function RunMessage({ run, client, refresh, navigate, summary }) {
   const [item, setItem] = useState(null);
   const [preview, setPreview] = useState(null);
   const [state, setState] = useState({ busy: false, error: '' });
@@ -18,7 +19,7 @@ export function RunMessage({ run, client, refresh, navigate }) {
     client.request('approvals.list', { runId: run.runId }).then(async ({ approvals }) => {
       const first = approvals[0] || null;
       const loaded = first?.previewId ? await client.request('preview.get', { previewId: first.previewId }).catch(() => null) : null;
-      if (live) { setItem(first); setPreview(loaded); }
+      if (live) { setItem(first); setPreview(loaded?.previewId === first?.previewId ? loaded : null); }
     }).catch(() => {});
     return () => { live = false; };
   }, [client, run.runId, run.lastSeq, run.pendingApprovals, waiting]);
@@ -34,6 +35,9 @@ export function RunMessage({ run, client, refresh, navigate }) {
     catch (reason) { setState({ busy: false, error: reason?.message || 'Could not send the decision.' }); return; }
     setAllowed({ approvalId: row.approvalId, who: open.who }); setState({ busy: false, error: '' });
     await Promise.resolve(refresh?.()).catch(() => {}); // The decision is recorded; the run list reports its own refresh errors.
+  }
+  if (summary && message.kind === 'approval') {
+    return <SummaryRequest {...summary} item={item} approve={row && canApprove(row) ? allow : null} busy={state.busy} error={state.error} />;
   }
   return <div className="analyst-message" data-kind={message.kind} role={message.kind === 'error' ? 'alert' : 'status'}>
     <Icon name={message.kind === 'error' ? 'failed' : message.kind === 'done' ? 'done' : 'waiting'} />

@@ -1,8 +1,28 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sortRuns, todaySpend, allowedMessage, barMessage, messageFor, statusLabel, crewLabel, tone } from '../../src/app/renderer/layouts/native-model.mjs';
+import { exportListed, readyForEdit, nativeStats, spendCell, stepLabel, sortRuns, todaySpend, allowedMessage, barMessage, messageFor, statusLabel, crewLabel, tone } from '../../src/app/renderer/layouts/native-model.mjs';
 
 const run = (runId, extra) => ({ runId, crewId: 'crew:bug-fix', goal: runId, state: 'running', lastSeq: 1, updatedAt: '2026-12-05T10:00:00Z', ...extra });
+
+test('export names failed transcripts and continues through the remaining rows', async () => {
+  const saved = [];
+  const rows = [run('one'), run('two'), run('three')];
+  const result = await exportListed(rows, async item => {
+    if (item.runId === 'two') throw Error('not available');
+    saved.push(item.runId);
+  });
+  assert.deepEqual(saved, ['one', 'three']);
+  assert.equal(result, 'Saved 2 of 3 transcripts. Couldn’t export Two.');
+  assert.equal(await exportListed(rows, async () => {}), 'Saved 3 transcripts.');
+});
+
+test('a cited edit waits for its recorded history before approval', () => {
+  const edit = { proposalId: 'p', seq: 12 };
+  assert.equal(readyForEdit(edit, 11, ''), false);
+  assert.equal(readyForEdit(edit, 12, 'History unavailable'), false);
+  assert.equal(readyForEdit(edit, 12, ''), true);
+  assert.equal(readyForEdit({ seq: 12 }, 0, ''), true);
+});
 
 test('sorts by each column, flips direction and keeps listed order for ties', () => {
   const runs = [run('b', { spentUsd: '0.5', crewName: 'Docs' }), run('a', { spentUsd: '0.1', crewName: 'Bug fix' }), run('c', { spentUsd: null })];
@@ -17,17 +37,33 @@ test('sorts by each column, flips direction and keeps listed order for ties', ()
 test('status text and tone follow the run, and a pending approval wins', () => {
   assert.equal(statusLabel(run('x')), 'Working');
   assert.equal(statusLabel(run('x', { state: 'paused' })), 'Paused');
-  assert.equal(statusLabel(run('x', { pendingApprovals: 1 })), 'Waiting for you');
+  assert.equal(statusLabel(run('x', { pendingApprovals: 1 })), 'Needs you');
   assert.equal(tone(run('x', { pendingApprovals: 1 })), 'waiting');
   assert.equal(tone(run('x', { state: 'failed' })), 'danger');
-  assert.equal(crewLabel(run('x')), 'bug-fix');
+  assert.equal(crewLabel(run('x')), 'Bug fix');
 });
 
-test('today spend adds priced runs updated today and is null when none are priced', () => {
+test('today spend excludes earlier days and stays unknown for missing or cross-day charges', () => {
   const now = new Date('2026-12-05T12:00:00Z');
   const runs = [run('a', { spentUsd: '0.84' }), run('b', { spentUsd: '0.74' }), run('c', { spentUsd: '9', updatedAt: '2026-12-01T10:00:00Z' }), run('d')];
-  assert.equal(todaySpend(runs, now), '$1.58');
-  assert.equal(todaySpend([run('d')], now), null);
+  const priced = runs.slice(0, 3).map(item => ({ ...item, createdAt: item.updatedAt }));
+  assert.equal(todaySpend(priced, now), '$1.58');
+  const tiny = { ...priced[0], spentUsd: '0.000000003' };
+  assert.equal(spendCell(tiny), '$0.000000003');
+  assert.equal(todaySpend([...priced, tiny], now), '$1.580000003');
+  assert.equal(todaySpend(runs, now), 'Unknown');
+  assert.equal(todaySpend([run('d', { spentUsd: '2', createdAt: '2026-12-04T11:00:00Z' })], now), 'Unknown');
+  assert.equal(spendCell(run('local', { spentUsd: null, budgetUsd: 0 })), 'Unknown');
+});
+
+test('Native totals count only accepted runs this week, with pending decisions taking priority', () => {
+  const accepted = { state: 'completed', endReason: 'accepted' };
+  const pending = run('waiting', { pendingApprovals: 2 });
+  const rows = [pending, run('live'), run('done', accepted), run('earlier', { ...accepted, updatedAt: '2026-11-26T09:00:00Z' }),
+    run('ended', { state: 'completed', endReason: 'budget' })];
+  assert.deepEqual(nativeStats(rows, new Date('2026-12-05T12:00:00Z')), { needs: 1, working: 1, done: 1, spent: 'Unknown' });
+  assert.equal(stepLabel(pending), '2 approvals waiting');
+  assert.equal(stepLabel(rows[2]), 'Accepted by you');
 });
 
 test('the message bar names the agent for an approval and shows errors for failed runs', () => {

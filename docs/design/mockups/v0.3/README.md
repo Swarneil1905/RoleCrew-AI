@@ -16,7 +16,7 @@ Run names, agents, models, times and prices on these screens are sample data. Bu
 | `05-crews` | Crews: node canvas, test-run bar, inspector | #307 | **on** |
 | `06-models` | Models | #310 | on |
 | `07-settings` | Settings | #310 | on |
-| `08-native` | Native layout, light theme | #311 | off |
+| `08-native` | Native layout, light theme | #311 | on |
 
 `01-run-motion.png` and `05-crews-motion.png` show the only motion on these screens: the dashed flow on the connector that carries the current hand-off, and the working spinner, at 0, 0.4 and 0.8 seconds. Both stop under `prefers-reduced-motion`.
 
@@ -169,6 +169,8 @@ Two choices differ from the first canvas draft, for contrast (WCAG 2.2 AA): the 
 | `motion.dots` | `0.9s` |
 | `shadow.card` | `inset 0 1px 0 rgba(255,255,255,.03), 0 12px 32px -16px rgba(0,0,0,.6)` |
 | `shadow.button` | `inset 0 1px 0 rgba(255,255,255,.16), 0 1px 2px rgba(0,0,0,.3)` |
+| `shadow.native` | `0 1px 2px rgba(16,24,40,.06), 0 0 0 1px var(--border-subtle)` |
+| `shadow.navigation` | `0 1px 2px rgba(16,24,40,.08), 0 0 0 1px var(--border-subtle)` |
 | `shadow.switch` | `0 1px 2px rgba(0,0,0,.4)` |
 | `shadow.goal` | `0 24px 60px -24px rgba(0,0,0,.9)` |
 | `shadow.node` | `0 8px 24px -12px rgba(0,0,0,.8)` |

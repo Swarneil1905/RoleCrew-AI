@@ -73,6 +73,55 @@ function launchScreen(home) {
 }
 
 const screens = {
+  '08-native': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC', open: async page => {
+    await page.locator('.titlebar').getByRole('button', { name: 'Native', exact: true }).click();
+    await page.locator('nav [data-section=runs]').click();
+    await page.getByRole('button', { name: 'Fix the returns calculation', exact: true }).press('Enter');
+    const detail = page.locator('.native-summary');
+    await detail.getByText(/src\/Returns.cs.*\+14.*−3/).waitFor();
+    await detail.getByText(/They are not/).waitFor();
+    await detail.getByRole('button', { name: 'Approve', exact: true }).waitFor();
+    await page.mouse.move(0, 0);
+  }, verify: async page => {
+    const table = page.getByRole('table', { name: 'Recorded runs' });
+    const rows = table.locator('tbody button');
+    const detail = page.locator('.native-summary');
+    assert.equal(await rows.count(), 4);
+    assert.equal(await detail.getByText('Pause').count(), 0);
+    await detail.getByRole('button', { name: 'Stop run', exact: true }).press('Enter');
+    await detail.getByRole('dialog', { name: 'Confirm stop' }).waitFor();
+    await page.keyboard.press('Escape');
+    await detail.getByRole('dialog').waitFor({ state: 'hidden' });
+    await rows.first().press('ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Q3 donor retention brief');
+    await page.keyboard.press('Space');
+    await detail.getByText('Pause', { exact: true }).waitFor();
+    await rows.nth(1).press('End');
+    await page.keyboard.press('Enter');
+    await detail.getByText('Export transcript').waitFor();
+    assert.equal(await detail.getByText('Stop run').count(), 0);
+    await rows.last().press('Home');
+    await page.keyboard.press('Enter');
+    const search = page.getByRole('textbox', { name: 'Search runs', exact: true });
+    await search.fill('donor');
+    assert.equal(await rows.count(), 1);
+    await page.getByRole('button', { name: 'Export', exact: true }).press('Enter');
+    await page.getByRole('status').filter({ hasText: /Transcript for .*donor retention brief.* saved/ }).waitFor();
+    await search.fill('missing run');
+    await page.getByText('No matching runs.').waitFor();
+    await search.fill('');
+    await table.getByRole('button', { name: 'Run', exact: true }).press('Enter');
+    assert.equal(await table.locator('thead th').nth(1).getAttribute('aria-sort'), 'descending');
+    await detail.getByText('Review changes').press('Enter');
+    await page.locator('#Run-diff[aria-selected=true]').waitFor();
+    await page.getByRole('button', { name: 'Fix the returns calculation', exact: true }).press('Enter');
+    const pending = await page.evaluate(async () => (await window.rolecrew.request('approvals.list', {})).approvals);
+    const request = pending.find(item => item.kind === 'write' && item.files?.includes('src/Returns.cs'));
+    assert.ok(request?.approvalId, 'Review leaves the edit pending');
+    await detail.getByRole('button', { name: 'Approve', exact: true, disabled: false }).press('Enter');
+    await page.waitForFunction(async id => !(await window.rolecrew.request('approvals.list', {})).approvals
+      .some(item => item.approvalId === id), request.approvalId);
+  } },
   '06-models': { fixture: 'mockup-v03', open: async page => {
     await page.locator('nav [data-section=connections]').click();
     await page.getByText('15.7 GB').waitFor();

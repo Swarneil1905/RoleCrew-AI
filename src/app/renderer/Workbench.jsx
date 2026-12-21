@@ -82,7 +82,11 @@ export function Workbench({ renderThread, renderRunControls }) {
   function changeLayout(value) {
     setLayout(previous => selectLayout(previous, value));
   }
-  const setSection = section => { if (section === 'crews') setCrewOpened(true); dispatch({ type: 'setSection', section }); };
+  function setSection(section) {
+    if (section === 'crews') setCrewOpened(true);
+    if (native && section === 'runs') setCreating(false);
+    dispatch({ type: 'setSection', section });
+  }
   const openCrew = crewId => { setCrewTarget({ crewId }); setSection('crews'); }; // New run's Edit crew.
   function close(runId) {
     if (runId === 'new') { setDraftOpen(false); setCreating(false); setDraft({}); } else dispatch({ type: 'closeRun', runId });
@@ -92,9 +96,9 @@ export function Workbench({ renderThread, renderRunControls }) {
       next?.focus();
     });
   }
-  function open(run) {
+  function open(run, summary = false) {
     setCreating(false);
-    dispatch({ type: 'openRun', runId: run.runId });
+    dispatch({ type: 'openRun', runId: run.runId, summary });
   }
   function openStatus(target) {
     if (target === 'connections') return setSection('connections');
@@ -110,7 +114,7 @@ export function Workbench({ renderThread, renderRunControls }) {
       // Open approval waits for the run's history to bring the card; the header owns Stop's confirmation.
       if (action === 'approval') return openApproval(run, native, openRunAt);
       const action$ = `[data-action="${action}"]:not(:disabled)`;
-      const press = () => document.querySelector(`.run-frame-title ${action$}, .run-heading ${action$}`)?.click();
+      const press = () => document.querySelector(`.run-frame-title ${action$}, .run-heading ${action$}, .native-summary ${action$}`)?.click();
       requestAnimationFrame(() => requestAnimationFrame(press));
     } else {
       const label = runTitle(run.goal);
@@ -207,7 +211,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const native = layout.layout === 'native';
   const compose = native ? nativeLayout : workbenchLayout;
   const regions = compose({ showEmptyList, layout, updateLayout, active, navigation, section, visibleRuns, runs, open, newRun,
-    refresh, loading, error, query, setQuery, close, runAction, notice, agentTarget, draftOpen,
+    refresh, loading, error, query, setQuery, close, runAction, client, setNotice, notice, agentTarget, draftOpen,
     selectEditor: id => { setCreating(id === 'new'); dispatch(id === 'welcome' || id === 'new' ? { type: 'welcome' } : { type: 'openRun', runId: id }); } });
   // Review badge and inbox follow the run summaries, which refresh on every approval event.
   const waiting = runs.reduce((sum, item) => sum + (item.pendingApprovals || 0), 0);
@@ -219,8 +223,8 @@ export function Workbench({ renderThread, renderRunControls }) {
     refresh();
   }
   const appearance = { layout, updateLayout, changeLayout, settings, updateSettings, resetLayout: () => setLayout(clampLayout({}, height)) };
-  return <div className={native ? 'workbench analyst' : 'workbench'}>
-    <TitleBar layout={layout} changeLayout={changeLayout} openPalette={openPalette} />
+  return <div className={native ? 'workbench analyst' : 'workbench'} data-connected={connected}>
+    {!regions.compact && <TitleBar layout={layout} changeLayout={changeLayout} openPalette={openPalette} />}
     {palette && <CommandPalette initialQuery={palette.query} onClose={() => closePalette()} onChoose={choose} onClosed={paletteClosed}
       available={command => canRun(command, commandContext(api, palette.target))}
       data={{ runs, crews: catalog.crewIds, agents: catalog.agentIds, commands }} />}
@@ -240,6 +244,6 @@ export function Workbench({ renderThread, renderRunControls }) {
           panelTab={panelTab} />
       </div>
     </div>
-    <StatusBar run={run} connected={connected} loading={loading} health={health} open={openStatus} runItems={native} />
+    {!regions.compact && <StatusBar run={run} connected={connected} loading={loading} health={health} open={openStatus} runItems={native} />}
   </div>;
 }

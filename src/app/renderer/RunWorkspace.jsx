@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { NativeSummary } from './layouts/NativeSummary.jsx';
 import { Briefing } from './Briefing.jsx';
 import { RunStage } from './RunStage.jsx';
 import { LedgerTab } from './LedgerTab.jsx';
@@ -19,11 +20,13 @@ export function RunWorkspace(props) {
   return props.run ? <Workspace key={props.run.runId} {...props} /> : <p>Select a run to read its thread.</p>;
 }
 
-function Workspace({ run, client, refresh, view = { tab: 'thread' }, navigate, connected, native, onNewRun, header, panelTab = 'Trace' }) {
+function Workspace({ run, client, refresh, view = { tab: 'thread' }, navigate, connected, native, onNewRun, header, summaryActions, panelTab = 'Trace' }) {
   const { history, revision, error, retry } = useRunHistory(run.runId, client);
   const [briefing, setBriefing] = useState(null);
   const [motion, setMotion] = useState(true);
   const readArtifact = useCallback(hash => client.request('inspector.blob', { hash }), [client]);
+  if (summaryActions) return <NativeSummary run={run} client={client} actions={summaryActions} refresh={refresh} navigate={navigate}
+    history={history} error={error} retry={retry} />;
   const select = (tab, target) => navigate?.({ type: 'selectTab', tab, ...target });
   const files = fileCount(history.diffs);
   // The native layout names the four views for the owner: Conversation, Plan, Changes and Trace.

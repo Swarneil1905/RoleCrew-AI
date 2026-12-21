@@ -68,9 +68,11 @@ async function main() {
     await layout('Native', false);
     await nav('Runs');
     await page.locator('.analyst-runs tbody button').filter({hasText: 'warehouse'}).first().click();
+    await page.locator('.native-summary h2 button').click();
     await page.locator('.briefing-claim button').first().waitFor();
     await shot('native');
     await page.locator('.analyst-runs tbody button').filter({hasText: 'key rotation'}).first().click();
+    await page.locator('.native-summary h2 button').click();
     await page.getByRole('status', {name: 'How this run ended'}).waitFor();
     await page.getByText('Rotation steps drafted').first().waitFor();
     await shot('native-stopped');

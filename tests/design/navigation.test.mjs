@@ -2,6 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { navigate, restoreNavigation } from '../../src/app/renderer/navigation.js';
 
+test('only a valid active Native summary reopens, and a deep link expands it', () => {
+  const selected = navigate(restoreNavigation(null), { type: 'openRun', runId: 'first', summary: true });
+  const restore = patch => restoreNavigation(JSON.stringify({ ...selected, ...patch }));
+  assert.equal(restore().summary, true);
+  assert.ok(!restore({ activeRunId: 'missing' }).summary);
+  assert.ok(!restore({ summary: 'true' }).summary);
+  assert.ok(!navigate(restore(), { type: 'selectTab', tab: 'diff' }).summary);
+});
+
 const empty = () => restoreNavigation(null);
 const open = (s, runId) => navigate(s, { type: 'openRun', runId });
 const close = (s, runId) => navigate(s, { type: 'closeRun', runId });
