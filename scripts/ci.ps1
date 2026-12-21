@@ -61,14 +61,14 @@ try {
     Invoke-Check node @('--test', 'tests/desktop/startup.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/workbench-ui.test.cjs')
     Invoke-Check node @('--test', 'tests/desktop/components-ui.test.cjs')
-    Invoke-Check node @('--test', 'tests/desktop/sidecar.test.cjs', 'tests/desktop/lifecycle.test.cjs')
+    Invoke-Check node @('--test', 'tests/desktop/sidecar.test.cjs')
+    Invoke-Check node @('--test', 'tests/desktop/lifecycle.test.cjs')
     Invoke-Check npm @('run', 'test:screens', '--prefix', 'src/app')
-    # app | target images for review, uploaded as an artifact; not a pixel gate.
-    Invoke-Check node @('tests/desktop/screens-cli.cjs', '--compare')
-    # v0.3 pixel gate: fails when a screen marked done in docs/design/mockups/v0.3/screens.json drifts.
+    # The v0.3 gate writes the review pairs and the diff artifact in the same capture.
     Invoke-Check node @('tests/desktop/screens-cli.cjs', '--compare', '--set', 'v0.3')
     # Needs the fixture core that test:screens builds.
-    Invoke-Check node @('--test', 'tests/desktop/run-ending.test.cjs', 'tests/desktop/menu.test.cjs')
+    Invoke-Check node @('--test', 'tests/desktop/run-ending.test.cjs')
+    Invoke-Check node @('--test', 'tests/desktop/menu.test.cjs')
     Invoke-Check npm @('test', '--prefix', 'schema')
     if (-not (Test-Path 'evals/packages.lock.json' -PathType Leaf)) {
         throw 'Missing packages.lock.json for RoleCrew.Evals.csproj.'

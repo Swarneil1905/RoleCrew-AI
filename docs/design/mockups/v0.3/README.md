@@ -60,7 +60,9 @@ The Run fixture records the skeptic as lead. The author requests the edit direct
 
 Every run writes `<screen>-app.png`, `<screen>-target.png` and `<screen>-diff.png` (changes in red) to `artifacts/screens/compare-v03/`, uploaded as the `screen-gate-v03` CI artifact.
 
-Screens not marked done are skipped. A screen issue turns its gate on: add the entry to `v03-screens.cjs`, set `"done": true`, and make CI pass.
+The default `--compare` uses v0.3. CI requires all eight screens and the component board at full size. The Run region checks also exercise interactions and motion. Each full comparison prints its changed pixel count and writes a 2880 × 900 PNG to `artifacts/screens/compare/` (CI artifact `screen-compare`). The app is on the left and the target on the right.
+
+For historical comparisons only, `--compare --set v0.2` reads `../archive/v0.2/` and writes `artifacts/screens/compare-v02/`.
 
 ## Changing a target
 

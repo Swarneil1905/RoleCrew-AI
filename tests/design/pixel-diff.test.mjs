@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
 const require = createRequire(import.meta.url);
-const { decode, encode, compare } = require('../desktop/pixel-diff.cjs');
+const { decode, encode, compare, sideBySide } = require('../desktop/pixel-diff.cjs');
 const { screens } = require('../desktop/v03-screens.cjs');
 const targets = new URL('../../docs/design/mockups/v0.3/', import.meta.url);
 
@@ -75,9 +75,35 @@ test('screens of different sizes fail', () => {
   assert.equal(compare(small, screen()).pass, false);
 });
 
+test('sign-off pairs preserve every app pixel on the left and target pixel on the right', () => {
+  const app = screen(set => set(0, 0, [255, 0, 0]));
+  const target = screen(set => set(119, 79, [0, 0, 255]));
+  const pair = decode(encode(sideBySide(app, target)));
+  assert.deepEqual([pair.width, pair.height], [240, 80]);
+  const stride = app.width * 4;
+  for (let y = 0; y < app.height; y++) {
+    for (const [i, image] of [app, target].entries()) {
+      const offset = (y * 2 + i) * stride;
+      assert.deepEqual([...pair.data.subarray(offset, offset + stride)], [...image.data.subarray(y * stride, (y + 1) * stride)]);
+    }
+  }
+  assert.throws(() => sideBySide(app, { ...target, height: 79 }), /size/);
+});
+
+test('CI gates the component board and all eight full screens', async () => {
+  const { screens: entries } = JSON.parse(await readFile(new URL('screens.json', targets), 'utf8'));
+  const full = entries.filter(entry => !entry.target);
+  assert.deepEqual(full.map(entry => entry.name), ['00-components', '01-run', '02-home', '03-new-run', '04-review',
+    '05-crews', '06-models', '07-settings', '08-native']);
+  for (const entry of full) {
+    assert.equal(entry.done, true, entry.name);
+    assert.equal(entry.regions, undefined, entry.name);
+    assert.equal(typeof screens[entry.name]?.open, 'function', entry.name);
+  }
+});
+
 test('every v0.3 target has a 1440 x 900 PNG and an offline HTML page', async () => {
   const manifest = JSON.parse(await readFile(new URL('screens.json', targets), 'utf8'));
-  assert.equal(manifest.screens.filter(screen => !screen.target).length, 9);
   for (const { name, target = name, regions, done } of manifest.screens) {
     for (const [x, y, w, h] of regions ?? []) assert.ok(x >= 0 && y >= 0 && x + w <= 1440 && y + h <= 900, `${name} region fits the screen`);
     const png = decode(await readFile(new URL(target + '.png', targets)));

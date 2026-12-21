@@ -1,5 +1,5 @@
 // Captures each v0.2 target screen in fixture mode at 1440 x 900 and writes `app | target` images (UI-49).
-// Run: npm run test:screens -- --compare   (images land in artifacts/screens/compare/). Not a pixel gate: a person reads the images.
+// Run: npm run test:screens -- --compare --set v0.2   (images land in artifacts/screens/compare-v02/). Not a pixel gate: a person reads the images.
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { mkdir, readFile, writeFile } = require('node:fs/promises');
@@ -7,8 +7,8 @@ const path = require('node:path');
 const { createRequire } = require('node:module');
 const appDir = path.resolve(__dirname, '../../src/app');
 const { _electron } = createRequire(path.join(appDir, 'package.json'))('playwright-core');
-const targets = path.resolve(__dirname, '../../docs/design/mockups/v0.2');
-const output = path.resolve(__dirname, '../../artifacts/screens/compare');
+const targets = path.resolve(__dirname, '../../docs/design/mockups/archive/v0.2');
+const output = path.resolve(__dirname, '../../artifacts/screens/compare-v02');
 
 const native = page => page.locator('.titlebar').getByRole('button', { name: 'Native', exact: true }).click()
   .then(() => page.locator('.workbench.analyst').waitFor());

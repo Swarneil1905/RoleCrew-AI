@@ -2,6 +2,10 @@
 
 From 21 December 2026 Codex builds the rest of the v0.3 redesign (tracking issue #314). Claude Code built RD-01 to RD-04 and the first parts of RD-05. This file says where things stand and what to do next. `AGENTS.md` still holds every rule; nothing here relaxes one.
 
+## Sign-off update for #313
+
+The original sequence below records the rollout plan. PRs #323 to #329 cover the live graph and the remaining screens and policies. PRs #330 to #332 finish the Run screen. The approved Run board shows the recipient’s model as text and reports missing spend as “Cost unknown”. The [v0.3 gate](../design/mockups/v0.3/README.md) now checks all eight full screens, the component board and the Run regions. Keep #313 open until Windows CI passes on main after the owner merges the stack.
+
 ## Where the design lives
 
 Everything is in the repo. Nothing needs the claude.ai canvas.
@@ -32,7 +36,7 @@ When a target must change (the canvas shows something the engine can't do honest
 | #305 RD-05 part 2 | Run header and tabs (Crew, Changes, Plan, Trace), Trace replaces the bottom panel, gate `01-run-header` | #321 |
 | #305 RD-05 part 3a | Conversation header (All / To you) and messages, tool line, gate `01-run-conversation`; this handoff | #322 |
 
-## Next, in order
+## Original work sequence
 
 Work one issue (or one part) per branch, `codex/issue-<N>-<short-name>`, one PR each, squash merge. Each part turns on its own gate region in `screens.json`, so every PR proves its piece.
 

@@ -153,6 +153,9 @@ app.once('browser-window-created', (_event, window) => {
     try {
       await until("document.querySelector('.launch-home .launch-recent')");
       assert.equal(await js("!!document.querySelector('.sidebar')"), false);
+      assert.deepEqual(await js("[...document.querySelectorAll('nav.rc-rail [data-section]')].map(item => item.dataset.section)"),
+        ['home', 'runs', 'review', 'crews', 'connections', 'settings']);
+      assert.equal(await js("document.querySelector('.rc-titlebar .rc-command')?.getAttribute('aria-keyshortcuts')"), 'Control+K');
       await click('View all');
       await until(`document.querySelector('.sidebar-note')?.textContent.includes('No runs yet')`);
       const scheme = "getComputedStyle(document.documentElement).colorScheme";
@@ -258,10 +261,13 @@ app.once('browser-window-created', (_event, window) => {
       await until(`[...document.querySelectorAll('.launch-choices button')].some(card => card.getAttribute('aria-label') === 'sales')`);
       await js(`[...document.querySelectorAll('.launch-choices button')].find(card => card.getAttribute('aria-label') === 'sales').click()`);
       await js("document.querySelector('.launch-form').requestSubmit()");
-      await until(`!!document.querySelector('.thread-row .approval-card')`);
+      await until(`!!document.querySelector('.run-frame-conversation .run-conversation .thread-row .approval-card')`);
+      assert.deepEqual(await js("[...document.querySelectorAll('.run-frame-head [role=tab]')].map(tab => tab.id)"),
+        ['Run-thread', 'Run-diff', 'Run-ledger', 'Run-inspector']);
+      assert.equal(await js("!!document.querySelector('.run-frame-conversation .rc-composer textarea')"), true);
       assert.equal(requests.find(request => request.method === 'runs.start').params.crewFile, 'sales');
       assert.match(await js(`document.querySelector('.approval-card').textContent`), /Price unknown/);
-      assert.equal(await js(`!!document.querySelector('.run-frame-title [aria-label="Run spend"]')`), false, 'v0.3 leaves spend to the status bar and the card');
+      assert.equal(await js(`!!document.querySelector('.run-frame-title [aria-label="Run spend"]')`), false, 'no duplicate spend in the title row');
       await runTab('Trace');
       await until("document.querySelectorAll('.span-list button').length === 3");
       assert.equal(await js("document.querySelector('.run-frame-trace-views [aria-pressed=true]').textContent"), 'Spans', 'Trace opens on its spans');
@@ -493,6 +499,8 @@ app.once('browser-window-created', (_event, window) => {
       inbox.push({ approvalId: 'bar-write', runId: 'second-run', agentId: 'lead', kind: 'write', previewId: 'bar-preview',
         files: ['Sales.cs', 'SalesChecks.cs'], detail: 'The first write in this run.' });
       Object.assign(runs[1], { state: 'running', pendingApprovals: 1 });
+      transport.emit('batch', { params: { runId: 'second-run', events: [event(10, 'run.state_changed',
+        { from: 'awaiting_approval', to: 'running', reason: 'Approval status changed' })] } });
       await until(`${bar}?.innerText.includes('wants to write 2 files.') && !${bar}.querySelector('button.primary').disabled`);
       assert.match(await js(`${bar}.innerText`), /Sales\.cs and SalesChecks\.cs[\s\S]*Review changes[\s\S]*Allow/);
       await js(`${bar}.querySelector('button.primary').click()`);
@@ -501,6 +509,8 @@ app.once('browser-window-created', (_event, window) => {
       await click('Dismiss');
       await until(`!${bar}`);
       Object.assign(runs[1], { state: 'awaiting_approval', pendingApprovals: 0 });
+      transport.emit('batch', { params: { runId: 'second-run', events: [event(11, 'run.state_changed',
+        { from: 'running', to: 'awaiting_approval', reason: 'Approval status changed' })] } });
       await until(`${bar}?.innerText.includes('waiting for you')`);
       operation = 'capture Native light screenshot';
       writeFileSync(path.join(screenshotDir, 'light-1920.png'), (await contents.capturePage()).toPNG());

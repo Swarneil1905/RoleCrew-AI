@@ -1,6 +1,6 @@
 # v0.2 target screens
 
-Superseded for the redesign: the v0.3 targets in `../v0.3/` are what issues #301 to #314 build, and a pixel gate checks them. This set stays as the record of v0.2.
+Superseded for the redesign: the v0.3 targets in `../../v0.3/` are what issues #301 to #314 build, and a pixel gate checks them. This set stays as the record of v0.2.
 
 Eight screens from the v0.2 clickable prototype, exported so they can be opened from the repo. Each screen has an `.html` page (open it in a browser; links between screens work) and a `.png` at 1440 x 900.
 
@@ -21,7 +21,7 @@ Every run, model, price, token count, timing and version in these screens is sam
 
 ## How to compare
 
-1. Run `npm run test:screens --prefix src/app -- --compare`. It writes an `app | target` image for each screen to `artifacts/screens/compare/`.
+1. Run `npm run test:screens --prefix src/app -- --compare --set v0.2`. It writes an `app | target` image for each screen to `artifacts/screens/compare-v02/`.
 2. Or run the app in fixture mode at 1440 x 900 (`docs/design/fixtures.md`) and screenshot the same state.
 3. Put the two images side by side in the PR description, then list every difference as fixed, kept on purpose (with the reason), or moved to a new issue.
 
