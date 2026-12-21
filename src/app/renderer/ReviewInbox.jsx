@@ -15,7 +15,8 @@ function RequestList({ items, selected, choose, goal, now }) {
   return <ol className="review-list" aria-label="Requests">{items.map(item => {
     const { title, kind } = reviewLabel(item);
     return <li key={key(item)} data-approval-id={item.approvalId}>
-      <button type="button" onClick={() => choose(key(item))} aria-pressed={item === selected} aria-label={[item.agentId, title, goal(item), kind, reviewAge(item, now)[1]].filter(Boolean).join(' · ')}>
+      <button type="button" onClick={() => choose(key(item))} aria-pressed={item === selected}
+        aria-label={[item.agentId, title, goal(item), kind, reviewAge(item, now)[1]].filter(Boolean).join(' · ')}>
         <AgentTile size={26} role={memberRole(null, item.agentId)} />
         <span className="review-title"><span>{title}</span><span>{goal(item)}</span></span>
         <span className="review-age"><time dateTime={item.decidedAt || item.requestedAt}>{reviewAge(item, now)[0]}</time><Chip>{kind}</Chip></span>
