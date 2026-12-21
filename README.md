@@ -63,7 +63,7 @@ You also need one model source: [Ollama](https://ollama.com/download/windows) wi
    North!B2 = 12 returns from 200 orders
    South!B2 = 9 returns from 90 orders
    ```
-3. Choose **Preview what will be sent** and check the destinations. Close the preview, choose **Start run** and review any requests as they appear.
+3. Choose **Preview what will be sent** and check the destinations. Close the preview. If **Send this run’s data to** appears, confirm the listed providers. Choose **Start run** and review any requests as they appear.
 4. Select the Editor's claim to see its evidence. South has the higher rate: 10% against 6%.
 
 Built-in crews: **Bug fix** (a lead drafts a patch, a reviewer checks it), **Analyst debate** (a briefing where each claim links to its evidence) and **Writer + critic**. Build your own in **Crews**.
