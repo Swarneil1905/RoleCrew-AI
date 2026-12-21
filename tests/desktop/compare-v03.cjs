@@ -8,7 +8,7 @@ const { test } = require('node:test');
 const { mkdir, readFile, writeFile } = require('node:fs/promises');
 const path = require('node:path');
 const { createRequire } = require('node:module');
-const { decode, encode, compare, diffImage } = require('./pixel-diff.cjs');
+const { decode, encode, compare, diffImage, sideBySide } = require('./pixel-diff.cjs');
 const { screens } = require('./v03-screens.cjs');
 
 const appDir = path.resolve(__dirname, '../../src/app');
@@ -16,6 +16,7 @@ const appRequire = createRequire(path.join(appDir, 'package.json'));
 const { _electron } = appRequire('playwright-core');
 const targets = path.resolve(__dirname, '../../docs/design/mockups/v0.3');
 const output = path.resolve(__dirname, '../../artifacts/screens/compare-v03');
+const pairs = path.resolve(__dirname, '../../artifacts/screens/compare');
 const manifest = require(path.join(targets, 'screens.json'));
 const flags = ['--disable-gpu', '--force-device-scale-factor=1'];
 
@@ -78,11 +79,17 @@ for (const { name, target: targetName = name, regions, done } of manifest.screen
       const target = await still(await targetPage(desktop, path.join(targets, targetName + '.html')));
       await write(name, 'app', app);
       await write(name, 'target', target);
+      const actual = decode(app), expected = decode(target);
+      if (!regions) {
+        await mkdir(pairs, { recursive: true });
+        await writeFile(path.join(pairs, name + '.png'), encode(sideBySide(actual, expected)));
+      }
       // A screen issue that lands before its whole screen can gate only the regions it finished, such as the shell.
       for (const [index, region] of (regions ?? [null]).entries()) {
-        const a = region ? crop(decode(app), region) : decode(app), t = region ? crop(decode(target), region) : decode(target);
+        const a = region ? crop(actual, region) : actual, t = region ? crop(expected, region) : expected;
         const label = region ? `${name}-region${index + 1}` : name;
         const result = compare(a, t);
+        console.log(`${label} ${result.pass ? 'PASS' : 'FAIL'} ${result.changed} changed pixels of ${a.width * a.height}`);
         if (result.mask) await write(label, 'diff', encode(diffImage(t, result.mask)));
         assert.ok(result.pass, `${label} differs from its v0.3 target: ${result.reason}. See artifacts/screens/compare-v03/${label}-diff.png`);
       }

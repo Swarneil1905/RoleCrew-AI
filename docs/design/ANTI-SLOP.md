@@ -48,7 +48,7 @@ The v0.1 and v0.2 builds have every screen the plan asked for, and they still re
 
 **Seen:** New run sits at the bottom of the Welcome page below a setup checklist and templates. Crew settings and agent settings share one long column.
 
-**Rule:** each task gets its own focused view, laid out as in `docs/design/mockups/v0.2/`. Group by task, not by data type.
+**Rule:** each task gets its own focused view, laid out as in `docs/design/mockups/v0.3/`. Group by task, not by data type.
 
 ## 9. A pass in one place, missed in another
 

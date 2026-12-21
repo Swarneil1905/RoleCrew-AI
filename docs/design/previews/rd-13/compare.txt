@@ -1,0 +1,21 @@
+# 00-components PASS 0 changed pixels of 1296000
+# 01-run-shell-region1 PASS 0 changed pixels of 69120
+# 01-run-shell-region2 PASS 0 changed pixels of 49440
+# 01-run-list-region1 PASS 0 changed pixels of 96000
+# 01-run-header-region1 PASS 0 changed pixels of 84000
+# 01-run-conversation-region1 PASS 0 changed pixels of 151360
+# 01-run-approval-region1 PASS 0 changed pixels of 84920
+# 01-run-composer-region1 PASS 0 changed pixels of 42240
+# 01-run-stage-region1 PASS 0 changed pixels of 493500
+# 01-run PASS 0 changed pixels of 1296000
+# 02-home PASS 0 changed pixels of 1296000
+# 03-new-run PASS 0 changed pixels of 1296000
+# 04-review PASS 0 changed pixels of 1296000
+# 05-crews PASS 0 changed pixels of 1296000
+# 06-models PASS 0 changed pixels of 1296000
+# 07-settings PASS 0 changed pixels of 1296000
+# 08-native PASS 0 changed pixels of 1296000
+ok 17 - v0.3 target pages render at 1440 x 900
+# pass 17
+# fail 0
+# skipped 0

@@ -13,7 +13,8 @@ npm start --prefix src/app -- --fixture bug-fix-waiting
 | `empty-profile` | The core is online with the built-in crew catalog and an empty run history. |
 | `core-offline` | The shell opens without a core connection. The run list offers a retry. |
 | `showcase` | The README captures. A mixed-model bug-fix crew waits on a write, an earlier analysis is Done, and one finished run stands for each ending: stopped at its round limit, stopped by its budget, stalled, failed and stopped by the owner. Open “Draft the key rotation runbook.” to see a Stopped run with its reason. |
-| `mockup-v02` | The sample data of the v0.2 mockups, used by `--compare`. Anthropic and OpenRouter are added next to Ollama. The Bug fix crew has Lead, Researcher and Reviewer. “CSV import drops the first row” waits on a write to `Sales.cs` and `SalesChecks.cs`; “Vault key rotation docs” and “Flaky lease test” are Done. Not yet in the fixture: the Q3 churn brief and the running run, Codex as the Reviewer, and the mockups' spend figures. |
+| `mockup-v03` | All eight current targets use this fixture. Four runs include a pending edit to `src/Returns.cs`, the Q3 brief and two accepted runs. The walkthroughs in `tests/desktop/v03-screens.cjs` select each screen and set the clock where needed. |
+| `mockup-v02` | Archived sample data for `--compare --set v0.2`. Anthropic and OpenRouter are added next to Ollama. The Bug fix crew has Lead, Researcher and Reviewer. “CSV import drops the first row” waits on a write to `Sales.cs` and `SalesChecks.cs`; “Vault key rotation docs” and “Flaky lease test” are Done. Not yet in the fixture: the Q3 churn brief and the running run, Codex as the Reviewer, and the mockups' spend figures. |
 
 Each launch uses a fresh `rolecrew-ui-fixture-*` folder in the operating system’s temporary directory. The folder is removed after Electron exits. The core reads its crew library and journal from that folder. Scripted turns run through FakeRuntime, dispatch policy, SQLite and the usual IPC subscription. They use fictional data, a fixed starting time and repeatable event identifiers. The fixture runtime never dispatches to a provider. Pipe authentication and MCP session tokens still use fresh random values.
 
@@ -23,15 +24,17 @@ Each launch uses a fresh `rolecrew-ui-fixture-*` folder in the operating system�
 npm run test:screens --prefix src/app
 ```
 
-To compare with the v0.2 targets, add `-- --compare`. It opens the `mockup-v02` fixture and captures each of the eight target screens at 1440×900 and writes `app | target` images to `artifacts/screens/compare/` (CI uploads them as the `screen-compare` artifact). They are for a person to read, not a pixel gate.
+Playwright drives the installed Electron development binary at 1280×800 and 1920×1080 CSS pixels. It selects Workbench and Native and exercises the empty, waiting, completed and offline states. The tests check that each capture has the requested pixel dimensions. They clean up their temporary profiles after closing Electron. PNGs go under `artifacts/ui-screens/`. In a PR, link the **ui-screens** artifact from its Windows checks run and name the relevant files. Compare the arrangement and content with the matching mockup.
 
-The v0.3 targets have a pixel gate. `npm run test:screens --prefix src/app -- --compare --set v0.3` checks every screen marked done in `docs/design/mockups/v0.3/screens.json`; see that folder's README.
+## Compare with the v0.3 targets
 
 ```powershell
-npm run test:screens --prefix src/app -- --compare
+npm run test:screens --prefix src/app -- --compare --set v0.3
 ```
 
-Playwright drives the installed Electron development binary at 1280×800 and 1920×1080 CSS pixels. It selects Workbench and Native and exercises the empty, waiting, completed and offline states. The tests check that each capture has the requested pixel dimensions. They clean up their temporary profiles after closing Electron. PNGs go under `artifacts/ui-screens/`. In a PR, link the **ui-screens** artifact from its Windows checks run and name the relevant files. Compare the arrangement and content with the matching mockup.
+Bare `--compare` also selects v0.3. The [pixel gate](mockups/v0.3/README.md) compares the app and target at 1440 × 900. CI publishes the full pairs from `artifacts/screens/compare/` as `screen-compare` and individual captures and differences from `artifacts/screens/compare-v03/` as `screen-gate-v03`. For a PR, use the pair named after the screen in `screens.json`.
+
+Historical comparisons use `--compare --set v0.2` and write to `artifacts/screens/compare-v02/`. Those pairs are for manual inspection.
 
 ## Extend a fixture
 

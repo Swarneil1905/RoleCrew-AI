@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 
 // Every spec section 7 shortcut with real key events (sendInputEvent), the typing exceptions, Stop confirmation, and the
-// approval-to-diff journey: Show changes, repeated Alt+Down, back to Thread with focus and the rejection draft intact.
+// approval-to-diff journey: review changes, repeated Alt+Down, back to Crew with focus and the rejection draft intact.
 module.exports = async function keyboardWalkthrough({ js, until, runs, journals, requests, contents, shot }) {
   const keyMods = { ctrl: 'control', shift: 'shift', alt: 'alt' };
   const press = (keyCode, ...mods) => {
@@ -32,7 +32,8 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!!document.querySelector('[data-run-id="keys-run"]')`);
   await js(`document.querySelector('[data-run-id="keys-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Keyboard map' && document.querySelectorAll('.thread-row').length >= 3`);
+  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Keyboard map' && document.querySelectorAll('.run-conversation .thread-row').length >= 3`);
+  assert.equal(await js("document.querySelector('.run-conversation .rc-approval [data-changes]')?.textContent"), 'Review changes');
   const focusedRow = `document.activeElement?.closest?.('.thread-row')?.querySelector('.approval-card')?.getAttribute('aria-label') || ''`;
   const decisions = () => requests.filter(request => request.method === 'approvals.decide' && request.params.approvalId.startsWith('keys-'));
 
@@ -70,14 +71,14 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await new Promise(resolve => setTimeout(resolve, 200));
   assert.equal(await js(`document.activeElement.value`), 'Hold jk', 'J and K type into the note');
   assert.equal(await js(sidebar), sidebarBefore, 'Ctrl+B does not fire while typing');
-  assert.equal(await js(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent`), 'Keyboard map', 'Ctrl+N does not fire while typing');
+  assert.equal(await js(`document.querySelector('.run-frame-title h1')?.textContent`), 'Keyboard map', 'Ctrl+N does not fire while typing');
   press('Enter', 'shift');
   typeText('Retry later');
   await until(`document.activeElement.value?.endsWith('Retry later')`);
   assert.equal(await js(`document.activeElement.value`), 'Hold jk\nRetry later', 'Shift+Enter adds a line');
 
-  // Approval to diff by keyboard: Show changes, Alt+Down twice in the patch, back with Ctrl+Shift+Tab; the draft survives.
-  await js(`[...document.activeElement.closest('.approval-card').querySelectorAll('button')].find(b => b.textContent === 'Show changes').focus()`);
+  // Approval to diff by keyboard: open the patch, use Alt+Down twice and return with Ctrl+Shift+Tab. The draft survives.
+  await js(`document.activeElement.closest('.approval-card').querySelector('[data-changes]').focus()`);
   press('Enter');
   await until(`document.querySelector('.diff-viewport')?.getAttribute('aria-label') === 'Unified patch for a.cs'`);
   await js(`document.querySelector('.diff-viewport').focus()`);
@@ -144,7 +145,7 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   press('B', 'ctrl');
   await until(`${sidebar} === ${sidebarBefore}`);
   press('N', 'ctrl');
-  await until(`!!document.querySelector('.new-run, form[aria-label="New run"], [aria-label="New run form"]') || document.querySelector('main h1')?.textContent === 'New run'`);
+  await until(`document.querySelector('.launch-form textarea')?.getClientRects().length > 0`);
 
   await js("document.querySelector('.rc-rail [data-section=home]').click()");
   await until("document.querySelector('.launch-recent .launch-link')");
@@ -155,5 +156,5 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);
   await until(`!document.querySelector('[data-run-id="keys-run"]')`);
   await js(`document.querySelector('[data-run-id="second-run"]').click()`);
-  await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Second independent run'`);
+  await until(`document.querySelector('.run-frame-title h1')?.textContent === 'Second independent run'`);
 };

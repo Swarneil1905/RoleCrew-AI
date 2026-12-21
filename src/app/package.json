@@ -10,7 +10,7 @@
     "build": "esbuild renderer/index.jsx --bundle --minify --loader:.woff2=file --loader:.svg=file --loader:.png=file --loader:.ico=file --outfile=dist/renderer.js && esbuild preload/index.cjs --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload.cjs",
     "test": "node --test ../../tests/RoleCrew.Tests.Architecture/layout.test.mjs ../../tests/design/*.test.mjs ../../tests/desktop/workbench.test.mjs",
     "pretest:desktop": "dotnet build ../core/RoleCrew.Host/RoleCrew.Host.csproj -c Release --nologo && npm run build",
-    "test:desktop": "node --test ../../tests/desktop/startup.test.cjs ../../tests/desktop/workbench-ui.test.cjs ../../tests/desktop/components-ui.test.cjs",
+    "test:desktop": "node --test --test-concurrency=1 ../../tests/desktop/startup.test.cjs ../../tests/desktop/workbench-ui.test.cjs ../../tests/desktop/components-ui.test.cjs",
     "dev:web": "node scripts/dev-web.cjs",
     "build:fixture-core": "dotnet build ../core/RoleCrew.Host/RoleCrew.Host.csproj -c Release -p:RoleCrewUiFixtures=true --nologo",
     "pretest:screens": "npm run build:fixture-core && npm run build",

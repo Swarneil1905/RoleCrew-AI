@@ -4,7 +4,7 @@ Claude Code is the build agent for this repo. The owner (Swarneil) merges every 
 
 ## Before any UI change
 
-1. Read the issue. It names a target screen in `docs/design/mockups/v0.3/` (older issues: `v0.2/`). Open the `.png` and the `.html`; the screen is the acceptance target, not a suggestion. v0.3 screens must match exactly; the pixel gate in that folder's README checks it.
+1. Read the issue. It names a target screen in `docs/design/mockups/v0.3/` (older issues: `archive/v0.2/`). Open the `.png` and the `.html`; the screen is the acceptance target, not a suggestion. v0.3 screens must match exactly; the pixel gate in that folder's README checks it.
 2. Read `docs/design/ANTI-SLOP.md`. A PR that repeats one of its patterns is sent back.
 3. Read the section of `docs/design/UI-UX-SPEC.md` the issue names, plus `docs/design/copy-guide.md`.
 

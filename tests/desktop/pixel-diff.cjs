@@ -141,4 +141,17 @@ function diffImage(target, mask) {
   return { width: target.width, height: target.height, data };
 }
 
-module.exports = { DEFAULTS, decode, encode, compare, diffImage };
+/** Preserve full resolution and row order for the PR and CI artifact. */
+function sideBySide(app, target) {
+  if (app.width !== target.width || app.height !== target.height) throw new Error('Expected images of equal size');
+  const stride = app.width * 4;
+  const data = new Uint8Array(stride * 2 * app.height);
+  for (let y = 0; y < app.height; y++) {
+    const start = y * stride;
+    data.set(app.data.subarray(start, start + stride), start * 2);
+    data.set(target.data.subarray(start, start + stride), start * 2 + stride);
+  }
+  return { width: app.width * 2, height: app.height, data };
+}
+
+module.exports = { DEFAULTS, decode, encode, compare, diffImage, sideBySide };
