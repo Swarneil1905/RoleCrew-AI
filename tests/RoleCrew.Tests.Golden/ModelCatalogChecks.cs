@@ -72,7 +72,8 @@ internal static partial class Program
             Expect(Pick("ollama", "gemma3:4b") is { SupportsTools: false, SupportsVision: true, ContextWindow: 131072 }, "a model without the tools capability says so");
             Expect(Pick("ollama", "alias:1").Location == ModelLocation.Cloud && Pick("ollama", "gemma4:cloud").Location == ModelLocation.Cloud,
                 "cloud tags and remote metadata are remote even on loopback");
-            using (var isolated = new RunService(Path.Combine(folder, "remote-check"), _ => throw new InvalidOperationException())
+            var remoteProfile = Directory.CreateDirectory(Path.Combine(folder, "remote-check"));
+            using (var isolated = new RunService(remoteProfile.FullName, _ => throw new InvalidOperationException())
                 { ConfirmLocalModel = catalog.ConfirmLocal })
             {
                 var remote = isolated.Start("ollama:alias:1", "remote", "Check cloud consent", 16000, 0, null, null,
