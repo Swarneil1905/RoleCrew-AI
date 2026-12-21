@@ -118,7 +118,7 @@ const screens = {
     const pending = await page.evaluate(async () => (await window.rolecrew.request('approvals.list', {})).approvals);
     const request = pending.find(item => item.kind === 'write' && item.files?.includes('src/Returns.cs'));
     assert.ok(request?.approvalId, 'Review leaves the edit pending');
-    await detail.getByRole('button', { name: 'Approve', exact: true }).press('Enter');
+    await detail.getByRole('button', { name: 'Approve', exact: true, disabled: false }).press('Enter');
     await page.waitForFunction(async id => !(await window.rolecrew.request('approvals.list', {})).approvals
       .some(item => item.approvalId === id), request.approvalId);
   } },

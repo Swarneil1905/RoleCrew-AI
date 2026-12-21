@@ -1,11 +1,9 @@
 import React from 'react';
 import { Button } from '../../design/components.jsx';
-import { useRunHistory } from '../use-run-history.js';
 import { nativeMeta, runTitle } from './native-model.mjs';
 import { RunMessage } from './RunMessage.jsx';
 
-export function NativeSummary({ run, actions, client, refresh, navigate }) {
-  const { history, error, retry } = useRunHistory(run.runId, client);
+export function NativeSummary({ run, actions, client, refresh, navigate, history, error, retry }) {
   const latest = history.rows.findLast(row => row.kind === 'message' && row.actorKind === 'agent' && row.text);
   const open = target => navigate({ type: 'selectTab', ...target });
   return <div className="rc native-summary">

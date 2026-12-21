@@ -1,8 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readyForEdit, nativeStats, spendCell, stepLabel, sortRuns, todaySpend, allowedMessage, barMessage, messageFor, statusLabel, crewLabel, tone } from '../../src/app/renderer/layouts/native-model.mjs';
+import { exportListed, readyForEdit, nativeStats, spendCell, stepLabel, sortRuns, todaySpend, allowedMessage, barMessage, messageFor, statusLabel, crewLabel, tone } from '../../src/app/renderer/layouts/native-model.mjs';
 
 const run = (runId, extra) => ({ runId, crewId: 'crew:bug-fix', goal: runId, state: 'running', lastSeq: 1, updatedAt: '2026-12-05T10:00:00Z', ...extra });
+
+test('export names failed transcripts and continues through the remaining rows', async () => {
+  const saved = [];
+  const rows = [run('one'), run('two'), run('three')];
+  const result = await exportListed(rows, async item => {
+    if (item.runId === 'two') throw Error('not available');
+    saved.push(item.runId);
+  });
+  assert.deepEqual(saved, ['one', 'three']);
+  assert.equal(result, 'Saved 2 of 3 transcripts. Couldn’t export Two.');
+  assert.equal(await exportListed(rows, async () => {}), 'Saved 3 transcripts.');
+});
 
 test('a cited edit waits for its recorded history before approval', () => {
   const edit = { proposalId: 'p', seq: 12 };

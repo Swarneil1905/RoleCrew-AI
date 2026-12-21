@@ -438,6 +438,13 @@ app.once('browser-window-created', (_event, window) => {
       await until("document.querySelector('.native-summary h2 button')");
       await js("document.querySelector('.native-summary h2 button').click()");
       await until(`document.querySelector('[aria-label="Run detail"] .approval-card')`);
+      const subscriptions = () => requests.filter(request => request.method === 'events.subscribe').length;
+      const beforeSummary = subscriptions();
+      await js("document.querySelector('table tbody button').click()");
+      await until("document.querySelector('.native-summary h2 button')");
+      await js("document.querySelector('.native-summary h2 button').click()");
+      await until("document.querySelector('.run-detail .approval-card')");
+      assert.equal(subscriptions(), beforeSummary, 'Expanding a summary keeps the recorded history');
       // The expanded run still has a status bar.
       assert.equal(await js(`[...document.querySelectorAll('.status-bar > [data-status]')].map(b => b.dataset.status).slice(0, 3).join()`), 'branch,state,crew');
       // QA-12: run actions sit in the run detail header, and the stop confirm opens over the page without moving it.

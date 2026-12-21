@@ -17,7 +17,8 @@ export function SummaryRequest({ item, history, historyError, approve, open, bus
     {write && <div>{item.files.join(', ')}{counts}</div>}
     {error && <div role="alert">{error}</div>}
     <div>
-      {write && approve && <Button size={30} variant="primary" disabled={busy || !readyForEdit(item, history.lastSeq, historyError)} onClick={approve}>Approve</Button>}
+      {write && approve && <Button size={30} variant="primary" disabled={busy || !readyForEdit(item, history.lastSeq, historyError)}
+        onClick={approve}>Approve</Button>}
       <Button size={30} onClick={() => open(target)}>{write ? 'Review changes' : 'Open conversation'}</Button>
     </div>
   </div>;

@@ -1,10 +1,19 @@
 import React, { useState } from 'react';
 import { Button, Card, Chip, SearchField } from '../../design/components.jsx';
 import { ending } from '../run-end-model.mjs';
-import { columns, crewLabel, firstLine, nativeStats, sortRuns, spendCell, statusLabel, stepLabel, tone, updatedCell } from './native-model.mjs';
+import { columns, crewLabel, exportListed, firstLine, nativeStats, sortRuns, spendCell, statusLabel, stepLabel, tone, updatedCell } from './native-model.mjs';
 import { useNow } from '../use-now.js';
 
-function Header({ runs, visibleRuns, query, setQuery, newRun, exportRuns, exporting, notice, now, loading, error }) {
+function Header({ runs, visibleRuns, query, setQuery, newRun, client, runAction, setNotice, notice, now, loading, error }) {
+  const [exporting, setExporting] = useState(false);
+  async function exportRuns() {
+    setExporting(true);
+    try {
+      if (visibleRuns.length === 1) return await runAction(visibleRuns[0], 'export');
+      setNotice('Exporting transcripts…');
+      setNotice(await exportListed(visibleRuns, item => client.request('runs.export', { runId: item.runId })));
+    } finally { setExporting(false); }
+  }
   const totals = nativeStats(runs, now);
   const metrics = [['needs', 'Needs you'], ['working', 'Working'], ['done', 'Done this week'], ['spent', 'Spent today']];
   return <>
@@ -12,7 +21,7 @@ function Header({ runs, visibleRuns, query, setQuery, newRun, exportRuns, export
       <h1 id="analyst-runs-heading">Runs</h1>
       <SearchField label="Search runs" placeholder="Search runs" value={query} onChange={setQuery} />
       <Button disabled={exporting || !visibleRuns.length} aria-busy={exporting} title="Export transcripts for listed runs"
-        onClick={() => exportRuns(visibleRuns)}>Export</Button>
+        onClick={exportRuns}>Export</Button>
       <Button variant="primary" onClick={() => newRun()}>New run</Button>
       {notice && <p className="analyst-notice" role="status">{notice}</p>}
     </header>

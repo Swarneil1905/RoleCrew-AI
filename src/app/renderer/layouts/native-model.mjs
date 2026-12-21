@@ -74,6 +74,16 @@ export function nativeMeta(run) {
   return crewLabel(run) + (isSingleAgent(run) || /crew$/i.test(crewLabel(run)) ? '' : ' crew') + time;
 }
 
+export async function exportListed(runs, exportOne) {
+  const failed = [];
+  for (const item of runs) {
+    try { await exportOne(item); }
+    catch { failed.push(firstLine(item)); }
+  }
+  return failed.length ? 'Saved ' + (runs.length - failed.length) + ' of ' + runs.length + ' transcripts. Couldn’t export ' + failed.join(', ') + '.'
+    : 'Saved ' + runs.length + ' transcripts.';
+}
+
 export const readyForEdit = (item, lastSeq, error) => !item.proposalId || (!error && lastSeq >= item.seq);
 
 const asks = new Map([['command', 'wants to run a command.'], ['spawn', 'wants to start a subagent.'], ['budget', 'wants to go past the budget.'],

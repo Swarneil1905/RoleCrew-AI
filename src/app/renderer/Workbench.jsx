@@ -43,7 +43,6 @@ export function Workbench({ renderThread, renderRunControls }) {
   const [query, setQuery] = useState('');
   const [height, setHeight] = useState(innerHeight);
   const [palette, setPalette] = useState(null);
-  const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState('');
   const [catalog, setCatalog] = useState({ crewIds: [], agentIds: [] });
   const [crewTarget, setCrewTarget] = useState(null); // The crew or agent last chosen from the palette.
@@ -131,20 +130,6 @@ export function Workbench({ renderThread, renderRunControls }) {
       } catch (reason) { setNotice('Couldn’t complete that for “' + label + '”. ' + (reason?.message || '')); }
     }
   }
-  async function exportRuns(list) {
-    setExporting(true);
-    try {
-      if (list.length === 1) return await runAction(list[0], 'export');
-      setNotice('Exporting transcripts…');
-      const failed = [];
-      for (const item of list) {
-        try { await client.request('runs.export', { runId: item.runId }); }
-        catch { failed.push(runTitle(item.goal)); }
-      }
-      setNotice(failed.length ? 'Saved ' + (list.length - failed.length) + ' of ' + list.length + ' transcripts. Couldn’t export ' + failed.join(', ') + '.'
-        : 'Saved ' + list.length + ' transcripts.');
-    } finally { setExporting(false); }
-  }
   function newRun(crew) {
     if (crew || !draftOpen) setDraft(typeof crew === 'string' ? { crew } : crew?.goal ? crew : {}); // A plain New run keeps the open draft.
     setCreating(true); setDraftOpen(true);
@@ -226,7 +211,7 @@ export function Workbench({ renderThread, renderRunControls }) {
   const native = layout.layout === 'native';
   const compose = native ? nativeLayout : workbenchLayout;
   const regions = compose({ showEmptyList, layout, updateLayout, active, navigation, section, visibleRuns, runs, open, newRun,
-    refresh, loading, error, query, setQuery, close, runAction, exportRuns, exporting, notice, agentTarget, draftOpen,
+    refresh, loading, error, query, setQuery, close, runAction, client, setNotice, notice, agentTarget, draftOpen,
     selectEditor: id => { setCreating(id === 'new'); dispatch(id === 'welcome' || id === 'new' ? { type: 'welcome' } : { type: 'openRun', runId: id }); } });
   // Review badge and inbox follow the run summaries, which refresh on every approval event.
   const waiting = runs.reduce((sum, item) => sum + (item.pendingApprovals || 0), 0);

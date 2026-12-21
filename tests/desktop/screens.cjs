@@ -64,7 +64,8 @@ async function assertFills(page, label) {
   let result;
   for (let i = 0; i < 20; i++) {
     result = await page.evaluate(() => [...document.querySelectorAll('.run-pane, .run-frame-body')].filter(pane => pane.offsetParent).map(pane => {
-      const area = pane.closest('.editor-main').getBoundingClientRect();
+      // In Native the run now occupies its own card inside the page grid.
+      const area = pane.closest('.analyst-split > #Editor-body, .editor-main').getBoundingClientRect();
       const scrolls = el => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1;
       return {gap: Math.round(area.bottom - pane.getBoundingClientRect().bottom),
         scrollers: [pane, ...pane.querySelectorAll('*')].filter(scrolls).map(el => el.className)};

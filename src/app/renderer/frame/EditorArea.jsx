@@ -11,7 +11,6 @@ import { Home } from '../home/Home.jsx';
 import { Status } from './controls.jsx';
 import { RunEnding } from '../RunEnding.jsx';
 import { agentState } from '../sidebar-model.mjs';
-import { NativeSummary } from '../layouts/NativeSummary.jsx';
 import { RunMessage } from '../layouts/RunMessage.jsx';
 import { ReconcileBanner } from '../ReconcileBanner.jsx';
 import { nativeMeta, runTitle } from '../layouts/native-model.mjs';
@@ -34,20 +33,21 @@ function Participant({ run, target, close }) {
   </section>;
 }
 
-function RunContent({ native, active, client, run, renderThread, refresh, loading, runView, navigateRun,
+function RunContent({ native, compact, active, client, run, renderThread, refresh, loading, runView, navigateRun,
   agentTarget, clearAgentTarget, connected, onNewRun, actions, panelTab }) {
   if (active === 'welcome') return <div className="detail-content"><h2>Run detail</h2><p>Select a run to see its thread and ledger.</p></div>;
   if (!run && loading) return <div className="detail-content" role="status">Loading run…</div>;
   if (!run) return <div className="detail-content"><h1>Run unavailable</h1><p>Refresh the run list to try again.</p>
     <button onClick={refresh}>Refresh runs</button></div>;
-  return <div className="run-detail">
-    {native && <div className="run-heading"><div><div className="eyebrow">{nativeMeta(run)}</div>
+  // Keep the workspace mounted so expanding a summary keeps the same history subscription.
+  return <div className={compact ? undefined : 'run-detail'}>
+    {native && !compact && <div className="run-heading"><div><div className="eyebrow">{nativeMeta(run)}</div>
       <h1>{runTitle(run.goal)}</h1><Status run={run} /></div>{actions}</div>}
-    {agentTarget?.runId === run.runId && <Participant run={run} target={agentTarget} close={clearAgentTarget} />}
-    <ReconcileBanner run={run} client={client} refresh={refresh} navigate={navigateRun} />
-    {native && <RunMessage key={run.runId} run={run} client={client} refresh={refresh} navigate={navigateRun} />}
+    {!compact && agentTarget?.runId === run.runId && <Participant run={run} target={agentTarget} close={clearAgentTarget} />}
+    {!compact && <ReconcileBanner run={run} client={client} refresh={refresh} navigate={navigateRun} />}
+    {native && !compact && <RunMessage key={run.runId} run={run} client={client} refresh={refresh} navigate={navigateRun} />}
     {!renderThread && <RunPreview key={run.runId} run={run} client={client} refresh={refresh} />}
-    {renderThread ? renderThread({ run, client, refresh, view: runView, navigate: navigateRun, panelTab,
+    {renderThread ? renderThread({ run, client, refresh, summaryActions: compact && actions, view: runView, navigate: navigateRun, panelTab,
       connected, native, onNewRun, header: native ? null : <RunHeader run={run} actions={actions} /> }) : <div className="detail-content"><h2>Run details</h2>
       <dl><dt>Crew</dt><dd>{run.crewId}</dd><dt>Recorded events</dt><dd>{run.lastSeq}</dd></dl></div>}
   </div>;
@@ -111,9 +111,8 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
               defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud}
               modelApproval={appearance.settings.modelApproval}
               runBudget={appearance.settings.runBudget} inboxVersion={props.inboxVersion} />}
-          {compact && run ? <NativeSummary key={run.runId} run={run} client={client} actions={actions} refresh={refresh} navigate={props.navigateRun} />
-            : runView || (native && section === 'runs' && active === 'welcome')
-            ? <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh}
+          {runView || (native && section === 'runs' && active === 'welcome')
+            ? <RunContent {...props} native={native} compact={compact} run={run} active={active} client={client} refresh={refresh}
               actions={actions} /> : null}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}
             defaults={appearance.settings} onUseInRun={props.onNewRun}
