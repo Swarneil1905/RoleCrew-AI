@@ -188,7 +188,18 @@ app.once('browser-window-created', (_event, window) => {
       contents.reload();
       await reloaded;
       await until("document.querySelector('.launch-home .launch-recent')");
-      await click('View all');
+      // View all must focus the filter when the sidebar mounts, before the next keyboard action.
+      const focusedOnOpen = await js(`new Promise(resolve => {
+        const observer = new MutationObserver(() => {
+          const filter = document.querySelector('.runs-list input');
+          if (!filter) return;
+          observer.disconnect();
+          resolve(document.activeElement === filter);
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        document.querySelector('.launch-recent .launch-link').click();
+      })`);
+      assert.equal(focusedOnOpen, true, 'View all focuses Filter runs when the sidebar appears');
       await until(`document.querySelector('[aria-label="Resize sidebar"]')?.getAttribute('aria-valuenow')==='256'`);
       // RD-05: v0.3 has no bottom panel; Ctrl+J does nothing.
       await key('j', true);
@@ -196,7 +207,7 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('.rc-rail button').focus()`);
       await key('F6');
       assert.equal(await js(`document.activeElement.closest('[data-focus-region]').getAttribute('aria-label')`), 'Runs sidebar');
-      // RD-09: Home offers four suggestions. Ctrl+N opens the full form without a tab strip.
+      // RD-08: Home offers four suggestions. Ctrl+N opens the full form without a tab strip.
       assert.equal(await js("!!document.querySelector('#Editor-body .home') && !document.querySelector('.new-run') && !document.querySelector('.home-crews')"), true);
       assert.equal(await js("document.querySelectorAll('.launch-suggestions button').length"), 4);
       await key('n', true);

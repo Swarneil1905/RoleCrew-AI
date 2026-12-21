@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Icon } from '../../design/Icon.js';
 import { RunControls, RunPreview } from '../run-forms.jsx';
 import { NewRun } from '../newrun/NewRun.jsx';
@@ -64,6 +64,13 @@ export function openApproval(run, native, openRunAt) {
 
 export function EditorArea({ regions, section, active, crewOpened, run, client, refresh, renderRunControls, appearance, ...props }) {
   const { native, runList } = regions;
+  // Move focus in the same commit that opens the list. A later frame can steal focus from the next keystroke.
+  const focusFilter = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusFilter.current) return;
+    focusFilter.current = false;
+    document.querySelector('.runs-list input')?.focus();
+  });
   const homeProps = { client, connected: props.connected, runs: props.runs || [], onNewRun: props.onNewRun,
     openRun: item => props.openRunAt(item.runId, { tab: 'thread' }), openModels: () => props.navigateRun({ type: 'setSection', section: 'connections' }) };
   const showDraft = active === 'new';
@@ -95,10 +102,10 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
           {!native && (section === 'home' || (section === 'runs' && active === 'welcome')) &&
             <NewRun key={section} {...homeProps} surface="home" onCreated={props.onCreated} openCrew={props.openCrew}
               viewAll={() => {
+                focusFilter.current = true;
                 props.showList();
                 appearance.updateLayout({ sidebarOpen: true });
                 props.navigateRun({ type: 'welcome' });
-                requestAnimationFrame(() => document.querySelector('.runs-list input')?.focus());
               }}
               defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud}
               runBudget={appearance.settings.runBudget} inboxVersion={props.inboxVersion} />}
