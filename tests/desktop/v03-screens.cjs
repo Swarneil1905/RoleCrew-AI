@@ -356,6 +356,42 @@ const screens = {
   // RD-03: the component gallery, opened in the app window.
   // RD-04: the title bar and rail, with the waiting run open so Runs is selected and Review shows its badge.
   '01-run-shell': { fixture: 'bug-fix-waiting', open: async page => { await page.locator('.run-row').first().click(); await page.locator('.approval-card.awaiting').waitFor(); } },
+  // #316: the reference board is dark. After the capture, check both ways to reach the light palette.
+  '01-run-themes': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC',
+    open: page => screens['01-run'].open(page),
+    verify: async page => {
+      const { themes } = require('../../src/app/design/tokens.json');
+      async function chooseTheme(choice) {
+        await page.locator('nav [data-section=settings]').click();
+        await page.locator('[data-choice=' + choice + ']').click();
+        await page.locator('html[data-theme=' + choice + ']').waitFor();
+        await page.locator('nav [data-section=runs]').click();
+        await page.locator('.runs-list-head').waitFor();
+        await page.mouse.move(0, 0);
+      }
+      async function check(theme) {
+        // tokens.test.mjs checks these foreground/background pairs against the 4.5:1 AA threshold.
+        const rgb = key => 'rgb(' + themes[theme][key].slice(1).match(/../g).map(c => parseInt(c, 16)).join(', ') + ')';
+        for (const [selector, foreground, background] of [
+          ['.runs-list-head button', 'text.on-accent', 'accent.solid'],
+          ['.rc-titlebar .rc-command', 'text.muted', 'bg.field'],
+          ['.rc-titlebar .rc-segmented button[aria-pressed=true]', 'text.primary', 'bg.pressed']
+        ]) {
+          const actual = await page.locator(selector).evaluate(button => {
+            const label = button.querySelector(':scope > span:first-of-type') ?? button;
+            return [getComputedStyle(label).color, getComputedStyle(button).backgroundColor];
+          });
+          assert.deepEqual(actual, [rgb(foreground), rgb(background)], theme + ' ' + selector);
+        }
+      }
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await chooseTheme('light');
+      await check('light');
+      await chooseTheme('system');
+      await check('dark');
+      await page.emulateMedia({ colorScheme: 'light' });
+      await check('light');
+    } },
   // RD-05 part 1: the runs list, read half a minute after UiFixture.V03Now (06:02 UTC), so a run started at 06:00 reads 2m.
   '01-run-list': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z',
     open: async page => { await page.locator('.run-card').click(); await page.locator('.approval-card.awaiting').waitFor(); } },
