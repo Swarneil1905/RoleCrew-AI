@@ -8,6 +8,45 @@ const { buildGallery } = require('./build-gallery.cjs');
 const assert = require('node:assert/strict');
 
 const screens = {
+  '05-crews': { fixture: 'mockup-v03', open: async page => {
+    await page.locator('nav [data-section=crews]').click();
+    await page.mouse.move(0, 0);
+    const key = name => page.getByRole('button', { name, exact: true }).press('Enter');
+    const details = page.getByRole('complementary', { name: 'Agent details' });
+    await key('Inspect patch-reviewer');
+    await details.getByText('Reviewer', { exact: true }).waitFor();
+    assert.equal(await details.getByRole('switch', { name: 'Write files' }).isChecked(), false);
+    await key('Inspect patch-author');
+    assert.equal(await details.getByRole('switch', { name: 'Write files' }).isChecked(), true);
+    const write = details.getByRole('switch', { name: 'Write files' });
+    await write.press('Space');
+    assert.equal(await write.isChecked(), false);
+    await key('Reset draft');
+    await page.getByRole('group', { name: 'Unsaved changes' }).waitFor();
+    assert.equal(await details.evaluate(element => element.inert), true);
+    assert.equal(await page.locator('.board-center header').evaluate(element => element.inert), true);
+    await key('Discard edits');
+    await page.locator('.crew-details:not([inert])').waitFor();
+    assert.equal(await write.isChecked(), true);
+    await key('Play');
+    await key('Pause');
+    const step = page.locator('[aria-current=step]');
+    assert.equal(await step.innerText(), 'Setup');
+    await key('Play');
+    await page.locator('[aria-current=step]', { hasText: 'Lead' }).waitFor();
+    await key('Restart');
+    await page.locator('[aria-current=step]', { hasText: 'Setup' }).waitFor();
+    await page.locator('[aria-current=step]', { hasText: 'Challenger' }).waitFor();
+    const flow = page.locator('.crew-board .rc-wire--flow');
+    const motion = () => flow.evaluate(el => getComputedStyle(el).animationName);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    assert.equal(await motion(), 'rc-flow');
+    await key('Pause motion');
+    assert.equal(await motion(), 'none');
+    await key('Play motion');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await motion(), 'none');
+  } },
   '01-run-stage': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC',
     open: async page => {
       await page.locator('.run-row', { hasText: 'Q3 donor retention brief' }).click();

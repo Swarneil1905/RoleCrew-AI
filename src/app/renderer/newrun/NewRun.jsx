@@ -26,6 +26,7 @@ function Footer({ rows, card, providers, busy, ready, error, consent, approved, 
 const NO_SEED = {};
 export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', seed = NO_SEED, openModels, askCloud = true,
   runBudget = null, openCrew }) {
+  const [loadedSeed, setLoadedSeed] = useState(null);
   const [cards, setCards] = useState([]), [models, setModels] = useState([]), [connections, setConnections] = useState([]);
   const [crewId, setCrewId] = useState(initialCrew), [goal, setGoal] = useState(''), [picked, setPicked] = useState({});
   const [fallback, setFallback] = useState(null), [approved, setApproved] = useState([]);
@@ -47,16 +48,17 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   useEffect(() => {
     if (!connected) return;
     let active = true;
+    setLoadedSeed(null);
     const load = id => client.request('crews.get', { crewId: id }).then(file => crewCard(id, file), () => crewCard(id, { yaml: '' }));
     const ask = method => client.request(method, {});
     Promise.all([ask('crews.catalog'), ask('models.list'), ask('connections.list')]).then(async ([catalog, list, conns]) => {
       const files = await Promise.all(catalog.crewIds.map(load));
       if (!active) return;
-      setCards(files); setModels(list.models); setConnections(conns.connections); setLoadError('');
+      setLoadedSeed(seed); setCards(files); setModels(list.models); setConnections(conns.connections); setLoadError('');
       setFallback(current => current || defaultModel(list.models));
     }, reason => { if (active) setLoadError(errorText(reason)); });
     return () => { active = false; };
-  }, [client, connected]);
+  }, [client, connected, seed]);
   const providers = useMemo(() => providersFor(connections), [connections]);
   const card = cards.find(item => item.id === crewId) || singleCard;
   const runLimit = budget || defaultBudget(card, runBudget);
@@ -79,7 +81,8 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   }, [client, connected, unchecked]);
   const recheck = path => setStatuses(({ [path]: _, ...rest }) => rest);
   const folderReady = folderNote(statuses[workspace]).ready;
-  const ready = issues.length === 0 && goal.trim() && workspace.trim() && folderReady && models.length > 0 && !gate.required;
+  const current = connected && loadedSeed === seed;
+  const ready = current && crewId === card.id && issues.length === 0 && goal.trim() && workspace.trim() && folderReady && models.length > 0 && !gate.required;
   // A chosen folder joins the recent list at once, so picking another card never drops it (QA-09).
   function pickFolder(path) {
     setWorkspace(path);
@@ -106,6 +109,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     <h1>New run</h1>
     <label className="nr-goal"><span className="nr-title">Goal</span>
       <textarea required rows={3} value={goal} onChange={event => setGoal(event.target.value)} placeholder="Describe the goal in a sentence or two." /></label>
+    {current && crewId !== card.id && <p role="alert" className="error">Couldn’t find {crewId}. Choose a saved crew.</p>}
     {loadError && <p role="alert" className="error">Couldn’t load crews and models. {loadError}</p>}
     <section aria-labelledby="nr-crew"><h2 id="nr-crew">Crew</h2><CrewCards cards={cards} selected={crewId} onSelect={setCrewId} /></section>
     <AgentsSection card={card} rows={rows} models={models} providers={providers} fallback={fallback} onFallback={setFallback}

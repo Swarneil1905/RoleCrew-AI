@@ -127,17 +127,31 @@ export function Spinner() {
 }
 
 // state: idle, working, waiting, done. selected adds the focus ring.
-export function NodeCard({ role, name, type, body, status, state = 'idle', tags = [], selected, style }) {
+export function NodeCard({ role, name, type, body, status, state = 'idle', tags = [], selected, style, onSelect }) {
   const showBody = body || status || tags.length > 0;
   return <div className="rc-node" data-state={state} data-selected={selected ? '' : undefined} style={style}>
+    {onSelect && <button type="button" className="rc-node-select" aria-label={'Inspect ' + name} aria-pressed={selected}
+      title={name + ' · ' + body} onClick={onSelect} />}
     <span className="rc-port rc-port--in" /><span className="rc-port rc-port--out" />
     <div className="rc-node-head"><AgentTile role={role} /><div><div className="rc-node-name">{name}</div><div className="rc-type">{type}</div></div></div>
     {showBody && <div className="rc-node-body">
       {body && <div className="rc-node-text">{body}</div>}
       {status && <div className="rc-node-status">{state === 'working' ? <Spinner /> : <span className="rc-dot" />}{status}</div>}
-      {tags.length > 0 && <div className="rc-node-tags">{tags.map(tag => <span key={tag} className="rc-type rc-tag">{tag}</span>)}</div>}
+      {tags.length > 0 && <div className="rc-node-tags">{tags.map(tag => <span key={tag} title={tag} className="rc-type rc-tag">{tag}</span>)}</div>}
     </div>}
   </div>;
+}
+
+export function PlaybackButton({ playing, disabled, onClick }) {
+  return <Button size={30} disabled={disabled} onClick={onClick}>
+    <Glyph size={13} width={2}>{playing ? <><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></>
+      : <path d="M6 4l13 8-13 8Z" />}</Glyph>{playing ? 'Pause' : 'Play'}
+  </Button>;
+}
+
+export function StepTrack({ steps, index }) {
+  return <div className="rc-steps" role="group" aria-label="Test steps" tabIndex={0} aria-live="polite">{steps.map((label, i) =>
+    <span key={i} title={label} data-complete={i < index || undefined} aria-current={i === index ? 'step' : undefined}>{label}</span>)}</div>;
 }
 
 export function ConnectorLayer({ width, height, edges }) {

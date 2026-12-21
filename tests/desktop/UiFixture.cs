@@ -304,6 +304,28 @@ internal static class UiFixture
         runs.Ledger.SetStep(fix, "plan", StepStatus.Done);
         runs.Ledger.SetStep(fix, "test", StepStatus.Done);
         runs.Ledger.SetStep(fix, "fix", StepStatus.Working);
+        // The running huddle keeps its original roster. Crews shows the saved setup for the next run.
+        crews.Save("bug-fix", """
+            name: bug-fix
+            mode: huddle
+            speakerSelection: round-robin
+            autonomy: approve-everything
+            main:
+              agent: patch-author
+              access: write
+              connection: ollama
+              model: "qwen3:8b"
+              instructions: Write the smallest patch that fixes the goal, test first.
+            subagents:
+            - agent: patch-reviewer
+              connection: ollama
+              model: "gemma3:4b"
+              instructions: Reviews every patch before you see it.
+            - agent: debate-skeptic
+              connection: ollama
+              model: "qwen3:4b"
+              instructions: Questions the plan before work starts.
+            """, default, createOnly: false, expectedYaml: crews.Get("bug-fix", default).Yaml);
         if (runs.Get(donor).State is "completed" or "failed" or "cancelled" || runs.Get(fix).State != "awaiting_approval")
             throw new InvalidDataException("mockup-v03 runs did not reach their expected states.");
     }

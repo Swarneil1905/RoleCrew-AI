@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { CrewBoard } from './crew/CrewBoard.jsx';
+import { boardList } from './crew/board-model.mjs';
 import { CrewCanvas } from './crew/CrewCanvas.jsx';
 import { CrewInspector } from './crew/CrewInspector.jsx';
 import { CrewLibrary } from './crew/CrewLibrary.jsx';
@@ -9,6 +11,8 @@ import './crew-setup.css';
 import './crew/crew-canvas.css';
 
 export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseInRun }) {
+  const [board, setBoard] = useState(!target);
+  const [rows, setRows] = useState([]);
   const [agents, setAgents] = useState([]), [agentModels, setAgentModels] = useState({});
   const [files, setFiles] = useState([]);
   const [attempt, setAttempt] = useState(0);
@@ -37,9 +41,13 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseI
     let active = true;
     setLoaded(false);
     if (!connected) return;
-    client.request('crews.catalog', {}).then(catalog => {
-      if (active) { setAgents(catalog.agentIds); setAgentModels(Object.fromEntries(catalog.agentModels.map(x => [x.agentId, x.model])));
-        setFiles(catalog.crewIds); setLoaded(true); setError(''); }
+    Promise.all([client.request('crews.catalog', {}), client.request('crews.list', {})]).then(([catalog, list]) => {
+      if (!active) return;
+      const saved = boardList(list.crews);
+      setRows(saved);
+      if (board && !file && !dirty && saved.length) open(saved[0].id);
+      setAgents(catalog.agentIds); setAgentModels(Object.fromEntries(catalog.agentModels.map(x => [x.agentId, x.model])));
+      setFiles(catalog.crewIds); setLoaded(true); setError('');
     }, reason => { if (active) setError(reason.message); });
     return () => { active = false; };
   }, [attempt, client, connected]);
@@ -76,6 +84,7 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseI
   useEffect(() => {
     if (!target || !loaded || handled.current === target || (busy && !loadingCrew.current)) return;
     handled.current = target;
+    setBoard(false);
     if (target.crewId) {
       setHighlight(null);
       focusSaved.current = true;
@@ -109,6 +118,7 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseI
       const saved = id ? await client.request('crews.get', { crewId: id }) : null;
       if (load !== latestLoad.current) return;
       const next = saved ? loadCrew(saved) : newCrew(defaults);
+      if (!saved) setBoard(false);
       setDoc(next); setFile(saved); select(next.getIn(['main', 'agent']));
       setDirty(false); setPending(null); setNotice(''); setError(''); setResult(null); setOpened(count => count + 1);
     } catch (reason) { if (load === latestLoad.current) { setError('Could not open ' + id + '. ' + reason.message); setPending(null); } }
@@ -139,6 +149,10 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseI
       if (test) setResult((await client.request('crews.test', body)).agents);
       else {
         await client.request('crews.save', { ...body, ...(file ? { expectedYaml: file.yaml } : { createOnly: true }) });
+        setRows(previous => {
+          const row = boardList([body])[0];
+          return file ? previous.map(item => item.id === row.id ? row : item) : [...previous, row];
+        });
         setFile(body); setFiles(previous => [...previous.filter(id => id !== body.crewId), body.crewId].sort());
         setDirty(false); setNotice('Saved ' + body.crewId + '.yaml');
       }
@@ -164,8 +178,24 @@ export function CrewSetup({ client, connected, target, onSetUp, defaults, onUseI
     if (mode === 'delegation') { next.delete('speakerSelection'); next.delete('maxRounds'); next.delete('completionAgent'); }
   });
   const remove = id => { change(next => next.deleteIn(['subagents', workers.findIndex(x => x.agent === id)])); select(''); };
+  if (board) return <CrewBoard rows={rows} file={file} data={data} fallback={fallback} selected={selected} select={select}
+    agentModels={agentModels} connections={connections}
+    open={id => dirty ? setPending(id) : open(id)} edit={() => setBoard(false)} use={onUseInRun} save={() => submit(false)}
+    test={() => submit(true)} setMode={setMode} setValue={setValue} dirty={dirty} busy={busy || !loaded || pending !== null} result={result}>
+    {pending !== null && <div role="group" aria-label="Unsaved changes">Discard edits to this crew?
+      <button disabled={busy} onClick={() => open(pending)}>Discard edits</button>
+      <button disabled={busy} onClick={() => setPending(null)}>Keep editing</button></div>}
+    {error && <p role="alert">{error} <button onClick={() => setAttempt(attempt + 1)}>Reload library</button></p>}
+    {!loaded && !error && <p role="status">{connected ? 'Loading crews…' : 'Waiting for the local core…'}</p>}
+    {dirty && issues.map(issue => <p role="alert" key={issue.path + issue.message}>{issue.message} {issue.fix}</p>)}
+    {notice && <p role="status">{notice}</p>}
+  </CrewBoard>;
   return <div className="crew-setup">
     <header><h1>Crew setup</h1>
+      <button disabled={busy || !loaded || pending !== null || (!file && dirty)} onClick={() => {
+        if (!file && rows.length) open(rows[0].id);
+        setResult(null); setBoard(true);
+      }}>Back to crews</button>
       <input className="crew-name" aria-label="Crew name" readOnly={!!file} placeholder="e.g. research-crew"
         value={data.name ?? ''} onChange={e => setValue(['name'], e.target.value)} />
       <div role="group" aria-label="Mode" className="crew-mode">{[['delegation', 'Delegation'], ['huddle', 'Huddle']].map(([id, label]) =>

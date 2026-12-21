@@ -56,9 +56,7 @@ async function main() {
     await page.locator('.mission-card').first().waitFor();
     await shot('agents');
     await nav('Crews');
-    await page.getByRole('button', {name: 'Test with fake agents'}).waitFor();
-    await page.getByLabel('Saved crew').selectOption('bug-fix');
-    await page.waitForFunction(() => document.querySelector('[aria-label="Crew name"]').value === 'bug-fix');
+    await page.getByRole('button', {name: 'Edit crew Bug fix'}).waitFor();
     await shot('crews');
     await nav('Models');
     await page.locator('[data-provider-row=ollama] .provider-status').waitFor();

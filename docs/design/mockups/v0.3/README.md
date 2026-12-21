@@ -13,12 +13,19 @@ Run names, agents, models, times and prices on these screens are sample data. Bu
 | `02-home` | Home | #308 | off |
 | `03-new-run` | New run | #308 | off |
 | `04-review` | Review inbox | #309 | off |
-| `05-crews` | Crews: node canvas, test-run bar, inspector | #307 | off |
+| `05-crews` | Crews: node canvas, test-run bar, inspector | #307 | **on** |
 | `06-models` | Models | #310 | off |
 | `07-settings` | Settings | #310 | off |
 | `08-native` | Native layout, light theme | #311 | off |
 
 `01-run-motion.png` and `05-crews-motion.png` show the only motion on these screens: the dashed flow on the connector that carries the current hand-off, and the working spinner, at 0, 0.4 and 0.8 seconds. Both stop under `prefers-reduced-motion`.
+
+## Crew tests (#307)
+
+Play validates the file and calls `crews.test`. The host returns the members whose rehearsal turns completed.
+The bar replays setup, each returned member in order, and the passed result. Step four in the sample highlights
+the challenger. The flow marks the replay position. The test does not create, review or approve a patch.
+The inspector edits the saved instructions and file access. Edit model opens the full crew editor.
 
 ## Live crew layout (#306)
 
