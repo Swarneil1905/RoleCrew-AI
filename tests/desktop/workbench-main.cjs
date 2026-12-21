@@ -159,7 +159,15 @@ app.once('browser-window-created', (_event, window) => {
       await click('View all');
       await until(`document.querySelector('.sidebar-note')?.textContent.includes('No runs yet')`);
       const scheme = "getComputedStyle(document.documentElement).colorScheme";
+      // Capture explicit Dark before testing Match Windows, even on a light desktop (#316).
+      nativeTheme.themeSource = "light";
       assert.equal(await js("document.documentElement.dataset.theme"), "dark", "a fresh Workbench profile starts dark");
+      await until(scheme + " === 'dark'");
+      const screenshotDir = path.resolve(__dirname, '../../artifacts/workbench');
+      mkdirSync(screenshotDir, { recursive: true });
+      // Wait for View all to paint the sidebar before capturing the window.
+      await js('document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))');
+      writeFileSync(path.join(screenshotDir, 'dark-1280.png'), (await contents.capturePage()).toPNG());
       await js(`document.querySelector('[aria-label="Settings"]').click()`);
       await click('Appearance');
       await js(`document.querySelector('[data-choice="system"]').click()`);
@@ -167,16 +175,12 @@ app.once('browser-window-created', (_event, window) => {
       await js(`document.querySelector('[data-section="home"]').click()`);
       await click('View all');
       await until("document.querySelector('.sidebar')");
-      nativeTheme.themeSource = "light";
       await until(scheme + " === 'light'");
       nativeTheme.themeSource = "dark";
       await until(scheme + " === 'dark'");
       // F6 regions (RD-05: the tab strip and bottom panel are gone).
       assert.deepEqual(await js(`[...document.querySelectorAll('[data-focus-region]')].map(e => e.getAttribute('aria-label') || e.tagName.toLowerCase())`),
         ['Sections', 'Runs sidebar', 'main', 'Status bar']);
-      const screenshotDir = path.resolve(__dirname, '../../artifacts/workbench');
-      mkdirSync(screenshotDir, { recursive: true });
-      writeFileSync(path.join(screenshotDir, 'dark-1280.png'), (await contents.capturePage()).toPNG());
       await js("document.querySelector('.rc-rail button').focus()");
       await key('b', true);
       assert.equal(await js(`!!document.querySelector('.sidebar')`), false);

@@ -2,6 +2,7 @@
   "screens": [
     { "name": "00-components", "board": "Components", "issue": 303, "done": true },
     { "name": "01-run-shell", "target": "01-run", "board": "Run: title bar and rail", "issue": 304, "done": true, "regions": [[0, 0, 1440, 48], [0, 48, 60, 824]] },
+    { "name": "01-run-themes", "target": "01-run", "board": "Run: command search, layout switch and New run", "issue": 316, "done": true, "regions": [[0, 0, 1440, 48], [60, 48, 240, 60]] },
     { "name": "01-run-list", "target": "01-run", "board": "Run: runs list", "issue": 305, "done": true, "regions": [[60, 48, 240, 400]] },
     { "name": "01-run-header", "target": "01-run", "board": "Run: header and tabs", "issue": 305, "done": true, "regions": [[300, 48, 700, 120]] },
     { "name": "01-run-conversation", "target": "01-run", "board": "Run: conversation", "issue": 305, "done": true, "regions": [[1000, 48, 440, 344]] },

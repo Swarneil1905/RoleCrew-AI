@@ -9,7 +9,7 @@ Run names, agents, models, times and prices on these screens are sample data. Bu
 | File | Screen | Issue | Gate |
 |---|---|---|---|
 | `00-components` | Every component in each state (`tests/desktop/gallery/`) | #303 | **on** |
-| `01-run` | Run: runs list, crew graph, activity, conversation | #305, #306 | on, full screen and regions |
+| `01-run` | Run: runs list, crew graph, activity, conversation | #305, #306, #316 | on, full screen and regions including shell theme checks |
 | `02-home` | Home | #308 | **on** |
 | `03-new-run` | New run | #308 | **on** |
 | `04-review` | Review inbox | #309 | on |
