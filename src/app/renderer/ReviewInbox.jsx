@@ -81,7 +81,7 @@ export function ReviewInbox({ client, runs, version, openRun, refresh }) {
   }
   function shortcut(event) {
     if (!event.ctrlKey || event.key !== 'Enter' || event.repeat || event.altKey || event.shiftKey || !selected) return;
-    if (event.target.closest('.review-list button[aria-pressed=false]')) return;
+    if (!event.target.closest('.review-detail, .review-list button[aria-pressed=true]')) return;
     event.preventDefault();
     event.stopPropagation();
     const form = event.target.closest('form');

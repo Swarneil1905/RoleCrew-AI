@@ -69,6 +69,7 @@ const screens = {
   }, verify: async page => {
     const detail = page.locator('.review-detail');
     assert.equal(await detail.getByRole('switch').count(), 0);
+    await page.getByRole('button', { name: 'Waiting', exact: true }).press('Control+Enter');
     await detail.getByRole('button', { name: 'Side by side' }).click();
     await detail.locator('.rc-patch-split').waitFor();
     await detail.getByRole('button', { name: 'Unified' }).click();

@@ -357,7 +357,7 @@ app.once('browser-window-created', (_event, window) => {
       await require('./diff-walkthrough.cjs')({ js, until, contents, requests, emit: events => transport.emit('batch', { params: events }) });
       await require('./panel-walkthrough.cjs')({ js, until, runs, journals, faults, requests, emit: events => transport.emit('batch', { params: events }),
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
-      await require('./review-agents-walkthrough.cjs')({ js, until, runs, inbox, library, crewFiles, requests,
+      await require('./review-agents-walkthrough.cjs')({ js, until, runs, faults, inbox, library, crewFiles, requests,
         emit: events => transport.emit('batch', { params: events }),
         shot: async name => writeFileSync(path.join(screenshotDir, name), (await contents.capturePage()).toPNG()) });
       await require('./approval-review-walkthrough.cjs')({ js, until, key, runs, journals, requests,

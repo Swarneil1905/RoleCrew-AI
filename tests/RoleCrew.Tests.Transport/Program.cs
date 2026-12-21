@@ -13,6 +13,16 @@ using (var gate = new SemaphoreSlim(1))
     var frame = await PipeFraming.ReadAsync(stream, default);
     if (frame?.GetProperty("text").GetString() != "complete frame") throw new Exception("Cancelled subscription truncated a frame.");
 }
+var large = new PendingApproval { ApprovalId = "large", RunId = "run", Kind = ApprovalKind.Command,
+    Detail = new string('x', 960000), Decision = ApprovalDecision.Reject, Note = new string('n', 100000) };
+var small = large with { ApprovalId = "small", Detail = "Run tests", Note = "Wait" };
+var page = HostMethods.DecisionPage([large, small], 4);
+if (page.NextOffset != 5 || page.Approvals.Single().Decision != ApprovalDecision.Reject ||
+    JsonSerializer.SerializeToUtf8Bytes(page, ProtocolWire.Options).Length >= PipeFraming.MaxBytes)
+    throw new Exception("An oversized decision must retain its outcome and leave older decisions reachable.");
+if (HostMethods.DecisionPage([small, large], 0).Approvals.Single() != small ||
+    HostMethods.DecisionPage([small], 1).NextOffset != null)
+    throw new Exception("History must preserve complete smaller decisions and stop at the end.");
 var name = args[0];
 var store = new SqliteEventStore(Path.Combine(args[1], "events.db"));
 EventData Event(string type, object payload) => new(Guid.NewGuid().ToString("N"), type, new("user", "owner"),

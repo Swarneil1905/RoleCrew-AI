@@ -21,6 +21,18 @@ test('only a waiting model dispatch bound to its consent preview can offer a cre
   assert.ok(!reusable(inboxRow(item, { ...preview, consentScope: null })));
 });
 
+test('Codex requests name the operation without losing the original request', () => {
+  const raw = JSON.stringify({ threadId: 'private-id', itemId: 'x', command: 'echo hello', cwd: 'C:/project', reason: 'Check output' });
+  const command = reviewLabel({ kind: 'command', detail: raw });
+  assert.equal(command.title, 'Run echo hello');
+  assert.equal(command.summary, 'Run echo hello\nFolder: C:/project\nCheck output');
+  assert.equal(command.original, raw);
+  const file = reviewLabel({ kind: 'write', files: ['src/a'], detail: raw });
+  assert.equal(file.summary, 'Edit a\nFolder: C:/project\nCheck output');
+  assert.equal(reviewLabel({ kind: 'command', detail: '{bad' }).summary, '{bad');
+  assert.equal(reviewLabel({ kind: 'every_step', approvalId: 'a', previewId: 'b' }).kind, 'Agent step');
+});
+
 test('decision age follows the recorded decision, not the request', () => {
   const now = new Date('2026-11-28T06:02:30Z');
   const item = { requestedAt: '2026-11-28T06:00:05Z' };

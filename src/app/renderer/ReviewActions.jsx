@@ -5,7 +5,7 @@ import { approveParams, canApprove, reusable, ruleScope } from './review-model.m
 
 const outcomes = { approve: 'Approved', reject: 'Rejected', edit: 'Instruction revised' };
 
-export function ReviewActions({ row, open, submit, busy }) {
+export function ReviewActions({ row, open, submit, busy, workspace, blocked }) {
   const item = row.request;
   const [{ mode, note }, update] = useDraft(item.runId, row);
   const [save, setSave] = useState(false);
@@ -17,7 +17,7 @@ export function ReviewActions({ row, open, submit, busy }) {
   </Card>;
 
   const allowed = reusable(row);
-  const enable = canApprove(row) && !busy;
+  const enable = canApprove(row) && !busy && !blocked;
   const approve = () => {
     if (!enable || (save && !allowed)) return;
     const params = approveParams(row);
@@ -49,7 +49,7 @@ export function ReviewActions({ row, open, submit, busy }) {
   return <Card className="review-actions">
     {allowed ? <div><div className="review-rule">
       <Switch label="Allow matching model requests" checked={save} onChange={setSave} disabled={busy} />
-      Allow matching model requests</div>{save && <p>{ruleScope}</p>}</div>
+      Allow matching model requests</div>{save && <p>{ruleScope}{workspace && ' Workspace: ' + workspace}</p>}</div>
       : <span>{item.kind === 'write' ? 'This approval covers only this edit.' : 'This approval covers only this request.'}</span>}
     <Button variant="ghost" data-reject onClick={() => select('reject')} disabled={busy}>Reject with note</Button>
     {jump}

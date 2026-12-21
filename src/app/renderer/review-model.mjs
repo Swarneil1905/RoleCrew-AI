@@ -1,15 +1,31 @@
 import { ageSince } from './sidebar-model.mjs';
 
 const kinds = { write: 'File edit', command: 'Command', ask_human: 'Question', every_step: 'Model request', budget: 'Budget', spawn: 'Agent' };
+function operation(item) {
+  if (!['write', 'command'].includes(item.kind) || !item.detail?.trimStart().startsWith('{')) return;
+  try {
+    const data = JSON.parse(item.detail);
+    if (typeof data.threadId === 'string' && typeof data.itemId === 'string') return data;
+  } catch { /* Plain text, including incomplete JSON, is still the original request. */ }
+}
+
 export function reviewLabel(item) {
-  const kind = kinds[item.kind] || 'Request';
+  const step = item.kind === 'every_step' && (!item.previewId || item.previewId !== item.approvalId);
+  const kind = step ? 'Agent step' : kinds[item.kind] || 'Request';
   const files = item.files || [];
   const edit = item.kind === 'write' && files.length;
   const file = edit && (files.length === 1 ? files[0].split(/[\\/]/).at(-1) : files.length + ' files');
-  const title = edit ? 'Edit ' + file : item.detail || kind;
+  const data = operation(item);
+  const command = item.kind === 'command' && typeof data?.command === 'string' && data.command;
+  const action = edit ? 'Edit ' + file : command ? 'Run ' + command : null;
+  const title = action || (data ? kind : item.detail || kind);
+  const folder = typeof data?.cwd === 'string' && 'Folder: ' + data.cwd;
+  const reason = typeof data?.reason === 'string' && data.reason;
+  const original = data && action ? item.detail : null;
+  const summary = original ? [action, folder, reason].filter(Boolean).join('\n') : item.detail;
   const actor = item.agentId || 'Agent';
   const heading = edit ? actor + ' wants to edit ' + file : actor + ' · ' + kind;
-  return { title, kind, heading: item.decision ? actor + ' · ' + title : heading };
+  return { title, kind, summary, original, heading: item.decision ? actor + ' · ' + title : heading };
 }
 
 export function reviewAge(item, now) {

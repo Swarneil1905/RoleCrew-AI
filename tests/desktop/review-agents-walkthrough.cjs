@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 
 // Review inbox and Agents destinations: activity order, cross-run approvals newest first through the thread's approval
 // card, a live count badge, shared rejection drafts, patch-exact Show changes, and the agent library with its editor.
-module.exports = async function reviewAgentsWalkthrough({ js, until, runs, inbox, library, crewFiles, requests, emit, shot }) {
+module.exports = async function reviewAgentsWalkthrough({ js, until, runs, faults, inbox, library, crewFiles, requests, emit, shot }) {
   // Agents left the rail in v0.3 (RD-04); it is one palette command away, as every section is.
   const command = async title => {
     await js(`document.querySelector('.rc-titlebar .rc-command').click()`);
@@ -42,12 +42,23 @@ module.exports = async function reviewAgentsWalkthrough({ js, until, runs, inbox
   Object.assign(first, { pendingApprovals: 1 }); Object.assign(second, { pendingApprovals: 1 });
   await refresh();
   await until(`${badge} === 'Review, 2 waiting'`);
+  faults['second-run'] = { subscribe: 'fail' };
   await go('review');
   await until(`document.querySelectorAll('.review-list > li').length === 2`);
   assert.deepEqual(await js(`[...document.querySelectorAll('.review-list > li')].map(li => li.dataset.approvalId)`), ['inbox-write', 'inbox-cmd']);
   const detail = "document.querySelector('.review-detail')";
   assert.match(await js(`${card('inbox-write')}.textContent`), /Edit Inbox.cs.*Second independent run.*File edit/);
   assert.match(await js(`${detail}.textContent`), /lead.*Write src\/Inbox\.cs/);
+  await until(`!!${detail}.querySelector('[role=alert]')`);
+  assert.equal(await js(`${detail}.querySelector('[data-changes]').textContent`), 'src/Inbox.cs');
+  assert.equal(await js(`${detail}.querySelector('[data-approve]').disabled`), true);
+  delete faults['second-run'];
+  await js(`${detail}.querySelector('[role=alert] button').click()`);
+  await until(`${detail}.textContent.includes('Loading changes')`);
+  assert.equal(await js(`${detail}.querySelector('[data-approve]').disabled`), true);
+  emit({ runId: 'second-run', events: [{ seq: 41, type: 'rolecrew.approval.requested', at: '2026-11-28T11:00:00Z',
+    actor: { kind: 'system' }, payload: inbox[1] }] });
+  await until(`!!${detail}.querySelector('[data-approve]:enabled')`);
   await shot('review-inbox.png');
 
   // An unsent rejection follows the same request to the run's thread.

@@ -18,6 +18,7 @@ export function useRunHistory(runId, client) {
   const [error, setError] = useState('');
   const [attempt, retry] = useReducer(value => value + 1, 0);
   useEffect(() => {
+    if (!runId) return;
     let active = true, frame = 0, subscription;
     setError('');
     const detach = window.rolecrew.subscribe(batch => {

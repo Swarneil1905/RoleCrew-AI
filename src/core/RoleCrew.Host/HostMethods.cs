@@ -144,25 +144,35 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         ct.ThrowIfCancellationRequested();
         if (p.DecidedOffset is long offset)
         {
-            var history = runs.DecidedInbox(p.RunId, offset);
-            var page = new List<PendingApproval>();
-            var available = PipeFraming.MaxBytes - 4096;
-            foreach (var entry in history.Take(20))
-            {
-                var item = ToApproval(entry.RunId, entry.Request) with {
-                    Seq = entry.Seq, RequestedAt = entry.At, SavableRuleId = null,
-                    Decision = Enum.Parse<RoleCrew.Protocol.ApprovalDecision>(entry.Decision, true),
-                    DecidedAt = entry.DecidedAt, Note = entry.Note, Automatic = entry.Automatic
-                };
-                available -= JsonSerializer.SerializeToUtf8Bytes(item, ProtocolWire.Options).Length + 1;
-                if (available < 0 && page.Count > 0) break;
-                page.Add(item);
-            }
-            return Task.FromResult(new ApprovalList { Approvals = page, NextOffset = page.Count < history.Count ? offset + page.Count : null });
+            var history = runs.DecidedInbox(p.RunId, offset).Select(entry => ToApproval(entry.RunId, entry.Request) with {
+                Seq = entry.Seq, RequestedAt = entry.At, SavableRuleId = null,
+                Decision = Enum.Parse<RoleCrew.Protocol.ApprovalDecision>(entry.Decision, true),
+                DecidedAt = entry.DecidedAt, Note = entry.Note, Automatic = entry.Automatic
+            });
+            return Task.FromResult(DecisionPage(history, offset));
         }
         var approvals = runs.PendingInbox(p.RunId).Select(entry => ToApproval(entry.RunId, entry.Request) with { Seq = entry.Seq, RequestedAt = entry.At }).ToArray();
         return Task.FromResult(new ApprovalList { Approvals = approvals });
     }
+    // Leave room for the RPC envelope. A request and note can each fit separately but exceed one frame together.
+    public static ApprovalList DecisionPage(IEnumerable<PendingApproval> history, long offset)
+    {
+        var page = new List<PendingApproval>();
+        var available = PipeFraming.MaxBytes - 4096;
+        foreach (var item in history)
+        {
+            if (page.Count < 20) available -= JsonSerializer.SerializeToUtf8Bytes(item, ProtocolWire.Options).Length + 1;
+            if (page.Count == 20 || (available < 0 && page.Count > 0))
+                return new ApprovalList { Approvals = page, NextOffset = offset + page.Count };
+            page.Add(available >= 0 ? item : new PendingApproval {
+                RunId = item.RunId, ApprovalId = item.ApprovalId, Kind = item.Kind, AgentId = item.AgentId,
+                Decision = item.Decision, DecidedAt = item.DecidedAt, Automatic = item.Automatic,
+                Detail = "This decision is too large to display here. Open the run for details."
+            });
+        }
+        return new ApprovalList { Approvals = page };
+    }
+
     private static PendingApproval ToApproval(string run, JsonElement row) => new() {
         RunId = run, ApprovalId = row.GetProperty("approvalId").GetString()!,
         TurnId = Field(row, "turnId"), AgentId = Field(row, "agentId"), PreviewId = Field(row, "previewId"),
