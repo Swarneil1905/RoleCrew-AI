@@ -10,7 +10,7 @@ function validProgress(p) {
 }
 
 const usdScale = 1_000_000_000n;
-function usdUnits(amount) {
+export function usdUnits(amount) {
   const [whole, fraction = ''] = amount.split('.');
   return BigInt(whole) * usdScale + BigInt(fraction.padEnd(9, '0'));
 }

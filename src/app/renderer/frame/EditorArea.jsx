@@ -11,6 +11,7 @@ import { Home } from '../home/Home.jsx';
 import { Status } from './controls.jsx';
 import { RunEnding } from '../RunEnding.jsx';
 import { agentState } from '../sidebar-model.mjs';
+import { NativeSummary } from '../layouts/NativeSummary.jsx';
 import { RunMessage } from '../layouts/RunMessage.jsx';
 import { ReconcileBanner } from '../ReconcileBanner.jsx';
 import { nativeMeta, runTitle } from '../layouts/native-model.mjs';
@@ -55,7 +56,7 @@ function RunContent({ native, active, client, run, renderThread, refresh, loadin
 // Open approval goes to the thread (Workbench) or the run detail (Native) and focuses the approval's first usable button.
 // The thread and the approval preview load after the click, so it looks again for up to a second.
 export function openApproval(run, native, openRunAt) {
-  if (!native) openRunAt(run.runId, { tab: 'thread' });
+  openRunAt(run.runId, { tab: 'thread' });
   const target = native ? '.analyst-message[role=status] button:not(:disabled)' : '.approval-card.awaiting button:not(:disabled)';
   let tries = 60;
   const focus = () => { const button = document.querySelector(target); if (button) button.focus(); else if (--tries) requestAnimationFrame(focus); };
@@ -63,7 +64,7 @@ export function openApproval(run, native, openRunAt) {
 }
 
 export function EditorArea({ regions, section, active, crewOpened, run, client, refresh, renderRunControls, appearance, ...props }) {
-  const { native, runList } = regions;
+  const { native, runList, compact } = regions;
   // Move focus in the same commit that opens the list. A later frame can steal focus from the next keystroke.
   const focusFilter = useRef(false);
   useLayoutEffect(() => {
@@ -78,7 +79,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
   const runView = section === 'runs' && !showDraft && active !== 'welcome';
   // v0.3 Workbench (RD-05) has no Open approval: the approval card is always in the conversation beside the run.
   const controls = run && runView && { run, client, refresh, confirmStop: appearance.settings.confirmStop,
-    onApproval: () => openApproval(run, native, props.openRunAt), omit: native ? [] : ['approval'], spend: !!native };
+    onApproval: () => openApproval(run, native, props.openRunAt), omit: native && !compact ? [] : ['approval'], spend: !!native && !compact };
   // QA-12: Workbench keeps its run actions in the bar over the run tab; Native puts them in the run detail header.
   const actions = controls && <div key={run.runId}>{renderRunControls ? renderRunControls(controls) : <RunControls {...controls} />}</div>;
   return <>
@@ -86,7 +87,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
     {native && props.error && <div className="analyst-message" role="alert"><Icon name="failed" />
       <span>Couldn’t refresh runs.
         {' ' + String(props.error).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}</span><button onClick={refresh}>Retry</button></div>}
-      <main className={native && section === 'runs' ? 'editor-main analyst-split' : 'editor-main'}
+      <main className={runList ? 'editor-main analyst-split' : 'editor-main'} data-summary={compact || undefined}
         data-focus-region={native ? undefined : true} tabIndex={-1}>
         {runList}
         <section id="Editor-body" role="region" aria-label={section !== 'runs' ? sectionNames[section] || section
@@ -110,7 +111,8 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
               defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud}
               modelApproval={appearance.settings.modelApproval}
               runBudget={appearance.settings.runBudget} inboxVersion={props.inboxVersion} />}
-          {runView || (native && section === 'runs' && active === 'welcome')
+          {compact && run ? <NativeSummary key={run.runId} run={run} client={client} actions={actions} refresh={refresh} navigate={props.navigateRun} />
+            : runView || (native && section === 'runs' && active === 'welcome')
             ? <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh}
               actions={actions} /> : null}
           {crewOpened && <div hidden={section !== 'crews'}><CrewSetup client={client} connected={props.connected} target={props.crewTarget}

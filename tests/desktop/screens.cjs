@@ -160,9 +160,11 @@ for (const fixture of fixtures) {
             await capture('offline');
             continue;
           }
-          // The status bar has the core connected and its connection health settled.
+          // Native shows connection errors in the page and hides the status bar in the summary.
           // The showcase seeds eight runs before the core is ready, so it gets longer than the default wait.
-          await page.locator('.status-bar > [data-status=health]:not([data-health=loading])', {hasText:'Core connected'}).waitFor(fixture === 'showcase' ? {timeout:60000} : {});
+          const ready = layout === 'native' ? page.locator('.workbench[data-connected=true] table[aria-busy=false]')
+            : page.locator('.status-bar > [data-status=health]:not([data-health=loading])', {hasText:'Core connected'});
+          await ready.waitFor(fixture === 'showcase' ? {timeout:60000} : {});
           if (fixture === 'empty-profile') {
             await page.getByText(/No runs yet/).first().waitFor();
             await capture('runs');
@@ -203,6 +205,7 @@ for (const fixture of fixtures) {
           if (fixture === 'showcase') {
             // A run stopped at its round limit: the Stopped word, the reason and the next step.
             await row.filter({hasText:'Draft the key rotation runbook.'}).first().click();
+            if (layout === 'native') await page.locator('.native-summary h2 button').click();
             // Workbench shows the run's state in the header chip (RD-05); Native keeps it in the status bar.
             await page.locator((layout === 'native' ? '.status-bar' : '.run-frame-title') + ' :text-is("Stopped"):visible').first().waitFor();
             await page.getByRole('status', {name:'How this run ended'}).getByText('The huddle reached its limit of 1 round.').waitFor();
@@ -212,6 +215,7 @@ for (const fixture of fixtures) {
           }
           await row.first().click();
           if (fixture === 'analyst-debate-done') {
+            if (layout === 'native') await page.locator('.native-summary h2 button').click();
             await page.locator('.briefing-claim button').filter({hasText:'South!B2'}).first().click();
             await page.locator('.briefing aside details[open]').getByText('South!B2 = 9 returns from 90 orders').waitFor();
             await capture('briefing');
@@ -226,6 +230,13 @@ for (const fixture of fixtures) {
           await capture('agents-live');
           await nav('Runs');
           await row.first().click();
+          if (layout === 'native') {
+            await page.locator('.native-summary').getByRole('button', { name: 'Approve', exact: true }).waitFor();
+            await page.locator('.native-request').getByText(/src\/Returns\.cs/).waitFor();
+            await page.locator('.native-latest').filter({ hasText: 'Include refunded units' }).waitFor();
+            await capture('native-runs');
+            await page.locator('.native-summary h2 button').click();
+          }
           await page.locator('.approval-card.awaiting').waitFor();
           await capture('thread');
           // Native's Open approval lands on the waiting request (UI-39, QA-12). The v0.3 Workbench (RD-05) keeps the

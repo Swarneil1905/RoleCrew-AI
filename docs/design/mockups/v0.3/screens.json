@@ -13,6 +13,6 @@
     { "name": "05-crews", "board": "Crews", "issue": 307, "done": true },
     { "name": "06-models", "board": "Models", "issue": 310, "done": true },
     { "name": "07-settings", "board": "Settings", "issue": 310, "done": true },
-    { "name": "08-native", "board": "Native: runs table", "issue": 311, "done": false }
+    { "name": "08-native", "board": "Native: runs table", "issue": 311, "done": true }
   ]
 }

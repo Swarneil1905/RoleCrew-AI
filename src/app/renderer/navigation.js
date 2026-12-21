@@ -33,6 +33,7 @@ export function restoreNavigation(text, startView = 'last') {
     openRuns.push(restoreRun(item));
   }
   return { ...initial, openRuns,
+    ...(saved.summary === true && seen.has(saved.activeRunId) && { summary: true }),
     activeRunId: seen.has(saved.activeRunId) ? saved.activeRunId : null,
     section: startSection(startView, sections.includes(saved.section) ? saved.section : initial.section),
     panelTab: panels.includes(saved.panelTab) ? saved.panelTab : initial.panelTab };
@@ -45,9 +46,11 @@ function updateActive(state, change) {
 
 export function navigate(state, action) {
   const { runId } = action;
+  if (state.summary && ['openRun', 'welcome', 'closeRun', 'selectTab', 'cycleTab'].includes(action.type)) state = { ...state, summary: false };
   switch (action.type) {
     case 'openRun': {
       if (!validRun(runId)) return state;
+      if (action.summary) state = { ...state, summary: true };
       const existing = state.openRuns.some(run => run.runId === runId);
       return { ...state, section: 'runs', activeRunId: runId, openRuns: existing ? state.openRuns : [...state.openRuns, newRun(runId)] };
     }
