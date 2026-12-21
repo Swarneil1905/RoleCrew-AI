@@ -124,7 +124,7 @@
 /* Canvas toolbar */
 .rc-canvas-tools { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--radius-lg);
   border: 1px solid var(--border-default); background: var(--bg-field); }
-.rc-canvas-tools .rc-btn { height: 26px; padding: 0 8px; font-size: 12px; }
+.rc-canvas-tools .rc-btn { height: 26px; min-height: 0; min-width: 0; padding: 0 8px; font-size: 12px; }
 .rc-canvas-tools > i { width: 1px; height: 16px; background: var(--border-default); margin: 0 4px; }
 
 /* Thought chain */

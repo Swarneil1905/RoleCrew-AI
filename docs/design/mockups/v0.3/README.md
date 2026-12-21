@@ -9,7 +9,7 @@ Run names, agents, models, times and prices on these screens are sample data. Bu
 | File | Screen | Issue | Gate |
 |---|---|---|---|
 | `00-components` | Every component in each state (`tests/desktop/gallery/`) | #303 | **on** |
-| `01-run` | Run: runs list, crew graph, activity, conversation | #305, #306 | off |
+| `01-run` | Run: runs list, crew graph, activity, conversation | #305, #306 | regions including `01-run-stage` |
 | `02-home` | Home | #308 | off |
 | `03-new-run` | New run | #308 | off |
 | `04-review` | Review inbox | #309 | off |
@@ -19,6 +19,22 @@ Run names, agents, models, times and prices on these screens are sample data. Bu
 | `08-native` | Native layout, light theme | #311 | off |
 
 `01-run-motion.png` and `05-crews-motion.png` show the only motion on these screens: the dashed flow on the connector that carries the current hand-off, and the working spinner, at 0, 0.4 and 0.8 seconds. Both stop under `prefers-reduced-motion`.
+
+## Live crew layout (#306)
+
+The 300 px viewport fits a 700 px drawing. You and the lead start at (16, 100) and (232, 80). Members occupy the right column at x = 508 in roster order from bottom to top. Their order stays fixed as turns change. All coordinates are in CSS pixels before fitting.
+
+| Agents | Member positions and fit |
+|---|---|
+| 1 | You and the lead only |
+| 2 | One member at y = 80, level with the lead |
+| 3 | Members at y = 178 and 26 as on the Run board |
+| 4 | Members at y = 240, 128 and 16 on a 352 px drawing |
+| 5 | Members at y = 352, 240, 128 and 16 on a 464 px drawing |
+
+Taller drawings shift You and the lead down by half the extra height. Fit scales the drawing to the pane and leaves the toolbar at its original size. Zoom in to read a dense crew and scroll to reach the edges.
+
+The Run fixture records the skeptic as lead. The author requests the edit directly from You, so the amber wire passes below the lead. The next pending plan owner gets the Next label. Completed handoffs get Checked. Only the active handoff or the request awaiting your decision can flow. Pause motion and reduced motion leave the dashes and state words visible.
 
 ## The pixel gate
 

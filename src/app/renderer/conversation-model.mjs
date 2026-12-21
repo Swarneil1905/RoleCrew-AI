@@ -4,8 +4,7 @@ import { roleOf } from './crew/crew-model.mjs';
 export const conversationFilters = ['All', 'To you'];
 
 // What the owner and the agents said, and the approvals. A turn's tool calls ride on that turn's last message.
-// Speaker picks and state sentences are crew activity (Crew and Trace > Events), so they are left out. Handoffs stay
-// until Crew activity lists them with their Inspector link (RD-05 part 4).
+// Speaker picks, state sentences and handoffs belong to Crew activity and Trace.
 // A dispatch approval (the instruction a member is sent) is kept only while it waits; settled, it is crew activity.
 // The core asks before each member's dispatch with kind every_step ("Send the instruction to ..."); writes and commands
 // have their own kinds, even when they cite the turn's preview.
@@ -16,7 +15,7 @@ export function conversationItems(history, filter) {
   const items = [];
   for (const row of history.rows) {
     if (row.approvalId) { if (row.pending || (row.request && !isDispatch(row.request))) items.push(row); }
-    else if (row.kind === 'user' || row.kind === 'handoff') items.push(row);
+    else if (row.kind === 'user') items.push(row);
     else if (row.kind === 'message') items.push(lastMessage.get(row.turnId) === row && tools.has(row.turnId) ? { ...row, tools: tools.get(row.turnId) } : row);
     else if (row.kind === 'tools' && !lastMessage.has(row.key.slice('tools:'.length))) items.push(row);
   }

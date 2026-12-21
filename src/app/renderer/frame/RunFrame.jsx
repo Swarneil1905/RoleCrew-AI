@@ -17,8 +17,7 @@ export function RunHeader({ run, actions }) {
 const traceViews = [{ value: 'Trace', label: 'Spans' }, { value: 'Checks', label: 'Checks' }, { value: 'Events', label: 'Events' },
   { value: 'Output', label: 'Output' }];
 
-// The run in three parts: header and tabs over the open view, and the conversation beside them. Crew shows the plan
-// until the crew graph lands (RD-05, last part); Trace holds the spans and what the bottom panel used to show.
+// Crew shows the live stage beside the conversation. Trace holds spans and the former bottom panel.
 export function RunFrame({ run, header, files, ledger, tab, select, pane, panel, setPanel, conversation }) {
   const plan = planCount(ledger);
   // Each tab keeps the id its view has had since v0.1 (Run-thread and so on), so links and focus targets still resolve.

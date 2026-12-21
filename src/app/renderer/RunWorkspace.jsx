@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useReducer, useState } from 'react';
 import { Briefing } from './Briefing.jsx';
-import { LedgerPanel } from './LedgerPanel.jsx';
+import { RunStage } from './RunStage.jsx';
 import { LedgerTab } from './LedgerTab.jsx';
 import { DiffReview } from './DiffReview.jsx';
 import { RunInspector } from './RunInspector.jsx';
@@ -59,6 +59,7 @@ export function RunWorkspace(props) {
 function Workspace({ run, client, refresh, view = { tab: 'thread' }, navigate, connected, native, onNewRun, header, panelTab = 'Trace' }) {
   const { history, revision, error, retry } = useRunHistory(run.runId, client);
   const [briefing, setBriefing] = useState(null);
+  const [motion, setMotion] = useState(true);
   const readArtifact = useCallback(hash => client.request('inspector.blob', { hash }), [client]);
   const select = (tab, target) => navigate?.({ type: 'selectTab', tab, ...target });
   const files = fileCount(history.diffs);
@@ -89,8 +90,10 @@ function Workspace({ run, client, refresh, view = { tab: 'thread' }, navigate, c
     return briefingOpen ? briefingView() : log;
   }
   if (!native) {
-    // v0.3 (RD-05): Crew shows an open briefing, or the plan until the crew graph lands; the conversation sits beside.
-    const v3pane = tab => tab === 'thread' ? briefingOpen ? briefingView() : <LedgerPanel model={history.ledger} revision={history.ledger.revision} />
+    const v3pane = tab => tab === 'thread' ? briefingOpen ? briefingView() :
+      <RunStage run={run} history={history} error={error} retry={retry} readArtifact={readArtifact}
+        motion={motion} toggleMotion={() => setMotion(value => !value)}
+        openSpan={spanSeq => { navigate?.({ type: 'selectPanel', panelTab: 'Trace' }); select('inspector', { spanSeq }); }} />
       : tab === 'inspector' && panelTab !== 'Trace' ? <RunPanelView panel={panelTab} run={run} client={client} history={history} revision={revision}
         error={error} retry={retry} connected={connected} openSpan={spanId => select('inspector', { spanId })} />
       : pane(tab);

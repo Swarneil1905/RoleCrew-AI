@@ -11,7 +11,7 @@ import './thread.css';
 
 const toolLabel = call => call.summary ? call.name + ' · ' + call.summary : call.name;
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrace, openSpan, names }) {
+function Row({ row, expanded, toggle, approval, names, ...handoff }) {
   let content = row.text;
   if (row.approvalId) content = <ApprovalRow row={row} {...approval} />;
   else if (row.kind === 'tools') {
@@ -22,17 +22,19 @@ function Row({ row, expanded, toggle, approval, artifact, readArtifact, openTrac
       {expanded && <ul>{calls.map(call => <li key={call.toolCallId}>
         <strong>{toolLabel(call)}</strong> · {call.ok == null ? 'Running' : call.ok ? 'Completed' : 'Failed'}
         {call.failure && <div>{call.failure}</div>}</li>)}</ul>}</>;
-  } else if (row.kind === 'handoff') {
-    content = <><button type="button" aria-expanded={expanded} onClick={toggle}>{expanded ? '▾' : '▸'} Handoff</button> {row.text}
-      {openSpan && <button type="button" className="row-link" onClick={() => openSpan(row.seq)}>Open in Inspector</button>}
-      {expanded && <div>{row.inputs?.length ? 'Inputs · ' + row.inputs.join(', ') : 'No inputs recorded'}
-        {artifact && readArtifact ? <ArtifactDetails record={artifact} readArtifact={readArtifact}
-          openTrace={openTrace} /> : row.artifact && <div>Artifact · {row.artifact}</div>}</div>}</>;
-  }
+  } else if (row.kind === 'handoff') content = <Handoff row={row} expanded={expanded} toggle={toggle} {...handoff} />;
   return <><time dateTime={row.at} title={row.at}>{clock.format(new Date(row.at))}</time>
     <strong className="thread-actor">{names?.[row.actor] || row.actor}</strong><div className="thread-content">{content}
       {!row.approvalId && <>{row.note && <div>{row.note}</div>}{row.rule && <div>Rule · {row.rule}</div>}
       {row.state && <span className={'thread-state' + (row.pending ? ' pending' : '')}>{row.state}</span>}</>}</div></>;
+}
+
+export function Handoff({ row, expanded, toggle, artifact, readArtifact, openTrace, openSpan }) {
+  return <><button type="button" aria-expanded={expanded} onClick={toggle}>{expanded ? '▾' : '▸'} Handoff</button> {row.text}
+      {openSpan && <button type="button" className="row-link" onClick={() => openSpan(row.seq)}>Open in Inspector</button>}
+      {expanded && <div>{row.inputs?.length ? 'Inputs · ' + row.inputs.join(', ') : 'No inputs recorded'}
+        {artifact && readArtifact ? <ArtifactDetails record={artifact} readArtifact={readArtifact}
+          openTrace={openTrace} /> : row.artifact && <div>Artifact · {row.artifact}</div>}</div>}</>;
 }
 
 // `code` spans in agent text, as models write them. Nothing else is parsed.
@@ -40,10 +42,8 @@ const withCode = text => String(text).split(/`([^`\n]+)`/).map((part, index) => 
 
 // The v0.3 Workbench conversation (RD-05 part 3): the owner on the right, each agent with its tile, model and time,
 // a turn's tool calls as one line under its message, and the approvals.
-function ConversationItem({ row, history, names, expanded, toggle, approval, handoff }) {
+function ConversationItem({ row, history, names, expanded, toggle, approval }) {
   if (row.approvalId) return <ApprovalRow row={row} {...approval} />;
-  if (row.kind === 'handoff') return <div className="conversation-handoff">
-    <Row row={row} names={names} expanded={expanded} toggle={toggle} approval={approval} {...handoff} /></div>;
   if (row.kind === 'user') return <OwnerMessage>{row.text}</OwnerMessage>;
   const member = history.members.get(row.actor);
   const tools = row.kind === 'tools' ? row : row.tools;
@@ -214,7 +214,7 @@ export function ThreadLog({ runId, names, composer, history, revision, error, re
         return <article className="thread-row" key={item.key} data-index={item.index} ref={virtual.measureElement} tabIndex={-1}
           style={{ transform: 'translateY(' + item.start + 'px)' }}>
           {conversation ? <ConversationItem row={row} history={history} names={names} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)}
-            approval={approvalFor(row)} handoff={handoffFor(row)} />
+            approval={approvalFor(row)} />
           : <Row row={row} names={names} expanded={expanded.has(row.key)} toggle={() => toggle(row.key)} {...handoffFor(row)} approval={approvalFor(row)} />}
         </article>;
       })}</div>
