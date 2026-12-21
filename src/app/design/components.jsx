@@ -261,12 +261,14 @@ export function ApprovalCard({ role = 'author', title, detail, added, removed, l
 
 // Enter sends, Shift+Enter adds a line. Send is off while the message is empty.
 // Attach, the @mention chip and the model chip appear only when their handler is given (no unwired controls).
-export function Composer({ value, onChange, onSend, onAttach, mention, onMention, model, modelLevel = 2, onModel, placeholder = 'Message the crew, or @mention one agent' }) {
-  const empty = !value?.trim();
+export function Composer({ value, onChange, onSend, onAttach, mention, onMention, model, modelLevel = 2, onModel, busy, children,
+  placeholder = 'Message the crew, or @mention one agent' }) {
+  const empty = busy || !value?.trim();
   return <div className="rc-composer">
-    <textarea aria-label="Message the crew" placeholder={placeholder} rows={1} value={value} onChange={event => onChange?.(event.target.value)}
+    <textarea aria-label="Message the crew" readOnly={busy} placeholder={placeholder} rows={1} value={value} onChange={event => onChange?.(event.target.value)}
       onKeyDown={event => { if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return; event.preventDefault(); if (!empty) onSend?.(); }} />
     <div className="rc-composer-bar">
+      {children}
       {onAttach && <Button variant="ghost" className="rc-icon-btn" aria-label="Attach files" onClick={onAttach}>
         <Glyph size={15}><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7" /></Glyph>
       </Button>}

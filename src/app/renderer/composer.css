@@ -1,7 +1,18 @@
 .composer { border-top:1px solid var(--border-subtle); padding:var(--space-8) var(--space-12); background:var(--bg-surface); flex:0 0 auto; }
+.conversation-composer { display: flex; flex-direction: column; background: transparent; border: 0; padding: 0 12px 12px; }
+.conversation-composer .composer-hint { order: -1; margin: 0 0 var(--space-4); }
+.conversation-composer textarea { field-sizing: content; max-height: calc(6lh + 12px); }
+.conversation-composer select { height: 26px; min-height: 0; max-width: 55%; width: auto; min-width: 0; field-sizing: content;
+  appearance: none; padding: 0 7px;
+  background: transparent; border: 0; border-radius: var(--radius-md); font: inherit; font-size: 12px; font-weight: 500;
+  color: var(--accent-text); cursor: pointer; }
+.conversation-composer select:hover { background: var(--bg-hover); }
+.conversation-composer option { background: var(--bg-raised); color: var(--text-primary); }
+.recipient-model { color: var(--text-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conversation-composer:not(:focus-within) .composer-hint:not([data-feedback]) { display: none; }
 .composer-row { display:grid; grid-template-columns:auto 1fr auto; gap:var(--space-8); align-items:center; }
 .composer-to { display:flex; flex-direction:row; align-items:center; gap:var(--space-8); font-size:var(--type-label-size); color:var(--text-secondary); }
-.composer textarea { resize:vertical; min-height:2rem; max-height:12rem; font:inherit; color:var(--text-primary); background:var(--bg-surface);
+.composer-row textarea { resize:vertical; min-height:2rem; max-height:12rem; font:inherit; color:var(--text-primary); background:var(--bg-surface);
   border:1px solid var(--border-subtle); border-radius:var(--radius-control); padding:var(--space-4) var(--space-8); }
 /* The thread flattens its buttons, so the composer's one action keeps its primary look. */
 .composer button.primary:not(:disabled) { background:var(--accent-solid); color:var(--text-on-accent); border-color:var(--accent-solid); }

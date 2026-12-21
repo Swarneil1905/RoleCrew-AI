@@ -32,7 +32,7 @@ function Workspace({ run, client, refresh, view = { tab: 'thread' }, navigate, c
   // The native layout names the four views for the owner: Conversation, Plan, Changes and Trace.
   const items = [{ id: 'thread', label: 'Conversation' }, { id: 'diff', label: files ? `Changes · ${files} ${files === 1 ? 'file' : 'files'}` : 'Changes' },
     { id: 'ledger', label: 'Plan' }, { id: 'inspector', label: 'Trace' }];
-  const composer = <Composer run={run} client={client} refresh={refresh} onNewRun={onNewRun} />;
+  const composer = <Composer conversation={!native} run={run} client={client} refresh={refresh} onNewRun={onNewRun} />;
   // Workbench shows the v0.3 conversation; there a briefing is offered once the run has ended, however it ended. Native keeps the log.
   const ended = ['completed', 'failed', 'cancelled'].includes(run.state);
   const openBriefing = native || ended ? () => { setBriefing(true); select('thread'); } : undefined;

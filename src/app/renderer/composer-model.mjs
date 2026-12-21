@@ -7,6 +7,7 @@ export function recipients(agents) {
 }
 
 // The main agent is addressed unless the owner picks someone else.
+export const recipientModel = (agents, target) => target === 'all' ? null : agents.find(agent => agent.agentId === target)?.model || null;
 export const defaultRecipient = agents => agents[0]?.agentId ?? 'all';
 
 export function hintFor(value, agents) {
