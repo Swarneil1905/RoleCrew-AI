@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useReducer, useState } from 'react';
 import { Briefing } from './Briefing.jsx';
-import { LedgerPanel } from './LedgerPanel.jsx';
+import { RunStage } from './RunStage.jsx';
 import { LedgerTab } from './LedgerTab.jsx';
 import { DiffReview } from './DiffReview.jsx';
 import { RunInspector } from './RunInspector.jsx';
@@ -89,8 +89,9 @@ function Workspace({ run, client, refresh, view = { tab: 'thread' }, navigate, c
     return briefingOpen ? briefingView() : log;
   }
   if (!native) {
-    // v0.3 (RD-05): Crew shows an open briefing, or the plan until the crew graph lands; the conversation sits beside.
-    const v3pane = tab => tab === 'thread' ? briefingOpen ? briefingView() : <LedgerPanel model={history.ledger} revision={history.ledger.revision} />
+    const v3pane = tab => tab === 'thread' ? briefingOpen ? briefingView() :
+      <RunStage run={run} history={history} error={error} retry={retry} readArtifact={readArtifact}
+        openSpan={spanSeq => { navigate?.({ type: 'selectPanel', panelTab: 'Trace' }); select('inspector', { spanSeq }); }} />
       : tab === 'inspector' && panelTab !== 'Trace' ? <RunPanelView panel={panelTab} run={run} client={client} history={history} revision={revision}
         error={error} retry={retry} connected={connected} openSpan={spanId => select('inspector', { spanId })} />
       : pane(tab);

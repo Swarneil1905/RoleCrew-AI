@@ -272,8 +272,8 @@ app.once('browser-window-created', (_event, window) => {
         event(6, 'rolecrew.ledger.updated', {section:'decisions', op:'append', value:'Include refunds'}),
         {...event(7, 'rolecrew.usage.recorded', {turnId:'trace-turn',tokensIn:12,tokensOut:8,usd:'0.0125',priceStatus:'known'}), actor:{kind:'agent',id:'analyst'}}
       ]);
-      // The Crew tab shows the compact plan until the crew graph lands (RD-05); the full Plan tab updates live from events.
-      assert.equal(await js('!!document.querySelector(".run-frame-body .run-ledger")'), true);
+      // Crew activity and the full Plan tab share the same recorded plan.
+      await until("document.querySelector('.run-activity [data-state=done]')?.textContent.includes('Trace sales receipts')");
       await runTab('Plan');
       await until("document.querySelector('.ledger-tab')?.innerText.includes('Done')");
       const ledger = await js("document.querySelector('.ledger-tab').innerText");
@@ -298,10 +298,10 @@ app.once('browser-window-created', (_event, window) => {
       assert.match(await js("document.querySelector('.ledger-stall').textContent"), /already re-planned once; at 3 the run asks you/);
       writeFileSync(path.join(screenshotDir, 'live-ledger-tab.png'), (await contents.capturePage()).toPNG());
       await runTab('Crew');
-      await until("document.querySelector('.run-ledger')?.innerText.includes('analyst · Done')");
-      assert.match(await js("document.querySelector('.run-ledger').innerText"), /0 of 3/);
+      await until("document.querySelector('.run-activity [data-state=done]')?.textContent.includes('analyst')");
+      assert.equal(await js("!!document.querySelector('.run-activity .rc-step-badge')"), false);
       assert.equal(await js("document.querySelector('.run-frame-head [role=tab][aria-selected=true]').textContent"), 'Crew');
-      writeFileSync(path.join(screenshotDir, 'live-ledger.png'), (await contents.capturePage()).toPNG());
+      writeFileSync(path.join(screenshotDir, 'live-activity.png'), (await contents.capturePage()).toPNG());
       await click('Pause'); await until(`document.querySelector('.run-frame-title').textContent.includes('Paused')`);
       await click('Resume'); await until(`document.querySelector('.run-frame-title').textContent.includes('Running')`);
       runs.push({ runId: 'second-run', crewId: 'ollama:test-model', goal: 'Second independent run', state: 'running', lastSeq: 4 });
@@ -314,7 +314,7 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js(detailTop), detailBefore, 'The Workbench stop confirm does not push the run down (QA-12)');
       await js(`document.querySelectorAll('.run-row')[1].click()`);
       await until(`document.querySelector('.run-frame-title').textContent.includes('Second independent run')`);
-      await until(`document.querySelector('.run-ledger')?.innerText.includes('No usage recorded.')`);
+      await until(`!document.querySelector('.run-activity .rc-step') && !!document.querySelector('.run-stage, #Run-body [role=status]')`);
       assert.equal(await js(`!!document.querySelector('.stop-confirm')`), false, 'Switching runs must discard the previous stop confirmation');
       assert.equal(requests.some(request => request.method === 'runs.stop'), false, 'Switching runs cannot stop either run');
       // Trace keeps what the bottom panel showed; the chosen view survives a reload, as the panel tab did.

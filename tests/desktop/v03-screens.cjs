@@ -5,8 +5,53 @@
 // Entry shape: name: { fixture: 'fixture-name', open: async page => { ...clicks that reach the state... } }
 const { pathToFileURL } = require('node:url');
 const { buildGallery } = require('./build-gallery.cjs');
+const assert = require('node:assert/strict');
 
 const screens = {
+  '01-run-stage': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC',
+    open: async page => {
+      await page.locator('.run-row', { hasText: 'Q3 donor retention brief' }).click();
+      const spinner = page.locator('.run-graph .rc-spinner');
+      await spinner.waitFor();
+      const toolbar = page.getByRole('toolbar', { name: 'Canvas' });
+      const motion = locator => locator.evaluate(el => getComputedStyle(el).animationName);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      assert.equal(await motion(spinner), 'rc-spin');
+      await toolbar.getByText('Pause motion').press('Enter');
+      assert.equal(await motion(spinner), 'none');
+      await toolbar.getByText('Play motion').press('Enter');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      assert.equal(await motion(spinner), 'none');
+      await page.locator('.run-card').click();
+      const graph = page.getByRole('img', { name: /patch-author.*Waiting for you/ });
+      await graph.waitFor();
+      await page.locator('.run-activity .rc-step-badge').waitFor();
+      assert.equal(await graph.getAttribute('aria-live'), 'polite');
+      const flow = graph.locator('.rc-wire--flow');
+      assert.equal(await flow.count(), 1);
+      const animation = () => motion(flow);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      assert.equal(await animation(), 'rc-flow');
+      const size = async () => (await graph.boundingBox()).width;
+      const fitted = await size();
+      await toolbar.getByRole('button', { name: 'Zoom in' }).press('Enter');
+      assert.ok(await size() > fitted);
+      await toolbar.getByRole('button', { name: 'Fit' }).press('Enter');
+      assert.equal(await size(), fitted);
+      await toolbar.getByRole('button', { name: 'Zoom out' }).press('Enter');
+      assert.ok(await size() < fitted);
+      await toolbar.getByRole('button', { name: 'Fit' }).press('Enter');
+      assert.equal(await size(), fitted);
+      await toolbar.getByText('Pause motion').press('Enter');
+      assert.equal(await animation(), 'none');
+      await toolbar.getByText('Play motion').press('Enter');
+      assert.equal(await animation(), 'rc-flow');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      assert.equal(await animation(), 'none');
+      const before = await graph.screenshot();
+      await page.waitForTimeout(200);
+      assert.ok(before.equals(await graph.screenshot()), 'reduced motion keeps the stage still');
+    } },
   // RD-03: the component gallery, opened in the app window.
   // RD-04: the title bar and rail, with the waiting run open so Runs is selected and Review shows its badge.
   '01-run-shell': { fixture: 'bug-fix-waiting', open: async page => { await page.locator('.run-row').first().click(); await page.locator('.approval-card.awaiting').waitFor(); } },

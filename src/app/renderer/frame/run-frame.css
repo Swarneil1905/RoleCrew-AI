@@ -26,7 +26,7 @@
 .run-frame-body > .run-inspector, .run-frame-trace-panel { padding: var(--space-16) var(--space-24); }
 .run-frame-trace-panel { display: flex; flex-direction: column; }
 .run-frame-trace-panel > * { flex: 1 1 auto; min-height: 0; }
-.run-frame-body > .run-ledger, .run-frame-body > .diff-review { border-inline-start: 0; }
+.run-frame-body > .diff-review { border-inline-start: 0; }
 .run-frame-trace-views { padding: 12px 28px 0; }
 .run-frame-conversation { flex: 1 1 440px; min-width: 360px; display: flex; flex-direction: column; min-height: 0; }
 .run-frame-conversation > * { flex: 1 1 auto; min-height: 0; }

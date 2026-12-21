@@ -1,0 +1,21 @@
+.run-stage { display: flex; flex-direction: column; line-height: 20px; }
+.run-graph { flex: none; position: relative; height: 300px; border-bottom: 1px solid var(--border-subtle); }
+.stage-viewport { height: 100%; overflow: auto; }
+.stage-drawing { position: relative; width: 699px; margin: auto; overflow: hidden; }
+.stage-drawing > svg { position: absolute; left: 0; top: 0; }
+.stage-drawing .rc-node-head > div { flex: 1; }
+.stage-drawing :is(.rc-node-name, .rc-type, .rc-node-status) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-drawing .rc-node-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.stage-drawing .rc-node:is([data-state='failed'], [data-state='blocked']) .rc-dot { background: var(--state-danger); }
+.run-graph[data-paused='true'] :is(.rc-wire--flow, .rc-spinner) { animation: none; }
+.run-activity { flex: 1; min-height: 0; overflow: auto; padding: 18px 28px 0; display: flex; flex-direction: column; gap: 14px; overflow-wrap: anywhere; }
+.run-activity header { display: flex; align-items: center; color: var(--text-muted); font-size: 12px; }
+.run-activity h2 { margin: 0; flex: 1; font-size: 13px; font-weight: 600; color: var(--text-primary); line-height: 20px; }
+.run-activity .rc-mono { font-size: 12px; color: var(--text-body); }
+.run-activity .rc-step-badge { flex: none; }
+.activity-handoff { font-size: 13px; color: var(--text-secondary); }
+.activity-handoff button { color: var(--accent-text); }
+.run-stage footer { flex: none; display: flex; gap: 20px; height: 40px; align-items: center; padding: 0 28px;
+  border-top: 1px solid var(--border-subtle); font-size: 12px; color: var(--text-muted); }
+.run-stage footer b { color: var(--text-primary); font-weight: inherit; }
+.run-stage footer span:last-child { margin-left: auto; }

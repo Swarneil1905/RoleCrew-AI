@@ -299,8 +299,8 @@ internal static class UiFixture
             await Task.Delay(20, timeout.Token);
         }
         // The plan the canvas shows as 2 of 4, set once the run waits for the owner, so no stall check sees an idle plan.
-        runs.Ledger.SetPlan(fix, [new("plan", "Plan agreed"), new("test", "Failing test written"), new("fix", "Apply the fix"),
-            new("review", "Review by patch-reviewer")]);
+        runs.Ledger.SetPlan(fix, [new("plan", "Plan agreed", "debate-skeptic"), new("test", "Failing test written", "patch-author"),
+            new("fix", "Apply the fix", "patch-author"), new("review", "Review by patch-reviewer", "patch-reviewer")]);
         runs.Ledger.SetStep(fix, "plan", StepStatus.Done);
         runs.Ledger.SetStep(fix, "test", StepStatus.Done);
         runs.Ledger.SetStep(fix, "fix", StepStatus.Working);

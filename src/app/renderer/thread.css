@@ -52,5 +52,3 @@
 .run-conversation .thread-state { font-size: 11px; }
 .conversation-tools { margin: 0; padding: 0 0 0 16px; color: var(--text-muted); font-size: 12px; line-height: 18px; }
 .conversation-tools .rc-mono { color: var(--text-body); }
-.conversation-handoff { display: grid; grid-template-columns: minmax(5ch,auto) minmax(6ch,14ch) minmax(0,1fr); gap: var(--space-12);
-  align-items: baseline; padding: var(--space-8) 0; border-block: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 12px; }

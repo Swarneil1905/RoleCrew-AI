@@ -140,12 +140,17 @@ export function NodeCard({ role, name, type, body, status, state = 'idle', tags 
   </div>;
 }
 
+export function ConnectorLayer({ width, height, edges }) {
+  return <svg aria-hidden="true" width={width} height={height}>{edges.map((edge, i) =>
+    <Connector key={i} from={edge.from} to={edge.to} route={edge.route} flow={edge.flow} tone={edge.tone} />)}</svg>;
+}
+
 // A curved wire between two points, for use inside an <svg>. tone: line, pending, waiting, accent.
-export function Connector({ from, to, tone = 'line', flow }) {
+export function Connector({ from, to, tone = 'line', flow, route }) {
   const [x1, y1] = from, [x2, y2] = to;
   const dx = Math.max(40, Math.abs(x2 - x1) * 0.5);
   const c1 = x2 > x1 ? x1 + dx : x1 - dx, c2 = x2 > x1 ? x2 - dx : x2 + dx;
-  return <path d={`M${x1} ${y1} C${c1} ${y1}, ${c2} ${y2}, ${x2} ${y2}`} className={cx('rc-wire', tone !== 'line' && `rc-wire--${tone}`, flow && 'rc-wire--flow')} />;
+  return <path d={route || `M${x1} ${y1} C${c1} ${y1}, ${c2} ${y2}, ${x2} ${y2}`} className={cx('rc-wire', tone !== 'line' && `rc-wire--${tone}`, flow && 'rc-wire--flow')} />;
 }
 
 export function EdgeLabel({ x, y, tone, children }) {
@@ -165,14 +170,14 @@ export function CanvasToolbar({ onZoomOut, onFit, onZoomIn, motion = true, onTog
 // steps: [{ title, state: 'done' | 'current' | 'next', items?: [], badge? }]
 export function ThoughtChain({ steps, label = 'Plan' }) {
   return <ol aria-label={label} style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-    {steps.map((step, index) => <li key={step.title} className="rc-step" data-state={step.state}>
+    {steps.map((step, index) => <li key={step.id ?? step.title} className="rc-step" data-state={step.state}>
       {index < steps.length - 1 && <span className="rc-step-line" aria-hidden="true" />}
       <span className="rc-step-mark">{step.state === 'done' ? <span className="rc-step-done"><Glyph size={11} width={3}><path d="m5 12 5 5 9-10" /></Glyph></span>
         : step.state === 'current' ? <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" className="rc-step-current"><circle cx="12" cy="12" r="9" strokeWidth="2.25" strokeDasharray="4 3" /></svg>
           : <span className="rc-step-next" />}</span>
       <div className="rc-step-body">
         <div className="rc-step-title">{step.title}{step.badge && <span className="rc-step-badge">{step.badge}</span>}</div>
-        {(step.items ?? []).map(item => <div key={item} className="rc-step-item"><span>·</span><span>{item}</span></div>)}
+        {(step.items ?? []).map((item, i) => <div key={i} className="rc-step-item"><span>·</span><span>{item}</span></div>)}
       </div>
     </li>)}
   </ol>;

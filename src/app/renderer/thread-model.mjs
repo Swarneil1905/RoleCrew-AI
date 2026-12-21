@@ -1,10 +1,12 @@
 import { LedgerModel, ledgerAuthor } from './ledger-model.mjs';
 import { AgentOutput } from './agent-output.mjs';
+import { RunStage } from './run-stage-model.mjs';
 
 export const filters = ['All', 'Needs you', 'Handoffs', 'Decisions', 'Tools'];
 const filterKinds = { Handoffs: 'handoff', Decisions: 'decision', Tools: 'tools' };
 
 export class ThreadHistory {
+  stage = new RunStage();
   successfulTurns = new Set();
   output = new AgentOutput();
   ledger = new LedgerModel();
@@ -44,6 +46,7 @@ export class ThreadHistory {
     for (const event of events) {
       if (event.seq <= this.lastSeq) continue;
       this.lastSeq = event.seq;
+      this.stage.append(event);
       this.events.push({ seq: event.seq, at: event.at, type: event.type, actor: event.actor.id || event.actor.kind });
       const p = event.payload;
       // Overlapping handoffs share the same committed envelopes. Outside a handoff
