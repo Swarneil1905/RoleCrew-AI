@@ -33,7 +33,7 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   await until(`!!document.querySelector('[data-run-id="keys-run"]')`);
   await js(`document.querySelector('[data-run-id="keys-run"]').click()`);
   await until(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent === 'Keyboard map' && document.querySelectorAll('.thread-row').length >= 3`);
-  const focusedRow = `document.activeElement?.closest?.('.thread-row')?.textContent || ''`;
+  const focusedRow = `document.activeElement?.closest?.('.thread-row')?.querySelector('.approval-card')?.getAttribute('aria-label') || ''`;
   const decisions = () => requests.filter(request => request.method === 'approvals.decide' && request.params.approvalId.startsWith('keys-'));
 
   // J and K move through rows, Enter expands a tool row, F focuses the filter. The conversation shows the tool line and the
@@ -73,6 +73,7 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   assert.equal(await js(`document.querySelector('.run-frame-title h1, .run-heading h1')?.textContent`), 'Keyboard map', 'Ctrl+N does not fire while typing');
   press('Enter', 'shift');
   typeText('Retry later');
+  await until(`document.activeElement.value?.endsWith('Retry later')`);
   assert.equal(await js(`document.activeElement.value`), 'Hold jk\nRetry later', 'Shift+Enter adds a line');
 
   // Approval to diff by keyboard: Show changes, Alt+Down twice in the patch, back with Ctrl+Shift+Tab; the draft survives.

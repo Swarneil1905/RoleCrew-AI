@@ -43,7 +43,7 @@ const withCode = text => String(text).split(/`([^`\n]+)`/).map((part, index) => 
 // The v0.3 Workbench conversation (RD-05 part 3): the owner on the right, each agent with its tile, model and time,
 // a turn's tool calls as one line under its message, and the approvals.
 function ConversationItem({ row, history, names, expanded, toggle, approval }) {
-  if (row.approvalId) return <ApprovalRow row={row} {...approval} />;
+  if (row.approvalId) return <ApprovalRow row={row} {...approval} history={history} actorName={names?.[row.actor]} />;
   if (row.kind === 'user') return <OwnerMessage>{row.text}</OwnerMessage>;
   const member = history.members.get(row.actor);
   const tools = row.kind === 'tools' ? row : row.tools;
@@ -184,7 +184,8 @@ export function ThreadLog({ runId, names, composer, history, revision, error, re
     const node = viewport.current.querySelector('[data-index="' + target + '"]');
     if (node) { node.focus({ preventScroll:true }); pendingFocus.current = null; }
   }
-  const approvalFor = row => ({ runId, decide, submission: submissions.current.get(row.key), showPacket: (row, trigger) => setSheet({ row, trigger }),
+  const approvalFor = row => ({ runId, decide, submission: submissions.current.get(row.key),
+    showPacket: (row, trigger, edit) => setSheet({ row, trigger, edit }),
     showChanges });
   const handoffFor = row => ({ artifact: history.artifacts.get(row.artifact), readArtifact, openSpan,
     openTrace: (trace, trigger) => setTraceView({ trace, trigger, events: handoffTraceEvents(row.trace, trace) }) });
@@ -221,7 +222,7 @@ export function ThreadLog({ runId, names, composer, history, revision, error, re
     </div>
     {history.working && <WorkingLine working={history.working} />}
     {composer}
-    {sheet && <PacketSheet row={sheet.row} onClose={closeSheet} />}
+    {sheet && <PacketSheet row={sheet.row} onClose={closeSheet} edit={sheet.edit} />}
     {traceView && <TraceDialog {...traceView} close={() => {
       setTraceView(null);
       requestAnimationFrame(() => (traceView.trigger.isConnected ? traceView.trigger : viewport.current)?.focus({ preventScroll: true }));

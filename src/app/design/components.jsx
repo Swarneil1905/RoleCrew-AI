@@ -236,9 +236,11 @@ export function ExpandChip({ expanded, onClick, children }) {
 }
 
 // Approve is the primary action; Ctrl+Enter anywhere in the card approves.
-export function ApprovalCard({ role = 'author', title, detail, added, removed, lines = [], onApprove, onReview, onReject }) {
+export function ApprovalCard({ role = 'author', title, detail, added, removed, lines = [], onApprove, onReview, onReject, busy, blocked }) {
   return <section aria-label="Approval needed" className="rc-approval"
-    onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.repeat) { event.preventDefault(); onApprove?.(); } }}>
+    onKeyDown={event => { if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.repeat || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (!busy && !blocked && !event.nativeEvent.isComposing) onApprove?.(); }}>
     <div className="rc-approval-head">
       <AgentTile role={role} size={26} />
       <div><h3>{title}</h3><p>{detail}</p></div>
@@ -248,10 +250,11 @@ export function ApprovalCard({ role = 'author', title, detail, added, removed, l
     {lines.length > 0 && <div className="rc-mono rc-diff">{lines.map((line, index) =>
       <div key={index} className={line.kind === 'add' ? 'rc-diff-add' : 'rc-diff-del'}>{line.kind === 'add' ? '+' : '−'} {line.text}</div>)}</div>}
     <div className="rc-approval-actions">
-      <Button variant="primary" size={30} onClick={onApprove} aria-keyshortcuts="Control+Enter">Approve <Kbd onAccent hidden>Ctrl ↵</Kbd></Button>
-      <Button size={30} onClick={onReview}>Review changes</Button>
+      <Button variant="primary" size={30} data-approve disabled={busy || blocked} onClick={onApprove} aria-keyshortcuts="Control+Enter">
+        Approve <Kbd onAccent hidden>Ctrl ↵</Kbd></Button>
+      <Button size={30} data-changes onClick={onReview}>Review changes</Button>
       <i aria-hidden="true" />
-      <Button variant="ghost" size={30} onClick={onReject}>Reject</Button>
+      <Button variant="ghost" size={30} data-reject disabled={busy} aria-keyshortcuts="Control+Shift+Backspace" onClick={onReject}>Reject</Button>
     </div>
   </section>;
 }

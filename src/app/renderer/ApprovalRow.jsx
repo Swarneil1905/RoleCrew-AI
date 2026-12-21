@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clearDraft, readDraft, saveDraft } from './approval-drafts.mjs';
 import { approveParams, canApprove as canApproveRow, reusable, ruleScope } from './review-model.mjs';
+import { ApprovalCard, Button } from '../design/components.jsx';
+import { editPreview, memberRole } from './conversation-model.mjs';
 import './approval.css';
 
 const stateLabels = { approve: 'Approved', reject: 'Rejected', edit: 'Instruction revised' };
@@ -18,7 +20,7 @@ function Paths({ files }) {
     : <span>{Array.isArray(files) ? 'None' : 'File list unavailable'}</span>;
 }
 
-export function PacketSheet({ row, onClose }) {
+export function PacketSheet({ row, onClose, edit }) {
   const dialog = useRef(null);
   useEffect(() => {
     const sheet = dialog.current;
@@ -36,6 +38,10 @@ export function PacketSheet({ row, onClose }) {
     <h3>Files sent</h3>
     <p>{typeof preview?.packet === 'string' ? 'None. This dispatch contains text only.' : 'Dispatch file information unavailable.'}</p>
     {row.request?.turnId && <><h3>Operation requested</h3><pre>{row.text}</pre><h3>Affected files</h3><Paths files={row.request.files} /></>}
+    {edit && row.rule && <p>{row.rule}</p>}
+    {edit && preview?.estTokensIn != null && <p>{preview.estTokensIn} input · {preview.estTokensOut} output tokens</p>}
+    {edit && <p>{preview?.estUsd == null ? 'Price unknown' : '$' + preview.estUsd + ' est.'}</p>}
+    {edit && row.pending && <Button onClick={() => { onClose(); edit(); }}>Edit instruction</Button>}
   </dialog>, document.body);
 }
 
@@ -51,7 +57,7 @@ export function useDraft(runId, row) {
   return [draft, update];
 }
 
-export function ApprovalRow({ row, runId, showPacket, showChanges, decide, submission }) {
+export function ApprovalRow({ row, runId, showPacket, showChanges, decide, submission, history, actorName }) {
   const [{ mode, note }, updateDraft] = useDraft(runId, row);
   const chosen = useRef(false); // Focus the note only when the owner picks an action, not when a saved draft remounts.
   const setNote = value => updateDraft({ note: value });
@@ -88,6 +94,17 @@ export function ApprovalRow({ row, runId, showPacket, showChanges, decide, submi
     if (alwaysAllowRuleId) params.alwaysAllowRuleId = alwaysAllowRuleId;
     decide(row, params);
   }
+  const edit = history && !mode && !dispatch && showChanges && editPreview(row, history.diffs);
+  if (edit) return <div className="approval-card awaiting compact-edit" aria-label={row.text} role="group">
+    <ApprovalCard role={memberRole(history.members.get(row.actor), row.actor)}
+      title={<button type="button" className="rc-edit-title" data-packet title="Show what will be sent"
+        onClick={event => showPacket(row, event.currentTarget, () => selectMode('edit'))}>Edit {edit.path}</button>}
+      detail={(actorName || row.actor) + ' · nothing is written until you approve'} added={edit.added} removed={edit.removed} lines={edit.lines}
+      busy={busy} blocked={!canApprove} onApprove={() => submit('approve')} onReject={() => selectMode('reject')}
+      onReview={() => showChanges({ path: edit.path, proposalId: request.proposalId, beforeSeq: row.requestSeq })} />
+    {busy && <small role="status">Waiting for the recorded decision…</small>}
+    {submission?.error && <p role="alert">{submission.error}</p>}
+  </div>;
   return <section className={'approval-card' + (row.pending ? ' awaiting' : '')} aria-label={row.text}>
     <header><strong>{row.text}</strong><span>{stateLabels[row.state] || row.state}</span></header>
     {row.pending && <div className="approval-meta">

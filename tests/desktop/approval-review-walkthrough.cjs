@@ -43,7 +43,7 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
   await thread();
 
   // Type a rejection note, then leave and come back through Show changes.
-  await js(`[...${card('Write the second revision')}.querySelectorAll('button')].find(b => b.textContent === 'Reject with note').click()`);
+  await js(`${card('Write the second revision')}.querySelector('[data-reject]').click()`);
   await until(`!!${card('Write the second revision')}.querySelector('textarea')`);
   const note = 'Keep the earlier rounding.\nThen rerun the report.';
   await js(`{ const el = ${card('Write the second revision')}.querySelector('textarea');

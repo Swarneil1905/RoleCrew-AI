@@ -1,6 +1,14 @@
 .approval-card { background:var(--bg-raised); border:1px solid var(--border-subtle); border-radius:var(--radius-popover); padding:var(--space-12);
   display:grid; gap:var(--space-8); }
 .approval-card.awaiting { border-inline-start:3px solid var(--state-waiting); }
+.approval-card.compact-edit { align-self: stretch; background: none; padding: 0; border: 0; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.compact-edit .rc-approval p { margin: 2px 0 0; }
+.compact-edit .rc-approval-actions { flex-wrap: wrap; }
+.compact-edit .rc-kbd--on-accent { background: var(--accent-solid-active); }
+.compact-edit .rc-diff { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rc-edit-title { min-height: 0; font: inherit; letter-spacing: inherit;
+  color: inherit; padding: 0; background: none; border: 0; text-align: left; overflow-wrap: anywhere; }
+.rc-edit-title:hover { text-decoration: underline; }
 .approval-card header,.packet-sheet header { display:flex; flex-wrap:wrap; justify-content:space-between; gap:var(--space-8); align-items:baseline; }
 .approval-card header span,.approval-meta,.approval-rule { color:var(--text-secondary); font-size:var(--type-label-size); }
 .approval-card.awaiting header span { color:var(--state-waiting); }

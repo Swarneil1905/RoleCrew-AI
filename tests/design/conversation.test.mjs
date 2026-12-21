@@ -1,11 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ThreadHistory } from '../../src/app/renderer/thread-model.mjs';
-import { conversationFilters, conversationItems, memberRole, toolSummary } from '../../src/app/renderer/conversation-model.mjs';
+import { editPreview, conversationFilters, conversationItems, memberRole, toolSummary } from '../../src/app/renderer/conversation-model.mjs';
 import { clockTime } from '../../src/app/renderer/run-header-model.mjs';
 
 // RD-05 part 3: the Workbench conversation shows what the owner and agents said, one line for each turn's tools,
 // and the approvals. Speaker picks, state sentences and handoffs are crew activity, not conversation.
+test('a compact edit uses the single file revision recorded before this request', () => {
+  const path = 'src/main.js', approval = { pending: true, requestSeq: 3, request: { kind: 'write', proposalId: 'p', files: [path] } };
+  const first = { path, seq: 2, added: 1, removed: 1, patch: '@@ -1 +1 @@\n-before\n+after' };
+  const later = { path, seq: 4, patch: '+unrelated' };
+  const diffs = new Map([['p', { id: 'p', files: new Map([[path, later]]), history: new Map([[path, [first, later]]]) }]]);
+  const view = editPreview(approval, diffs);
+  assert.deepEqual(view.lines.map(line => line.text), ['before', 'after']);
+  assert.deepEqual([view.added, view.removed], [1, 1]);
+  assert.equal(editPreview({ ...approval, requestSeq: 1 }, diffs), null);
+  assert.equal(editPreview({ ...approval, pending: false }, diffs), null);
+  for (const extra of [{ kind: 'command' }, { files: [path, 'b'] }, { proposalId: null }])
+    assert.equal(editPreview({ ...approval, request: { ...approval.request, ...extra } }, diffs), null);
+});
+
 function run() {
   const history = new ThreadHistory();
   let seq = 0;
