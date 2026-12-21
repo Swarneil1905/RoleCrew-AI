@@ -14,16 +14,31 @@ internal static class UiFixture
             ct.ThrowIfCancellationRequested();
             var json = request.RequestUri?.AbsolutePath switch
             {
+                "/api/version" => """{"version":"0.40.21"}""",
                 "/api/tags" => """
-                    {"models":[{"name":"qwen3:8b"},{"name":"gemma3:4b"},{"name":"qwen3:4b"},
-                               {"name":"qwen3:14b"},{"name":"llama3.2:3b"},{"name":"gemma3:12b"}]}
+                    {"models":[{"name":"qwen3:8b","size":5225388164},{"name":"qwen3.5:4b","size":3324173934},
+                               {"name":"qwen3:4b","size":2497293931},{"name":"gemma3:4b","size":3350272403},
+                               {"name":"qwen2.5:1.5b","size":986061892},{"name":"nomic-embed-text:latest","size":274302450}]}
                     """,
-                "/api/show" when (await request.Content!.ReadAsStringAsync(ct)).Contains("qwen3:8b", StringComparison.Ordinal)
-                    => """{"capabilities":["completion","tools"],"model_info":{"qwen3.context_length":40960}}""",
-                "/api/show" => """{"capabilities":["completion"]}""",
+                "/api/show" => Show(await request.Content!.ReadAsStringAsync(ct)),
                 _ => throw new HttpRequestException("Unexpected fixture provider request.")
             };
             return new HttpResponseMessage { Content = new StringContent(json) };
+        }
+
+        private static string Show(string request)
+        {
+            using var body = System.Text.Json.JsonDocument.Parse(request);
+            return body.RootElement.GetProperty("model").GetString() switch
+            {
+                "qwen3:8b" => """{"capabilities":["completion","tools","thinking"],"model_info":{"qwen3.context_length":40960}}""",
+                "qwen3.5:4b" => """{"capabilities":["completion","vision","tools","thinking"],"model_info":{"qwen35.context_length":262144}}""",
+                "qwen3:4b" => """{"capabilities":["completion","tools","thinking"],"model_info":{"qwen3.context_length":262144}}""",
+                "gemma3:4b" => """{"capabilities":["completion","vision"],"model_info":{"gemma3.context_length":131072}}""",
+                "qwen2.5:1.5b" => """{"capabilities":["completion","tools"],"model_info":{"qwen2.context_length":32768}}""",
+                "nomic-embed-text:latest" => """{"capabilities":["embedding"],"model_info":{"nomic-bert.context_length":2048}}""",
+                _ => throw new HttpRequestException("Unknown fixture model.")
+            };
         }
     }
 
@@ -132,7 +147,13 @@ internal static class UiFixture
         Timeline? timeline = null)
     {
         if (name == "empty-profile" || runs.List().Count != 0) return;
-        if (name == "mockup-v03") { await SeedV03Async(runs, crews, timeline!, profile!); return; }
+        if (name == "mockup-v03")
+        {
+            await SeedV03Async(runs, crews, timeline!, profile!);
+            connections!.List(); // First access seeds the default Ollama connection.
+            connections.SetEnabled("ollama", "qwen2.5:1.5b", false);
+            return;
+        }
         if (name == "showcase") { await SeedShowcaseAsync(runs, crews, connections!, profile!); return; }
         if (name == "mockup-v02") { await SeedMockupAsync(runs, crews, connections!, profile!); return; }
         var debate = name == "analyst-debate-done";

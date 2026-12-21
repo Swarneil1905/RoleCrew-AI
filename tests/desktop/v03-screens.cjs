@@ -26,6 +26,13 @@ function launchScreen(home) {
     await page.getByRole('radio', { name: /returns-service/ }).click();
     await page.getByRole('button', { name: 'Close workspace' }).click();
     await form.getByRole('button', { name: /Model/ }).click();
+    await page.getByRole('button', { name: 'Use lead model for everyone' }).waitFor();
+    const picker = page.getByRole('dialog').getByRole('combobox').first();
+    await picker.click();
+    const options = page.getByRole('listbox');
+    await options.getByRole('option', { name: /qwen3:8b/ }).waitFor();
+    assert.equal(await options.getByRole('option', { name: /nomic-embed-text|qwen2.5:1.5b/ }).count(), 0);
+    await picker.press('Escape');
     await page.getByRole('button', { name: 'Use lead model for everyone' }).click();
     await page.getByRole('button', { name: 'Close models' }).click();
     assert.deepEqual(await form.getByRole('alert').allTextContents(), []);
@@ -66,6 +73,66 @@ function launchScreen(home) {
 }
 
 const screens = {
+  '06-models': { fixture: 'mockup-v03', open: async page => {
+    await page.locator('nav [data-section=connections]').click();
+    await page.getByText('15.7 GB').waitFor();
+    await page.getByText('Embeddings only').waitFor();
+    await page.mouse.move(0, 0);
+  }, verify: async page => {
+    const table = page.getByRole('table', { name: 'Installed' });
+    const switches = table.getByRole('switch');
+    const button = name => page.getByRole('button', { name, exact: true });
+    assert.equal(await switches.count(), 5);
+    await button('Tools').press('Enter');
+    assert.equal(await switches.count(), 4);
+    await button('Vision').press('Space');
+    assert.equal(await switches.count(), 2);
+    await button('All').click();
+    await page.getByLabel('Search models').fill('nomic');
+    assert.equal(await switches.count(), 0);
+    await table.getByText('Embeddings only').waitFor();
+    await page.getByLabel('Search models').fill('');
+    const small = table.getByRole('switch', { name: /qwen2.5/ });
+    assert.equal(await small.isChecked(), false);
+    await small.press('Space');
+    await table.locator('[role=switch][aria-checked=true][aria-label*="qwen2.5"]').waitFor();
+    await button('Test again').press('Enter');
+    await button('Test again').waitFor();
+    assert.equal(await small.isChecked(), true);
+    await button('Download a model').press('Enter');
+    await page.locator('.download-form').waitFor();
+    await page.locator('.titlebar').getByRole('button', { name: 'Native', exact: true }).click();
+    await page.locator('nav [data-section=connections]').click();
+    await page.locator('[data-provider-row=ollama]').click();
+    const navigation = page.locator('.nav-toggle');
+    if (await navigation.getAttribute('aria-expanded') === 'false') await navigation.click();
+    await page.setViewportSize({ width: 853, height: 533 });
+    await table.waitFor();
+    assert.ok((await page.locator('.catalog-content').boundingBox()).width > 460, 'Native detail remains usable at 150% with navigation open');
+  } },
+  '07-settings': { fixture: 'mockup-v03', open: async page => {
+    await page.evaluate(() => localStorage.setItem('rolecrew.settings.v1', JSON.stringify({ version: 1, defaultWorkspace: '~/rolecrew-ui-test' })));
+    await page.reload();
+    await page.locator('nav [data-section=settings]').click();
+    await page.getByRole('button', { name: 'Cloud only' }).waitFor();
+    await page.locator('.status-bar > [data-status=health]:not([data-health=loading])').waitFor();
+    await page.mouse.move(0, 0);
+  }, verify: async page => {
+    const policy = name => page.getByRole('button', { name, exact: true });
+    const stop = page.getByRole('switch', { name: 'Confirm before stopping a run' });
+    assert.equal(await policy('Cloud only').getAttribute('aria-pressed'), 'true');
+    await policy('Cloud only').press('ArrowRight');
+    assert.equal(await policy('Never').getAttribute('aria-pressed'), 'true');
+    await policy('Every call').click();
+    await stop.press('Space');
+    await page.getByRole('radio', { name: 'Dark' }).press('ArrowRight');
+    await page.locator('html[data-theme=light]').waitFor();
+    await page.reload();
+    await page.locator('nav [data-section=settings]').click();
+    assert.equal(await policy('Every call').getAttribute('aria-pressed'), 'true');
+    assert.equal(await stop.isChecked(), false);
+    assert.equal(await page.getByRole('radio', { name: 'Light' }).isChecked(), true);
+  } },
   '02-home': launchScreen(true),
   '03-new-run': launchScreen(false),
   '04-review': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC', open: async page => {

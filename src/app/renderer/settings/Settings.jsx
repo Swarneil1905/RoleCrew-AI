@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { categories, searchSettings, settingDefs, shortcutRows } from '../settings-model.mjs';
 import { commands, shortcutLabel } from '../commands.js';
 import { SettingRow } from './SettingRow.jsx';
+import { SearchField } from '../../design/components.jsx';
+import { General } from './General.jsx';
 import './settings.css';
 
 const groups = defs => defs.reduce((all, def) => {
@@ -26,24 +28,24 @@ export function Settings(appearance) {
   const keys = category === 'keyboard' && !searching ? shortcuts
     : searching ? shortcuts.filter(row => words.every(word => `${row.label} ${row.keys} keyboard shortcut`.toLowerCase().includes(word))) : [];
   const title = searching ? 'Search results' : categories.find(item => item.id === category).label;
-  return <div className="settings-page">
-    {/* The tab already names the view, so its heading is for screen readers only; search sits at the top of the categories. */}
-    <h1 className="sr-only">Settings</h1>
+  return <div className="rc settings-page">
     <div className="settings-body">
       <nav aria-label="Settings categories" className="settings-nav">
-        <input type="search" aria-label="Search settings" placeholder="Search settings" value={query} onChange={event => setQuery(event.target.value)} />
+        <h1>Settings</h1>
+        <SearchField iconSize={14} label="Search settings" placeholder="Search settings" value={query} onChange={setQuery} />
         {categories.map(item => <button key={item.id} aria-current={!searching && item.id === category ? 'page' : undefined}
           onClick={() => { setQuery(''); setCategory(item.id); }}>{item.label}</button>)}
-        <p className="muted">Providers and API keys are under <strong>Models</strong>.</p>
       </nav>
-      <section className="settings-content" aria-label={title}>
+      <div key={title} className="settings-scroll" role="region" aria-label={title + ' settings'} tabIndex={0}>
+        {category === 'general' && !searching ? <General {...appearance} /> : <section className="settings-content" aria-label={title}>
         <h2>{title}</h2>
         {/* A section whose first row has the same name shows that row's label only (ANTI-SLOP rule 5). */}
         {groups(found).map(group => <section key={group.name} aria-label={group.name}>{group.defs[0].label !== group.name && <h3>{group.name}</h3>}
           {group.defs.map(def => <SettingRow key={def.id} def={def} appearance={appearance} />)}</section>)}
         {keys.length > 0 && <Shortcuts rows={keys} />}
         {searching && found.length === 0 && keys.length === 0 && <p role="status" className="muted">No settings match “{query.trim()}”.</p>}
-      </section>
+        </section>}
+      </div>
     </div>
   </div>;
 }

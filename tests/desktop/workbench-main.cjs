@@ -530,6 +530,8 @@ app.once('browser-window-created', (_event, window) => {
       await zoomed(1); await until(`${mono}.startsWith('"JetBrains Mono"')`);
       await click('Reset layout');
       await until(scheme + " === 'dark' && document.documentElement.dataset.theme === 'dark'");
+      assert.equal(await js(`!!document.querySelector('[aria-label="Resize sidebar"]')`), false, 'Settings owns the full editor');
+      await js(`document.querySelector('[data-section="runs"]').click()`);
       await until(`document.querySelector('[aria-label="Resize sidebar"]').getAttribute('aria-valuenow')==='240'`);
       await js(`document.querySelector('[data-section="connections"]').click()`);
       await until(`document.querySelector('main h1')?.textContent==='Models' && document.querySelector('[data-provider-row=ollama]')`);

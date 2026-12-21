@@ -1,4 +1,5 @@
 // Pure logic for the Models screen: provider catalog, status, labels and filters.
+import { formatBytes } from './local-model.mjs';
 import { loadCrew } from '../crew/crew-model.mjs';
 
 export const providerCatalog = [
@@ -32,6 +33,13 @@ export function keyNote(connection) {
 
 export const cloudNotice = provider =>
   provider.location === 'cloud' ? `Calls to ${provider.company} leave this computer and are billed to your key.` : null;
+
+export function installedStats(models, files) {
+  const chat = models.filter(model => !model.embeddingsOnly);
+  const known = files?.every(file => Number.isFinite(file.sizeBytes) && file.sizeBytes > 0);
+  const disk = known ? files.length ? formatBytes(files.reduce((sum, file) => sum + file.sizeBytes, 0)) : '0 B' : 'Unknown';
+  return { chat: chat.length, tools: chat.filter(model => model.supportsTools).length, disk };
+}
 
 export function filterModels(models, { query = '', location, tools, vision } = {}) {
   const needle = query.trim().toLowerCase();

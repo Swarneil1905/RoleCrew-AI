@@ -80,7 +80,7 @@ try
             FixtureChecks = fixture == "mockup-v03" ? UiFixture.V03Checks() : null,
 #endif
             Connections = new ConnectionService(profile, credentials, provider, catalog), Profile = profile, Catalog = catalog,
-            Ollama = new OllamaService(profile, catalog) }, Read, journal.LastSequence, new CoreLog(bootstrap.profilePath, credentials.Scrub));
+            Ollama = new OllamaService(profile, catalog, provider) }, Read, journal.LastSequence, new CoreLog(bootstrap.profilePath, credentials.Scrub));
     var serving = server.RunAsync(stop.Token, () => Console.WriteLine("READY"));
     var eof = Task.Run(async () => { while (await Console.In.ReadLineAsync() != null) { } await stop.CancelAsync(); });
     try { await await Task.WhenAny(serving, crewServing); }

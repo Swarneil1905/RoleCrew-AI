@@ -36,7 +36,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   const [showPreview, setShowPreview] = useState(false);
   const [loadedSeed, setLoadedSeed] = useState(null);
   const [cards, setCards] = useState([]);
-  const { models, connections, catalogError } = useChatCatalog(client, connected);
+  const { models, catalog, connections, catalogError } = useChatCatalog(client, connected);
   const [crewId, setCrewId] = useState(initialCrew), [goal, setGoal] = useState(''), [picked, setPicked] = useState({});
   const [fallback, setFallback] = useState(null), [approved, setApproved] = useState([]);
   const [recent, setRecent] = useState(() => readRecent(localStorage));
@@ -127,7 +127,8 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
       setApproved([]); onCreated(result);
     } catch (reason) { setError(errorText(reason)); } finally { setBusy(false); }
   }
-  if (surface !== 'native') return <Launch {...home} modelApproval={modelApproval} client={client} connected={connected} home={surface === 'home'}
+  if (surface !== 'native') return <Launch {...home} catalog={catalog}
+    modelApproval={modelApproval} client={client} connected={connected} home={surface === 'home'}
     goal={goal} setGoal={setGoal} card={card} cards={cards} setCrewId={chooseCrew} rows={rows} models={models} fallback={fallback}
     setFallback={setFallback} setPicked={setPicked} providers={providers} issues={visibleIssues} openModels={openModels} openCrew={openCrew}
     workspace={workspace} places={places} statuses={statuses} choose={choose} pickFolder={path => path ? pickFolder(path) : setWorkspace('')}
