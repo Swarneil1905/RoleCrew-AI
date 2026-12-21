@@ -49,7 +49,7 @@ test('one Electron owner per profile, authenticated reattachment and saved histo
   async function inspect() {
     first.send('inspect');
     const result = await take(value => typeof value === 'object' || value === 'inspection failed');
-    assert.equal(result.heading, 'RoleCrew AI');
+    assert.equal(result.heading, 'What should your crew work on?');
     assert.equal(result.message, 'Saved before restart');
     return result.pid;
   }

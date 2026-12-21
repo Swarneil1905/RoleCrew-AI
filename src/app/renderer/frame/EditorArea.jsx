@@ -85,14 +85,23 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
         <section id="Editor-body" role="region" aria-label={section !== 'runs' ? sectionNames[section] || section
           : active === 'welcome' ? 'Home' : active === 'new' ? 'New run' : 'Run detail'}
             data-focus-region={native || undefined} tabIndex={native ? -1 : undefined}>
-          {section === 'home' && <Home {...homeProps} />}
+          {section === 'home' && native && <Home {...homeProps} />}
           {section === 'settings' && <Settings {...appearance} />}
           {section === 'connections' && <Models client={client} connected={props.connected} />}
           {section === 'review' && <ReviewInbox client={client} runs={props.runs || []} version={props.inboxVersion} openRun={props.openRunAt}
             refresh={refresh} />}
           {section === 'agents' && <AgentsScreen client={client} runs={props.runs || []} refresh={refresh} onNewRun={props.onNewRun}
             openRun={(item, tab) => props.openRunAt(item.runId, { tab })} />}
-          {section === 'runs' && active === 'welcome' && !native && <Home {...homeProps} embedded />}
+          {!native && (section === 'home' || (section === 'runs' && active === 'welcome')) &&
+            <NewRun key={section} {...homeProps} surface="home" onCreated={props.onCreated} openCrew={props.openCrew}
+              viewAll={() => {
+                props.showList();
+                appearance.updateLayout({ sidebarOpen: true });
+                props.navigateRun({ type: 'welcome' });
+                requestAnimationFrame(() => document.querySelector('.runs-list input')?.focus());
+              }}
+              defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud}
+              runBudget={appearance.settings.runBudget} inboxVersion={props.inboxVersion} />}
           {runView || (native && section === 'runs' && active === 'welcome')
             ? <RunContent {...props} native={native} run={run} active={active} client={client} refresh={refresh}
               actions={actions} /> : null}
@@ -101,7 +110,8 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
             onSetUp={() => props.navigateRun?.({ type: 'setSection', section: 'connections' })} /></div>}
           {/* Last, so a kept draft's heading never comes before the open section's. */}
           {(showDraft || props.draftOpen) && <div hidden={section !== 'runs' || !showDraft}>
-            <NewRun client={client} connected={props.connected} onCreated={props.onCreated} initialCrew={props.draftCrew} seed={props.draft}
+            <NewRun surface={native ? 'native' : 'form'} client={client} connected={props.connected} onCreated={props.onCreated}
+            initialCrew={props.draftCrew} seed={props.draft}
             defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud} runBudget={appearance.settings.runBudget}
             openModels={homeProps.openModels} openCrew={props.openCrew} /></div>}
         </section>

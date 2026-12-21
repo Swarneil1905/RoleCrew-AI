@@ -14,8 +14,10 @@ public sealed class WorkspaceTools
 
     private WorkspaceTools(string repository) => this.repository = repository;
 
+    // Reserved workspace ID for runs without a folder. Never resolve it relative to the host's directory.
+    public const string TextOnly = "rolecrew:text-only";
     public static WorkspaceTools? For(string workspace) =>
-        File.Exists(Path.Combine(workspace, ".git")) || Directory.Exists(Path.Combine(workspace, ".git")) ? new(workspace) : null;
+        workspace != TextOnly && (File.Exists(Path.Combine(workspace, ".git")) || Directory.Exists(Path.Combine(workspace, ".git"))) ? new(workspace) : null;
 
     private static ToolDefinition Tool(string name, string description, object properties, params string[] required) =>
         new(name, description, JsonSerializer.SerializeToElement(new { type = "object", properties, required, additionalProperties = false }));

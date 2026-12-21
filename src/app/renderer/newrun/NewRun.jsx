@@ -5,6 +5,8 @@ import { AgentsSection } from './AgentsSection.jsx';
 import { Workspace } from './Workspace.jsx';
 import { blockers, cloudApproval, costRange, crewCard, defaultBudget, effective, money, readRecent, recentKey, recipients, remember, singleCard,
   startParams, dataNote, defaultModel, folderNote } from './new-run-model.mjs';
+import { Launch } from './Launch.jsx';
+import { Preview } from './LaunchDialogs.jsx';
 import './new-run.css';
 
 const errorText = error => error?.message || 'The request could not be completed.';
@@ -18,14 +20,19 @@ function Footer({ rows, card, providers, busy, ready, error, consent, approved, 
       ?? `About ${money(cost.low)}–${money(cost.high)}. `}
       {dataNote(rows, to)}</p>
     {error && <p className="error" role="alert">{error}</p>}
-    <button className="primary" disabled={!ready || busy} aria-busy={busy}>Preview run <span aria-hidden="true">→</span></button>
+    <button className="primary" disabled={!ready || busy} aria-busy={busy}>Start run <span aria-hidden="true">→</span></button>
   </footer>;
 }
 
 // A stable default, so an effect that depends on the seed runs only when a new seed arrives.
 const NO_SEED = {};
 export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', seed = NO_SEED, openModels, askCloud = true,
-  runBudget = null, openCrew }) {
+  runBudget = null, openCrew, surface = 'native', ...home }) {
+  const [touched, setTouched] = useState({});
+  const touch = (field = 'model') => setTouched(previous => ({ ...previous, [field]: true }));
+  const chooseCrew = id => { setCrewId(id); touch('crew'); };
+  const [submitted, setSubmitted] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
   const [loadedSeed, setLoadedSeed] = useState(null);
   const [cards, setCards] = useState([]), [models, setModels] = useState([]), [connections, setConnections] = useState([]);
   const [crewId, setCrewId] = useState(initialCrew), [goal, setGoal] = useState(''), [picked, setPicked] = useState({});
@@ -36,24 +43,29 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   const [rounds, setRounds] = useState();
   const [statuses, setStatuses] = useState({});
   const [budget, setBudget] = useState();
-  useEffect(() => setCrewId(initialCrew || seed.crew || ''), [initialCrew, seed]);
+  useEffect(() => {
+    setCrewId(initialCrew || seed.crew || ''); setTouched({}); setSubmitted(false); setPicked({}); setApproved([]);
+  }, [initialCrew, seed]);
   useEffect(() => {
     setRounds(seed.rounds); setBudget(seed.budget);
-    if (seed.goal) { setGoal(seed.goal); if (seed.workspace) setWorkspace(seed.workspace); }
+    if (seed.goal) { setGoal(seed.goal); if (seed.workspace != null) setWorkspace(seed.workspace); }
   }, [seed]);
   useEffect(() => { setPicked({}); }, [crewId]);
   // An error describes the form as it was sent; once the owner changes it, the old message no longer applies.
   useEffect(() => { setError(''); }, [crewId, workspace, goal, picked, fallback]);
-  useEffect(() => { if (defaultWorkspace) setWorkspace(current => current || defaultWorkspace); }, [defaultWorkspace]);
+  useEffect(() => { if (defaultWorkspace && seed.workspace == null) setWorkspace(current => current || defaultWorkspace); }, [defaultWorkspace, seed]);
   useEffect(() => {
     if (!connected) return;
     let active = true;
     setLoadedSeed(null);
-    const load = id => client.request('crews.get', { crewId: id }).then(file => crewCard(id, file), () => crewCard(id, { yaml: '' }));
     const ask = method => client.request(method, {});
     Promise.all([ask('crews.catalog'), ask('models.list'), ask('connections.list')]).then(async ([catalog, list, conns]) => {
-      const files = await Promise.all(catalog.crewIds.map(load));
+      const agentModels = Object.fromEntries((catalog.agentModels || []).map(row => [row.agentId, row.model]));
+      const ids = conns.connections.map(connection => connection.connectionId);
+      const files = await Promise.all(catalog.crewIds.map(id => client.request('crews.get', { crewId: id })
+        .then(file => crewCard(id, file, agentModels, ids), () => crewCard(id, { yaml: '' }))));
       if (!active) return;
+      if (surface !== 'native' && !initialCrew && !seed.goal && !seed.crew && files.some(item => item.id === 'bug-fix')) setCrewId('bug-fix');
       setLoadedSeed(seed); setCards(files); setModels(list.models); setConnections(conns.connections); setLoadError('');
       setFallback(current => current || defaultModel(list.models));
     }, reason => { if (active) setLoadError(errorText(reason)); });
@@ -63,7 +75,8 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   const card = cards.find(item => item.id === crewId) || singleCard;
   const runLimit = budget || defaultBudget(card, runBudget);
   const rows = useMemo(() => effective(card, picked, fallback, models), [card, picked, fallback, models]);
-  const issues = blockers(rows, providers, fallback);
+  const issues = blockers(rows, providers, fallback, !!workspace, card.mode === 'delegation' && rows.length > 1);
+  const visibleIssues = submitted || touched.model || (surface === 'native' && touched.crew && card.id) ? issues : [];
   const to = recipients(rows, providers), gate = cloudApproval(to, askCloud, approved);
   // The settings default and the current pick stay listed with the recent ones, in a fixed order, so choosing a card never hides or moves one.
   const places = [...new Set([defaultWorkspace, ...recent, workspace].filter(Boolean))];
@@ -80,12 +93,12 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     }
   }, [client, connected, unchecked]);
   const recheck = path => setStatuses(({ [path]: _, ...rest }) => rest);
-  const folderReady = folderNote(statuses[workspace]).ready;
+  const folderReady = !workspace || folderNote(statuses[workspace]).ready;
   const current = connected && loadedSeed === seed;
-  const ready = current && crewId === card.id && issues.length === 0 && goal.trim() && workspace.trim() && folderReady && models.length > 0 && !gate.required;
+  const ready = current && crewId === card.id && rows.length > 0 && !issues.length && !!goal.trim() && folderReady && !!models.length && !gate.required;
   // A chosen folder joins the recent list at once, so picking another card never drops it (QA-09).
   function pickFolder(path) {
-    setWorkspace(path);
+    touch('workspace'); setWorkspace(path);
     if (recent.includes(path)) return;
     const next = remember(recent, path);
     localStorage.setItem(recentKey, JSON.stringify(next)); setRecent(next);
@@ -94,32 +107,47 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     const path = await window.rolecrewFolders.choose();
     if (path) pickFolder(path);
   }
-  async function preview(event) {
+  async function start(event) {
     event.preventDefault();
+    setSubmitted(true);
     if (busy || !ready) return;
     setBusy(true); setError('');
     try {
-      const result = await client.request('runs.start', startParams({ card, rows, fallback, goal, workspace, picked, rounds, budget: runLimit }));
-      const next = remember(recent, workspace.trim());
-      localStorage.setItem(recentKey, JSON.stringify(next)); setRecent(next);
+      const result = await client.request('runs.start', startParams({ card, rows, fallback, goal, workspace, rounds, budget: runLimit }));
+      if (workspace) {
+        const next = remember(recent, workspace.trim());
+        localStorage.setItem(recentKey, JSON.stringify(next)); setRecent(next);
+      }
       setApproved([]); onCreated(result);
     } catch (reason) { setError(errorText(reason)); } finally { setBusy(false); }
   }
-  return <form className="new-run nr" onSubmit={preview} aria-label="New run">
+  if (surface !== 'native') return <Launch {...home} client={client} connected={connected} home={surface === 'home'}
+    goal={goal} setGoal={setGoal} card={card} cards={cards} setCrewId={chooseCrew} rows={rows} models={models} fallback={fallback}
+    setFallback={setFallback} setPicked={setPicked} providers={providers} issues={visibleIssues} openModels={openModels} openCrew={openCrew}
+    workspace={workspace} places={places} statuses={statuses} choose={choose} pickFolder={path => path ? pickFolder(path) : setWorkspace('')}
+    recheck={recheck} start={start} ready={ready} busy={busy} error={error} loadError={loadError}
+    submitted={submitted} touched={touched} touch={touch}
+    missing={current && crewId !== card.id ? crewId : ''} consent={askCloud ? gate.text : ''} approved={!gate.required}
+    onApprove={on => setApproved(on ? to : [])} budget={runLimit} rounds={rounds} />;
+  return <form className="new-run nr" onSubmit={start} aria-label="New run">
     <h1>New run</h1>
     <label className="nr-goal"><span className="nr-title">Goal</span>
-      <textarea required rows={3} value={goal} onChange={event => setGoal(event.target.value)} placeholder="Describe the goal in a sentence or two." /></label>
+      <textarea required rows={3} onBlur={() => touch('goal')} value={goal}
+        onChange={event => setGoal(event.target.value)} placeholder="Describe the goal in a sentence or two." /></label>
     {current && crewId !== card.id && <p role="alert" className="error">Couldn’t find {crewId}. Choose a saved crew.</p>}
     {loadError && <p role="alert" className="error">Couldn’t load crews and models. {loadError}</p>}
-    <section aria-labelledby="nr-crew"><h2 id="nr-crew">Crew</h2><CrewCards cards={cards} selected={crewId} onSelect={setCrewId} /></section>
-    <AgentsSection card={card} rows={rows} models={models} providers={providers} fallback={fallback} onFallback={setFallback}
-      onPick={(agent, model) => setPicked(current => ({ ...current, [agent]: model }))} onSetUp={() => openModels?.()} issues={issues}
+    <section aria-labelledby="nr-crew"><h2 id="nr-crew">Crew</h2><CrewCards cards={cards} selected={crewId} onSelect={chooseCrew} /></section>
+    <AgentsSection card={card} rows={rows} models={models} providers={providers} fallback={fallback} onFallback={model => { setFallback(model); touch(); }}
+      onPick={(agent, model) => { setPicked(current => ({ ...current, [agent]: model })); touch(); }} onSetUp={() => openModels?.()}
+      issues={visibleIssues}
       onEditCrew={card.id && openCrew ? () => openCrew(card.id) : undefined} />
     {rounds && <p className="muted">Round limit for this run: {rounds}</p>}
     {runLimit && <p className="muted">Budget for this run: {runLimit.maxTokens.toLocaleString('en-US')} tokens
       {Number(runLimit.maxUsd) > 0 && ` and $${runLimit.maxUsd}`}</p>}
     <Workspace value={workspace} recent={places} statuses={statuses} onChange={pickFolder} onRecheck={recheck}
       onChoose={window.rolecrewFolders ? choose : undefined} />
+    <button type="button" onClick={() => setShowPreview(true)}>Preview what will be sent</button>
+    {showPreview && <Preview {...{ rows, goal, workspace, providers }} close={() => setShowPreview(false)} />}
     <Footer rows={rows} card={card} providers={providers} busy={busy} ready={!!ready} error={error}
       consent={askCloud ? gate.text : ''} approved={!gate.required} onApprove={on => setApproved(on ? to : [])} />
   </form>;

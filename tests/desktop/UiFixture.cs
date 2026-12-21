@@ -27,6 +27,17 @@ internal static class UiFixture
         }
     }
 
+    internal static RoleCrew.Protocol.SetupChecks V03Checks()
+    {
+        static RoleCrew.Protocol.SetupCheck Item(string name, string? detail = null) => new()
+        {
+            Name = name, Available = detail != null, Detail = detail ?? "Not installed",
+            Status = detail == null ? RoleCrew.Protocol.SetupStatus.Missing : RoleCrew.Protocol.SetupStatus.Found, Fix = ""
+        };
+        return new() { Checks = [Item("Ollama", "Version 0.15"), Item("Git", "git version 2.53"), Item("Claude Code", "Signed in"),
+            Item("Codex"), Item("Gemini CLI")] };
+    }
+
     internal sealed class Timeline(string profile) : TimeProvider
     {
         // Each restarted host gets a new namespace. Two independent first launches both start at zero.
@@ -269,6 +280,13 @@ internal static class UiFixture
                 await runs.WaitAsync(run).WaitAsync(timeout.Token);
             }
         }
+        var folder = Directory.CreateDirectory(Path.Combine(profile, "returns-service")).FullName;
+        foreach (var args in new[] { "init -q -b main", "-c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit --allow-empty -q -m seed" })
+        {
+            using var git = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("git", args) { WorkingDirectory = folder, CreateNoWindow = true })!;
+            await git.WaitForExitAsync(timeout.Token);
+            if (git.ExitCode != 0) throw new InvalidDataException("Could not prepare the New run fixture.");
+        }
         timeline.Pin(V03Now.AddDays(-3).AddMinutes(-20));
         var vault = runs.Start("ollama:fixture", "Runbooks", "Vault key rotation docs\nNorth!B2 = 12 returns from 200 orders\nSouth!B2 = 9 returns from 90 orders",
             null, 0, crews, "analyst-debate").RunId;
@@ -332,6 +350,7 @@ internal static class UiFixture
             mode: huddle
             speakerSelection: round-robin
             autonomy: approve-everything
+            description: One agent writes the patch and a test, another reviews it.
             main:
               agent: patch-author
               access: write

@@ -33,7 +33,7 @@ app.once('browser-window-created', (_event, window) => {
           inspect();
         })
       `);
-      assert.equal(result.heading, 'RoleCrew AI');
+      assert.equal(result.heading, 'What should your crew work on?');
       await contents.executeJavaScript("document.querySelector('.rc-brand img').decode()");
       assert.equal(result.require, 'undefined');
       assert.equal(result.process, 'undefined');

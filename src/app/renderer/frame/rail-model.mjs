@@ -3,8 +3,8 @@ export function railCurrent(section, active) { return section === 'runs' ? (acti
 // Home closes New run too, so the rail never shows Runs on while Home's page is in front. Runs from Home reopens the last
 // open run, else the most recently updated run, else starts New run, so the button always lands somewhere.
 export function railSelect(id, { active, navigation, runs = [], setSection, dispatch, setCreating, newRun }) {
-  setSection(id === 'home' ? 'runs' : id);
-  if (id === 'home') { setCreating(false); dispatch({ type: 'welcome' }); return; }
+  if (id === 'home') { setCreating(false); dispatch({ type: 'welcome' }); }
+  setSection(id);
   if (id !== 'runs' || active !== 'welcome') return;
   const time = run => Date.parse(run.updatedAt) || 0;
   const target = navigation.openRuns.at(-1)?.runId ?? [...runs].sort((a, b) => time(b) - time(a))[0]?.runId;

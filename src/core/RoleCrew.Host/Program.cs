@@ -75,6 +75,9 @@ try
     var catalog = new ModelCatalog(profile, credentials.Read, provider);
     var server = new PipeRpcServer(bootstrap.pipeName, bootstrap.launchToken,
         new HostMethods(stop, credentials, runs) { Crews = crews, Agents = agents,
+#if ROLECREW_DEV_FIXTURES
+            FixtureChecks = fixture == "mockup-v03" ? UiFixture.V03Checks() : null,
+#endif
             Connections = new ConnectionService(profile, credentials, provider, catalog), Profile = profile, Catalog = catalog,
             Ollama = new OllamaService(profile, catalog) }, Read, journal.LastSequence, new CoreLog(bootstrap.profilePath, credentials.Scrub));
     var serving = server.RunAsync(stop.Token, () => Console.WriteLine("READY"));

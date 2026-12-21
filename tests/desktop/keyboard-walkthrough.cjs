@@ -145,6 +145,10 @@ module.exports = async function keyboardWalkthrough({ js, until, runs, journals,
   press('N', 'ctrl');
   await until(`!!document.querySelector('.new-run, form[aria-label="New run"], [aria-label="New run form"]') || document.querySelector('main h1')?.textContent === 'New run'`);
 
+  await js("document.querySelector('.rc-rail [data-section=home]').click()");
+  await until("document.querySelector('.launch-recent .launch-link')");
+  await js("document.querySelector('.launch-recent .launch-link').click()");
+  await until("document.querySelector('.runs-list')");
   runs.splice(runs.indexOf(run), 1);
   delete journals['keys-run'];
   await js(`window.dispatchEvent(new CustomEvent('rolecrew:command', { detail: { id: 'runs.refresh' } }))`);

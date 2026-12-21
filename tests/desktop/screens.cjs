@@ -151,7 +151,10 @@ for (const fixture of fixtures) {
             await axeCheck(page, [fixture,layout,width+'x'+height,name].join('_'));
           }
           if (fixture === 'empty-profile') await page.reload();
-          await nav('Runs');
+          if (layout === 'workbench') {
+            await nav('Home');
+            await page.getByRole('button', {name:'View all', exact:true}).click();
+          } else await nav('Runs');
           if (fixture === 'core-offline') {
             await page.getByText(/Couldn’t (load|refresh) runs/).first().waitFor();
             await capture('offline');
@@ -163,7 +166,12 @@ for (const fixture of fixtures) {
           if (fixture === 'empty-profile') {
             await page.getByText(/No runs yet/).first().waitFor();
             await capture('runs');
-            await page.getByRole('button',{name:/^[＋+\s]*New run$/}).first().click();
+            if (layout === 'workbench') {
+              await nav('Home');
+              await page.locator('.launch-home').waitFor();
+              await capture('home');
+              await page.keyboard.press('Control+n');
+            } else await page.getByRole('button',{name:/^[＋+\s]*New run$/}).first().click();
             await page.getByRole('radio',{name:/Analyst debate/}).waitFor();
             await capture('new-run');
             await nav('Crews');

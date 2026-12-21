@@ -22,7 +22,7 @@ test('Home is on for the Runs welcome page, Runs while a run or New run is in fr
 test('Home closes New run and shows the welcome page', () => {
   const { calls, context } = harness({ active: 'new' });
   railSelect('home', context);
-  assert.deepEqual(calls, [['section', 'runs'], ['creating', false], ['dispatch', { type: 'welcome' }]]);
+  assert.deepEqual(calls, [['creating', false], ['dispatch', { type: 'welcome' }], ['section', 'home']]);
 });
 
 test('Runs from Home reopens the last open run, else the newest run, else starts New run', () => {
