@@ -50,8 +50,7 @@ export class ThreadHistory {
       this.stage.append(event);
       this.events.push({ seq: event.seq, at: event.at, type: event.type, actor: event.actor.id || event.actor.kind });
       const p = event.payload;
-      // Overlapping handoffs share the same committed envelopes. Outside a handoff
-      // the thread keeps only its ordinary row projections.
+      // Overlapping handoffs share the same committed envelopes.
       if (event.type === 'rolecrew.handoff.started') {
         this.handoffEvents ??= [];
         this.openHandoffs.add(p.handoffId);
@@ -74,9 +73,7 @@ export class ThreadHistory {
       else if (['message.started', 'tool.started', 'turn.completed', 'turn.interrupted', 'run.state_changed'].includes(event.type)) this.working = null;
       switch (event.type) {
         case 'rolecrew.model.finished':
-          if (p.replyIssue) {
-            Object.assign(this.row(event, 'state'), { text: p.replyIssue, state: '', replyIssue: true });
-          }
+          if (p.replyIssue) Object.assign(this.row(event, 'state'), { text: p.replyIssue, state: '', replyIssue: true });
           break;
         case 'turn.completed':
           if (p.stopReason === 'completed') this.successfulTurns.add(p.turnId);
@@ -236,9 +233,7 @@ export function workingText(working, now = Date.now()) {
   return `${working.agent} is working · ${minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`}`;
 }
 
-// The words the owner reads for run states, in every view (QA-06).
 export const stateWords = { cancelled: 'Stopped', paused: 'Paused', failed: 'Failed', completed: 'Done', needs_reconciliation: 'Needs you' };
-
 // Stored reasons from older runs and from the engine, rewritten as plain sentences. Null hides a row that repeats the approval card.
 const sentences = new Map([
   ['Review the dispatch preview before sending.', null],
