@@ -18,7 +18,10 @@ internal static partial class Program
                 ["draft-writer"] = reply,
                 ["draft-critic"] = reply.Replace("Done", "Huddle complete")
             };
-            using var runs = new RunService(folder, _ => new FakeRuntime(scripts, TimeProvider.System, () => Guid.NewGuid().ToString("N")));
+            var clock = new FixtureClock();
+            int sequence = 0;
+            string NextId() => $"repeat-{Interlocked.Increment(ref sequence)}";
+            using var runs = new RunService(folder, _ => new FakeRuntime(scripts, clock, NextId), clock: clock, nextId: NextId);
             // Each speaker settles 1,000 tokens. Both series exceed 16,000 in this one profile.
             foreach (var crew in new string?[] { "writer-critic", null })
             {
