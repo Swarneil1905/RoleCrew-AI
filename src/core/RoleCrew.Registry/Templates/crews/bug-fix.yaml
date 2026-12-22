@@ -4,7 +4,7 @@ mode: huddle
 speakerSelection: round-robin
 completionAgent: patch-reviewer
 autonomy: approve-everything
-maxTokens: 16000
+maxTokens: 64000
 main:
   agent: patch-author
   access: write

@@ -96,6 +96,7 @@
         "budgetUsd": {"anyOf": [{"$ref": "#/$defs/Usd"},{"type": "null"}]},
         "modelApproval": {"anyOf": [{"type": "string", "enum": ["everyCall", "cloudOnly", "never"]},{"type": "null"}]},
         "crewSnapshotHash": {"type": "string", "minLength": 1},
+        "raiseBudgetFromRunId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "crewFile": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "lead": {"anyOf": [{"$ref": "#/$defs/CrewRunMember"},{"type": "null"}]},
         "workers": {"anyOf": [{"type": "array", "items": {"$ref": "#/$defs/CrewRunMember"}},{"type": "null"}]},
@@ -1058,6 +1059,12 @@
       "required": ["agentId", "connectionId", "model"],
       "additionalProperties": false
     },
+    "BudgetIncrease": {
+      "type": "object",
+      "properties": {"increaseId": {"type": "string", "minLength": 1}},
+      "required": ["increaseId"],
+      "additionalProperties": false
+    },
     "StartRun": {
       "type": "object",
       "properties": {
@@ -1066,6 +1073,7 @@
         "workspaceId": {"type": "string", "minLength": 1},
         "goal": {"type": "string"},
         "budget": {"anyOf": [{"$ref": "#/$defs/Budget"},{"type": "null"}]},
+        "budgetIncreaseId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "crewFile": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "connectionId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "model": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
@@ -1359,6 +1367,10 @@
         {
           "properties": {"method": {"const": "workspaces.status"}, "params": {"$ref": "#/$defs/WorkspaceKey"}},
           "x-result": {"$ref": "#/$defs/WorkspaceStatus"}
+        },
+        {
+          "properties": {"method": {"const": "runs.prepareBudgetIncrease"}, "params": {"$ref": "#/$defs/RunKey"}},
+          "x-result": {"$ref": "#/$defs/BudgetIncrease"}
         },
         {
           "properties": {"method": {"const": "runs.start"}, "params": {"$ref": "#/$defs/StartRun"}},

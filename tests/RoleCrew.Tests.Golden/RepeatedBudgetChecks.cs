@@ -11,6 +11,9 @@ internal static partial class Program
         try
         {
             var crews = new CrewLibrary(folder, folder);
+            // Keep the v0.4.0 limit so this test still crosses it after the shipped defaults change.
+            var writer = crews.Get("writer-critic", default);
+            crews.Save("writer-critic", writer.Yaml.Replace("64000", "16000"), default);
             const string reply = "turns: [[{text: Done}, {usage: {tokensIn: 900, tokensOut: 100, usd: 0}}]]";
             var scripts = new Dictionary<string, string>
             {

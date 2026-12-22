@@ -123,7 +123,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
           {/* Last, so a kept draft's heading never comes before the open section's. */}
           {(showDraft || props.draftOpen) && <div hidden={section !== 'runs' || !showDraft}>
             <NewRun surface={native ? 'native' : 'form'} client={client} connected={props.connected} onCreated={props.onCreated}
-            initialCrew={props.draftCrew} seed={props.draft}
+            initialCrew={props.draftCrew} seed={props.draft} visible={section === 'runs' && showDraft}
             defaultWorkspace={appearance.settings.defaultWorkspace} askCloud={appearance.settings.askCloud}
               modelApproval={appearance.settings.modelApproval} runBudget={appearance.settings.runBudget}
             openModels={homeProps.openModels} openCrew={props.openCrew} /></div>}

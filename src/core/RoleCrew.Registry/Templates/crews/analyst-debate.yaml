@@ -4,7 +4,7 @@ mode: huddle
 speakerSelection: round-robin
 completionAgent: debate-editor
 autonomy: approve-everything
-maxTokens: 24000
+maxTokens: 64000
 main:
   agent: debate-analyst
   access: read

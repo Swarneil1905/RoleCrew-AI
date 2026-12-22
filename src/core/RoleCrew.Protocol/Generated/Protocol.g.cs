@@ -113,6 +113,8 @@ public sealed record RunCreated
     public string? ModelApproval { get; init; }
     [JsonPropertyName("crewSnapshotHash")]
     public required string CrewSnapshotHash { get; init; }
+    [JsonPropertyName("raiseBudgetFromRunId")]
+    public string? RaiseBudgetFromRunId { get; init; }
     [JsonPropertyName("crewFile")]
     public string? CrewFile { get; init; }
     [JsonPropertyName("lead")]
@@ -1487,6 +1489,12 @@ public sealed record RunOverride
     public required string Model { get; init; }
 }
 
+public sealed record BudgetIncrease
+{
+    [JsonPropertyName("increaseId")]
+    public required string IncreaseId { get; init; }
+}
+
 public sealed record StartRun
 {
     [JsonPropertyName("modelApproval")]
@@ -1499,6 +1507,8 @@ public sealed record StartRun
     public required string Goal { get; init; }
     [JsonPropertyName("budget")]
     public Budget? Budget { get; init; }
+    [JsonPropertyName("budgetIncreaseId")]
+    public string? BudgetIncreaseId { get; init; }
     [JsonPropertyName("crewFile")]
     public string? CrewFile { get; init; }
     [JsonPropertyName("connectionId")]
@@ -1715,6 +1725,7 @@ public sealed record CancelRequest
 [JsonDerivedType(typeof(CrewsTestRequest), "crews.test")]
 [JsonDerivedType(typeof(WorkspacesOpenRequest), "workspaces.open")]
 [JsonDerivedType(typeof(WorkspacesStatusRequest), "workspaces.status")]
+[JsonDerivedType(typeof(RunsPrepareBudgetIncreaseRequest), "runs.prepareBudgetIncrease")]
 [JsonDerivedType(typeof(RunsStartRequest), "runs.start")]
 [JsonDerivedType(typeof(RunsListRequest), "runs.list")]
 [JsonDerivedType(typeof(RunsGetRequest), "runs.get")]
@@ -1926,6 +1937,12 @@ public sealed record WorkspacesStatusRequest : RpcRequest
     public required WorkspaceKey Params { get; init; }
 }
 
+public sealed record RunsPrepareBudgetIncreaseRequest : RpcRequest
+{
+    [JsonPropertyName("params")]
+    public required RunKey Params { get; init; }
+}
+
 public sealed record RunsStartRequest : RpcRequest
 {
     [JsonPropertyName("params")]
@@ -2063,6 +2080,7 @@ public static class RpcMethods
         CrewsTestRequest => ("#/$defs/CrewTestResult", typeof(CrewTestResult)),
         WorkspacesOpenRequest => ("#/$defs/WorkspaceStatus", typeof(WorkspaceStatus)),
         WorkspacesStatusRequest => ("#/$defs/WorkspaceStatus", typeof(WorkspaceStatus)),
+        RunsPrepareBudgetIncreaseRequest => ("#/$defs/BudgetIncrease", typeof(BudgetIncrease)),
         RunsStartRequest => ("#/$defs/RunSummary", typeof(RunSummary)),
         RunsListRequest => ("#/$defs/RunList", typeof(RunList)),
         RunsGetRequest => ("#/$defs/RunSummary", typeof(RunSummary)),

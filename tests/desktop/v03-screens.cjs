@@ -69,7 +69,46 @@ function launchScreen(home) {
     await goal.press('Control+Enter');
     await page.waitForFunction(async () => (await window.rolecrew.request('runs.list', {})).runs
       .some(run => run.goal === 'Describe what a refund means.' && run.workspace === 'rolecrew:text-only'), null, { timeout: 10000 });
+    await verifyLargerBudget(page);
   } };
+}
+
+// Stop a real dispatch at preflight, then follow the owner's action through New run and the host.
+async function verifyLargerBudget(page) {
+  const title = 'Review the refund report.';
+  await page.evaluate(() => localStorage.setItem('rolecrew.settings.v1',
+    JSON.stringify({ version: 1, modelApproval: 'everyCall', runBudget: 32000 })));
+  await page.reload();
+  await page.locator('.status-bar > [data-status=health]:not([data-health=loading])').waitFor();
+  await page.keyboard.press('Control+n');
+  const summary = page.locator('.launch-summary');
+  await page.locator('.launch-form').getByRole('button', { name: /Workspace/ }).click();
+  await page.getByText('Use no folder for a text-only goal').click();
+  await page.locator('.launch-form').getByLabel('Goal', { exact: true }).fill(title);
+  await summary.getByText('32,000 tokens').waitFor();
+  await summary.getByText('Ready to start').waitFor();
+  await page.locator('nav [data-section=crews]').click();
+  await page.evaluate(async () => {
+    const crewId = 'bug-fix';
+    const { yaml } = await window.rolecrew.request('crews.get', { crewId });
+    await window.rolecrew.request('crews.save', { crewId, yaml: yaml + '\nmaxTokens: 16000\n', expectedYaml: yaml });
+  });
+  await page.keyboard.press('Control+n');
+  await summary.getByText('Ready to start').waitFor();
+  await summary.getByText('16,000 tokens').waitFor();
+  const original = await page.evaluate(async title => {
+    return window.rolecrew.request('runs.start', { crewId: 'ollama:qwen3:8b', crewFile: 'bug-fix', workspaceId: 'rolecrew:text-only',
+      goal: title + '\n' + 'Order 0041 returned.\n'.repeat(780).trim(), modelApproval: 'everyCall' });
+  }, title);
+  assert.equal(original.endReason, 'budget');
+  await page.reload();
+  await page.locator('.run-row', { hasText: title }).click();
+  await page.getByRole('button', { name: 'Run again with a larger budget' }).click();
+  await summary.getByText('32,000 tokens').waitFor();
+  await summary.getByText('Ready to start').waitFor();
+  await summary.getByRole('button', { name: /Start run/ }).click();
+  await page.waitForFunction(async goal => (await window.rolecrew.request('runs.list', {})).runs
+    .some(run => run.goal === goal && run.maxTokens === 32000 && run.state === 'awaiting_approval'), original.goal);
 }
 
 const screens = {

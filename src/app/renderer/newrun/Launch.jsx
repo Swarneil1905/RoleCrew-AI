@@ -128,7 +128,7 @@ export function Launch(props) {
           <Options {...shared} />
           {feedback}
         </div>
-        <Summary {...shared} />
+        <Summary {...shared} ready={props.ready && !error} />
       </>}
     </form>
     <LaunchDialogs panel={panel} close={() => show('')} values={props} />

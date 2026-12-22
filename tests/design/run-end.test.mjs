@@ -72,6 +72,38 @@ test('a budget stop offers a run with double the token and dollar budget', () =>
   assert.deepEqual(ending(run('budget')).actions, [], 'an old run without a recorded token budget cannot be raised');
 });
 
+test('only the larger-budget action carries the stopped run to runs.start for this crew and goal', async () => {
+  const { startParams, launchBudget, submitRun } = await import('../../src/app/renderer/newrun/new-run-model.mjs');
+  const stopped = run('budget', { maxTokens: 16000, budgetUsd: '0' });
+  const seed = rerunSeed(stopped, true);
+  const card = { id: 'sales', limit: 16000 };
+  const base = { card, rows: [], fallback: { connectionId: 'ollama', modelId: 'local' }, goal: seed.goal, workspace: seed.workspace };
+  const raised = launchBudget(base, seed, 8000);
+  const attempts = [];
+  const client = { async request(method, params) {
+    if (method === 'runs.prepareBudgetIncrease') {
+      assert.deepEqual(params, { runId: 'r' });
+      return { increaseId: 'choice-' + attempts.length };
+    }
+    assert.equal(method, 'runs.start');
+    attempts.push(params.budgetIncreaseId);
+    assert.equal(params.budget.maxTokens, 32000);
+    if (attempts.length === 1) throw new Error('Folder copy failed');
+  } };
+  await assert.rejects(submitRun(client, { ...base, ...raised }), /Folder copy failed/);
+  await submitRun(client, { ...base, ...raised });
+  assert.deepEqual(attempts, ['choice-0', 'choice-1']);
+  for (const change of [{ card: { id: 'other', limit: 7000 } }, { goal: 'Another task' }, { workspace: 'elsewhere' }]) {
+    const draft = { ...base, ...change };
+    const limits = launchBudget(draft, seed, 8000);
+    assert.equal(limits.raiseBudgetFromRunId, undefined);
+    const safe = startParams({ ...draft, ...limits });
+    assert.equal(safe.budget.maxTokens, Math.min(draft.card.limit, 8000));
+  }
+  assert.equal(launchBudget(base, { ...seed, raiseBudgetFromRunId: undefined }, null).budget, undefined);
+  assert.equal(launchBudget(base, rerunSeed(stopped, false), null).budget, undefined);
+});
+
 test('the raised budget reaches runs.start', async () => {
   const { startParams } = await import('../../src/app/renderer/newrun/new-run-model.mjs');
   const lead = { connectionId: 'ollama', modelId: 'qwen3:8b' };
@@ -85,6 +117,8 @@ test('the doubled budget stays valid for the protocol', () => {
   for (const budgetUsd of ['0.0000001', '0.15', '1.5', '0', undefined])
     assert.match(rerunSeed(run('budget', { maxTokens: 10, budgetUsd }), true).budget.maxUsd, usd, String(budgetUsd));
   assert.equal(rerunSeed(run('budget', { maxTokens: 10, budgetUsd: '0.0000001' }), true).budget.maxUsd, '0.0000002');
+  assert.equal(rerunSeed(run('budget', { maxTokens: 10, budgetUsd: '100000000.000000001' }), true).budget.maxUsd, '200000000.000000002');
+  assert.equal(rerunSeed(run('budget', { maxTokens: 10, budgetUsd: '999999999999999999' }), true).budget.maxUsd, '999999999999999999.999999999');
   assert.equal(rerunSeed(run('budget'), true).budget, undefined, 'no recorded token budget means nothing to double');
 });
 

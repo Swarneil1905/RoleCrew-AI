@@ -4,7 +4,7 @@ mode: huddle
 speakerSelection: round-robin
 completionAgent: draft-critic
 autonomy: approve-everything
-maxTokens: 16000
+maxTokens: 64000
 main:
   agent: draft-writer
   access: write

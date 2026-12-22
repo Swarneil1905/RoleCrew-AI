@@ -26,6 +26,16 @@ test('a run passes only when a tool call finished, changes were proposed and it 
   assert.match(failed[3].detail, /11m 40s/);
 });
 
+test('Bug fix must finish without a budget stop and include a real reviewer reply', () => {
+  const events = [{ type: 'tool.completed', attributes: { ok: 'true' } }, { type: 'rolecrew.workspace.diff_updated' }];
+  const pass = (endReason, messages) => assess(events, { state: 'completed', endReason }, 1000, 'bug-fix', messages).every(row => row.ok);
+  const review = [{ actor: 'patch-reviewer', text: 'Approve.' }];
+  assert.equal(pass('budget', review), false);
+  assert.equal(pass('round_limit', [{ actor: 'patch-author', text: 'Done.' }]), false);
+  assert.equal(pass('crew_finished', [{ actor: 'patch-reviewer', text: '  ' }]), false);
+  assert.equal(pass('crew_finished', review), true);
+});
+
 test('dispatch approvals carry the consent scope from their preview; other approvals do not', () => {
   const previews = new Map([['p1', 'scope-1']]);
   assert.deepEqual(approveParams({ approvalId: 'p1' }, previews), { approvalId: 'p1', decision: 'approve', consentScope: 'scope-1' });
