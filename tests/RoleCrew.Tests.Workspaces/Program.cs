@@ -206,6 +206,41 @@ try
     Check(await File.ReadAllTextAsync(Path.Combine(branched.RootPath, "src", "new.txt")) == "hello\n", "approved write reaches the worktree");
     Check((await Git(plain, "rev-parse", "rolecrew/run1/lead")).Trim() == sha && (await Git(plain, "log", "-1", "--format=%s", sha)).Trim() == "lead: add new.txt", "approved write is one commit on the writer branch");
     Check(!File.Exists(Path.Combine(plain, "src", "new.txt")), "the main checkout is untouched");
+    await Throws(() => branches.ApplyWriteAsync(branched, "src/new.txt", "edit\n", "stale", ValueTuple.Create<string?>("hello\r\n")),
+        "the proposal snapshot compares line endings exactly");
+    await branches.ApplyWriteAsync(branched, ".gitattributes", "*.cmd text eol=crlf\n*.sh text eol=lf\n", "configure new files");
+    foreach (var (name, expected) in new[] { ("new.cmd", "one\r\ntwo\r\n"), ("new.sh", "one\ntwo\n") })
+    {
+        await branches.ApplyWriteAsync(branched, name, "one\ntwo\r\n", "add script");
+        Check(await branches.ReadWriterFileAsync(branched, name) == expected, "new file follows " + name + " attributes");
+    }
+    await branches.ApplyWriteAsync(branched, ".gitattributes", "mixed.txt -text\n", "preserve mixed endings");
+    var mixed = Path.Combine(branched.RootPath, "mixed.txt");
+    await File.WriteAllTextAsync(mixed, "old\r\nkeep\nlater\r\ntail\r\n");
+    await branches.ApplyWriteAsync(branched, "mixed.txt", "later\nkeep\nlater\nnew\n", "replace around unchanged rows");
+    Check(await File.ReadAllTextAsync(mixed) == "later\r\nkeep\nlater\r\nnew\r\n", "a repeated line cannot steal a different row's ending");
+    await branches.ApplyWriteAsync(branched, "mixed.txt", "inserted\nlater\nkeep\nlater\nnew\n", "insert before mixed content");
+    Check(await File.ReadAllTextAsync(mixed) == "inserted\r\nlater\r\nkeep\nlater\r\nnew\r\n", "a shifted line keeps its ending");
+    await File.WriteAllTextAsync(mixed, "head\r\nx\r\ny\nx\ntail\r\n");
+    await branches.ApplyWriteAsync(branched, "mixed.txt", "head\nx\ntail\n", "remove two lines");
+    Check(await File.ReadAllTextAsync(mixed) == "head\r\nx\r\ntail\r\n", "keep the prefix chosen by the diff when repeated lines straddle a deletion");
+    await File.WriteAllTextAsync(mixed, "a\r\nx\nb\r\nold\r\n");
+    await branches.ApplyWriteAsync(branched, "mixed.txt", "x\na\nx\nb\nnew\n", "insert a duplicate before an intact block");
+    Check(await File.ReadAllTextAsync(mixed) == "x\r\na\r\nx\nb\r\nnew\r\n", "prefer intact blocks over isolated duplicates");
+    await File.WriteAllTextAsync(mixed, "a\r\nx\nb\r\nold\r\n");
+    await branches.ApplyWriteAsync(branched, "mixed.txt", "x\nb\na\nx\nb\nnew\n", "insert a repeated block before its original");
+    Check(await File.ReadAllTextAsync(mixed) == "x\r\nb\r\na\r\nx\nb\r\nnew\r\n", "the inserted pair leaves the longer unchanged block intact");
+    var repeated = string.Concat(Enumerable.Repeat("x\r\nx\n", 600));
+    await File.WriteAllTextAsync(mixed, "old\r\n" + repeated + "anchor\n" + repeated + "tail\r\n");
+    await branches.ApplyWriteAsync(branched, "mixed.txt", "first\n" + LineEndings.Normalize(repeated) + "anchor\n" + LineEndings.Normalize(repeated) + "last\n", "edit around repeated rows");
+    Check(await File.ReadAllTextAsync(mixed) == "first\r\n" + repeated + "anchor\n" + repeated + "last\r\n", "large repeated regions retain their endings around a shared line");
+    var alternating = string.Concat(Enumerable.Repeat("x\r\ny\nx\ny\r\n", 600));
+    await File.WriteAllTextAsync(mixed, "old\r\n" + alternating + "tail\r\n");
+    await branches.ApplyWriteAsync(branched, "mixed.txt", "first\ny\n" + LineEndings.Normalize(alternating) + "last\n", "insert one row before alternating blocks");
+    Check(await File.ReadAllTextAsync(mixed) == "first\r\ny\r\n" + alternating + "last\r\n", "an inserted duplicate does not shift the alternating endings");
+    await File.WriteAllTextAsync(mixed, "a\r\nb\nc");
+    await branches.ApplyWriteAsync(branched, "mixed.txt", "A\nb\n", "edit first line and remove last");
+    Check(await File.ReadAllTextAsync(mixed) == "A\r\nb\n", "removing an unterminated tail retains the previous line break even after another edit");
     foreach (var bad in new[] { "../out.txt", "/abs.txt", "C:/abs.txt", "a\\b.txt", ".git/config", "src/../x.txt" })
         await Throws(() => branches.ApplyWriteAsync(branched, bad, "x", "bad"), "write path " + bad);
     Check(await branches.ReadWriterFileAsync(branched, "newdir/deeper/x.txt") == null, "a file in a directory that does not exist yet reads as missing");
@@ -245,7 +280,7 @@ try
         approved: new HashSet<(string, string)> { (writerBranch, OperatingSystem.IsWindows() ? "RESUME.TXT" : "resume.txt"),
             (writerBranch, "notes/todo.txt"), (writerBranch, "cover.txt") });
     Check(applied.Copied.SequenceEqual(["cover.txt", "resume.txt"]) && applied.Skipped.SequenceEqual(["notes/todo.txt"]), "copies changed files, skips one edited outside the run");
-    Check(await File.ReadAllTextAsync(Path.Combine(folder, "resume.txt")) == "Senior analyst, 2019 to 2024\n", "Accept writes the writer's file into the real folder");
+    Check(await File.ReadAllTextAsync(Path.Combine(folder, "resume.txt")) == "Senior analyst, 2019 to 2024\r\n", "Accept keeps CRLF in the real folder");
     Check(await File.ReadAllTextAsync(Path.Combine(folder, "cover.txt")) == "Dear team,\n", "a new file is created in the real folder");
     Check(await File.ReadAllTextAsync(Path.Combine(backups, "resume.txt")) == "Analyst, 2019 to 2024\r\n", "the replaced file is backed up with its exact bytes");
     Check(!File.Exists(Path.Combine(backups, "cover.txt")), "a new file has nothing to back up");

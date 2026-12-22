@@ -141,8 +141,13 @@ public sealed class WorkspaceManager
             if (File.Exists(target) && (File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
                 throw new InvalidOperationException("This file is a link; propose a change to a regular file.");
             // The owner approved a diff against this text; refuse to overwrite anything else.
-            if (expected is { } want && (File.Exists(target) ? await File.ReadAllTextAsync(target, ct) : null) != want.Item1)
+            var original = File.Exists(target) ? await File.ReadAllTextAsync(target, ct) : null;
+            if (expected is { } want && original != want.Item1)
                 throw new InvalidOperationException("The file changed since the proposal. Propose it again.");
+            // Ask Git for the effective path attribute, independently of the user's autocrlf setting.
+            var crlf = original == null && (await GitText(workspace.RootPath, ct, "check-attr", "-z", "eol", "--", repositoryRelativePath))
+                .EndsWith("\0crlf\0", StringComparison.Ordinal);
+            content = LineEndings.ForWrite(original, content, crlf);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             await File.WriteAllTextAsync(target, content, new UTF8Encoding(false), ct);
             await GitText(workspace.RootPath, ct, "--literal-pathspecs", "add", "--", repositoryRelativePath);

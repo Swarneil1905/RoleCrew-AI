@@ -5,6 +5,21 @@ namespace RoleCrew.Host;
 
 internal static class UiFixture
 {
+    // The real writer compares this LF tool result with the owner's CRLF example in a private copy.
+    private const string Cart = "def subtotal(price, quantity):\n    return price + quantity\n\ndef total(lines):\n    return sum(lines)\n";
+    internal sealed class LineEditProvider : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            var arguments = new { path = "cart.py", content = Cart.Replace("price + quantity", "price * quantity") };
+            var call = new { function = new { name = "propose_write", arguments } };
+            var wire = System.Text.Json.JsonSerializer.Serialize(new { done = true, done_reason = "stop", prompt_eval_count = 128,
+                eval_count = 56, message = new { content = "", tool_calls = new[] { call } } });
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(wire + "\n") });
+        }
+    }
+
     internal sealed class ReplyProvider : HttpMessageHandler
     {
         private int attempt;
@@ -315,6 +330,8 @@ internal static class UiFixture
             }
         }
         var folder = Directory.CreateDirectory(Path.Combine(profile, "returns-service")).FullName;
+        var cart = Directory.CreateDirectory(Path.Combine(profile, "cart-service")).FullName;
+        File.WriteAllText(Path.Combine(cart, "cart.py"), Cart.Replace("\n", "\r\n"));
         foreach (var args in new[] { "init -q -b main", "-c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit --allow-empty -q -m seed" })
         {
             using var git = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("git", args) { WorkingDirectory = folder, CreateNoWindow = true })!;

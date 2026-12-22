@@ -20,6 +20,18 @@ test('a compact edit uses the single file revision recorded before this request'
     assert.equal(editPreview({ ...approval, request: { ...approval.request, ...extra } }, diffs), null);
 });
 
+test('a two-line edit preview includes both sides of a block replacement', () => {
+  const path = 'cart.py', approval = { pending: true, requestSeq: 2, request: { kind: 'write', proposalId: 'p', files: [path] } };
+  function lines(patch) {
+    const revision = { path, seq: 1, patch };
+    const diffs = new Map([['p', { id: 'p', files: new Map([[path, revision]]), history: new Map([[path, [revision]]]) }]]);
+    return editPreview(approval, diffs).lines.map(line => [line.kind, line.text]);
+  }
+  assert.deepEqual(lines('@@ -1,2 +1,2 @@\n-old\n-removed\n+new\n+extra'), [['del', 'old'], ['add', 'new']]);
+  assert.deepEqual(lines('@@ -1,0 +1,3 @@\n+a\n+b\n+c'), [['add', 'a'], ['add', 'b']]);
+  assert.deepEqual(lines('@@ -1,3 +1,0 @@\n-a\n-b\n-c'), [['del', 'a'], ['del', 'b']]);
+});
+
 function run() {
   const history = new ThreadHistory();
   let seq = 0;

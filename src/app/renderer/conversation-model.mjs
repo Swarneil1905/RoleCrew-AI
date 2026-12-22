@@ -7,7 +7,9 @@ export function editPreview({ pending, request, requestSeq }, diffs) {
   const path = request.files[0];
   const { revision } = resolveRevision(diffFiles(diffs), path, request.proposalId, diffs, requestSeq);
   if (!revision?.patch) return null;
-  const lines = parsePatch(revision.patch).filter(line => line.kind === 'add' || line.kind === 'del').slice(0, 2);
+  const changes = parsePatch(revision.patch).filter(line => line.kind === 'add' || line.kind === 'del');
+  const opposite = changes.find(line => line.kind !== changes[0].kind);
+  const lines = opposite ? [changes[0], opposite] : changes.slice(0, 2);
   return lines.length ? { path, added: revision.added, removed: revision.removed, lines } : null;
 }
 
