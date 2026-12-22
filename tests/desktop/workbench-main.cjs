@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { app, clipboard, nativeTheme } = require('electron');
+const { app, nativeTheme } = require('electron');
 // Capture the real window on Windows sessions without a hardware compositor.
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('disable-gpu-compositing');
@@ -418,14 +418,16 @@ app.once('browser-window-created', (_event, window) => {
       // Use a disposable clipboard for the local walkthrough. Hosted Windows exercises the OS clipboard.
       if (!process.env.GITHUB_ACTIONS) await js(`document.execCommand = command => {
         if (command !== 'copy') throw new Error(command);
+        window.copySelection = window.getSelection().toString();
         const clipboardData = new DataTransfer();
         document.dispatchEvent(new ClipboardEvent('copy', {clipboardData, cancelable:true}));
-        window.testCopied = clipboardData.getData('text/plain'); return true;
+        window.testCopied = clipboardData.getData('text/plain') || window.copySelection; return true;
       }; undefined`);
       else { window.focus(); contents.focus(); }
       // Like the menu Ctrl+C check, allow the Windows clipboard to catch up to the renderer.
       const checkCopy = async expected => {
         if (!process.env.GITHUB_ACTIONS) return assert.equal(await js('window.testCopied'), expected);
+        const { clipboard } = require('electron');
         for (let tries = 50; tries && clipboard.readText() !== expected; tries--) await pause(40);
         assert.ok(clipboard.readText() === expected, 'the Windows clipboard contains ' + expected);
       };
@@ -434,9 +436,12 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js("document.querySelector('.merge-commands button').textContent"), 'Copied');
       await checkCopy('git merge -- rolecrew/test-run/lead');
       if (!process.env.GITHUB_ACTIONS) {
+        assert.equal(await js('window.copySelection'), 'git merge -- rolecrew/test-run/lead');
+        assert.equal(await js('window.getSelection().toString()'), '');
         await js("window.savedCopy = document.execCommand; document.execCommand = () => false; undefined");
         await js("document.querySelector('.merge-commands button').click()");
         await until("document.querySelector('.run-ending [role=alert]')?.textContent.includes('Select it')");
+        assert.equal(await js('window.getSelection().toString()'), 'git merge -- rolecrew/test-run/lead');
         assert.equal(await js("document.querySelector('.merge-commands button').textContent"), 'Copy merge command');
         await js("document.execCommand = window.savedCopy; undefined");
       }

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Button } from '../design/components.jsx';
 import { ending, mergeCommands, rerunSeed } from './run-end-model.mjs';
-import { copyText } from './copy-text.mjs';
 import './run-ending.css';
 
 const words = { accept: 'Accept result', keep: 'Keep changes', raise: 'Run again with more rounds' };
@@ -22,10 +21,17 @@ export function RunEnding({ run, client, refresh, onNewRun }) {
     catch (reason) { setError(reason?.message || 'The result could not be accepted.'); }
     finally { setBusy(false); }
   }
-  function copy(command) {
-    const ok = copyText(command);
+  function copy(command, code) {
+    // Copy the visible command as a native selection. Leave it selected for Ctrl+C on failure.
+    const selection = window.getSelection();
+    let ok = false;
+    try {
+      selection.selectAllChildren(code);
+      ok = selection.toString() === command && document.execCommand('copy');
+    } catch { ok = false; }
+    if (ok) selection.removeAllRanges();
     setCopied(ok ? command : '');
-    setError(ok ? '' : 'Couldn’t copy the command. Select it and copy it manually.');
+    setError(ok ? '' : 'Couldn’t copy the command. Select it and press Ctrl+C.');
   }
   const act = { accept, keep: accept, raise: () => onNewRun(rerunSeed(run, true)) };
   return <div className="run-ending" role="status" aria-label="How this run ended">
@@ -37,7 +43,7 @@ export function RunEnding({ run, client, refresh, onNewRun }) {
       {commands.map(({ branch, command }) => <div key={branch}>
         <code>{command}</code>
         <Button size={28} aria-label={commands.length > 1 ? 'Copy merge command for ' + branch : 'Copy merge command'}
-          onClick={() => copy(command)}>{copied === command ? 'Copied' : 'Copy merge command'}</Button>
+          onClick={event => copy(command, event.currentTarget.previousElementSibling)}>{copied === command ? 'Copied' : 'Copy merge command'}</Button>
       </div>)}
     </div>}
     {error && <p role="alert" className="error">{error}</p>}

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { findLines } from './agent-output.mjs';
-import { copyText } from './copy-text.mjs';
 
 
 // The bottom panel's host element for the open run's panel content: { host, panel, connected }.
@@ -16,7 +15,10 @@ export function AgentOutputPanel({ output }) {
   const lines = query ? findLines(text, query) : null;
   const visible = lines ? lines.join('\n') : text;
   function copy() {
-    setNotice(copyText(visible) ? 'Copied.' : 'Select the output and use Ctrl+C to copy.');
+    function write(event) { event.clipboardData.setData('text/plain', visible); event.preventDefault(); }
+    document.addEventListener('copy', write, { once: true });
+    try { setNotice(document.execCommand('copy') ? 'Copied.' : 'Select the output and use Ctrl+C to copy.'); }
+    finally { document.removeEventListener('copy', write); }
   }
   return <section aria-label="Agent command output" className="agent-output">
     <div className="output-controls">
