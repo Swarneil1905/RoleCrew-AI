@@ -79,7 +79,7 @@ internal static partial class Program
             var shown = new List<string>();
             var answered = new HashSet<string>();
             bool restarted = false;
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            using var timeout = new CancellationTokenSource(Patience);
             while (runs.Get(run).State is not ("completed" or "failed" or "cancelled"))
             {
                 var pending = runs.PendingApprovals(run);
@@ -96,7 +96,7 @@ internal static partial class Program
                 if (plain && !restarted && provider.Calls.Count == 3)
                 {
                     answered.Remove(id);
-                    await runs.WaitAsync(run);
+                    await runs.WaitAsync(run).WaitAsync(timeout.Token);
                     runs.Dispose();
                     runs = Open();
                     restarted = true;

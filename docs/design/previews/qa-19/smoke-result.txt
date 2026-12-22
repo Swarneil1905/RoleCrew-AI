@@ -1,0 +1,11 @@
+Run           Check                Result  Detail
+Single agent  Tool call finished   PASS    3 ok (list_files, read_file, propose_write)
+Single agent  Changes proposed     PASS    2 diff update(s)
+Single agent  Ended with a reason  PASS    completed: crew_finished
+Single agent  Under 10 minutes     PASS    0m 47s
+Bug fix       Tool call finished   PASS    7 ok (list_files, read_file, propose_write)
+Bug fix       Changes proposed     PASS    2 diff update(s)
+Bug fix       Ended with a reason  PASS    completed: round_limit
+Bug fix       Under 10 minutes     PASS    1m 12s
+Bug fix       Review finished      PASS    patch-reviewer replied
+Smoke run: PASS
