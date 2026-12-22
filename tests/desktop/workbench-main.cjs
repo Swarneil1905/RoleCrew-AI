@@ -422,12 +422,17 @@ app.once('browser-window-created', (_event, window) => {
         document.dispatchEvent(new ClipboardEvent('copy', {clipboardData, cancelable:true}));
         window.testCopied = clipboardData.getData('text/plain'); return true;
       }; undefined`);
-      else window.focus();
-      await contents.executeJavaScript("document.querySelector('.merge-commands button').click()", true);
+      else { window.focus(); contents.focus(); }
+      // Like the menu Ctrl+C check, allow the Windows clipboard to catch up to the renderer.
+      const checkCopy = async expected => {
+        if (!process.env.GITHUB_ACTIONS) return assert.equal(await js('window.testCopied'), expected);
+        for (let tries = 50; tries && clipboard.readText() !== expected; tries--) await pause(40);
+        assert.ok(clipboard.readText() === expected, 'the Windows clipboard contains ' + expected);
+      };
+      await contents.executeJavaScript("document.querySelector('.merge-commands button').focus(); document.activeElement.click()", true);
       await until("document.querySelector('.merge-commands button')?.textContent === 'Copied' || document.querySelector('.run-ending [role=alert]')");
       assert.equal(await js("document.querySelector('.merge-commands button').textContent"), 'Copied');
-      const command = process.env.GITHUB_ACTIONS ? clipboard.readText() : await js('window.testCopied');
-      assert.ok(command === 'git merge -- rolecrew/test-run/lead', 'the clipboard has the writer branch merge command');
+      await checkCopy('git merge -- rolecrew/test-run/lead');
       if (!process.env.GITHUB_ACTIONS) {
         await js("window.savedCopy = document.execCommand; document.execCommand = () => false; undefined");
         await js("document.querySelector('.merge-commands button').click()");
@@ -453,7 +458,7 @@ app.once('browser-window-created', (_event, window) => {
       await until(`document.querySelector('.agent-output pre')?.textContent==='12 checks passed'`);
       await contents.executeJavaScript("[...document.querySelectorAll('button')].find(b=>b.textContent==='Copy matches').click()", true);
       await until(`document.querySelector('.output-controls [role=status]')?.textContent==='Copied.'`);
-      assert.equal(await (process.env.GITHUB_ACTIONS ? clipboard.readText() : js('window.testCopied')), '12 checks passed');
+      await checkCopy('12 checks passed');
       await click('Spans'); await runTab('Crew'); // the run's view is shared with Native, which opens it next
       await js(`document.querySelector('.rc-rail [data-section=home]').click()`);
       await until(`document.querySelector('main h1')?.textContent==='What should your crew work on?'`);
