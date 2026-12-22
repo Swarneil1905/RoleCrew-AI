@@ -53,6 +53,13 @@ internal static partial class Program
             Expect((await tools.InvokeAsync("read_file", Args(new { path = "src/Sales.cs" }), default)).Contains("needle here"),
                 "read_file must read the committed snapshot, not the working tree.");
             Expect((await tools.InvokeAsync("search", Args(new { query = "NEEDLE" }), default)) == "src/Sales.cs:2: needle here", "search missed a match.");
+            var revision = GitOut(folder, "rev-parse", "HEAD").Trim();
+            GitOut(folder, "add", "src/Sales.cs");
+            GitOut(folder, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "second");
+            Expect(GitOut(folder, "rev-parse", "HEAD").Trim() != revision, "Expected a second commit.");
+            var pinned = WorkspaceTools.For(folder, revision)!;
+            Expect((await pinned.InvokeAsync("read_file", Args(new { path = "src/Sales.cs" }), default)).Contains("needle here"),
+                "A specified revision must not read the current HEAD.");
             foreach (var path in new[] { "../outside.txt", "/etc/passwd", "C:/Windows/win.ini", "src\\Sales.cs", "src/../README.md", "missing.txt" })
             {
                 try { await tools.InvokeAsync("read_file", Args(new { path }), default); throw new Exception("Read outside the workspace: " + path); }

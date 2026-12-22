@@ -90,8 +90,8 @@ public sealed partial class RunService
                     break;
                 case "turn.started":
                     // The delegation engine names the worker attempt after the exact handoff.
-                    var parent = turnId.StartsWith("worker-", StringComparison.Ordinal)
-                        ? handoffs.GetValueOrDefault(turnId[7..]) : null;
+                    var parent = DelegationRound.WorkerHandoff(turnId) is { } id
+                        ? handoffs.GetValueOrDefault(id) : null;
                     parent ??= turns.GetValueOrDefault(Get("parentTurnId") ?? "");
                     current = Start("invoke_agent", e, parent ?? root);
                     turns[turnId] = leases[data.EventId] = current;

@@ -116,7 +116,7 @@ public sealed partial class RunService
                 else if (decision == "approve")
                 {
                     var prompt = Ledger.Brief(question.Run, string.IsNullOrWhiteSpace(note) ? "The owner says: continue." : "The owner says: " + note);
-                    var next = policy.Prepare(Preview(question.Run).Request with { Packet = prompt });
+                    var next = policy.Prepare(Preview(question.Run).Request with { Packet = WithApprovedDiffs(question.Run, prompt) });
                     var followUp = DispatchApproval(next, Workspace(question.Run));
                     store.AnswerOwnerQuestion(question.Run, id, true, note, PreviewPayload(next), followUp);
                     ApplyModelPolicy(next, followUp);

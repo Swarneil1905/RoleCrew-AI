@@ -17,7 +17,7 @@ public sealed class StageProjection
             case "turn.started" when Field("agentId") is { } agent:
                 var turn = Field("turnId")!;
                 // The enclosing handoff already carries both directions of a delegated worker's turn.
-                if (turn.StartsWith("worker-", StringComparison.Ordinal) && handoffs.ContainsKey(turn[7..])) return null;
+                if (DelegationRound.WorkerHandoff(turn) is { } id && handoffs.ContainsKey(id)) return null;
                 turns[turn] = agent;
                 return new("you", agent, "Working", "working");
             case "turn.completed" when turns.Remove(Field("turnId")!, out var who) && Field("stopReason") == "completed":

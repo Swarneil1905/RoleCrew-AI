@@ -404,7 +404,7 @@ public sealed partial class RunService : IDisposable
         if (answers.Count == 0) return null;
         var instruction = string.Join("\n", answers.Select(answer =>
             string.IsNullOrWhiteSpace(answer) ? "The owner says: continue." : "The owner says: " + answer));
-        return Ledger.Brief(run, instruction);
+        return WithApprovedDiffs(run, Ledger.Brief(run, instruction));
     }
 
     private string? EndOfRound(string run)
@@ -532,8 +532,12 @@ public sealed partial class RunService : IDisposable
                 }
                 store.Complete(lease);
                 leases.Remove(run);
-                followUp = store.RunState(run) == "running"
-                    ? OwnerContinuation(preview) ?? toolResults ?? EndOfRound(run) : null;
+                if (store.RunState(run) == "running")
+                {
+                    followUp = OwnerContinuation(preview);
+                    if (followUp == null && toolResults != null) followUp = WithApprovedDiffs(run, toolResults, preview.PreviewId);
+                    else if (followUp == null && EndOfRound(run) is { } brief) followUp = WithApprovedDiffs(run, brief);
+                }
             }
         }
         catch (Exception error)

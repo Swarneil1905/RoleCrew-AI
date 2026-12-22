@@ -1,4 +1,5 @@
 using System.Text.Json;
+using RoleCrew.Domain;
 using RoleCrew.Policy;
 using RoleCrew.EventStore;
 using RoleCrew.Runtimes;
@@ -8,7 +9,18 @@ namespace RoleCrew.Engine;
 // Delegation inside a live lead attempt. The Host RPC wiring for the crew MCP delegate tool comes with #38.
 public sealed partial class RunService
 {
-    private sealed class HandoffSlot { public string? PreviewId; public int MaxOutput; public readonly TaskCompletionSource<string?> Answer = new(TaskCreationOptions.RunContinuationsAsynchronously); }
+    private sealed class HandoffSlot
+    {
+        public string? PreviewId;
+        public int MaxOutput;
+        public TaskCompletionSource<string?> Answer = null!;
+        public void Prepare(DispatchPreview preview)
+        {
+            PreviewId = preview.PreviewId;
+            MaxOutput = preview.Request.MaxOutputTokens;
+            Answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+    }
     private readonly Dictionary<string, HandoffSlot> handoffs = new();
     private static readonly System.Text.RegularExpressions.Regex ModelName = new(@"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\z",
         System.Text.RegularExpressions.RegexOptions.CultureInvariant);
@@ -50,8 +62,10 @@ public sealed partial class RunService
             model = agentId[7..];
         else throw new ArgumentException("Choose a local worker using ollama:<model>.");
         var selection = new ModelSelection(target.Provider, model, target.Endpoint, 4096);
+        var files = FilesFor(run, agentId);
         var destination = lead with { AgentId = agentId, Provider = selection.Provider, Model = selection.Model, Endpoint = selection.Endpoint,
-            Packet = "", ToolSchemaBytes = 0, MaxOutputTokens = selection.MaxOutputTokens, InputUsdPerMillion = 0, OutputUsdPerMillion = 0 };
+            Packet = "", ToolSchemaBytes = files == null ? 0 : SchemaBytes(WorkspaceTools.Definitions),
+            MaxOutputTokens = selection.MaxOutputTokens, InputUsdPerMillion = 0, OutputUsdPerMillion = 0 };
         var slot = new HandoffSlot();
         // Registered before the packet is published so an early owner decision cannot start a separate run.
         lock (gate)
@@ -60,11 +74,11 @@ public sealed partial class RunService
         }
         try
         {
-            await using var session = new LazySession(async token =>
-                await runtimeFactory(selection with { MaxOutputTokens = slot.MaxOutput }).StartSessionAsync(new(agentId), token));
+            await using var session = new LazySession(agentId, files,
+                () => runtimeFactory(selection with { MaxOutputTokens = slot.MaxOutput }));
             var round = new DelegationRound(store, clock, nextId, Artifacts, policy,
                 (_, token) => slot.Answer.Task.WaitAsync(token), // The worker runs under the output cap its approved reservation was sized for.
-                preview => { lock (gate) { slot.PreviewId = preview.PreviewId; slot.MaxOutput = preview.Request.MaxOutputTokens; } },
+                preview => { lock (gate) slot.Prepare(preview); },
                 async (workerLease, preview, usage, token) =>
                 {
                     string? detail;
@@ -79,7 +93,8 @@ public sealed partial class RunService
                         throw new OperationCanceledException("The owner stopped the worker at its budget checkpoint.", token);
                     }
                 }, AllowsModel);
-            return await round.HandoffAsync(leadLease, turn.Agent, new(agentId, session, destination), nextId(),
+            var worker = new ReadOnlyWorker(agentId, session, destination) { ReviewContext = WithApprovedDiffs(run, "") };
+            return await round.HandoffAsync(leadLease, turn.Agent, worker, nextId(),
                 task, inputs, artifactKind, ct);
         }
         finally { lock (gate) handoffs.Remove(run); }
@@ -103,13 +118,24 @@ public sealed partial class RunService
     }
 
     // Starts the worker session only after the owner has authorized the packet.
-    private sealed class LazySession(Func<CancellationToken, Task<IAgentSession>> start) : IAgentSession
+    private sealed class LazySession(string agentId, WorkspaceTools? files, Func<IAgentRuntime> create) : IAgentSession
     {
         private IAgentSession? session;
         public async IAsyncEnumerable<RuntimeEvent> SendAsync(TurnInput input, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
         {
-            session ??= await start(ct);
-            await foreach (var item in session.SendAsync(input, ct).WithCancellation(ct)) yield return item;
+            // Each approved packet includes its own history and gets its own output cap.
+            var runtime = create();
+            using var owner = runtime as IDisposable;
+            var start = new SessionStart(agentId);
+            if (files != null && runtime.Kind == RuntimeKind.Http)
+                start = start with { Tools = WorkspaceTools.Definitions, Invoke = files.InvokeAsync };
+            await using var active = await runtime.StartSessionAsync(start, ct);
+            session = active;
+            try
+            {
+                await foreach (var item in active.SendAsync(input, ct).WithCancellation(ct)) yield return item;
+            }
+            finally { session = null; }
         }
         public Task RespondAsync(string requestId, ApprovalDecision decision, CancellationToken ct) =>
             session == null ? Task.CompletedTask : session.RespondAsync(requestId, decision, ct);

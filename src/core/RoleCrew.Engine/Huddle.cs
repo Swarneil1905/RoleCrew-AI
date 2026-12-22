@@ -67,6 +67,7 @@ public sealed partial class RunService
     private void ContinueHuddleTurn(AttemptLease lease, DispatchPreview current, string toolResults)
     {
         var run = lease.RunId;
+        toolResults = WithApprovedDiffs(run, toolResults, current.PreviewId);
         if (HuddlePacketTooLarge(toolResults))
         {
             store.CompleteHuddleTurn(lease, null, "This huddle exceeds the dispatch preview size limit. Start a new huddle with a shorter summary.", failed: true);
@@ -120,6 +121,7 @@ public sealed partial class RunService
             ? roster.Select(w => w.GetProperty("agentId").GetString()!)
             : remaining.Where(id => id != choice.AgentId);
         var packet = HuddlePacket(choice.AgentId, thread, strategy, candidates, completionAgent);
+        packet = WithApprovedDiffs(run, packet);
         if (member.TryGetProperty("instructions", out var instructions))
             packet = CrewLaunchMember.Packet(packet, instructions.GetString());
         // The desktop transport allows 1 MiB per frame. Leave room for the preview and RPC/event envelope,
