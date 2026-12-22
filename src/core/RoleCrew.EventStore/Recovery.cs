@@ -100,10 +100,8 @@ public sealed partial class SqliteEventStore
             r => (Run: r.GetString(0), Turn: r.GetString(1), Lease: r.GetString(2), Risk: r.GetBoolean(3)));
         foreach (var attempt in active)
         {
-            var cause = Interrupt(db, attempt.Run, attempt.Turn, attempt.Lease, attempt.Risk, shuttingDown ? "cancel" : "crash");
-            if (ShouldPauseInterruptedAttempt(db, attempt.Run, attempt.Risk))
-                ChangeState(db, attempt.Run, attempt.Risk ? "needs_reconciliation" : "paused",
-                    shuttingDown ? "core shutting down" : "previous core stopped", SystemActor, cause);
+            RecoverAttempt(db, attempt.Run, attempt.Turn, attempt.Lease, attempt.Risk, shuttingDown ? "cancel" : "crash",
+                shuttingDown ? "core shutting down" : "previous core stopped");
         }
         foreach (var run in db.Query("SELECT run_id FROM runs WHERE state='running'", r => r.GetString(0)))
             ChangeState(db, run, "paused", shuttingDown ? "core shutting down" : "previous core stopped", SystemActor);
@@ -118,12 +116,18 @@ public sealed partial class SqliteEventStore
             SELECT run_id,turn_id,lease_id,may_write FROM turns WHERE status='active' AND expires<=$p0 ORDER BY run_id,turn_id
             """, r => (Run: r.GetString(0), Turn: r.GetString(1), Lease: r.GetString(2), Risk: r.GetBoolean(3)), Stamp(clock.GetUtcNow()));
         foreach (var attempt in expired)
-        {
-            var id = Interrupt(db, attempt.Run, attempt.Turn, attempt.Lease, attempt.Risk, "crash");
-            if (ShouldPauseInterruptedAttempt(db, attempt.Run, attempt.Risk))
-                ChangeState(db, attempt.Run, attempt.Risk ? "needs_reconciliation" : "paused", "attempt lease expired", SystemActor, id);
-        }
+            RecoverAttempt(db, attempt.Run, attempt.Turn, attempt.Lease, attempt.Risk, "crash", "attempt lease expired");
         return 0;
+    }
+
+    private void RecoverAttempt(DbSession db, string run, string turn, string lease, bool risk, string reason, string detail)
+    {
+        var issue = !risk && State(db, run) == "awaiting_approval" ? PendingReplyIssue(db, run) : null;
+        var id = Interrupt(db, run, turn, lease, risk, reason);
+        if (!ShouldPauseInterruptedAttempt(db, run, risk)) return;
+        if (issue != null)
+            ChangeState(db, run, "failed", $"{issue} The turn ended while waiting for your decision.", SystemActor, id);
+        else ChangeState(db, run, risk ? "needs_reconciliation" : "paused", detail, SystemActor, id);
     }
 
     private static bool HasPendingOwnerQuestion(DbSession db, string run) => db.Scalar("""
@@ -132,7 +136,7 @@ public sealed partial class SqliteEventStore
 
     private static bool ShouldPauseInterruptedAttempt(DbSession db, string run, bool risk) => State(db, run) switch
     {
-        "cancelled" or "needs_reconciliation" => false,
+        "cancelled" or "failed" or "needs_reconciliation" => false,
         "awaiting_approval" when !risk && HasPendingOwnerQuestion(db, run) => false,
         _ => true
     };

@@ -27,8 +27,8 @@ internal static partial class Program
     {
         var folder = Directory.CreateTempSubdirectory("rolecrew-reply-").FullName;
         using var provider = new ReplyProvider();
-        RunService Open() => new(folder, model => new ModelRuntime(new(model.Provider, model.Model, model.Endpoint, model.MaxOutputTokens),
-            _ => throw new Exception("Local call"), provider));
+        RunService Open(TimeSpan? ttl = null) => new(folder, model => new ModelRuntime(new(model.Provider, model.Model, model.Endpoint, model.MaxOutputTokens),
+            _ => throw new Exception("Local call"), provider), attemptTtl: ttl);
         var runs = Open();
         try
         {
@@ -102,6 +102,25 @@ internal static partial class Program
             await runs.WaitAsync(capped).WaitAsync(Patience);
             Expect(runs.Get(capped).EndReason == "budget" && provider.Calls.Count == 1 && runs.PendingApprovals(capped).Count == 0,
                 "Do not offer a retry that cannot fit in the remaining budget.");
+            foreach (var shutdown in new[] { false, true })
+            {
+                runs.Dispose();
+                runs = Open(shutdown ? null : TimeSpan.FromSeconds(2));
+                provider.Calls.Clear();
+                var waiting = runs.Start("ollama:default", WorkspaceTools.TextOnly, "Wait.", 8000, 0, crews, "review",
+                    new RunModels("ollama", "default", ModelApproval: "never")).RunId;
+                await NextRuntimeApproval(runs, waiting);
+                if (shutdown)
+                {
+                    runs.Dispose();
+                    await runs.WaitAsync(waiting).WaitAsync(Patience);
+                    runs = Open();
+                }
+                else await runs.WaitAsync(waiting).WaitAsync(Patience);
+                Expect(runs.Get(waiting).State == "failed" && runs.Get(waiting).EndDetail!.Contains("sent no reply") &&
+                    provider.Calls.Count == 1 && runs.PendingApprovals(waiting).Count == 0, "Expiry or shutdown must not replay a suspended turn.");
+                ExpectRefusal<InvalidOperationException>(() => runs.Resume(waiting), "Resume bypassed retry consent.");
+            }
         }
         finally { runs.Dispose(); DeleteTree(folder); }
         Console.WriteLine("PASS empty and cut-off replies wait for an explicit retry of the exact turn across restart");

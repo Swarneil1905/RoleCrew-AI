@@ -358,9 +358,12 @@ public sealed partial class RunService : IDisposable
         {
             lock (gate)
             {
-                if (cancellations.GetValueOrDefault(run) != source || store.RunState(run) is not ("running" or "awaiting_approval")) return;
-                store.InterruptRun(run, "owner", false);
-                _ = source.CancelAsync();
+                if (cancellations.GetValueOrDefault(run) != source) return;
+                try
+                {
+                    if (store.RunState(run) is "running" or "awaiting_approval") store.ExpireAttempt(run);
+                }
+                finally { _ = source.CancelAsync(); }
             }
         }
     }

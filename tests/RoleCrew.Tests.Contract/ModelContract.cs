@@ -265,6 +265,16 @@ internal static class ModelContract
                 events.OfType<ToolResultsReady>().Single().NextPacket.Contains("read_file returned\nfile text") &&
                 events.OfType<Usage>().Single() is { TokensIn: 8, TokensOut: 3 } &&
                 events[^1] is TurnEnded { Reason: StopReason.Completed }, provider.Id + " streamed tool call round trip");
+            var limited = wires[provider.Family].Replace("\"stop\"", "\"length\"").Replace("\"tool_calls\"}", "\"length\"}")
+                .Replace("\"type\":\"message_delta\"", "\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}");
+            using var shortRun = new ModelRuntime(new(provider.Id, "test-model"), _ => ValueTask.FromResult<string?>("fixture-secret"), new FixtureHandler(limited));
+            await using var truncated = await shortRun.StartSessionAsync(new("agent")
+            {
+                Tools = tools, Invoke = (_, _, _) => throw new Exception("Never execute a truncated tool call.")
+            }, default);
+            var incomplete = await Collect(truncated);
+            RuntimeContract.Check(!incomplete.OfType<ToolCallStarted>().Any() && incomplete[^1] is TurnEnded { ErrorCode: "provider.empty_length" },
+                provider.Id + " does not execute a tool when the reply hit its length limit");
         }
     }
 
