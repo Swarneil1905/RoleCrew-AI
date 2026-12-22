@@ -32,13 +32,23 @@ public sealed partial class SqliteEventStore
         return true;
     });
 
-    // A finished crew waits for the owner. Accepting is the only way a run becomes Done.
-    // QA-10: apply runs only for a run that can be accepted, before Done is recorded; it returns the sentence the run ends with.
-    public void Accept(string run, Func<string>? apply = null) => Transaction(true, db =>
+    // Check eligibility, apply the approved files and append the owner's decision under one
+    // writer lock. A second request sees "accepted" before it can touch the folder.
+    public void Accept(string run, Func<string?, IReadOnlyList<AppliedChange>, string> apply) => Transaction(true, db =>
     {
-        var last = db.Scalar("SELECT json_extract(payload,'$.reason') FROM events WHERE run_id=$p0 AND type='rolecrew.run.ended' ORDER BY seq DESC LIMIT 1", run) as string;
-        if (State(db, run) != "completed" || last != "crew_finished") throw new InvalidOperationException("Only a finished run that is waiting for you can be accepted.");
-        Record(db, run, "rolecrew.run.ended", new { reason = "accepted", detail = apply?.Invoke() ?? "You accepted the result." }, Owner("owner"));
+        var state = State(db, run);
+        var last = db.Query("""
+            SELECT json_extract(payload,'$.reason'),json_extract(payload,'$.detail') FROM events
+            WHERE run_id=$p0 AND type='rolecrew.run.ended' ORDER BY seq DESC LIMIT 1
+            """, r => (Reason: r.GetString(0), Detail: r.GetString(1)), run).SingleOrDefault();
+        if (last.Reason == "accepted") throw new InvalidOperationException("You already accepted this run.");
+        var changes = AppliedChanges(db, run);
+        var finished = state == "completed" && last.Reason == "crew_finished";
+        var canKeep = state is "completed" or "cancelled" or "failed" &&
+            last.Reason is "round_limit" or "budget" or "stalled" or "owner_stopped" or "failed" && changes.Count > 0;
+        if (!finished && !canKeep) throw new InvalidOperationException("This run has no finished result or approved changes to keep.");
+        var detail = apply(finished ? null : last.Detail, changes);
+        Record(db, run, "rolecrew.run.ended", new { reason = "accepted", detail }, Owner("owner"));
         return 0;
     });
 

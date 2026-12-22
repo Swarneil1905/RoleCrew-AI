@@ -179,7 +179,9 @@ Each screen lists purpose, content, states and actions. Empty, loading and error
 - A sub-tab of the run, never an overlay. Opens from a handoff, an approval ("Show changes") or the result, scrolled to the relevant file.
 - Left: file list with added and removed counts and status (proposed, applied, rejected). Right: unified diff by default, side-by-side toggle, line numbers. Alt+Down and Alt+Up move between files.
 - Shows which agent proposed it and whether it is applied, pending approval or rejected.
-- Accepting the run result does not merge or push; copy says "Changes stay on branch <name>."
+- **Keep changes** appears when a run stops early or fails with at least one applied change. The result keeps the original stop reason. Pending and rejected edits stay out.
+- In a plain folder, approved edits stay in a private copy until **Keep changes** or **Accept result** copies them back. The result names the folder, backups and any files skipped because they changed.
+- In a Git repository, changes stay on the writer’s branch. **Copy merge command** copies a command for the owner to run. RoleCrew never merges or pushes.
 
 ### 5.6 Ledger sub-tab (and compact column)
 - Sections: Goal, Plan (checklist with owner and state per step), Facts, Decisions (each with agent and time), Spend by agent, Stall count ("0 of 3").

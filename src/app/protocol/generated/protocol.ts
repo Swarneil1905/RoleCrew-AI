@@ -754,6 +754,9 @@ export interface RunSummary {
   stepLabel: string;
   pendingApprovals: number;
   worktreeBranch: string | null;
+  appliedChanges?: number | null;
+  appliedBranches?: Array<string> | null;
+  plainFolder?: boolean | null;
   endReason?: RunEndReason | null;
   endDetail?: string | null;
   workspace?: string | null;

@@ -65,40 +65,68 @@ public static class PlainFolderCopy
     /// Copies every file the run's writer branches (those starting with <paramref name="branchPrefix"/>) changed back into the
     /// folder. A file that changed in the folder since the copy was made, or that two writers both changed, is skipped, never overwritten.
     /// </summary>
-    public static async Task<ApplyResult> ApplyAsync(string folder, string copy, string branchPrefix, string backupFolder, CancellationToken ct = default)
+    public static async Task<ApplyResult> ApplyAsync(string folder, string copy, string branchPrefix, string backupFolder, CancellationToken ct = default,
+        IReadOnlySet<(string Branch, string Path)>? approved = null)
     {
         folder = Path.GetFullPath(folder);
         var copied = new List<string>();
         var skipped = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var paths = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var candidates = new List<(string Branch, string Path)>();
         var refs = Encoding.UTF8.GetString(await WorkspaceManager.Git(copy, ct, "for-each-ref", "--format=%(refname:short)", "refs/heads/" + branchPrefix));
         foreach (var branch in refs.Split('\n', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal))
         {
+            var allowed = approved?.Where(change => change.Branch == branch).Select(change => change.Path).ToHashSet(paths);
+            if (allowed?.Count == 0) continue;
             var names = Encoding.UTF8.GetString(await WorkspaceManager.Git(copy, ct, "diff", "--name-only", "--no-renames", "-z", BaseTag, branch));
             foreach (var path in names.Split('\0', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal))
+                if (allowed == null || allowed.Contains(path)) candidates.Add((branch, path));
+        }
+        // Discover collisions before touching any destination. Neither writer wins by sorting first.
+        foreach (var group in candidates.GroupBy(change => change.Path, paths))
+        {
+            var path = group.Key;
+            if (group.Count() != 1) { skipped.Add(path); continue; }
+            var target = Path.Combine(folder, path);
+            var backup = Path.Combine(backupFolder, path);
+            var content = await Blob(copy, group.Single().Branch, path, ct);
+            var original = await Blob(copy, BaseTag, path, ct);
+            if (content == null || !SafePath(folder, path) || (original != null && !SafePath(backupFolder, path)))
+            { skipped.Add(path); continue; }
+            var current = File.Exists(target) ? await File.ReadAllBytesAsync(target, ct) : null;
+            if (!SameBytes(current, original)) { skipped.Add(path); continue; }
+            if (current != null)
             {
-                if (!seen.Add(path)) { skipped.Add(path); continue; }
-                var content = await Blob(copy, branch, path, ct);
-                var original = await Blob(copy, BaseTag, path, ct);
-                var target = Path.GetFullPath(Path.Combine(folder, path.Replace('/', Path.DirectorySeparatorChar)));
-                var inside = target.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-                var current = inside && File.Exists(target) ? await File.ReadAllBytesAsync(target, ct) : null;
-                // Writers cannot delete files. Anything else unexpected is skipped: the owner's own edit wins over the run's.
-                if (content == null || !inside || !SameBytes(current, original) ||
-                    (current != null && (File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0))
-                { skipped.Add(path); continue; }
-                if (current != null)
-                {
-                    var backup = Path.Combine(backupFolder, path.Replace('/', Path.DirectorySeparatorChar));
-                    Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
-                    await File.WriteAllBytesAsync(backup, current, ct);
-                }
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                await File.WriteAllBytesAsync(target, content, ct);
-                copied.Add(path);
+                Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
+                await File.WriteAllBytesAsync(backup, current, ct);
             }
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            await File.WriteAllBytesAsync(target, content, ct);
+            copied.Add(path);
         }
         return new(copied, skipped, backupFolder);
+    }
+
+    // A directory can have been replaced by a junction since the private copy was made.
+    // Check from the root down before reading even the original bytes through that path.
+    private static bool SafePath(string root, string path)
+    {
+        if (Path.IsPathRooted(path) || path.Contains('\\') || path.Contains(':')) return false;
+        var parts = path.Split('/');
+        if (parts.Any(part => part is "" or "." or ".." || part.Equals(".git", StringComparison.OrdinalIgnoreCase))) return false;
+        var current = root;
+        for (var i = 0; i <= parts.Length; i++)
+        {
+            try
+            {
+                var attributes = File.GetAttributes(current);
+                if ((attributes & FileAttributes.ReparsePoint) != 0 ||
+                    attributes.HasFlag(FileAttributes.Directory) != (i < parts.Length)) return false;
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return true; }
+            if (i < parts.Length) current = Path.Combine(current, parts[i]);
+        }
+        return true;
     }
 
     private static bool SameBytes(byte[]? a, byte[]? b) => a == null || b == null ? a == b : a.AsSpan().SequenceEqual(b);

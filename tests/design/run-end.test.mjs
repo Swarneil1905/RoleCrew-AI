@@ -30,6 +30,31 @@ test('a finished crew waits for the owner to accept, and sits under Needs you', 
   assert.equal(groupRuns([run('round_limit')], new Date('2026-12-06T12:00:00Z'))[0].name, 'Stopped or failed');
 });
 
+test('only an ended run with applied changes offers Keep changes alongside any rerun', () => {
+  for (const endReason of ['round_limit', 'budget', 'stalled', 'owner_stopped', 'failed']) {
+    const state = endReason === 'failed' ? 'failed' : ['owner_stopped', 'stalled'].includes(endReason) ? 'cancelled' : 'completed';
+    const stopped = run(endReason, { state, maxTokens: 16000, appliedChanges: 1 });
+    assert.deepEqual(ending(stopped).actions, ['round_limit', 'budget'].includes(endReason) ? ['keep', 'raise'] : ['keep']);
+    assert.equal(ending({ ...stopped, appliedChanges: 0 }).actions.includes('keep'), false);
+    assert.equal(ending({ ...stopped, state: 'running' }), null);
+  }
+  assert.deepEqual(ending(run('crew_finished', { appliedChanges: 1 })).actions, ['accept']);
+  assert.deepEqual(ending(run('accepted', { appliedChanges: 1 })).actions, []);
+});
+
+test('only recorded writer branches provide merge commands, never private copies or shell text', async () => {
+  const { mergeCommands } = await import('../../src/app/renderer/run-end-model.mjs');
+  const appliedBranches = ['rolecrew/r/lead', 'rolecrew/r/patch-author'];
+  const kept = run('accepted', { appliedChanges: 2, appliedBranches });
+  assert.deepEqual(mergeCommands(kept), [
+    { branch: 'rolecrew/r/lead', command: 'git merge -- rolecrew/r/lead' },
+    { branch: 'rolecrew/r/patch-author', command: 'git merge -- rolecrew/r/patch-author' }
+  ]);
+  assert.deepEqual(mergeCommands({ ...kept, plainFolder: true }), []);
+  assert.deepEqual(mergeCommands({ ...kept, appliedBranches: ['rolecrew/other/lead', 'rolecrew/r/lead;echo', '-bad'] }), []);
+  assert.deepEqual(mergeCommands(run('round_limit', { worktreeBranch: 'rolecrew/r/lead' })), []);
+});
+
 test('a run that has not ended has no ending, and an old run never reads Done', () => {
   assert.equal(ending({ state: 'running', endReason: null }), null);
   assert.equal(ending({ state: 'completed' }), null);

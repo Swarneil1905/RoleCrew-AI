@@ -240,7 +240,10 @@ try
     // The owner edits one file in the real folder while the run is going; Accept must not overwrite that edit.
     await File.WriteAllTextAsync(Path.Combine(folder, "notes", "todo.txt"), "call back today\n");
     var backups = Path.Combine(root, "profile", "backups", "run7");
-    var applied = await PlainFolderCopy.ApplyAsync(folder, copy, "rolecrew/run7/", backups);
+    const string writerBranch = "rolecrew/run7/writer";
+    var applied = await PlainFolderCopy.ApplyAsync(folder, copy, "rolecrew/run7/", backups,
+        approved: new HashSet<(string, string)> { (writerBranch, OperatingSystem.IsWindows() ? "RESUME.TXT" : "resume.txt"),
+            (writerBranch, "notes/todo.txt"), (writerBranch, "cover.txt") });
     Check(applied.Copied.SequenceEqual(["cover.txt", "resume.txt"]) && applied.Skipped.SequenceEqual(["notes/todo.txt"]), "copies changed files, skips one edited outside the run");
     Check(await File.ReadAllTextAsync(Path.Combine(folder, "resume.txt")) == "Senior analyst, 2019 to 2024\n", "Accept writes the writer's file into the real folder");
     Check(await File.ReadAllTextAsync(Path.Combine(folder, "cover.txt")) == "Dear team,\n", "a new file is created in the real folder");
@@ -252,6 +255,40 @@ try
     Check(again.Copied.Count == 0 && again.Skipped.Count == 3, "applying twice never overwrites the first result");
     var empty = await PlainFolderCopy.ApplyAsync(folder, copy, "rolecrew/none/", backups);
     Check(empty.Copied.Count == 0 && empty.Skipped.Count == 0, "a run with no writer branch copies nothing");
+    var firstWriter = await copies.CreateWriterAsync("first", "rolecrew/run9/first");
+    var secondWriter = await copies.CreateWriterAsync("second", "rolecrew/run9/second");
+    await copies.ApplyWriteAsync(firstWriter, "same.txt", "first", "first draft");
+    await copies.ApplyWriteAsync(secondWriter, "same.txt", "second", "second draft");
+    await copies.ApplyWriteAsync(firstWriter, "linked/new.txt", "new", "new file");
+    await copies.ApplyWriteAsync(firstWriter, "extra.txt", "extra", "unrecorded file");
+    await copies.RemoveWriterAsync(firstWriter);
+    await copies.RemoveWriterAsync(secondWriter);
+    var outside = Directory.CreateDirectory(Path.Combine(root, "outside")).FullName;
+    var link = Path.Combine(folder, "linked");
+    if (OperatingSystem.IsWindows())
+    {
+        var junction = new ProcessStartInfo("pwsh") { UseShellExecute = false, CreateNoWindow = true };
+        junction.Environment["RC_LINK"] = link;
+        junction.Environment["RC_TARGET"] = outside;
+        junction.ArgumentList.Add("-NoProfile");
+        junction.ArgumentList.Add("-Command");
+        junction.ArgumentList.Add("New-Item -ItemType Junction -Path $env:RC_LINK -Target $env:RC_TARGET -ErrorAction Stop | Out-Null");
+        using var process = Process.Start(junction)!;
+        await process.WaitForExitAsync();
+        Check(process.ExitCode == 0, "created a temporary junction");
+    }
+    else Directory.CreateSymbolicLink(link, outside);
+    PlainFolderCopy.ApplyResult conflicts;
+    try
+    {
+        conflicts = await PlainFolderCopy.ApplyAsync(folder, copy, "rolecrew/run9/", backups,
+            approved: new HashSet<(string, string)> { ("rolecrew/run9/first", "same.txt"), ("rolecrew/run9/second", "same.txt"),
+                ("rolecrew/run9/first", "linked/new.txt"), ("rolecrew/run9/second", "extra.txt") });
+    }
+    finally { Directory.Delete(link); }
+    Check(conflicts.Copied.Count == 0 && conflicts.Skipped.Order().SequenceEqual(["linked/new.txt", "same.txt"])
+        && !File.Exists(Path.Combine(outside, "new.txt")) && !File.Exists(Path.Combine(folder, "same.txt"))
+        && !File.Exists(Path.Combine(folder, "extra.txt")), "skip parent links, conflicting writers and files from the wrong branch");
     var big = Path.Combine(root, "big");
     Directory.CreateDirectory(big);
     for (var i = 0; i <= PlainFolderCopy.MaxFiles; i++) await File.WriteAllTextAsync(Path.Combine(big, $"f{i}.txt"), "x");

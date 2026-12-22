@@ -16,7 +16,7 @@ module.exports = async function diffWalkthrough({ js, until, emit, contents, req
   await until(`document.querySelector('#Run-diff').textContent === 'Changes2' && !!document.querySelector('.diff-files')`);
   assert.deepEqual(await js(`[...document.querySelectorAll('.diff-file')].map(f => f.querySelector('.diff-file-path').textContent + ' '
     + f.querySelector('.diff-file-state').textContent + ' ' + f.querySelector('.diff-file-counts').textContent)`),
-  ['tests/HeaderTests.cs Applied +2 −0', 'src/Generated.cs Proposed +1000 −1000']);
+  ['tests/HeaderTests.cs On branch +2 −0', 'src/Generated.cs Proposed +1000 −1000']);
   assert.match(await js(`document.querySelector('.diff-toolbar').textContent`), /Proposed by lead · branch rolecrew\/second-run\/lead/);
 
   // Keyboard only: the file list takes arrows, Alt+arrows work anywhere in the tab.

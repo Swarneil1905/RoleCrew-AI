@@ -22,7 +22,18 @@ export function ending(run) {
   // A budget stop can be raised only when the run recorded its token budget; older runs did not.
   const canRaise = run.endReason === 'budget' ? run.maxTokens > 0 && run.maxTokens < Number.MAX_SAFE_INTEGER : (run.maxRounds || 1) < MAX_ROUNDS;
   const actions = found.actions.filter(name => name !== 'raise' || canRaise);
+  if (run.appliedChanges > 0 && run.endReason !== 'accepted' && run.endReason !== 'crew_finished') actions.unshift('keep');
   return { ...found, actions, text: (run.endDetail || '') + next };
+}
+
+// Only offer a command for an actual writer branch belonging to this run. Never interpolate
+// a workspace path, free-form message, or an arbitrary ref into a shell command.
+export function mergeCommands(run) {
+  if (run.endReason !== 'accepted' || run.plainFolder || !run.appliedChanges) return [];
+  return (run.appliedBranches || []).filter(branch =>
+    /^rolecrew\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+$/.test(branch) &&
+    branch.startsWith('rolecrew/' + run.runId + '/') && !branch.includes('..') && !branch.endsWith('.'))
+    .map(branch => ({ branch, command: 'git merge -- ' + branch }));
 }
 
 export const runStateOf = run => ending(run) || runState(run.state);

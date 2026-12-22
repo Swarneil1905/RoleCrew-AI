@@ -82,7 +82,7 @@ module.exports = async function approvalReviewWalkthrough({ js, until, key, runs
   await until(`${shown}.includes('second_revision')`);
   await js(`document.querySelector('.diff-revisions button').click()`);
   await until(`${shown}.includes('first_applied') && !${shown}.includes('Shown as recorded')`);
-  assert.equal(await js(`document.querySelector('.diff-revisions [aria-pressed=true]').textContent`), 'Revision 1 · Applied');
+  assert.equal(await js(`document.querySelector('.diff-revisions [aria-pressed=true]').textContent`), 'Revision 1 · On branch');
   await thread();
   await changes('Write src/Late.cs');
   await until(`${shown}.includes("not in this run's recorded history") && !document.querySelector('.diff-viewport')`);

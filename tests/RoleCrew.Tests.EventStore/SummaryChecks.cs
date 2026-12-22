@@ -5,6 +5,7 @@ internal static partial class Program
 {
     private static void SummaryChecks()
     {
+        CheckAppliedFiles();
         CheckUnpricedAttempts();
         CheckLegacyInbox();
         CheckModelsAndInterruptedTurns();
@@ -45,6 +46,25 @@ internal static partial class Program
         var before = JsonSerializer.Serialize(summary);
         store.Rebuild();
         Check(JsonSerializer.Serialize(store.RunSummaries().Single()) == before, "rebuilt summary matches live projection");
+    }
+
+    private static void CheckAppliedFiles()
+    {
+        using var temp = new TemporaryFolder();
+        var store = Open(temp.Path);
+        store.Append(Run, 0, Creation());
+        const string branch = "rolecrew/sales/analyst";
+        store.Append(Run, store.LastSequence(Run), Event("writer", "rolecrew.workspace.lease_granted",
+            new { worktreePath = "folder", branch, agentId = "analyst" }));
+        var lease = store.Acquire(Run, "turn", "analyst", "preview", TimeSpan.FromMinutes(5), AttemptEffect.MayWrite);
+        EventData Change(string id, string path, string state) => Event(id, "rolecrew.workspace.diff_updated",
+            new { proposalId = "turn/item", state, added = 1, removed = 0, files = new[] { new { path, added = 1, removed = 0 } } }, Agent);
+        store.AppendTurn(lease, store.LastSequence(Run), Change("first", "a", "proposed"), Change("second", "a", "applied"),
+            Change("third", "b", "applied"), Change("fourth", "c", "rejected"));
+        store.Complete(lease);
+        store.Transition(Run, "running", "failed", "The turn failed.", "failed");
+        Check(store.RunSummary(Run).AppliedChanges.SequenceEqual([new AppliedChange("a", branch), new AppliedChange("b", branch)]),
+            "one proposal can report separate states for each file");
     }
 
     private static void CheckUnpricedAttempts()

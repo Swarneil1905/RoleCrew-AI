@@ -272,29 +272,44 @@ public sealed partial class RunService : IDisposable
     public RunView Accept(string run)
     {
         var copy = PlainCopy(run);
-        store.Accept(run, copy == null ? null : () => CopyBack(run, copy));
+        var folder = Workspace(run);
+        store.Accept(run, (stop, changes) =>
+        {
+            if (copy != null) return CopyBack(run, copy, folder, changes, stop);
+            var branches = changes.Select(change => change.Branch).OfType<string>().Distinct().ToArray();
+            var message = stop == null ? "You accepted the result." : $"{KeptText(changes.Count)} {stop}";
+            return branches.Length switch
+            {
+                0 => message,
+                1 => $"{message} Changes stay on branch {branches[0]}.",
+                _ => $"{message} Changes stay on branches {string.Join(", ", branches)}."
+            };
+        });
         return Get(run);
     }
 
-    // QA-10: Accept on a plain folder copies each file the writers changed back into it, backing up every file it replaces.
-    private string CopyBack(string run, string copy)
+    private static string KeptText(int count) => count == 1 ? "You kept 1 change." : $"You kept {count} changes.";
+
+    private string CopyBack(string run, string copy, string folder, IReadOnlyList<AppliedChange> changes, string? stop)
     {
-        var folder = Workspace(run);
-        var result = PlainFolderCopy.ApplyAsync(folder, copy, $"rolecrew/{run}/", Path.Combine(profileRoot, "backups", run)).GetAwaiter().GetResult();
-        return AcceptedText(result, folder);
+        var approved = changes.Where(c => c.Branch != null).Select(c => (c.Branch!, c.Path)).ToHashSet();
+        var result = PlainFolderCopy.ApplyAsync(folder, copy, $"rolecrew/{run}/", Path.Combine(profileRoot, "backups", run),
+            approved: approved).GetAwaiter().GetResult();
+        return AcceptedText(result, folder, stop);
     }
 
-    public static string AcceptedText(PlainFolderCopy.ApplyResult result, string folder)
+    public static string AcceptedText(PlainFolderCopy.ApplyResult result, string folder, string? stop = null)
     {
-        var text = new StringBuilder("You accepted the result.");
-        if (result.Copied.Count == 0 && result.Skipped.Count == 0) return text.Append(" The crew changed no files.").ToString();
+        var text = new StringBuilder(stop == null ? "You accepted the result." :
+            result.Copied.Count > 0 ? $"{KeptText(result.Copied.Count)} {stop}" : $"No files were copied into {folder}. {stop}");
+        if (stop == null && result.Copied.Count == 0 && result.Skipped.Count == 0) return text.Append(" The crew changed no files.").ToString();
         if (result.Copied.Count > 0)
         {
             text.Append($" Copied {Files(result.Copied.Count)} into {folder}.");
             if (Directory.Exists(result.BackupFolder)) text.Append($" The files they replaced are saved in {result.BackupFolder}.");
         }
         if (result.Skipped.Count > 0)
-            text.Append($" Not copied, because it changed in the folder during the run or two writers changed it: {string.Join(", ", result.Skipped)}.");
+            text.Append($" Skipped {string.Join(", ", result.Skipped)}. Check for edits in the folder, conflicting changes or linked folders.");
         return text.ToString();
         static string Files(int count) => count == 1 ? "1 file" : $"{count} files";
     }
