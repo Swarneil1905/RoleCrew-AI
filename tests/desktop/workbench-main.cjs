@@ -428,16 +428,10 @@ app.once('browser-window-created', (_event, window) => {
       const checkCopy = async expected => {
         if (!process.env.GITHUB_ACTIONS) return assert.equal(await js('window.testCopied'), expected);
         const { clipboard } = require('electron');
-        for (let tries = 50; tries && clipboard.readText() !== expected; tries--) await pause(40);
-        const actual = clipboard.readText();
-        assert.ok(actual === expected, 'Expected ' + expected + ' on the Windows clipboard. Length ' + actual.length +
-          ', matches after trimming ' + (actual.trim() === expected) + ', document focus ' + await js('document.hasFocus()') +
-          ', copy event saw command ' + await js('window.copiedSelectionMatches === true'));
+        for (let tries = 50; tries && await clipboard.readText() !== expected; tries--) await pause(40);
+        assert.ok(await clipboard.readText() === expected, 'the Windows clipboard contains ' + expected);
       };
-      await js(`document.addEventListener('copy', () => {
-        window.copiedSelectionMatches = window.getSelection().toString() === 'git merge -- rolecrew/test-run/lead';
-      }, { once: true });
-      document.querySelector('.merge-commands button').focus()`);
+      await js("document.querySelector('.merge-commands button').focus()");
       await until("document.activeElement.matches('.merge-commands button')");
       enter();
       await until("document.querySelector('.merge-commands button')?.textContent === 'Copied' || document.querySelector('.run-ending [role=alert]')");
