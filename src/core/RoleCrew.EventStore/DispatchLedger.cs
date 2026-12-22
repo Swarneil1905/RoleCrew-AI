@@ -80,37 +80,39 @@ public sealed partial class SqliteEventStore : IDispatchLedger
     {
         if (preview.EstUsd is not { } usd)
             throw new InvalidOperationException("Record a known price before dispatch; unknown is not zero.");
+        var request = preview.Request;
+        // Both ceilings cover the same calls in this run, including other speakers' reservations.
         long tokens = checked(preview.EstTokensIn + preview.EstTokensOut);
-        Check("run", preview.Request.RunId, preview.Request.RunBudget, "run_id");
-        Check("crew", preview.Request.CrewId, preview.Request.CrewBudget, "crew_id");
-
-        void Check(string scope, string id, DispatchBudget budget, string column)
+        foreach (var entry in db.Query("SELECT usd,tokens FROM dispatch_previews WHERE run_id=$p0 AND status IN ('reserved','settled')",
+            r => (Usd: decimal.Parse(r.GetString(0), CultureInfo.InvariantCulture), Tokens: r.GetInt64(1)), request.RunId))
         {
+            usd = checked(usd + entry.Usd);
+            tokens = checked(tokens + entry.Tokens);
+        }
+        Check("run", request.RunBudget);
+        Check("crew", request.CrewBudget);
+
+        void Check(string scope, DispatchBudget budget)
+        {
+            // The old "crew" rows are keyed by crew/model across the profile. Leave them intact.
+            var limitScope = scope == "crew" ? "crew-run" : "run";
             // File-backed crew tokens also honor the current owner-configured cap. A run or
             // its already-approved preview can tighten that ceiling, never raise it.
-            var fileCrew = scope == "crew" && id.StartsWith("crew:", StringComparison.Ordinal) && ReadCrewTokenLimit != null;
-            var configuredTokens = fileCrew ? ReadCrewTokenLimit!(id) : null;
+            var fileCrew = scope == "crew" && request.CrewId.StartsWith("crew:", StringComparison.Ordinal) && ReadCrewTokenLimit != null;
+            var configuredTokens = fileCrew ? ReadCrewTokenLimit!(request.CrewId) : null;
             var limits = db.Query("SELECT usd,tokens FROM dispatch_limits WHERE scope=$p0 AND id=$p1",
-                r => new DispatchBudget(decimal.Parse(r.GetString(0), CultureInfo.InvariantCulture), r.GetInt64(1)), scope, id);
+                r => new DispatchBudget(decimal.Parse(r.GetString(0), CultureInfo.InvariantCulture), r.GetInt64(1)), limitScope, request.RunId);
             if (limits.Count > 0 && (limits[0].MaxUsd != budget.MaxUsd || (!fileCrew && limits[0].MaxTokens != budget.MaxTokens)))
                 throw new InvalidOperationException("Budget changed; create a new approved budget scope.");
-            decimal spent = 0;
-            long used = 0;
-            foreach (var entry in db.Query($"SELECT usd,tokens FROM dispatch_previews WHERE {column}=$p0 AND status IN ('reserved','settled')",
-                r => (Usd: decimal.Parse(r.GetString(0), CultureInfo.InvariantCulture), Tokens: r.GetInt64(1)), id))
-            {
-                spent = checked(spent + entry.Usd);
-                used = checked(used + entry.Tokens);
-            }
-            var tokenCap = configuredTokens ?? limits.FirstOrDefault()?.MaxTokens ?? budget.MaxTokens;
-            if (checked(spent + usd) > budget.MaxUsd || checked(used + tokens) > Math.Min(tokenCap, budget.MaxTokens))
-                throw new DispatchBudgetExceededException(scope, checked(spent + usd) > budget.MaxUsd
-                    ? budget.MaxUsd.ToString(CultureInfo.InvariantCulture) + " USD" : Math.Min(tokenCap, budget.MaxTokens) + "-token");
+            var tokenCap = Math.Min(configuredTokens ?? limits.FirstOrDefault()?.MaxTokens ?? budget.MaxTokens, budget.MaxTokens);
+            if (usd > budget.MaxUsd || tokens > tokenCap)
+                throw new DispatchBudgetExceededException(scope, usd > budget.MaxUsd
+                    ? budget.MaxUsd.ToString(CultureInfo.InvariantCulture) + " USD" : tokenCap + "-token");
             if (!recordLimits) return;
             db.Execute("INSERT OR IGNORE INTO dispatch_limits(scope,id,usd,tokens) VALUES($p0,$p1,$p2,$p3)",
                 // Preserve the default for a named crew when its explicit YAML override is later removed.
                 // Older files with no override can still use a larger initial launch budget.
-                scope, id, Money(budget.MaxUsd), configuredTokens.HasValue ? 16000 : budget.MaxTokens);
+                limitScope, request.RunId, Money(budget.MaxUsd), configuredTokens.HasValue ? 16000 : budget.MaxTokens);
         }
     }
 
