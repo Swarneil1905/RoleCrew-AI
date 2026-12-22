@@ -11,7 +11,7 @@ public sealed record ModelProvider(string Id, string Family, string Endpoint);
 /// <param name="FirstFrameTimeout">How long to wait for the first streamed frame. Default: 5 minutes for Ollama (a cold model loads first), 2 minutes for cloud.</param>
 /// <param name="StallTimeout">How long a started stream may go quiet before the turn fails. Default: 2 minutes.</param>
 public sealed record ProviderConfiguration(string ProviderId, string Model, string? Endpoint = null, int MaxTokens = 4096,
-    TimeSpan? FirstFrameTimeout = null, TimeSpan? StallTimeout = null);
+    TimeSpan? FirstFrameTimeout = null, TimeSpan? StallTimeout = null, bool DisableThinking = false);
 
 public static class ModelProviders
 {
@@ -155,7 +155,8 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
                     if (!next) break;
                     yield return stream.Current;
                 }
-                yield return new Usage(state.Input, state.Output, state.Cost, state.Model == null ? null : state.Scrub(state.Model));
+                yield return new Usage(state.Input, state.Output, state.Cost, state.Model == null ? null : state.Scrub(state.Model))
+                    { FinishReason = state.FinishReason, ErrorCode = failure?.ErrorCode };
                 yield return failure ?? new TurnEnded(StopReason.Completed);
             }
             finally
@@ -189,7 +190,11 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             var tools = start.Tools is { Count: > 0 } && start.Invoke != null ? start.Tools : null;
             var answer = new StringBuilder();
             var body = new JsonObject { ["model"] = owner.config.Model, ["stream"] = true, ["messages"] = messages.DeepClone() };
-            if (owner.provider.Family == "ollama") body["options"] = new JsonObject { ["num_predict"] = owner.config.MaxTokens };
+            if (owner.provider.Family == "ollama")
+            {
+                body["options"] = new JsonObject { ["num_predict"] = owner.config.MaxTokens };
+                if (owner.config.DisableThinking) body["think"] = false;
+            }
             else body["max_tokens"] = owner.config.MaxTokens;
             if (tools != null) body["tools"] = new JsonArray(tools.Select(t => owner.provider.Family == "anthropic"
                 ? (JsonNode)new JsonObject { ["name"] = t.Name, ["description"] = t.Description, ["input_schema"] = JsonNode.Parse(t.InputSchema.GetRawText()) }
@@ -232,9 +237,14 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
                 if (state.Done) break;
             }
             if (!state.Done) throw new ProviderFailure("provider.unreachable");
-            state.FlushCalls();
             var tail = owner.scrub(redactor.Finish());
             if (tail.Length > 0) { answer.Append(tail); yield return new TextDelta(state.Id, tail); }
+            var empty = string.IsNullOrWhiteSpace(answer.ToString());
+            // Never run a partially generated tool call, even if its arguments happen to parse.
+            if (state.FinishReason is "length" or "max_tokens")
+                throw new ProviderFailure(empty ? "provider.empty_length" : "provider.cut_off");
+            state.FlushCalls();
+            if (empty && state.Calls.Count == 0) throw new ProviderFailure("provider.empty_reply");
             if (state.Calls.Count > 0)
             {
                 var followUp = new StringBuilder("Use the completed crew tool results to answer the owner's task. Call a tool only if more work remains.\n\nTask\n")
@@ -282,6 +292,7 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             }
             s.Model ??= e["model"]?.GetValue<string>();
             s.Done = e["done"]?.GetValue<bool>() == true;
+            s.Finish(e["done_reason"]);
             if (s.Done) { s.Input = Count(e["prompt_eval_count"]); s.Output = Count(e["eval_count"]); }
             return e["message"]?["content"]?.GetValue<string>();
         }
@@ -305,7 +316,10 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
                         return null;
                     }
                     return e["delta"]?["text"]?.GetValue<string>();
-                case "message_delta": s.Output = Count(e["usage"]?["output_tokens"]) ?? s.Output; break;
+                case "message_delta":
+                    s.Finish(e["delta"]?["stop_reason"]);
+                    s.Output = Count(e["usage"]?["output_tokens"]) ?? s.Output;
+                    break;
                 case "message_stop": s.Done = true; break;
             }
             return null;
@@ -318,6 +332,7 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
             if (s.Cost < 0) throw new JsonException();
         }
         var choice = e["choices"]?.AsArray().FirstOrDefault();
+        s.Finish(choice?["finish_reason"]);
         if (choice?["delta"]?["function_call"] != null) throw new ProviderFailure("runtime.protocol");
         if (choice?["delta"]?["tool_calls"] is JsonArray { Count: > 0 } fragments)
         {
@@ -369,6 +384,18 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
         public int? Input, Output;
         public decimal? Cost;
         public bool Done;
+        public string? FinishReason;
+        // Only protocol vocabulary may leave the adapter, never provider-supplied free text.
+        public void Finish(JsonNode? value)
+        {
+            if (value?.GetValue<string>() is not { } reason) return;
+            FinishReason = reason switch
+            {
+                "stop" or "length" or "max_tokens" or "end_turn" or "tool_calls" or "tool_use" or
+                "stop_sequence" or "content_filter" or "refusal" or "pause_turn" => reason,
+                _ => "other"
+            };
+        }
         public bool AllowTools;
         public List<PendingCall> Calls = [];
         // Cloud tool calls arrive as fragments; they become calls once the stream ends.

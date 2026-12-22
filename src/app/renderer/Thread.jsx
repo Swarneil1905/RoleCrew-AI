@@ -45,6 +45,7 @@ const withCode = text => String(text).split(/`([^`\n]+)`/).map((part, index) => 
 function ConversationItem({ row, history, names, expanded, toggle, approval }) {
   if (row.approvalId) return <ApprovalRow row={row} {...approval} history={history} actorName={names?.[row.actor]} />;
   if (row.kind === 'user') return <OwnerMessage>{row.text}</OwnerMessage>;
+  if (row.replyIssue) return <p>{row.text}</p>;
   const member = history.members.get(row.actor);
   const tools = row.kind === 'tools' ? row : row.tools;
   const calls = tools ? [...tools.calls.values()] : [];

@@ -453,6 +453,7 @@
     "ApprovalRequested": {
       "type": "object",
       "properties": {
+        "replyIssue": {"anyOf": [{"type": "string"},{"type": "null"}]},
         "approvalId": {"type": "string", "minLength": 1},
         "turnId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
         "agentId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},
@@ -480,6 +481,16 @@
       "additionalProperties": false
     },
     "PriceStatus": {"type": "string", "enum": ["known", "unknown"]},
+    "ModelFinished": {
+      "type": "object",
+      "properties": {
+        "turnId": {"type": "string", "minLength": 1},
+        "finishReason": {"anyOf": [{"type": "string"},{"type": "null"}]},
+        "replyIssue": {"anyOf": [{"type": "string"},{"type": "null"}]}
+      },
+      "required": ["turnId", "finishReason", "replyIssue"],
+      "additionalProperties": false
+    },
     "UsageRecorded": {
       "type": "object",
       "properties": {
@@ -694,6 +705,9 @@
           }
         },
         {
+          "properties": {"type": {"const": "rolecrew.model.finished"}, "payload": {"$ref": "#/$defs/ModelFinished"}}
+        },
+        {
           "properties": {"type": {"const": "rolecrew.usage.recorded"}, "payload": {"$ref": "#/$defs/UsageRecorded"}}
         },
         {
@@ -847,6 +861,7 @@
         "appliedChanges": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991},{"type": "null"}]},
         "appliedBranches": {"anyOf": [{"type": "array", "items": {"type": "string"}},{"type": "null"}]},
         "plainFolder": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+        "replyIssue": {"anyOf": [{"type": "string"},{"type": "null"}]},
         "endReason": {"anyOf": [{"$ref": "#/$defs/RunEndReason"},{"type": "null"}]},
         "endDetail": {"anyOf": [{"type": "string"},{"type": "null"}]},
         "workspace": {"anyOf": [{"type": "string"},{"type": "null"}]},
@@ -943,6 +958,7 @@
     "PendingApproval": {
       "type": "object",
       "properties": {
+        "replyIssue": {"anyOf": [{"type": "string"},{"type": "null"}]},
         "approvalId": {"type": "string", "minLength": 1},
         "runId": {"type": "string", "minLength": 1},
         "turnId": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]},

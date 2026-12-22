@@ -11,6 +11,7 @@ public sealed record RunView(string RunId, string CrewId, string Goal, string St
     public int AppliedChanges { get; init; }
     public string[] AppliedBranches { get; init; } = [];
     public bool PlainFolder { get; init; }
+    public string? ReplyIssue { get; init; }
 }
 
 public sealed partial class RunService
@@ -20,6 +21,7 @@ public sealed partial class RunService
         r.Agents.Select(a => new RunAgentView(a.AgentId, a.Name, a.Runtime, a.Kind, a.State, a.Writes, a.Model)).ToArray(), r.EndReason, r.EndDetail, r.Workspace, r.CrewFile, r.MaxRounds, r.MaxTokens)
     {
         AppliedChanges = r.AppliedChanges.Count, PlainFolder = r.PlainFolder,
+        ReplyIssue = r.ReplyIssue,
         AppliedBranches = r.PlainFolder ? [] : r.AppliedChanges.Select(c => c.Branch).OfType<string>().Distinct().ToArray()
     };
 }

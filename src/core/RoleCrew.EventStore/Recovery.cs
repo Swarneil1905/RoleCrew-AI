@@ -69,7 +69,8 @@ public sealed partial class SqliteEventStore
         Record(db, lease.RunId, "turn.completed", new { turnId = lease.TurnId, stopReason = "completed" }, SystemActor, lease.LeaseId);
 
     // A known read-only failure can be closed immediately. A possible write still requires reconciliation.
-    public bool TryFailReadOnly(AttemptLease lease, string code, bool cancelled = false, EventData? finalEvent = null) => Transaction(true, db =>
+    public bool TryFailReadOnly(AttemptLease lease, string code, bool cancelled = false, EventData? finalEvent = null,
+        string? replyIssue = null, (JsonElement Packet, JsonElement Approval)? retry = null, string? budgetStop = null) => Transaction(true, db =>
     {
         RecoverExpired(db);
         var risk = (long?)db.Scalar("SELECT may_write FROM turns WHERE run_id=$p0 AND turn_id=$p1 AND lease_id=$p2 AND status='active'",
@@ -79,10 +80,13 @@ public sealed partial class SqliteEventStore
             throw new InvalidOperationException("A possible write requires reconciliation.");
         if (finalEvent != null) AppendBatch(db, lease.RunId, Head(db, lease.RunId), [finalEvent], lease);
         var cause = Record(db, lease.RunId, "error.recorded", new { turnId = lease.TurnId, code,
-            message = "The read-only turn stopped.", recovery = "Inspect the turn before starting another run." },
+            message = replyIssue ?? "The read-only turn stopped.",
+            recovery = budgetStop ?? (replyIssue == null ? "Inspect the turn before starting another run." : "Retry this turn or stop the run.") },
             SystemActor, lease.LeaseId);
         Record(db, lease.RunId, "turn.completed", new { turnId = lease.TurnId, stopReason = cancelled ? "cancelled" : "failed" },
             SystemActor, cause);
+        if (retry is { } next) PublishDispatch(db, lease.RunId, next.Packet, next.Approval);
+        if (budgetStop != null) ChangeState(db, lease.RunId, "cancelled", replyIssue == null ? budgetStop : $"{replyIssue} {budgetStop}", SystemActor, cause, "budget");
         return true;
     });
 
@@ -94,13 +98,7 @@ public sealed partial class SqliteEventStore
     {
         var active = db.Query("SELECT run_id, turn_id, lease_id, may_write FROM turns WHERE status='active'",
             r => (Run: r.GetString(0), Turn: r.GetString(1), Lease: r.GetString(2), Risk: r.GetBoolean(3)));
-        foreach (var attempt in active)
-        {
-            var cause = Interrupt(db, attempt.Run, attempt.Turn, attempt.Lease, attempt.Risk, shuttingDown ? "cancel" : "crash");
-            if (ShouldPauseInterruptedAttempt(db, attempt.Run, attempt.Risk))
-                ChangeState(db, attempt.Run, attempt.Risk ? "needs_reconciliation" : "paused",
-                    shuttingDown ? "core shutting down" : "previous core stopped", SystemActor, cause);
-        }
+        RecoverAttempts(db, active, shuttingDown ? "cancel" : "crash", shuttingDown ? "core shutting down" : "previous core stopped");
         foreach (var run in db.Query("SELECT run_id FROM runs WHERE state='running'", r => r.GetString(0)))
             ChangeState(db, run, "paused", shuttingDown ? "core shutting down" : "previous core stopped", SystemActor);
         return 0;
@@ -113,13 +111,28 @@ public sealed partial class SqliteEventStore
         var expired = db.Query("""
             SELECT run_id,turn_id,lease_id,may_write FROM turns WHERE status='active' AND expires<=$p0 ORDER BY run_id,turn_id
             """, r => (Run: r.GetString(0), Turn: r.GetString(1), Lease: r.GetString(2), Risk: r.GetBoolean(3)), Stamp(clock.GetUtcNow()));
-        foreach (var attempt in expired)
-        {
-            var id = Interrupt(db, attempt.Run, attempt.Turn, attempt.Lease, attempt.Risk, "crash");
-            if (ShouldPauseInterruptedAttempt(db, attempt.Run, attempt.Risk))
-                ChangeState(db, attempt.Run, attempt.Risk ? "needs_reconciliation" : "paused", "attempt lease expired", SystemActor, id);
-        }
+        RecoverAttempts(db, expired, "crash", "attempt lease expired");
         return 0;
+    }
+
+    private void RecoverAttempts(DbSession db, IEnumerable<(string Run, string Turn, string Lease, bool Risk)> attempts, string reason, string detail)
+    {
+        foreach (var group in attempts.GroupBy(a => a.Run))
+        {
+            var run = group.Key;
+            // A suspended lead and worker share a single decision. Fence both, even when only the worker expired.
+            if (State(db, run) == "awaiting_approval" && PendingReplyIssue(db, run) != null)
+            {
+                InterruptRun(db, run, "owner", false, expired: true);
+                continue;
+            }
+            foreach (var attempt in group)
+            {
+                var id = Interrupt(db, run, attempt.Turn, attempt.Lease, attempt.Risk, reason);
+                if (ShouldPauseInterruptedAttempt(db, run, attempt.Risk))
+                    ChangeState(db, run, attempt.Risk ? "needs_reconciliation" : "paused", detail, SystemActor, id);
+            }
+        }
     }
 
     private static bool HasPendingOwnerQuestion(DbSession db, string run) => db.Scalar("""
@@ -128,7 +141,7 @@ public sealed partial class SqliteEventStore
 
     private static bool ShouldPauseInterruptedAttempt(DbSession db, string run, bool risk) => State(db, run) switch
     {
-        "cancelled" or "needs_reconciliation" => false,
+        "cancelled" or "failed" or "needs_reconciliation" => false,
         "awaiting_approval" when !risk && HasPendingOwnerQuestion(db, run) => false,
         _ => true
     };

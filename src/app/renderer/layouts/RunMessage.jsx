@@ -25,6 +25,7 @@ export function RunMessage({ run, client, refresh, navigate, summary }) {
   }, [client, run.runId, run.lastSeq, run.pendingApprovals, waiting]);
   const open = messageFor(run, item);
   const message = barMessage(open, item, allowed);
+  if (run.replyIssue && !summary) return null;
   if (!message) return null;
   const row = item && inboxRow(item, preview);
   const answerable = item && item.kind !== 'ask_human';

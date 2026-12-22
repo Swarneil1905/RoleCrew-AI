@@ -358,9 +358,12 @@ public sealed partial class RunService : IDisposable
         {
             lock (gate)
             {
-                if (cancellations.GetValueOrDefault(run) != source || store.RunState(run) is not ("running" or "awaiting_approval")) return;
-                store.InterruptRun(run, "owner", false);
-                _ = source.CancelAsync();
+                if (cancellations.GetValueOrDefault(run) != source) return;
+                try
+                {
+                    if (store.RunState(run) is "running" or "awaiting_approval") store.ExpireAttempt(run);
+                }
+                finally { _ = source.CancelAsync(); }
             }
         }
     }
@@ -505,6 +508,18 @@ public sealed partial class RunService : IDisposable
                         case TurnEnded { Reason: StopReason.Cancelled }:
                         case TurnEnded { Reason: StopReason.Denied }:
                             throw new OperationCanceledException(ct);
+                        case TurnEnded { Reason: StopReason.Failed } stopped when ReplyFailure.Issue(request.AgentId, stopped.ErrorCode) is { } issue:
+                            if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message }, request.AgentId);
+                            var retry = policy.PrepareRetry(preview);
+                            if (store.HuddleBudgetStop(retry) is { } limit)
+                            {
+                                store.TryFailReadOnly(lease, stopped.ErrorCode!, replyIssue: issue, budgetStop: limit);
+                                return null;
+                            }
+                            var approval = ReplyFailure.RetryApproval(DispatchApproval(retry, Workspace(run)), issue);
+                            // Publish fresh consent, even when the original call was automatic.
+                            store.TryFailReadOnly(lease, stopped.ErrorCode!, replyIssue: issue, retry: (PreviewPayload(retry), approval));
+                            return null;
                         case TurnEnded stop:
                             failure = stop.ErrorCode ?? "runtime.interrupted";
                             throw new InvalidOperationException("Runtime failed.");
@@ -513,7 +528,8 @@ public sealed partial class RunService : IDisposable
                     }
                 }
                 if (budgetAsk != null &&
-                    await AskAsync(lease, preview, GateStep.Budget, "budget", budgetAsk, [], gated: true, ct) == ApprovalDecision.Reject)
+                    await AskAsync(lease, preview, GateStep.Budget, "budget", budgetAsk, [], gated: true, ct,
+                        replyIssue: ReplyFailure.Issue(request.AgentId, (item as RoleCrew.Runtimes.Usage)?.ErrorCode)) == ApprovalDecision.Reject)
                     throw new OperationCanceledException(ct);
             }
             lock (gate)
@@ -574,6 +590,10 @@ public sealed partial class RunService : IDisposable
         var request = preview.Request;
         decimal? usd = usage.ReportedUsd ?? (request.InputUsdPerMillion == 0 && request.OutputUsdPerMillion == 0 ? 0m : null);
         policy.Settle(preview.PreviewId, usage.TokensIn, usage.TokensOut, usd);
+        // A finish reason can arrive without either count. Keep it even if the owner stops at the budget checkpoint.
+        var replyIssue = ReplyFailure.Issue(request.AgentId, usage.ErrorCode);
+        if (usage.FinishReason != null || replyIssue != null)
+            WriteTurn(lease, "rolecrew.model.finished", new { turnId = lease.TurnId, finishReason = usage.FinishReason, replyIssue }, request.AgentId);
         if (usage.TokensIn is not int input || usage.TokensOut is not int output) return null;
         var earlier = store.Read(lease.RunId).Where(e => e.Data.Type == "rolecrew.usage.recorded").Select(e => e.Data.Payload).ToArray();
         var tokensBefore = earlier.Sum(p => p.GetProperty("tokensIn").GetInt64() + p.GetProperty("tokensOut").GetInt64());

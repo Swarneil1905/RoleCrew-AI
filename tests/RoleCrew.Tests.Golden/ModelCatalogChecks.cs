@@ -19,12 +19,13 @@ internal static partial class Program
             // Ollama's /api/show, trimmed: llama3.2 can call tools, gemma3 cannot, and old:1b answers 404 as an old Ollama would.
             var shown = request.RequestUri!.AbsolutePath == "/api/show" ? (await request.Content!.ReadAsStringAsync(ct)) switch {
                 var b when b.Contains("llama3.2:3b") => """{"capabilities":["completion","tools"],"model_info":{"general.architecture":"llama","llama.context_length":131072}}""",
+                var b when b.Contains("qwen3.5:4b") => """{"capabilities":["completion","thinking"]}""",
                 var b when b.Contains("numeric:1") => """{"capabilities":["embedding"]}""",
                 var b when b.Contains("gemma3:4b") => """{"capabilities":["completion","vision"],"model_info":{"gemma3.context_length":131072}}""",
                 _ => null } : "";
             if (shown == null) return new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("""{"error":"not found"}""") };
             var body = shown.Length > 0 ? shown : request.RequestUri!.Host switch {
-                "localhost" => """{"models":[{"name":"llama3.2:3b","size":2019393189,"details":{"family":"llama","quantization_level":"Q4_K_M"}},{"name":"gemma3:4b"},{"name":"old:1b"},{"name":"numeric:1"},{"name":"alias:1","remote_host":"https://ollama.com"},{"name":"gemma4:cloud"},{"name":"nomic-embed-text:latest"}]}""",
+                "localhost" => """{"models":[{"name":"llama3.2:3b","size":2019393189,"details":{"family":"llama","quantization_level":"Q4_K_M"}},{"name":"gemma3:4b"},{"name":"old:1b"},{"name":"qwen3.5:4b"},{"name":"numeric:1"},{"name":"alias:1","remote_host":"https://ollama.com"},{"name":"gemma4:cloud"},{"name":"nomic-embed-text:latest"}]}""",
                 "openrouter.ai" => """
                     {"data":[
                       {"id":"anthropic/claude-3.5-sonnet","name":"Anthropic: Claude 3.5 Sonnet","context_length":200000,
@@ -67,6 +68,9 @@ internal static partial class Program
             ModelInfo Pick(string connection, string id) => all.Single(m => m.ConnectionId == connection && m.ModelId == id);
 
             var ollama = Pick("ollama", "llama3.2:3b");
+            var endpoint = profile.List().Single(c => c.Provider == "ollama").Endpoint;
+            Expect(catalog.DisableThinking(endpoint, "qwen3.5:4b") && !catalog.DisableThinking(endpoint, "old:1b") &&
+                !catalog.DisableThinking("https://other.example", "qwen3.5:4b"), "Only a known, local thinking model gets the switch.");
             Expect(ollama.Location == ModelLocation.Local && ollama.PriceSource == PriceSource.Local && ollama.InputPerMillion == "0" && ollama.Enabled, "Ollama models are local and cost nothing to call");
             Expect(ollama is { SupportsTools: true, ContextWindow: 131072 }, "Ollama tool support and context length come from /api/show");
             Expect(Pick("ollama", "gemma3:4b") is { SupportsTools: false, SupportsVision: true, ContextWindow: 131072 }, "a model without the tools capability says so");

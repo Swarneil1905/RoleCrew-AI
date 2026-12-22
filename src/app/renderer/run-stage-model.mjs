@@ -15,8 +15,9 @@ export class RunStage {
   reads = 0;
   tests = 0;
 
-  // Match RunSummaries: retries reuse a turn id. Tool follow-ups do not use a new speaking position.
-  get turns() { return Math.max(this.turnAgents.size - this.continued, this.selections); }
+  // Match RunSummaries. Failed attempts and tool follow-ups do not consume a speaking position.
+  failed = new Set();
+  get turns() { return Math.max(this.turnAgents.size - (this.selections ? this.failed.size : 0) - this.continued, this.selections); }
 
   append({ type, payload: p, actor }) {
     const agent = p.agentId ?? this.turnAgents.get(p.turnId) ?? actor.id;
@@ -47,6 +48,7 @@ export class RunStage {
         this.speaker = p.agentId;
         break;
       case 'turn.started':
+        this.failed.delete(p.turnId);
         this.turnAgents.set(p.turnId, agent);
         this.states.set(agent, 'thinking');
         this.checked.delete(agent);
@@ -61,6 +63,7 @@ export class RunStage {
         break;
       case 'turn.completed':
       case 'turn.interrupted':
+        if (p.stopReason === 'failed' && this.turnAgents.has(p.turnId)) this.failed.add(p.turnId);
         if (agent) {
           const outcome = ['failed', 'cancelled'].includes(p.stopReason) ? p.stopReason : 'done';
           this.states.set(agent, type === 'turn.interrupted' ? (p.mayHaveWritten ? 'uncertain' : 'retryable') : outcome);

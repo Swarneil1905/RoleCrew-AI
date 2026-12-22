@@ -25,11 +25,12 @@ public sealed partial class RunService
     private static readonly System.Text.RegularExpressions.Regex ModelName = new(@"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\z",
         System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    // Handoff packets are published as a one-time approval whose id is its preview id and that offers no saved rule.
+    // Retry packets also require a one-time decision. Only a spawn retry belongs to a suspended lead.
     private static HashSet<string> HandoffPreviewIds(IEnumerable<StoredEvent> events) => events
         .Where(e => e.Data.Type == "rolecrew.approval.requested" && e.Data.Payload.TryGetProperty("previewId", out var preview) &&
             e.Data.Payload.TryGetProperty("approvalId", out var approval) && approval.ValueKind == JsonValueKind.String && preview.ValueKind == JsonValueKind.String &&
             approval.GetString() == preview.GetString() &&
+            (!e.Data.Payload.TryGetProperty("replyIssue", out _) || e.Data.Payload.GetProperty("kind").GetString() == "spawn") &&
             (!e.Data.Payload.TryGetProperty("savableRuleId", out var rule) || rule.ValueKind == JsonValueKind.Null))
         .Select(e => e.Data.Payload.GetProperty("approvalId").GetString()!).ToHashSet();
 
@@ -83,7 +84,8 @@ public sealed partial class RunService
                 {
                     string? detail;
                     lock (gate) detail = RecordRunUsage(workerLease, preview, usage);
-                    if (detail != null && await AskAsync(workerLease, preview, GateStep.Budget, "budget", detail, [], true, token) == ApprovalDecision.Reject)
+                    if (detail != null && await AskAsync(workerLease, preview, GateStep.Budget, "budget", detail, [], true, token,
+                        replyIssue: ReplyFailure.Issue(agentId, usage.ErrorCode)) == ApprovalDecision.Reject)
                     {
                         lock (gate)
                         {

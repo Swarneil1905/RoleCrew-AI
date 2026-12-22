@@ -60,7 +60,7 @@ function RunContent({ native, compact, active, client, run, renderThread, refres
 // The thread and the approval preview load after the click, so it looks again for up to a second.
 export function openApproval(run, native, openRunAt) {
   openRunAt(run.runId, { tab: 'thread' });
-  const target = native ? '.analyst-message[role=status] button:not(:disabled)' : '.approval-card.awaiting button:not(:disabled)';
+  const target = native && !run.replyIssue ? '.analyst-message[role=status] button:not(:disabled)' : '.approval-card.awaiting button:not(:disabled)';
   let tries = 60;
   const focus = () => { const button = document.querySelector(target); if (button) button.focus(); else if (--tries) requestAnimationFrame(focus); };
   requestAnimationFrame(focus);

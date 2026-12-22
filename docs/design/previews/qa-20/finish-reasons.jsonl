@@ -1,0 +1,4 @@
+{"model":"qwen3.5:4b","capabilities":["completion","vision","tools","thinking"]}
+{"num_predict":64,"think":"default","done_reason":"length","eval_count":64,"hasThinking":true,"visibleChars":0}
+{"num_predict":4096,"think":"default","done_reason":"length","eval_count":4096,"hasThinking":true,"visibleChars":0}
+{"num_predict":4096,"think":false,"done_reason":"stop","eval_count":76,"hasThinking":false,"visibleChars":333}

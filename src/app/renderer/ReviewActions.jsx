@@ -54,7 +54,7 @@ export function ReviewActions({ row, open, submit, busy, workspace, blocked }) {
     <Button variant="ghost" data-reject onClick={() => select('reject')} disabled={busy}>Reject with note</Button>
     {jump}
     <Button data-approve variant="primary" size={36} disabled={!enable || (save && !allowed)} onClick={approve} aria-keyshortcuts="Control+Enter">
-      {save ? 'Approve and save rule' : 'Approve'} <Kbd hidden>Ctrl ↵</Kbd>
+      {item.replyIssue && item.previewId === item.approvalId ? 'Retry' : save ? 'Approve and save rule' : 'Approve'} <Kbd hidden>Ctrl ↵</Kbd>
     </Button>
   </Card>;
 }

@@ -58,6 +58,7 @@ export function ReviewDetail({ client, item, run, goal, now, openRun, submit, bu
         {[goal, crewLine(run), reviewAge(item, now)[1]].filter(Boolean).join(' · ')}</div>
     </div>
     <Card className="review-summary">{label.summary}
+      {item.replyIssue && <p>{item.replyIssue}</p>}
       {label.original && <details><summary>Original request</summary><pre>{label.original}</pre></details>}
       {pending && item.kind !== 'write' && preview && <>
         <p>{[preview.provider, preview.model, preview.endpoint, item.estUsd == null ? 'Price unknown' : '$' + item.estUsd + ' est.']

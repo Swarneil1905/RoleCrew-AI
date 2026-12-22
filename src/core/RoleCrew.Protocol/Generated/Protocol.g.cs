@@ -586,6 +586,8 @@ public sealed record LedgerUpdated
 
 public sealed record ApprovalRequested
 {
+    [JsonPropertyName("replyIssue")]
+    public string? ReplyIssue { get; init; }
     [JsonPropertyName("approvalId")]
     public required string ApprovalId { get; init; }
     [JsonPropertyName("turnId")]
@@ -627,6 +629,16 @@ public enum PriceStatus
 {
     [JsonStringEnumMemberName("known")] Known,
     [JsonStringEnumMemberName("unknown")] Unknown,
+}
+
+public sealed record ModelFinished
+{
+    [JsonPropertyName("turnId")]
+    public required string TurnId { get; init; }
+    [JsonPropertyName("finishReason")]
+    public required string? FinishReason { get; init; }
+    [JsonPropertyName("replyIssue")]
+    public required string? ReplyIssue { get; init; }
 }
 
 public sealed record UsageRecorded
@@ -818,6 +830,7 @@ public sealed record ErrorRecorded
 [JsonDerivedType(typeof(LedgerUpdatedEvent), "rolecrew.ledger.updated")]
 [JsonDerivedType(typeof(ApprovalRequestedEvent), "rolecrew.approval.requested")]
 [JsonDerivedType(typeof(ApprovalDecidedEvent), "rolecrew.approval.decided")]
+[JsonDerivedType(typeof(ModelFinishedEvent), "rolecrew.model.finished")]
 [JsonDerivedType(typeof(UsageRecordedEvent), "rolecrew.usage.recorded")]
 [JsonDerivedType(typeof(ArtifactRecordedEvent), "rolecrew.artifact.recorded")]
 [JsonDerivedType(typeof(DispatchPreviewedEvent), "rolecrew.dispatch.previewed")]
@@ -1037,6 +1050,12 @@ public sealed record ApprovalDecidedEvent : WireEvent
     public required ApprovalDecided Payload { get; init; }
 }
 
+public sealed record ModelFinishedEvent : WireEvent
+{
+    [JsonPropertyName("payload")]
+    public required ModelFinished Payload { get; init; }
+}
+
 public sealed record UsageRecordedEvent : WireEvent
 {
     [JsonPropertyName("payload")]
@@ -1221,6 +1240,8 @@ public sealed record RunSummary
     public IReadOnlyList<string>? AppliedBranches { get; init; }
     [JsonPropertyName("plainFolder")]
     public bool? PlainFolder { get; init; }
+    [JsonPropertyName("replyIssue")]
+    public string? ReplyIssue { get; init; }
     [JsonPropertyName("endReason")]
     public RunEndReason? EndReason { get; init; }
     [JsonPropertyName("endDetail")]
@@ -1345,6 +1366,8 @@ public sealed record WorkspaceStatus
 
 public sealed record PendingApproval
 {
+    [JsonPropertyName("replyIssue")]
+    public string? ReplyIssue { get; init; }
     [JsonPropertyName("approvalId")]
     public required string ApprovalId { get; init; }
     [JsonPropertyName("runId")]

@@ -26,7 +26,7 @@ export function conversationItems(history, filter) {
   const items = [];
   for (const row of history.rows) {
     if (row.approvalId) { if (row.pending || (row.request && !isDispatch(row.request))) items.push(row); }
-    else if (row.kind === 'user') items.push(row);
+    else if (row.kind === 'user' || row.replyIssue) items.push(row);
     else if (row.kind === 'message') items.push(lastMessage.get(row.turnId) === row && tools.has(row.turnId) ? { ...row, tools: tools.get(row.turnId) } : row);
     else if (row.kind === 'tools' && !lastMessage.has(row.key.slice('tools:'.length))) items.push(row);
   }
