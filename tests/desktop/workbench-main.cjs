@@ -415,14 +415,26 @@ app.once('browser-window-created', (_event, window) => {
       await until("document.querySelector('.run-ending')?.textContent.includes('Keep changes')");
       await click('Keep changes');
       await until("document.querySelector('.merge-commands button')");
-      // As with Copy matches, exercise the OS clipboard only on the disposable Windows runner.
-      if (!process.env.GITHUB_ACTIONS) await js("navigator.clipboard.writeText = async value => { window.mergeCopy = value }; undefined");
+      // Use a disposable clipboard for the local walkthrough. Hosted Windows exercises the OS clipboard.
+      if (!process.env.GITHUB_ACTIONS) await js(`document.execCommand = command => {
+        if (command !== 'copy') throw new Error(command);
+        const clipboardData = new DataTransfer();
+        document.dispatchEvent(new ClipboardEvent('copy', {clipboardData, cancelable:true}));
+        window.testCopied = clipboardData.getData('text/plain'); return true;
+      }; undefined`);
       else window.focus();
       await contents.executeJavaScript("document.querySelector('.merge-commands button').click()", true);
       await until("document.querySelector('.merge-commands button')?.textContent === 'Copied' || document.querySelector('.run-ending [role=alert]')");
       assert.equal(await js("document.querySelector('.merge-commands button').textContent"), 'Copied');
-      const command = process.env.GITHUB_ACTIONS ? clipboard.readText() : await js('window.mergeCopy');
+      const command = process.env.GITHUB_ACTIONS ? clipboard.readText() : await js('window.testCopied');
       assert.ok(command === 'git merge -- rolecrew/test-run/lead', 'the clipboard has the writer branch merge command');
+      if (!process.env.GITHUB_ACTIONS) {
+        await js("window.savedCopy = document.execCommand; document.execCommand = () => false; undefined");
+        await js("document.querySelector('.merge-commands button').click()");
+        await until("document.querySelector('.run-ending [role=alert]')?.textContent.includes('Select it')");
+        assert.equal(await js("document.querySelector('.merge-commands button').textContent"), 'Copy merge command');
+        await js("document.execCommand = window.savedCopy; undefined");
+      }
       // RD-05: no tabs to close; the runs list switches runs.
       await js(`document.querySelector('.run-row[data-run-id="second-run"]').click()`);
       await until(`document.querySelector('.run-frame-title')?.textContent.includes('Second independent run')`);
@@ -439,13 +451,6 @@ app.once('browser-window-created', (_event, window) => {
       contents.sendInputEvent({ type:'keyUp', keyCode:'K' });
       await until(`document.activeElement.matches('[aria-label="Search output"]') && document.activeElement.value === 'k'`);
       await until(`document.querySelector('.agent-output pre')?.textContent==='12 checks passed'`);
-      // Use a disposable clipboard for the local walkthrough. Hosted Windows exercises the OS clipboard.
-      if (!process.env.GITHUB_ACTIONS) await js(`document.execCommand = command => {
-        if (command !== 'copy') throw new Error(command);
-        const clipboardData = new DataTransfer();
-        document.dispatchEvent(new ClipboardEvent('copy', {clipboardData, cancelable:true}));
-        window.testCopied = clipboardData.getData('text/plain'); return true;
-      }; undefined`);
       await contents.executeJavaScript("[...document.querySelectorAll('button')].find(b=>b.textContent==='Copy matches').click()", true);
       await until(`document.querySelector('.output-controls [role=status]')?.textContent==='Copied.'`);
       assert.equal(await (process.env.GITHUB_ACTIONS ? clipboard.readText() : js('window.testCopied')), '12 checks passed');

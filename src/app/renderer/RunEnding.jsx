@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button } from '../design/components.jsx';
 import { ending, mergeCommands, rerunSeed } from './run-end-model.mjs';
+import { copyText } from './copy-text.mjs';
 import './run-ending.css';
 
 const words = { accept: 'Accept result', keep: 'Keep changes', raise: 'Run again with more rounds' };
@@ -21,10 +22,10 @@ export function RunEnding({ run, client, refresh, onNewRun }) {
     catch (reason) { setError(reason?.message || 'The result could not be accepted.'); }
     finally { setBusy(false); }
   }
-  async function copy(command) {
-    setError('');
-    try { await navigator.clipboard.writeText(command); setCopied(command); }
-    catch { setError('Couldn’t copy the command. Select it and copy it manually.'); }
+  function copy(command) {
+    const ok = copyText(command);
+    setCopied(ok ? command : '');
+    setError(ok ? '' : 'Couldn’t copy the command. Select it and copy it manually.');
   }
   const act = { accept, keep: accept, raise: () => onNewRun(rerunSeed(run, true)) };
   return <div className="run-ending" role="status" aria-label="How this run ended">
