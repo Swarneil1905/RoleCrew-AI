@@ -59,6 +59,7 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
         SpentUsd = run.SpentUsd, BudgetUsd = run.BudgetUsd, StepLabel = run.StepLabel,
         PendingApprovals = run.PendingApprovals, WorktreeBranch = run.WorktreeBranch,
         AppliedChanges = run.AppliedChanges, AppliedBranches = run.AppliedBranches, PlainFolder = run.PlainFolder,
+        ReplyIssue = run.ReplyIssue,
         EndReason = run.EndReason == null ? null : JsonSerializer.Deserialize<RunEndReason>(JsonSerializer.Serialize(run.EndReason), ProtocolWire.Options), EndDetail = run.EndDetail, Workspace = run.Workspace, CrewFile = run.CrewFile, MaxRounds = run.MaxRounds, MaxTokens = run.MaxTokens,
         Agents = run.Agents.Select(a => new RunAgentSummary { AgentId = a.AgentId, Name = a.Name, Runtime = a.Runtime,
             Kind = a.Kind, State = a.State, Writes = a.Writes, Model = a.Model }).ToArray(),
@@ -181,6 +182,7 @@ public sealed class HostMethods(CancellationTokenSource stop, ProfileCredentials
 
     private static PendingApproval ToApproval(string run, JsonElement row) => new() {
         RunId = run, ApprovalId = row.GetProperty("approvalId").GetString()!,
+        ReplyIssue = Field(row, "replyIssue"),
         TurnId = Field(row, "turnId"), AgentId = Field(row, "agentId"), PreviewId = Field(row, "previewId"),
         Kind = row.GetProperty("kind").Deserialize<ApprovalKind>(ProtocolWire.Options),
         Detail = row.GetProperty("detail").GetString()!, Rule = Field(row, "rule"), EstUsd = Field(row, "estUsd"),

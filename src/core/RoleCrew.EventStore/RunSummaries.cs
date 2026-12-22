@@ -16,6 +16,7 @@ public sealed record RunSummaryRecord(string RunId, string CrewId, string Goal, 
 {
     public IReadOnlyList<AppliedChange> AppliedChanges { get; init; } = [];
     public bool PlainFolder { get; init; }
+    public string? ReplyIssue { get; init; }
 }
 
 public sealed partial class SqliteEventStore
@@ -142,7 +143,7 @@ public sealed partial class SqliteEventStore
                 SELECT count(*) FROM events WHERE run_id=$p0 AND type='rolecrew.huddle.continued'
                 """, h.Run)!;
             // A selected speaker can be awaiting approval, or its turn can fail. Either belongs to its round.
-            var positions = Math.Max(turns.Count - continued, selections);
+            var positions = Math.Max(turns.Count(t => t.Status != "failed") - continued, selections);
             round = checked((int)Math.Max(1, (positions + agents.Length - 1) / agents.Length));
         }
         var steps = db.Query("SELECT section,value FROM ledger WHERE run_id=$p0 AND section IN ('plan','progress') ORDER BY seq",
@@ -153,6 +154,8 @@ public sealed partial class SqliteEventStore
             created.TryGetProperty("maxTokens", out var tokens) && tokens.ValueKind == JsonValueKind.Number ? tokens.GetInt64() : null)
         {
             PlainFolder = Field("plainCopy") != null,
+            ReplyIssue = approvals.Select(a => a.Request is { } row && row.TryGetProperty("replyIssue", out var issue)
+                ? issue.GetString() : null).FirstOrDefault(issue => issue != null),
             AppliedChanges = h.EndReason == null ? [] : AppliedChanges(db, h.Run)
         };
     }

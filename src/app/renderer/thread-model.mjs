@@ -73,6 +73,11 @@ export class ThreadHistory {
       if (event.type === 'turn.started') this.working = { agent: event.actor.id || 'Agent', since: event.at };
       else if (['message.started', 'tool.started', 'turn.completed', 'turn.interrupted', 'run.state_changed'].includes(event.type)) this.working = null;
       switch (event.type) {
+        case 'rolecrew.model.finished':
+          if (p.replyIssue) {
+            Object.assign(this.row(event, 'state'), { text: p.replyIssue, state: '', replyIssue: true });
+          }
+          break;
         case 'turn.completed':
           if (p.stopReason === 'completed') this.successfulTurns.add(p.turnId);
           break;

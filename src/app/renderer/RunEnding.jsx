@@ -12,6 +12,7 @@ export function RunEnding({ run, client, refresh, onNewRun }) {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
   const end = ending(run);
+  if (run.replyIssue) return <div className="run-ending" role="status" aria-label="Reply problem"><p>{run.replyIssue}</p></div>;
   if (!end) return null;
   const commands = mergeCommands(run);
   async function accept() {

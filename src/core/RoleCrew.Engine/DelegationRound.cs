@@ -97,14 +97,23 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
         string artifactId;
         try
         {
-            for (var step = 0; ; step++)
+            var step = 0;
+            for (var attempt = 0; ; attempt++)
             {
                 string? results = null;
-                var turn = step == 0 ? workerTurn : $"review-{step}-{handoffId}";
-                reply = await RunTurn(run, turn, authorized.Request.Packet, new(worker.AgentId, worker.Session, authorized.PreviewId),
-                    null, ct, authorized, packet => results = packet);
+                var turn = attempt == 0 ? workerTurn : $"review-{attempt}-{handoffId}";
+                try
+                {
+                    reply = await RunTurn(run, turn, authorized.Request.Packet, new(worker.AgentId, worker.Session, authorized.PreviewId),
+                        null, ct, authorized, packet => results = packet);
+                }
+                catch (ReplyFailure failure)
+                {
+                    authorized = await AuthorizeWorker(sender, worker, authorized.Request.Packet, attached.Count, ct, authorized, failure.Message);
+                    continue;
+                }
                 if (results == null) break;
-                if (step >= 8) throw new InvalidOperationException("The reviewer reached the file tool limit.");
+                if (++step > 8) throw new InvalidOperationException("The reviewer reached the file tool limit.");
                 authorized = await AuthorizeWorker(sender, worker, results, attached.Count, ct);
             }
             var trace = new { runId = run, handoffId, fromAgent = leadAgent, toAgent = worker.AgentId,
@@ -127,20 +136,25 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
             bool cancelled = error is OperationCanceledException;
             var handoff = Event(sender, lead, "rolecrew.handoff.completed", new { handoffId,
                 artifactId = (string?)null, status = cancelled ? "cancelled" : "failed" });
-            store.TryFailReadOnly(sender, cancelled ? "run.cancelled" : "handoff.failed", cancelled, handoff);
+            store.TryFailReadOnly(sender, cancelled ? "run.cancelled" : "handoff.failed", cancelled, handoff,
+                budgetStop: (error as DispatchBudgetExceededException)?.Message);
             throw;
         }
         Write(sender, lead, "rolecrew.handoff.completed", new { handoffId, artifactId, status = "completed" });
         return new(handoffId, artifactId, reply);
     }
 
-    private async Task<DispatchPreview> AuthorizeWorker(AttemptLease sender, ReadOnlyWorker worker, string packet, int attachments, CancellationToken ct)
+    private async Task<DispatchPreview> AuthorizeWorker(AttemptLease sender, ReadOnlyWorker worker, string packet, int attachments, CancellationToken ct,
+        DispatchPreview? retry = null, string? issue = null)
     {
         var run = sender.RunId;
-        var preview = policy.Prepare(worker.Destination with { RunId = run, AgentId = worker.AgentId, Packet = packet });
+        var preview = retry != null ? policy.PrepareRetry(retry) :
+            policy.Prepare(worker.Destination with { RunId = run, AgentId = worker.AgentId, Packet = packet });
         if (JsonEncodedText.Encode(preview.Request.Packet).EncodedUtf8Bytes.Length > 768 * 1024)
             throw new InvalidOperationException("The worker packet exceeds the preview size limit.");
         var approval = ApprovalEvent(preview, attachments);
+        if (retry != null) store.CheckBudget(preview);
+        if (issue != null) approval = ReplyFailure.RetryApproval(approval, issue);
         prepared?.Invoke(preview);
         store.PublishDispatch(run, PreviewEvent(preview), approval, "running");
         // Every exit other than approval settles the pending approval and the run (a rejection cancels the run).
@@ -150,7 +164,7 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
             catch (InvalidOperationException) { /* Already settled. */ }
         }
         string? scope;
-        var automatic = allowModel?.Invoke(preview) == true;
+        var automatic = retry == null && allowModel?.Invoke(preview) == true;
         try { scope = automatic ? preview.ConsentScope : await consent(preview, ct); }
         catch { Settle("The handoff was not answered."); throw; }
         if (scope == null)
@@ -166,6 +180,7 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
         }
         DispatchPreview authorized;
         try { authorized = store.ApproveDispatch(preview.PreviewId, scope, approval, null, automatic, null); }
+        catch (DispatchBudgetExceededException) when (retry != null) { throw; }
         catch (DispatchBudgetExceededException ex) { Settle(ex.Message); throw; }
         catch { Settle("The consent did not cover this packet."); throw; }
         var sent = authorized.Request.Packet;
@@ -279,6 +294,7 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
                         throw new OperationCanceledException("Participant cancelled its turn.", ct);
                     case TurnEnded stopped:
                         failureCode = stopped.ErrorCode ?? "runtime.interrupted";
+                        if (ReplyFailure.Issue(who.AgentId, failureCode) is { } issue) throw new ReplyFailure(issue);
                         throw new InvalidOperationException("Participant did not complete its turn.");
                     default:
                         throw new InvalidOperationException("Unsupported action in a read-only delegation round.");
@@ -292,7 +308,7 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
         catch (Exception error)
         {
             bool cancelled = error is OperationCanceledException;
-            store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failureCode, cancelled);
+            store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failureCode, cancelled, replyIssue: (error as ReplyFailure)?.Message);
             throw;
         }
     }

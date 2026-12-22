@@ -5,6 +5,19 @@ namespace RoleCrew.Host;
 
 internal static class UiFixture
 {
+    internal sealed class ReplyProvider : HttpMessageHandler
+    {
+        private int attempt;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            var content = ++attempt switch { 1 => "", 2 => "Your return is eligible", _ => "Your return is eligible for a refund." };
+            var wire = System.Text.Json.JsonSerializer.Serialize(new { done = true, done_reason = attempt <= 2 ? "length" : "stop",
+                message = new { content, thinking = "internal-only" }, prompt_eval_count = 127, eval_count = attempt <= 2 ? 4096 : 10 });
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(wire + "\n") });
+        }
+    }
+
     // The v0.3 status bar and model picker must be identical with or without Ollama on the test machine.
     // Feed the ordinary connection probe and catalog the same local provider responses.
     internal sealed class V03Provider : HttpMessageHandler

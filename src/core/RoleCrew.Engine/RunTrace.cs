@@ -158,6 +158,10 @@ public sealed partial class RunService
                     current.EndedAt = data.At;
                     Attribute(current, "rolecrew.approval.decision", Get("decision"));
                     break;
+                case "rolecrew.model.finished":
+                    Attribute(current, "rolecrew.reply_issue", Get("replyIssue"));
+                    Attribute(chat ?? current, "gen_ai.response.finish_reasons", Get("finishReason"));
+                    break;
                 case "rolecrew.usage.recorded":
                     current = chat ?? current;
                     Attribute(current, "gen_ai.usage.input_tokens", Get("tokensIn"));

@@ -134,9 +134,13 @@ public sealed partial class RunService
             var run = preview.Request.RunId;
             if (store.RunState(run) != "awaiting_approval" || Preview(run).PreviewId != id || pending.Values.Any(x => x.Lease.RunId == run))
                 throw new InvalidOperationException("This dispatch is no longer awaiting consent.");
-            if (store.PendingApprovals(run).Any(p => p.GetProperty("kind").GetString() == "ask_human"))
+            var requests = store.PendingApprovals(run);
+            if (requests.Any(p => p.GetProperty("kind").GetString() == "ask_human"))
                 throw new InvalidOperationException("Answer the pending owner question before dispatch.");
-            var approval = DispatchApproval(preview, Workspace(run));
+            var approval = requests.FirstOrDefault(p => p.GetProperty("approvalId").GetString() == id);
+            if (approval.ValueKind == JsonValueKind.Undefined) approval = DispatchApproval(preview, Workspace(run));
+            if (approval.TryGetProperty("replyIssue", out _) && (alwaysAllowRuleId != null || decision == "edit"))
+                throw new InvalidOperationException("Retry this request once or stop the run.");
             switch (decision)
             {
                 case "approve":
@@ -175,7 +179,7 @@ public sealed partial class RunService
     // One path for every owner question: journaled request, the crew's level (when gated), a pending
     // entry that Decide resolves, then the recorded decision. Run active, outside the gate lock.
     private async Task<ApprovalDecision> AskAsync(AttemptLease lease, DispatchPreview preview, GateStep step, string kind,
-        string detail, IReadOnlyList<string> files, bool gated, CancellationToken ct, string? proposalId = null)
+        string detail, IReadOnlyList<string> files, bool gated, CancellationToken ct, string? proposalId = null, string? replyIssue = null)
     {
         var id = nextId(); // Runtime request identifiers may be reused across sessions.
         var reply = new TaskCompletionSource<ApprovalDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -187,9 +191,11 @@ public sealed partial class RunService
             var level = AutonomyFrom(events[0].Data.Payload);
             var firstWrite = step == GateStep.Write && !WriteApproved(events);
             auto = gated && !AutonomyGate.NeedsOwner(level, step, firstWrite);
-            store.RequestRuntimeApproval(lease, JsonSerializer.SerializeToElement(new { approvalId = id, turnId = lease.TurnId,
+            var request = JsonSerializer.SerializeToNode(new { approvalId = id, turnId = lease.TurnId,
                 agentId = preview.Request.AgentId, previewId = preview.PreviewId, kind, detail,
-                files, proposalId, estUsd = (string?)null, rule = "The runtime requires permission for this operation." }));
+                files, proposalId, estUsd = (string?)null, rule = "The runtime requires permission for this operation." })!;
+            if (replyIssue != null) request["replyIssue"] = replyIssue;
+            store.RequestRuntimeApproval(lease, JsonSerializer.SerializeToElement(request));
             // Still journaled and fenced like an owner approval; the note says the crew's level answered.
             if (auto) store.DecideRuntimeApproval(lease, id, true, $"Approved by the crew's autonomy level ({AutonomyName(level)}).", automatic: true);
             else pending.Add(id, new(lease, reply));

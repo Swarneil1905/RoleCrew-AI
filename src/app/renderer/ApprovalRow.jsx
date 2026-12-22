@@ -113,17 +113,17 @@ export function ApprovalRow({ row, runId, showPacket, showChanges, decide, submi
       {preview?.estTokensIn != null && <span>{preview.estTokensIn} input · {preview.estTokensOut} output tokens</span>}
     </div>}
     {!!request?.files?.length && <div>Affected files <Paths files={request.files} /></div>}
-    {row.pending && row.rule && <div className="approval-rule">Asked because: {row.rule}</div>}
+    {row.pending && row.rule && !request?.replyIssue && <div className="approval-rule">Asked because: {row.rule}</div>}
     {row.note && <p>{row.note}</p>}
     <div className="approval-actions">
       {row.pending && <button type="button" className="approval-primary" data-approve disabled={busy || !canApprove || mode !== null}
-        aria-keyshortcuts="Control+Enter" onClick={() => submit('approve')}>Approve <kbd>Ctrl+Enter</kbd></button>}
+        aria-keyshortcuts="Control+Enter" onClick={() => submit('approve')}>{dispatch && request?.replyIssue ? 'Retry' : 'Approve'} <kbd>Ctrl+Enter</kbd></button>}
       <button type="button" data-packet
         onClick={event => showPacket(row, event.currentTarget)}>{row.pending ? 'Show what will be sent' : 'View what was sent'}</button>
       {showChanges && !!request?.files?.length && <button type="button" data-changes
         onClick={() => showChanges({ path: request.files[0], proposalId: request.proposalId ?? null, beforeSeq: row.requestSeq })}>Show changes</button>}
       {row.pending && <>
-        {request && (!dispatch || request.savableRuleId) && <button type="button" disabled={busy} onClick={() => selectMode('edit')}>Edit instruction</button>}
+        {request && !request.replyIssue && (!dispatch || request.savableRuleId) && <button type="button" disabled={busy} onClick={() => selectMode('edit')}>Edit instruction</button>}
         <button type="button" data-reject disabled={busy} aria-keyshortcuts="Control+Shift+Backspace"
           onClick={() => selectMode('reject')}>{request ? 'Reject with note' : 'Reject'}</button>
         {reusable(row) && <button type="button" disabled={busy || !canApprove} onClick={() => selectMode('allow')}>Always allow for this crew</button>}

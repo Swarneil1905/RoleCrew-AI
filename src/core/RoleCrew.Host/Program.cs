@@ -46,18 +46,10 @@ try
         await foreach (var json in journal.ReadAsync(run, after, ct))
             yield return json.Deserialize<WireEvent>(ProtocolWire.Options)!;
     }
-    IAgentRuntime Runtime(ModelSelection selection) => ModelRuntime.ForProfile(
-        new(selection.Provider, selection.Model, selection.Endpoint, selection.MaxOutputTokens), bootstrap.profilePath, selection.Provider);
     var user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     var repo = Environment.CurrentDirectory;
-    Func<ModelSelection, IAgentRuntime> runtimeFactory = Runtime;
 #if ROLECREW_DEV_FIXTURES
-    if (fixture != null)
-    {
-        repo = user = bootstrap.profilePath;
-        var scripted = UiFixture.Runtime(timeline!, fixture);
-        runtimeFactory = _ => scripted;
-    }
+    if (fixture != null) repo = user = bootstrap.profilePath;
 #endif
     var profile = new ProfileConnections(bootstrap.profilePath, credentials.Scrub, clock, nextId);
     var directory = new ProfileConnectionDirectory(profile);
@@ -68,6 +60,20 @@ try
     if (fixture == "mockup-v03") provider = new UiFixture.V03Provider();
 #endif
     var catalog = new ModelCatalog(profile, credentials.Read, provider);
+    Func<ModelSelection, IAgentRuntime> runtimeFactory = selection => ModelRuntime.ForProfile(
+        new(selection.Provider, selection.Model, selection.Endpoint, selection.MaxOutputTokens,
+            DisableThinking: selection.Provider == "ollama" && catalog.DisableThinking(selection.Endpoint, selection.Model)),
+        bootstrap.profilePath, selection.Provider);
+#if ROLECREW_DEV_FIXTURES
+    if (fixture != null)
+    {
+        var scripted = UiFixture.Runtime(timeline!, fixture);
+        var replies = new UiFixture.ReplyProvider();
+        runtimeFactory = selection => fixture == "mockup-v03" && selection.Model == "reply-check"
+            ? new ModelRuntime(new("ollama", selection.Model), _ => throw new InvalidOperationException(), replies)
+            : scripted;
+    }
+#endif
     using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews, clock: clock, nextId: nextId, connections: directory)
         { ConfirmLocalModel = catalog.ConfirmLocal };
 #if ROLECREW_DEV_FIXTURES

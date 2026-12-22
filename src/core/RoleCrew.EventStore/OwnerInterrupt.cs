@@ -16,6 +16,9 @@ public sealed partial class SqliteEventStore
         var state = State(db, runId);
         var target = stop ? "cancelled" : "paused";
         if (state == target) return;
+        if (!stop && state == "awaiting_approval" && PendingEntries(db, runId).Any(e =>
+                e.Request is { } request && request.TryGetProperty("replyIssue", out var issue) && issue.GetString() != null))
+            throw new InvalidOperationException("Answer the pending request or stop the run.");
         if (state is "completed" or "failed" or "cancelled" ||
             (!stop && state is not ("awaiting_approval" or "running")))
             throw new InvalidOperationException("This run cannot be interrupted in its current state.");

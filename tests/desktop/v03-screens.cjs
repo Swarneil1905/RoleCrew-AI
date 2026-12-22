@@ -470,4 +470,81 @@ const screens = {
   '00-components': { fixture: 'empty-profile', open: page => page.goto(pathToFileURL(buildGallery()).href).then(() => page.getByRole('heading', { name: 'Components' }).waitFor()) },
 };
 
+// Keep the normal Run regions aligned, then exercise the alternate states through real owner decisions.
+for (const [name, layout] of [['01-run', 'workbench'], ['08-native', 'native'], ['04-review', 'review']]) {
+  screens[name + '-replies'] = { ...screens[name], verify: async page => {
+    const goal = 'Draft a reply for order 4471';
+    const run = await page.evaluate(async goal => window.rolecrew.request('runs.start', {
+      crewId: 'ollama:reply-check', workspaceId: 'rolecrew:text-only', crewFile: 'writer-critic', goal, modelApproval: 'everyCall'
+    }), goal);
+    await page.evaluate(async runId => {
+      const { approvals } = await window.rolecrew.request('approvals.list', { runId });
+      const row = approvals.find(item => item.runId === runId);
+      const preview = await window.rolecrew.request('preview.get', { previewId: row.previewId });
+      await window.rolecrew.request('approvals.decide', { approvalId: row.approvalId, decision: 'approve', consentScope: preview.consentScope });
+    }, run.runId);
+    await page.reload();
+    if (layout === 'review') {
+      await page.locator('nav [data-section=review]').click();
+      const row = page.locator('.review-list li').filter({ hasText: 'draft-writer' });
+      await row.click();
+      const detail = page.locator('.review-detail');
+      await detail.getByText(/draft-writer sent no reply/).waitFor();
+      await detail.locator('pre').getByText(/order 4471/).waitFor();
+      assert.equal(await detail.getByRole('switch').count(), 0);
+      const button = detail.locator('[data-approve]').filter({hasText:'Retry'});
+      await button.waitFor();
+      for (const [width,height] of [[1280,800],[1920,1080],[1440,900]]) {
+        await page.setViewportSize({width,height});
+        await page.screenshot({ path: require('node:path').resolve(__dirname, '../../artifacts/screens/compare-v03',
+          `reply-review-empty-${width}x${height}.png`), animations: 'disabled', scale: 'css' });
+      }
+      await button.press('Enter');
+      await page.waitForFunction(async runId => (await window.rolecrew.request('runs.get', {runId})).replyIssue?.includes('cut off'), run.runId);
+      return;
+    }
+    await page.locator('nav [data-section=runs]').click();
+    if (layout === 'workbench') await page.locator('.run-row').filter({ hasText: goal }).click();
+    else {
+      await page.getByRole('button', { name: goal, exact: true }).press('Enter');
+      await page.locator('.native-summary').getByText('Open conversation').press('Enter');
+    }
+    const banner = page.getByRole('status', { name: 'Reply problem' });
+    for (const [kind, words] of [['empty', 'sent no reply'], ['partial', 'cut off']]) {
+      await banner.getByText(new RegExp('draft-writer.*' + words)).waitFor();
+      await page.locator('.thread-row').filter({hasText: words}).first().waitFor();
+      assert.equal(await page.getByText('Accept result', {exact:true}).count(), 0);
+      assert.equal(await page.getByText('internal-only').count(), 0);
+      if (kind === 'partial') await page.getByText('Your return is eligible', {exact:true}).first().waitFor();
+      const retry = page.locator('[data-approve]').filter({hasText:'Retry'}).first();
+      await retry.waitFor();
+      if (layout === 'native') {
+        await page.getByRole('button', { name: 'Open approval', exact: true }).press('Enter');
+        await page.waitForFunction(() => document.activeElement?.matches('[data-approve]'));
+      }
+      for (const [width,height] of [[1280,800],[1920,1080],[1440,900]]) {
+        await page.setViewportSize({width,height});
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        if (layout === 'native') {
+          const evidence = kind === 'partial' ? 'Your return is eligible' : words;
+          await page.locator('.thread-row').filter({ hasText: evidence }).first().evaluate(row => row.scrollIntoView({ block: 'start' }));
+        }
+        await page.screenshot({ path: require('node:path').resolve(__dirname, '../../artifacts/screens/compare-v03',
+          `reply-${layout}-${kind}-${width}x${height}.png`), animations: 'disabled', scale: 'css' });
+      }
+      await retry.press('Enter');
+    }
+    await page.waitForFunction(async runId => {
+      const { approvals } = await window.rolecrew.request('approvals.list', { runId });
+      return approvals.some(p => p.runId === runId && p.agentId === 'draft-critic');
+    }, run.runId);
+    await page.getByRole('tab', { name: 'Trace', exact: true }).click();
+    const tree = page.getByRole('tree', { name: 'Spans' });
+    await tree.getByText(/draft-writer sent no reply/).click();
+    await page.locator('.span-details p').filter({ hasText: /draft-writer sent no reply.*length limit/ }).waitFor();
+    await tree.getByText(/draft-writer.*cut off/).click();
+    await page.locator('.span-details p').filter({ hasText: /draft-writer.*cut off/ }).waitFor();
+  } };
+}
+
 module.exports = { screens };

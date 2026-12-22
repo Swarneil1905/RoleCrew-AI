@@ -315,6 +315,7 @@ export interface LedgerUpdated {
 }
 
 export interface ApprovalRequested {
+  replyIssue?: string | null;
   approvalId: string;
   turnId?: string | null;
   agentId?: string | null;
@@ -336,6 +337,12 @@ export interface ApprovalDecided {
 }
 
 export type PriceStatus = "known" | "unknown";
+
+export interface ModelFinished {
+  turnId: string;
+  finishReason: string | null;
+  replyIssue: string | null;
+}
 
 export interface UsageRecorded {
   turnId: string;
@@ -587,6 +594,11 @@ export interface ApprovalDecidedEvent extends WireEventFields {
   payload: ApprovalDecided;
 }
 
+export interface ModelFinishedEvent extends WireEventFields {
+  type: "rolecrew.model.finished";
+  payload: ModelFinished;
+}
+
 export interface UsageRecordedEvent extends WireEventFields {
   type: "rolecrew.usage.recorded";
   payload: UsageRecorded;
@@ -674,6 +686,7 @@ export type WireEvent =
   | LedgerUpdatedEvent
   | ApprovalRequestedEvent
   | ApprovalDecidedEvent
+  | ModelFinishedEvent
   | UsageRecordedEvent
   | ArtifactRecordedEvent
   | DispatchPreviewedEvent
@@ -757,6 +770,7 @@ export interface RunSummary {
   appliedChanges?: number | null;
   appliedBranches?: Array<string> | null;
   plainFolder?: boolean | null;
+  replyIssue?: string | null;
   endReason?: RunEndReason | null;
   endDetail?: string | null;
   workspace?: string | null;
@@ -829,6 +843,7 @@ export interface WorkspaceStatus {
 }
 
 export interface PendingApproval {
+  replyIssue?: string | null;
   approvalId: string;
   runId: string;
   turnId?: string | null;

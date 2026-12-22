@@ -11,7 +11,7 @@ namespace RoleCrew.Host;
 /// <summary>Models per connection with capabilities and prices. Lists are cached per connection and refreshed on test or on demand.</summary>
 public sealed class ModelCatalog(ProfileConnections connections, Func<string, string?> readKey, HttpMessageHandler? handler = null)
 {
-    private sealed record Raw(string Id, string Name, long? Context, bool? Tools, bool? Vision, string? Input, string? Output, ModelLocation Where, bool? EmbeddingsOnly = null);
+    private sealed record Raw(string Id, string Name, long? Context, bool? Tools, bool? Vision, string? Input, string? Output, ModelLocation Where, bool? EmbeddingsOnly = null, bool Thinking = false);
     private readonly ConcurrentDictionary<string, IReadOnlyList<Raw>> cache = new();
     private readonly HttpClient http = new(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(5) })
         { Timeout = Timeout.InfiniteTimeSpan };
@@ -51,6 +51,12 @@ public sealed class ModelCatalog(ProfileConnections connections, Func<string, st
     public bool ConfirmLocal(string endpoint, string model) => connections.List().Any(connection =>
         connection.Provider == "ollama" && connection.Endpoint == endpoint &&
         cache.GetValueOrDefault(connection.ConnectionId)?.Any(m => m.Id == model && m.Where == ModelLocation.Local) == true);
+
+    // Qwen3 supports a boolean switch. Other thinking models can require a named effort level.
+    public bool DisableThinking(string endpoint, string model) =>
+        model.StartsWith("qwen3", StringComparison.OrdinalIgnoreCase) && connections.List().Any(connection =>
+            connection.Provider == "ollama" && connection.Endpoint == endpoint &&
+            cache.GetValueOrDefault(connection.ConnectionId)?.Any(m => m.Id == model && m.Where == ModelLocation.Local && m.Thinking) == true);
 
     public void Forget(string connectionId) => cache.TryRemove(connectionId, out _);
 
@@ -115,6 +121,7 @@ public sealed class ModelCatalog(ProfileConnections connections, Func<string, st
             {
                 var names = capabilities.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.String).Select(c => c.GetString()).ToHashSet();
                 (tools, vision) = (names.Contains("tools"), names.Contains("vision"));
+                raw = raw with { Thinking = names.Contains("thinking") };
                 if (names.Contains("completion")) embeddings = false;
                 else if (names.Contains("embedding")) embeddings = true;
             }

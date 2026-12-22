@@ -15,6 +15,14 @@ function journal() {
 }
 const active = view => view.links.filter(link => link.flow).map(({ from, to, tone, label }) => [from, to, tone, label]);
 
+test('retrying a failed reply keeps the speaking position', () => {
+  const { add } = journal();
+  add('rolecrew.huddle.speaker_selected', { agentId: 'lead' });
+  add('turn.started', { agentId: 'lead', turnId: 'first' });
+  add('turn.completed', { turnId: 'first', stopReason: 'failed' });
+  assert.equal(add('turn.started', { agentId: 'lead', turnId: 'again' }).turns, 1);
+});
+
 test('one live handoff yields to an approval, resumes, then settles identically on replay', () => {
   const { add, events } = journal();
   const start = add('rolecrew.handoff.started', { handoffId: 'h', fromAgent: 'lead', toAgent: 'reviewer', task: 'Check it' });

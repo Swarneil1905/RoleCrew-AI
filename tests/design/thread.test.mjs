@@ -5,6 +5,14 @@ import { eventLabel } from '../../src/app/renderer/inspector-model.mjs';
 import { agentNames, crewDisplay } from '../../src/app/renderer/names.mjs';
 import { agentStateIn } from '../../src/app/renderer/sidebar-model.mjs';
 
+test('the thread keeps reply failures next to their attempts without exposing error codes', () => {
+  const history = new ThreadHistory();
+  const message = 'writer sent no reply. The model reached its length limit.';
+  history.append([{ seq: 1, type: 'rolecrew.model.finished', actor: { kind: 'agent', id: 'writer' }, at: '2026-12-21T00:00:00Z',
+    payload: { finishReason: 'length', replyIssue: message, turnId: 'writer-1' } }]);
+  assert.equal(history.rows.at(-1)?.text, message);
+});
+
 function fixture() {
   const history = new ThreadHistory();
   let seq = 0;

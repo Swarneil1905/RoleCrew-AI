@@ -37,6 +37,7 @@ function SpanDetails({ span, client, pane }) {
   return <section className="span-details" aria-label="Span details" tabIndex={-1} ref={pane}>
     <div className="eyebrow">SELECTED SPAN</div>
     <h3>{spanNames[span.name] || span.name}{attrs['gen_ai.agent.name'] ? ' · ' + attrs['gen_ai.agent.name'] : ''}</h3>
+    {attrs['rolecrew.reply_issue'] && <p>{attrs['rolecrew.reply_issue']}</p>}
     <p className="muted">{clock.format(began)}{span.endedAt ? ' → ' + clock.format(Date.parse(span.endedAt)) : ''} · {span.endedAt
       ? durationText(Date.parse(span.endedAt) - began) : 'Open'}</p>
     <h4>Attributes</h4>
@@ -194,7 +195,8 @@ export function RunInspector({ run, client, focusSeq, focusSpan, history, connec
               onClick={() => select(span.spanId)} onDoubleClick={() => parent && toggle(span.spanId, collapsed.has(span.spanId))}>
               <span className="span-caption">{parent ? <span className="span-twisty" aria-hidden="true">{collapsed.has(span.spanId) ? '▸' : '▾'}</span>
                 : <span className="span-twisty" />}<span className={'span-kind kind-' + summary.kind}>{summary.kind}</span>
-                <span className="span-label">{spanNames[span.name] || span.name}{summary.agent && <small> · {summary.agent}</small>}</span></span>
+                <span className="span-label" title={summary.attrs['rolecrew.reply_issue']}>{summary.attrs['rolecrew.reply_issue'] ||
+                  <>{spanNames[span.name] || span.name}{summary.agent && <small> · {summary.agent}</small>}</>}</span></span>
               <span className="span-track" aria-label={'Starts at ' + durationText(Math.round(timing.offset * total / 100)) + ', '
                 + durationText(timing.duration)}><i style={{ left: timing.offset + '%', width: timing.width + '%' }} /></span>
               <span className="span-measure">{summary.tokens == null ? '·' : compact.format(summary.tokens)}</span>

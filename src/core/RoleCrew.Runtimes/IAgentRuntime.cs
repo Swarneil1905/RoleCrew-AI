@@ -53,5 +53,9 @@ public record FilePatch(string Path, int Added, int Removed, string State) : Run
     public string? Patch { get; init; }
 }
 public sealed record FileChanged(string Path, int Added, int Removed) : FilePatch(Path, Added, Removed, "applied");
-public sealed record Usage(int? TokensIn, int? TokensOut, decimal? ReportedUsd, string? ReportedModel) : RuntimeEvent;
+public sealed record Usage(int? TokensIn, int? TokensOut, decimal? ReportedUsd, string? ReportedModel) : RuntimeEvent
+{
+    public string? FinishReason { get; init; }
+    public string? ErrorCode { get; init; }
+}
 public sealed record TurnEnded(StopReason Reason, string? ErrorCode = null) : RuntimeEvent;

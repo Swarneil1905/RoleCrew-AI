@@ -69,9 +69,12 @@ public sealed partial class SqliteEventStore : IDispatchLedger
         return preview;
     }
 
+    public void CheckBudget(DispatchPreview preview) =>
+        Transaction(false, db => { CheckBudget(db, preview, recordLimits: false); return 0; });
+
     public string? HuddleBudgetStop(DispatchPreview preview)
     {
-        try { Transaction(false, db => { CheckBudget(db, preview, recordLimits: false); return 0; }); }
+        try { CheckBudget(preview); }
         catch (DispatchBudgetExceededException ex) { return ex.Message; }
         return null;
     }

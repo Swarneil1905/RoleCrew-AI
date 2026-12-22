@@ -1,5 +1,7 @@
 {
   "screens": [
+    { "name": "01-run-replies", "target": "01-run", "board": "Run and reply retry", "issue": 341, "done": true, "regions": [[300, 48, 1140, 344]] },
+    { "name": "08-native-replies", "target": "08-native", "board": "Native and reply retry", "issue": 341, "done": true, "regions": [[680, 205, 760, 448]] },
     { "name": "00-components", "board": "Components", "issue": 303, "done": true },
     { "name": "01-run-shell", "target": "01-run", "board": "Run: title bar and rail", "issue": 304, "done": true, "regions": [[0, 0, 1440, 48], [0, 48, 60, 824]] },
     { "name": "01-run-themes", "target": "01-run", "board": "Run: command search, layout switch and New run", "issue": 316, "done": true, "regions": [[0, 0, 1440, 48], [60, 48, 240, 60]] },
@@ -12,6 +14,7 @@
     { "name": "01-run", "board": "Run", "issue": 305, "done": true },
     { "name": "02-home", "board": "Home", "issue": 308, "done": true },
     { "name": "03-new-run", "board": "New run", "issue": 308, "done": true },
+    { "name": "04-review-replies", "target": "04-review", "board": "Review inbox", "issue": 341, "done": true, "regions": [[600, 610, 840, 290]] },
     { "name": "04-review", "board": "Review inbox", "issue": 309, "done": true },
     { "name": "05-crews", "board": "Crews", "issue": 307, "done": true },
     { "name": "06-models", "board": "Models", "issue": 310, "done": true },

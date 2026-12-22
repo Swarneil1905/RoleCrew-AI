@@ -69,7 +69,8 @@ public sealed partial class SqliteEventStore
         Record(db, lease.RunId, "turn.completed", new { turnId = lease.TurnId, stopReason = "completed" }, SystemActor, lease.LeaseId);
 
     // A known read-only failure can be closed immediately. A possible write still requires reconciliation.
-    public bool TryFailReadOnly(AttemptLease lease, string code, bool cancelled = false, EventData? finalEvent = null) => Transaction(true, db =>
+    public bool TryFailReadOnly(AttemptLease lease, string code, bool cancelled = false, EventData? finalEvent = null,
+        string? replyIssue = null, (JsonElement Packet, JsonElement Approval)? retry = null, string? budgetStop = null) => Transaction(true, db =>
     {
         RecoverExpired(db);
         var risk = (long?)db.Scalar("SELECT may_write FROM turns WHERE run_id=$p0 AND turn_id=$p1 AND lease_id=$p2 AND status='active'",
@@ -79,10 +80,13 @@ public sealed partial class SqliteEventStore
             throw new InvalidOperationException("A possible write requires reconciliation.");
         if (finalEvent != null) AppendBatch(db, lease.RunId, Head(db, lease.RunId), [finalEvent], lease);
         var cause = Record(db, lease.RunId, "error.recorded", new { turnId = lease.TurnId, code,
-            message = "The read-only turn stopped.", recovery = "Inspect the turn before starting another run." },
+            message = replyIssue ?? "The read-only turn stopped.",
+            recovery = budgetStop ?? (replyIssue == null ? "Inspect the turn before starting another run." : "Retry this turn or stop the run.") },
             SystemActor, lease.LeaseId);
         Record(db, lease.RunId, "turn.completed", new { turnId = lease.TurnId, stopReason = cancelled ? "cancelled" : "failed" },
             SystemActor, cause);
+        if (retry is { } next) PublishDispatch(db, lease.RunId, next.Packet, next.Approval);
+        if (budgetStop != null) ChangeState(db, lease.RunId, "cancelled", replyIssue == null ? budgetStop : $"{replyIssue} {budgetStop}", SystemActor, cause, "budget");
         return true;
     });
 

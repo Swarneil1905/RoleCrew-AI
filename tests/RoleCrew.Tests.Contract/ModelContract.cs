@@ -7,6 +7,7 @@ internal static class ModelContract
 {
     internal static async Task Verify()
     {
+        await VerifyFinishReasons();
         await VerifyRecordings();
         await VerifyCloudTools();
         RuntimeContract.Check(ModelProviders.All.Select(x => x.Id).SequenceEqual(new[] { "ollama", "openrouter", "openai", "anthropic", "gemini", "deepseek", "kimi" }), "all seven adapters registered");
@@ -76,7 +77,7 @@ internal static class ModelContract
                 _ => "data: [DONE]\n\n"
             };
             events = await Collect(session);
-            RuntimeContract.Check(events is [Usage { TokensIn: null, TokensOut: null, ReportedUsd: null, ReportedModel: null }, TurnEnded { Reason: StopReason.Completed }], provider.Id + " unknown usage remains unknown");
+            RuntimeContract.Check(events is [Usage { TokensIn: null, TokensOut: null, ReportedUsd: null, ReportedModel: null }, TurnEnded { Reason: StopReason.Failed, ErrorCode: "provider.empty_reply" }], provider.Id + " empty reply fails with unknown usage");
             handler.Wire = wire[..wire.IndexOf('\n', wire.IndexOf("Profit €", StringComparison.Ordinal))] + "\n\n";
             events = await Collect(session);
             RuntimeContract.Check(events.OfType<TextDelta>().Any() && events[^1] is TurnEnded { ErrorCode: "provider.unreachable" } && events.OfType<TurnEnded>().Count() == 1, provider.Id + " partial output survives dropped stream");
@@ -174,7 +175,7 @@ internal static class ModelContract
             var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(answer)));
             RuntimeContract.Check(hash == answerHash && events[^1] is TurnEnded { Reason: StopReason.Completed } && events.OfType<TurnEnded>().Count() == 1,
                 provider + " captured SSE framing and exact answer replay");
-            RuntimeContract.Check(events.OfType<Usage>().Single() == new Usage(tokensIn, tokensOut, cost, model),
+            RuntimeContract.Check(events.OfType<Usage>().Single() with { FinishReason = null } == new Usage(tokensIn, tokensOut, cost, model),
                 provider + " captured usage replaces running totals without double counting");
         }
         var ollamaWire = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "ollama-recorded.stream"));
@@ -186,7 +187,39 @@ internal static class ModelContract
             localEvents[^1] is TurnEnded { Reason: StopReason.Completed }, "Ollama captured local NDJSON and usage replay");
     }
 
-    // Cloud families send tools in their own native format and stream tool calls back as fragments.
+    private static async Task VerifyFinishReasons()
+    {
+        foreach (var provider in ModelProviders.All)
+        foreach (var (text, limited, code) in new[] { ("", false, "provider.empty_reply"), (" \n\t", false, "provider.empty_reply"),
+            ("", true, "provider.empty_length"), ("unfinished", true, "provider.cut_off") })
+        {
+            var reason = limited ? provider.Family == "anthropic" ? "max_tokens" : "length" : "stop";
+            string Sse(object data) => "data: " + JsonSerializer.Serialize(data) + "\n\n";
+            var wire = provider.Family switch
+            {
+                "ollama" => JsonSerializer.Serialize(new { done = true, done_reason = reason, message = new { content = text, thinking = "hidden" } }),
+                "anthropic" => Sse(new { type = "content_block_delta", delta = new { type = "text_delta", text } }) +
+                    Sse(new { type = "message_delta", delta = new { stop_reason = reason } }) + Sse(new { type = "message_stop" }),
+                _ => Sse(new { choices = new[] { new { delta = new { content = text, reasoning_content = "hidden" }, finish_reason = reason } } }) +
+                    "data: [DONE]\n\n"
+            };
+            var handler = new FixtureHandler(wire);
+            using var runtime = new ModelRuntime(new(provider.Id, "test-model", DisableThinking: limited), _ => ValueTask.FromResult<string?>("fixture-secret"), handler);
+            await using var session = await runtime.StartSessionAsync(new("agent"), default);
+            var events = await Collect(session);
+            if (provider.Family == "ollama")
+            {
+                using var body = JsonDocument.Parse(handler.Body!);
+                var set = body.RootElement.TryGetProperty("think", out var think);
+                RuntimeContract.Check(set == limited && (!set || !think.GetBoolean()), "Only disable thinking for a supported model.");
+            }
+            RuntimeContract.Check(events.OfType<Usage>().Single().FinishReason == reason &&
+                events[^1] is TurnEnded { Reason: StopReason.Failed } failure && failure.ErrorCode == code &&
+                string.Concat(events.OfType<TextDelta>().Select(e => e.Text)).Trim() == text.Trim(), provider.Id + " " + code);
+        }
+    }
+
+    // Each family sends tools in its own native format.
     private static async Task VerifyCloudTools()
     {
         var schema = JsonSerializer.SerializeToElement(new { type = "object", properties = new { path = new { type = "string" } }, required = new[] { "path" } });
@@ -209,7 +242,9 @@ internal static class ModelContract
                 "data: {\"type\":\"message_delta\",\"usage\":{\"output_tokens\":3}}",
                 "data: {\"type\":\"message_stop\"}", ""})
         };
-        foreach (var provider in ModelProviders.All.Where(x => x.Family is "openai" or "anthropic"))
+        wires["ollama"] = JsonSerializer.Serialize(new { done = true, done_reason = "stop", prompt_eval_count = 8, eval_count = 3,
+            message = new { content = "", tool_calls = new[] { new { function = new { name = "read_file", arguments = new { path = "a.txt" } } } } } });
+        foreach (var provider in ModelProviders.All)
         {
             var handler = new FixtureHandler(wires[provider.Family]);
             using var runtime = new ModelRuntime(new(provider.Id, "test-model"), _ => ValueTask.FromResult<string?>("fixture-secret"), handler);

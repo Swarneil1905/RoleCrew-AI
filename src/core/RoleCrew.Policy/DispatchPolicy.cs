@@ -7,7 +7,12 @@ namespace RoleCrew.Policy;
 
 public sealed class DispatchPolicy(IDispatchLedger ledger, Func<string>? nextId = null)
 {
-    public DispatchPreview Prepare(DispatchRequest request)
+    public DispatchPreview Prepare(DispatchRequest request) => Prepare(request, includeNotes: true);
+
+    // The approved packet already includes owner notes. A retry must preserve its bytes.
+    public DispatchPreview PrepareRetry(DispatchPreview previous) => Prepare(previous.Request, includeNotes: false);
+
+    private DispatchPreview Prepare(DispatchRequest request, bool includeNotes)
     {
         if (new[] { request.RunId, request.CrewId, request.AgentId, request.Provider, request.Model, request.Endpoint }
                 .Any(string.IsNullOrWhiteSpace) || request.Packet == null || request.MaxOutputTokens <= 0 ||
@@ -15,7 +20,7 @@ public sealed class DispatchPolicy(IDispatchLedger ledger, Func<string>? nextId 
             request.RunBudget.MaxUsd < 0 || request.CrewBudget.MaxUsd < 0 ||
             request.RunBudget.MaxTokens < 0 || request.CrewBudget.MaxTokens < 0)
             throw new ArgumentException("A destination, packet, output cap and nonnegative budgets/prices are required.");
-        request = request with { Packet = WithOwnerNotes(request) };
+        if (includeNotes) request = request with { Packet = WithOwnerNotes(request) };
         // UTF-8 byte count plus message framing is a conservative text-token bound, not chars/4.
         long input = checked(Encoding.UTF8.GetByteCount(request.Packet) + 64L + request.ToolSchemaBytes);
         // A small budget still gets its first call: the output cap and its reservation shrink to fit the whole budget after the input.

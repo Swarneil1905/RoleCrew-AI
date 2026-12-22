@@ -39,6 +39,7 @@ internal static partial class Program
                 ("local-lead", 4) when delegation => Tools(Tool("delegate", new { agent = "reviewer", task = "Check the files." })),
                 ("local-reviewer", 1) => Tools(Read("draft.txt"), Read("new.txt"), Tool("list_files", new { }),
                     Tool("search", new { query = "findme" }), Read("declined.txt")),
+                ("local-reviewer", 2) when delegation && !multiple => new { content = "  " },
                 ("local-reviewer", _) => new { content = "Reviewed the files." },
                 _ => new { content = "Ready for review." }
             };
@@ -111,7 +112,11 @@ internal static partial class Program
             }
             var calls = provider.Calls;
             var reviewer = calls.Where(c => c.Model == "local-reviewer").ToArray();
-            Expect(reviewer.Length == 2 && runs.Get(run).State == "completed", $"Review failed ({mode}): {runs.Get(run).EndDetail}, calls {calls.Count}.");
+            var expectedCalls = delegation && !multiple ? 3 : 2;
+            Expect(reviewer.Length == expectedCalls && runs.Get(run).State == "completed", $"Review failed ({mode}): {runs.Get(run).EndDetail}, calls {calls.Count}.");
+            if (expectedCalls == 3)
+                Expect(reviewer[1].Packet == reviewer[2].Packet && calls.Count(c => c.Model == "local-lead") == 5,
+                    "Retrying the reviewer must retain the tool results without repeating the lead or its writes.");
             Expect(shown.SequenceEqual(calls.Select(c => c.Packet)), "The provider received different text from Show what will be sent.");
             Expect(reviewer.All(c => c.Tools.Order().SequenceEqual(new[] { "list_files", "read_file", "search" })), "Reviewers must get only read tools.");
             var packet = reviewer[0].Packet;
@@ -119,8 +124,8 @@ internal static partial class Program
             {
                 var spans = runs.InspectSpans(run, default);
                 var handoff = spans.Single(s => s.Name == "handoff");
-                Expect(spans.Count(s => s.Name == "invoke_agent" && s.ParentSpanId == handoff.SpanId) == 2,
-                    "Both review calls must belong to the delegated handoff.");
+                Expect(spans.Count(s => s.Name == "invoke_agent" && s.ParentSpanId == handoff.SpanId) == expectedCalls,
+                    "All review calls must belong to the delegated handoff.");
                 var stage = new StageProjection();
                 var journal = new SqliteEventStore(Path.Combine(folder, "events.db"));
                 var links = journal.Read(run).Select(e => stage.Append(e.Data.Type, e.Data.Payload)).OfType<StageProjection.Link>()
