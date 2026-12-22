@@ -1215,6 +1215,12 @@ public sealed record RunSummary
     public required long PendingApprovals { get; init; }
     [JsonPropertyName("worktreeBranch")]
     public required string? WorktreeBranch { get; init; }
+    [JsonPropertyName("appliedChanges")]
+    public long? AppliedChanges { get; init; }
+    [JsonPropertyName("appliedBranches")]
+    public IReadOnlyList<string>? AppliedBranches { get; init; }
+    [JsonPropertyName("plainFolder")]
+    public bool? PlainFolder { get; init; }
     [JsonPropertyName("endReason")]
     public RunEndReason? EndReason { get; init; }
     [JsonPropertyName("endDetail")]

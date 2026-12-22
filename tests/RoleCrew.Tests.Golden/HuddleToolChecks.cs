@@ -77,6 +77,13 @@ internal static partial class Program
                     .SequenceEqual(["lead", "reviewer"]), "Two continuations and two speaker selections (lead, then reviewer) were expected.");
             Expect(events.Where(e => e.Data.Type == "rolecrew.workspace.diff_updated").Any(e => e.Data.Payload.GetProperty("state").GetString() == "applied"),
                 "The write must be recorded as applied.");
+            var before = GitOut(repo, "rev-parse", "HEAD");
+            var kept = runs.Accept(run);
+            Expect(kept.EndReason == "accepted" && kept.EndDetail!.Contains($"rolecrew/{run}/lead") &&
+                kept.EndDetail.Contains(view.EndDetail!), "Keep must identify the Git branch and retain the stop reason.");
+            Expect(GitOut(repo, "rev-parse", "HEAD") == before, "Keeping a change must never merge it.");
+            GitOut(repo, "merge", "--", $"rolecrew/{run}/lead");
+            Expect(GitOut(repo, "show", "HEAD:src/sum.js").Contains("let i = 0"), "The copied merge command must work in the smoke repo.");
         }
         finally { runs.Dispose(); DeleteTree(folder); }
         Console.WriteLine("PASS a huddle member continues after its tool results before the next speaker");

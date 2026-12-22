@@ -86,7 +86,7 @@ export function EditorArea({ regions, section, active, crewOpened, run, client, 
   // QA-12: Workbench keeps its run actions in the bar over the run tab; Native puts them in the run detail header.
   const actions = controls && <div key={run.runId}>{renderRunControls ? renderRunControls(controls) : <RunControls {...controls} />}</div>;
   return <>
-    {run && runView && <RunEnding run={run} client={client} refresh={refresh} onNewRun={props.onNewRun} />}
+    {run && runView && <RunEnding key={run.runId} run={run} client={client} refresh={refresh} onNewRun={props.onNewRun} />}
     {native && props.error && <div className="analyst-message" role="alert"><Icon name="failed" />
       <span>Couldn’t refresh runs.
         {' ' + String(props.error).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}</span><button onClick={refresh}>Retry</button></div>}

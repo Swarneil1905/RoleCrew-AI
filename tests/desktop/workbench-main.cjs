@@ -12,7 +12,7 @@ const timeout = setTimeout(async () => {
   console.error('Workbench walkthrough timed out during', operation);
   await Promise.race([failureShot(), new Promise(resolve => setTimeout(resolve, 2000))]).catch(() => {});
   app.exit(1);
-}, 25000);
+}, 55000);
 const requests = [];
 const runs = [];
 const journals = {}; // runId -> recorded events a fresh subscription replays after afterSeq.
@@ -120,6 +120,15 @@ transport.request = async (method, params) => {
   if (['runs.pause', 'runs.resume', 'runs.stop'].includes(method)) {
     const run = runs.find(run => run.runId === params.runId);
     run.state = { 'runs.pause': 'paused', 'runs.resume': 'running', 'runs.stop': 'cancelled' }[method];
+    if (method === 'runs.stop' && run.runId === 'test-run') Object.assign(run, {
+      endReason: 'owner_stopped', endDetail: 'You stopped the run.', appliedChanges: 1,
+      appliedBranches: ['rolecrew/test-run/lead'], plainFolder: false
+    });
+    return run;
+  }
+  if (method === 'runs.accept') {
+    const run = runs.find(run => run.runId === params.runId);
+    Object.assign(run, { endReason: 'accepted', endDetail: 'You kept 1 change. You stopped the run. Changes stay on branch rolecrew/test-run/lead.' });
     return run;
   }
   if (method === 'system.ping') return {};
@@ -264,6 +273,7 @@ app.once('browser-window-created', (_event, window) => {
       assert.equal(await js("JSON.parse(localStorage.getItem('rolecrew.workbench.layout.v1')).sidebarOpen"), true, 'Typing must not trigger Workbench shortcuts');
       await until(`[...document.querySelectorAll('.launch-choices button')].some(card => card.getAttribute('aria-label') === 'sales')`);
       await js(`[...document.querySelectorAll('.launch-choices button')].find(card => card.getAttribute('aria-label') === 'sales').click()`);
+      await until("document.querySelector('.launch-summary h2')?.textContent === 'Ready to start' && document.querySelector('.launch-summary')?.textContent.includes('sales')");
       await js("document.querySelector('.launch-form').requestSubmit()");
       await until(`!!document.querySelector('.run-frame-conversation .run-conversation .thread-row .approval-card')`);
       assert.deepEqual(await js("[...document.querySelectorAll('.run-frame-head [role=tab]')].map(tab => tab.id)"),
@@ -402,6 +412,41 @@ app.once('browser-window-created', (_event, window) => {
       await click('Stop run'); await click('Confirm stop'); await until(`document.querySelector('.run-frame-title').textContent.includes('Stopped')`);
       // A finished run's header offers Export transcript, never a disabled Pause or Stop. Run again sits under the thread.
       await until(`[...document.querySelectorAll('.run-frame-title button')].map(b => b.textContent).join('|') === 'Export transcript'`);
+      await until("document.querySelector('.run-ending')?.textContent.includes('Keep changes')");
+      await click('Keep changes');
+      await until("document.querySelector('.merge-commands button')");
+      // Use a disposable clipboard for the local walkthrough. Hosted Windows exercises the OS clipboard.
+      if (!process.env.GITHUB_ACTIONS) await js(`document.execCommand = command => {
+        if (command !== 'copy') throw new Error(command);
+        window.copySelection = window.getSelection().toString();
+        const clipboardData = new DataTransfer();
+        document.dispatchEvent(new ClipboardEvent('copy', {clipboardData, cancelable:true}));
+        window.testCopied = clipboardData.getData('text/plain') || window.copySelection; return true;
+      }; undefined`);
+      else { window.focus(); contents.focus(); }
+      // Like the menu Ctrl+C check, allow the Windows clipboard to catch up to the renderer.
+      const checkCopy = async expected => {
+        if (!process.env.GITHUB_ACTIONS) return assert.equal(await js('window.testCopied'), expected);
+        const { clipboard } = require('electron');
+        for (let tries = 50; tries && await clipboard.readText() !== expected; tries--) await pause(40);
+        assert.ok(await clipboard.readText() === expected, 'the Windows clipboard contains ' + expected);
+      };
+      await js("document.querySelector('.merge-commands button').focus()");
+      await until("document.activeElement.matches('.merge-commands button')");
+      enter();
+      await until("document.querySelector('.merge-commands button')?.textContent === 'Copied' || document.querySelector('.run-ending [role=alert]')");
+      assert.equal(await js("document.querySelector('.merge-commands button').textContent"), 'Copied');
+      await checkCopy('git merge -- rolecrew/test-run/lead');
+      if (!process.env.GITHUB_ACTIONS) {
+        assert.equal(await js('window.copySelection'), 'git merge -- rolecrew/test-run/lead');
+        assert.equal(await js('window.getSelection().toString()'), '');
+        await js("window.savedCopy = document.execCommand; document.execCommand = () => false; undefined");
+        await js("document.querySelector('.merge-commands button').click()");
+        await until("document.querySelector('.run-ending [role=alert]')?.textContent.includes('Select it')");
+        assert.equal(await js('window.getSelection().toString()'), 'git merge -- rolecrew/test-run/lead');
+        assert.equal(await js("document.querySelector('.merge-commands button').textContent"), 'Copy merge command');
+        await js("document.execCommand = window.savedCopy; undefined");
+      }
       // RD-05: no tabs to close; the runs list switches runs.
       await js(`document.querySelector('.run-row[data-run-id="second-run"]').click()`);
       await until(`document.querySelector('.run-frame-title')?.textContent.includes('Second independent run')`);
@@ -418,16 +463,9 @@ app.once('browser-window-created', (_event, window) => {
       contents.sendInputEvent({ type:'keyUp', keyCode:'K' });
       await until(`document.activeElement.matches('[aria-label="Search output"]') && document.activeElement.value === 'k'`);
       await until(`document.querySelector('.agent-output pre')?.textContent==='12 checks passed'`);
-      // Use a disposable clipboard for the local walkthrough. Hosted Windows exercises the OS clipboard.
-      if (!process.env.GITHUB_ACTIONS) await js(`document.execCommand = command => {
-        if (command !== 'copy') throw new Error(command);
-        const clipboardData = new DataTransfer();
-        document.dispatchEvent(new ClipboardEvent('copy', {clipboardData, cancelable:true}));
-        window.testCopied = clipboardData.getData('text/plain'); return true;
-      }; undefined`);
       await contents.executeJavaScript("[...document.querySelectorAll('button')].find(b=>b.textContent==='Copy matches').click()", true);
       await until(`document.querySelector('.output-controls [role=status]')?.textContent==='Copied.'`);
-      assert.equal(await (process.env.GITHUB_ACTIONS ? require('electron').clipboard.readText() : js('window.testCopied')), '12 checks passed');
+      await checkCopy('12 checks passed');
       await click('Spans'); await runTab('Crew'); // the run's view is shared with Native, which opens it next
       await js(`document.querySelector('.rc-rail [data-section=home]').click()`);
       await until(`document.querySelector('main h1')?.textContent==='What should your crew work on?'`);

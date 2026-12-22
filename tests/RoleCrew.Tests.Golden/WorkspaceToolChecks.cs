@@ -92,7 +92,7 @@ internal static partial class Program
             // The sentence a plain-folder run ends with on Accept says what was copied, where the backups are and what was left alone.
             Expect(RunService.AcceptedText(new([], [], "b"), "C:\\cv") == "You accepted the result. The crew changed no files.", "Accept with no changes");
             Expect(RunService.AcceptedText(new(["cv.txt"], ["notes.txt"], Path.Combine(folder, "missing-backups")), "C:\\cv") ==
-                "You accepted the result. Copied 1 file into C:\\cv. Not copied, because it changed in the folder during the run or two writers changed it: notes.txt.",
+                "You accepted the result. Copied 1 file into C:\\cv. Skipped notes.txt. Check for edits in the folder, conflicting changes or linked folders.",
                 "Accept text names the copied and skipped files.");
         }
         finally { DeleteTree(folder); }

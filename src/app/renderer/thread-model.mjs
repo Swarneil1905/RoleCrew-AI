@@ -147,7 +147,7 @@ export class ThreadHistory {
           const diff = this.diffs.get(id) ?? { id, actor, at: event.at, branch: this.branches.get(actor), files: new Map(), history: new Map() };
           diff.state = p.state ?? 'recorded';
           for (const file of p.files) {
-            diff.files.set(file.path, { ...file, seq: event.seq });
+            diff.files.set(file.path, { ...file, state: diff.state, seq: event.seq });
             // A runtime may update one proposal in place (proposed, then applied); keep what each event recorded.
             diff.history.set(file.path, [...(diff.history.get(file.path) ?? []), { ...file, state: diff.state, seq: event.seq }]);
           }

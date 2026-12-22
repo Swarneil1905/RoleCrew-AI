@@ -36,6 +36,7 @@ internal static partial class Program
         await WriteProposalChecks();
         await HuddleChecks();
         await HuddleToolChecks();
+        await KeepChangesChecks();
         await RunEngineChecks();
         await ArtifactChecks();
         await HandoffSecurityChecks();

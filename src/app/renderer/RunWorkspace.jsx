@@ -47,7 +47,7 @@ function Workspace({ run, client, refresh, view = { tab: 'thread' }, navigate, c
   function pane(tab) {
     if (tab === 'diff') return <DiffReview proposals={history.diffs} revision={revision} focusPath={view.diffPath}
       focusProposal={view.diffProposal} focusSeq={view.diffSeq} onPath={(diffPath, diffProposal) => select(view.tab, { diffPath, diffProposal })}
-      runState={run.state} runBranch={run.worktreeBranch} rows={history.rows}
+      runState={run.state} plainFolder={run.plainFolder} accepted={run.endReason === 'accepted'} rows={history.rows}
       decide={async params => { await client.request('approvals.decide', params); refresh?.(); }} />;
     if (tab === 'ledger') return <LedgerTab model={history.ledger} revision={history.ledger.revision} goal={run.goal}
       focusSection={view.ledgerSection} />;

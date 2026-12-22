@@ -5,7 +5,7 @@ import { diffFiles, longestLine, parsePatch, readMode, resolveRevision, splitLin
 import { DiffActions } from './DiffActions.jsx';
 import './diff.css';
 
-const states = { proposed: ['Proposed', 'waiting'], applied: ['Applied', 'done'], rejected: ['Rejected', 'blocked'], failed: ['Failed', 'failed'],
+const states = { proposed: ['Proposed', 'waiting'], applied: ['Approved', 'done'], rejected: ['Rejected', 'blocked'], failed: ['Failed', 'failed'],
   recorded: ['Recorded', 'idle'] };
 const sign = { add: '+', del: '−', context: ' ' };
 const describe = { add: 'Added', del: 'Removed', context: 'Unchanged' };
@@ -52,16 +52,16 @@ const unavailable = {
   revision: path => `The patch this approval asks about for ${path} is not in this run's recorded history.`
 };
 
-function Revisions({ file, shown, choose }) {
+function Revisions({ file, shown, choose, describe }) {
   if (file.revisions.length < 2) return null;
   return <div role="group" aria-label={'Revisions of ' + file.path} className="diff-revisions">{file.revisions.map((item, index) =>
     <button key={item.proposalId} aria-pressed={item.proposalId === shown.proposalId} onClick={() => choose(item)}>
-      Revision {index + 1} · {(states[item.state] || states.recorded)[0]}</button>)}</div>;
+      Revision {index + 1} · {describe(item)[0]}</button>)}</div>;
 }
 
 // The Diff sub-tab: changed files on the left, the selected file's patch on the right. Alt+Down and Alt+Up change file.
 // A link may name a proposal (an approval's Show changes); that exact revision is shown or reported unavailable.
-export function DiffReview({ proposals, revision, focusPath, focusProposal, focusSeq, onPath, runState, runBranch, rows = [], decide }) {
+export function DiffReview({ proposals, revision, focusPath, focusProposal, focusSeq, onPath, runState, plainFolder, accepted, rows = [], decide }) {
   const files = useMemo(() => diffFiles(proposals), [proposals, revision, proposals.size]);
   const [target, setTarget] = useState({ path: focusPath ?? null, proposalId: focusProposal, beforeSeq: focusSeq });
   const [mode, setModeState] = useState(() => { try { return readMode(localStorage.getItem(modeKey)); } catch { return 'unified'; } });
@@ -106,14 +106,19 @@ export function DiffReview({ proposals, revision, focusPath, focusProposal, focu
   }
   if (!files.length && !missing) return <section className="diff-review" aria-label="File changes">
     <p className="diff-empty">No file changes recorded for this run. Changes appear here when an agent proposes them.</p></section>;
-  const branch = shown?.branch ?? runBranch;
+  const branch = !plainFolder && shown?.branch;
+  function describe(item) {
+    if (item?.state !== 'applied') return states[item?.state] || states.recorded;
+    if (plainFolder) return accepted ? states.applied : ['In private copy', 'done'];
+    return item.branch ? ['On branch', 'done'] : states.applied;
+  }
   const waiting = decide ? writeApproval(rows, shown) : undefined;
-  const [stateLabel, stateIcon] = states[shown?.state] || states.recorded;
+  const [stateLabel, stateIcon] = describe(shown);
   return <section className="diff-review" aria-label="File changes" onKeyDown={keyDown}>
     <div className="diff-files" role="listbox" aria-label="Changed files" tabIndex={0} ref={list} onKeyDown={listKey}
       aria-activedescendant={listed ? 'diff-file-' + files.indexOf(listed) : undefined} aria-keyshortcuts="Alt+ArrowDown Alt+ArrowUp">
       {files.map((item, index) => {
-        const [label, icon] = states[item.state] || states.recorded;
+        const [label, icon] = describe(item);
         return <div role="option" id={'diff-file-' + index} key={item.path} data-path={item.path} aria-selected={item === listed}
           className="diff-file" onClick={() => show(item.path)}>
           <span className={'diff-file-state state-' + icon}><Icon name={icon} /><span>{label}</span></span>
@@ -132,15 +137,17 @@ export function DiffReview({ proposals, revision, focusPath, focusProposal, focu
           <b className="diff-count-del">−{shown.removed}</b></span>
         <span className={'diff-file-state state-' + stateIcon}><Icon name={stateIcon} />{stateLabel}</span>
         <span className="muted">Proposed by {shown.actor}{branch ? <> · branch <code>{branch}</code></> : ''}</span>
-        <Revisions file={listed} shown={shown} choose={item => show(item.path, item.proposalId)} />
+        <Revisions file={listed} shown={shown} describe={describe} choose={item => show(item.path, item.proposalId)} />
         <div role="group" aria-label="Diff layout" className="diff-modes">{[['unified', 'Unified'], ['split', 'Side by side']].map(([id, label]) =>
           <button key={id} aria-pressed={mode === id} disabled={shown.patch == null} onClick={() => setMode(id)}>{label}</button>)}</div>
         {waiting && <DiffActions key={[waiting.approvalId, shown.path, shown.proposalId].join('|')} row={waiting} decide={decide} />}
       </header>
       {shown.asRecorded && <p className="diff-note">Shown as recorded when this approval was requested. This change was updated
         afterwards; choose the file in the list to see its latest version.</p>}
-      {finished.has(runState) && <p className="diff-note">
-        {branch ? <>Changes stay on branch <code>{branch}</code>.</> : 'Changes stay on their worktree branch.'}</p>}
+      {shown.state === 'applied' && plainFolder && !accepted && <p className="diff-note">
+        This change is in a private copy. Your folder hasn’t changed.</p>}
+      {shown.state === 'applied' && finished.has(runState) && branch && <p className="diff-note">
+        Changes stay on branch <code>{branch}</code>.</p>}
       {/* One Lines for every file: the patch viewport stays mounted, so keyboard focus survives Alt+Down and Alt+Up. */}
       <Lines file={shown} mode={mode} />
     </div>}

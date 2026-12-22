@@ -40,7 +40,7 @@ export function splitLines(rows) {
 export function diffFiles(proposals) {
   const files = new Map();
   for (const proposal of proposals.values()) for (const file of proposal.files.values()) {
-    const revision = { ...file, state: proposal.state, actor: proposal.actor, branch: proposal.branch, proposalId: proposal.id };
+    const revision = { ...file, state: file.state ?? proposal.state, actor: proposal.actor, branch: proposal.branch, proposalId: proposal.id };
     const revisions = [...(files.get(file.path)?.revisions ?? []), revision];
     files.set(file.path, { ...revision, revisions });
   }

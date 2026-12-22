@@ -111,6 +111,31 @@ async function verifyLargerBudget(page) {
     .some(run => run.goal === goal && run.maxTokens === 32000 && run.state === 'awaiting_approval'), original.goal);
 }
 
+// The returns fixture has one applied test and one pending edit. Stopping must keep only the test.
+async function verifyKeepChanges(page) {
+  const id = await page.evaluate(async () => {
+    const client = window.rolecrew;
+    const run = (await client.request('runs.list', {})).runs.find(r => r.goal.startsWith('Fix the returns calculation'));
+    await client.request('runs.stop', { runId: run.runId });
+    return run.runId;
+  });
+  const banner = page.getByRole('status', { name: 'How this run ended' });
+  const keep = banner.getByRole('button', { name: 'Keep changes', exact: true });
+  await keep.waitFor();
+  const layout = await page.getByRole('table', { name: 'Recorded runs' }).count() ? 'native' : 'workbench';
+  for (const [width, height] of [[1280, 800], [1920, 1080], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await page.screenshot({ path: require('node:path').resolve(__dirname, '../../artifacts/screens/compare-v03',
+      `keep-${layout}-${width}x${height}.png`), animations: 'disabled', scale: 'css' });
+  }
+  await keep.press('Enter');
+  await banner.getByText(/You kept 1 change\./).waitFor();
+  await banner.getByText(/You stopped the run/).waitFor();
+  assert.equal(await keep.count(), 0);
+  assert.equal(await page.evaluate(async runId => (await window.rolecrew.request('runs.get', { runId })).endReason, id), 'accepted');
+}
+
 const screens = {
   '08-native': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC', open: async page => {
     await page.locator('.titlebar').getByRole('button', { name: 'Native', exact: true }).click();
@@ -144,8 +169,6 @@ const screens = {
     const search = page.getByRole('textbox', { name: 'Search runs', exact: true });
     await search.fill('donor');
     assert.equal(await rows.count(), 1);
-    await page.getByRole('button', { name: 'Export', exact: true }).press('Enter');
-    await page.getByRole('status').filter({ hasText: /Transcript for .*donor retention brief.* saved/ }).waitFor();
     await search.fill('missing run');
     await page.getByText('No matching runs.').waitFor();
     await search.fill('');
@@ -160,6 +183,10 @@ const screens = {
     await detail.getByRole('button', { name: 'Approve', exact: true, disabled: false }).press('Enter');
     await page.waitForFunction(async id => !(await window.rolecrew.request('approvals.list', {})).approvals
       .some(item => item.approvalId === id), request.approvalId);
+    await verifyKeepChanges(page);
+    await search.fill('donor');
+    await page.getByRole('button', { name: 'Export', exact: true }).press('Enter');
+    await page.getByRole('status').filter({ hasText: /Transcript for .*donor retention brief.* saved/ }).waitFor();
   } },
   '06-models': { fixture: 'mockup-v03', open: async page => {
     await page.locator('nav [data-section=connections]').click();
@@ -342,7 +369,7 @@ const screens = {
     await page.locator('.rc-composer').getByLabel('Send to').selectOption('patch-author');
     await page.locator('.rc-composer').getByText('qwen3:8b').waitFor();
     await page.mouse.move(0, 0);
-  } },
+  }, verify: verifyKeepChanges },
   '01-run-stage': { fixture: 'mockup-v03', clock: '2026-11-28T06:02:30Z', timezone: 'UTC',
     open: async page => {
       await page.locator('.run-row', { hasText: 'Q3 donor retention brief' }).click();

@@ -1,4 +1,7 @@
 .run-ending { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-16);
   border-bottom: 1px solid var(--border-subtle); background: var(--bg-raised); color: var(--text-primary); }
-.run-ending p { margin: 0; flex: 1; min-width: 24ch; }
+.run-ending p { margin: 0; flex: 1; min-width: 24ch; overflow-wrap: anywhere; }
+.run-ending .merge-commands { flex-basis: 100%; display: grid; gap: var(--space-4); }
+.run-ending .merge-commands div { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
+.run-ending code { user-select: text; overflow-wrap: anywhere; }
 .run-ending .error { color: var(--text-primary); }

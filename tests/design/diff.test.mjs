@@ -24,6 +24,8 @@ test('thread retains each proposal, updates its files and accepts older summarie
   assert.equal(h.diffs.get('t/1').files.get('a').patch,a.patch);
   assert.equal(h.diffs.get('t/1').state,'applied');
   assert.equal(h.diffs.get('t/1').actor,'Engineer');
+  record(4,{proposalId:'t/1',state:'rejected',files:[{...a,path:'b'}],added:1,removed:0});
+  assert.deepEqual(diffFiles(h.diffs).slice(0, 2).map(f => [f.path, f.state]), [['a', 'applied'], ['b', 'rejected']]);
 });
 
 test('the Diff tab lists each changed file once with the state of its latest change set', () => {

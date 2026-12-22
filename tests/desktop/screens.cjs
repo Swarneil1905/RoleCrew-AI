@@ -277,7 +277,7 @@ for (const fixture of fixtures) {
           await page.locator('.approval-card.awaiting [data-changes]').click();
           await page.locator('.diff-review [role=status]').filter({hasText:'src/Returns.cs'}).waitFor();
           await page.getByText('return shipped - returned;', {exact:false}).first().waitFor();
-          await page.locator('.diff-file').filter({hasText:'tests/ReturnsTests.cs'}).filter({hasText:'Applied'}).waitFor();
+          await page.locator('.diff-file').filter({hasText:'tests/ReturnsTests.cs'}).filter({hasText:/Approved|On branch/}).waitFor();
           await capture('diff');
           await page.getByRole('button',{name:'Side by side',exact:true}).click();
           await page.locator('.diff-viewport[aria-label^="Side-by-side"]').waitFor();

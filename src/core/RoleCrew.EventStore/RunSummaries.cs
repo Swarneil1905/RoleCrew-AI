@@ -8,13 +8,35 @@ public sealed record SummaryAgent(string AgentId, string Name, string Runtime, s
     // The model the crew assigned to this agent, or the model of its latest dispatch when the roster did not record one.
     public string? Model { get; init; }
 }
+public sealed record AppliedChange(string Path, string? Branch);
 public sealed record RunSummaryRecord(string RunId, string CrewId, string Goal, string State, long LastSeq,
     string CrewName, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string? SpentUsd, string? BudgetUsd,
     int PendingApprovals, string? WorktreeBranch, IReadOnlyList<SummaryAgent> Agents, int? Round, IReadOnlyList<LedgerEntry> Steps,
-    string? EndReason = null, string? EndDetail = null, string? Workspace = null, string? CrewFile = null, int? MaxRounds = null, long? MaxTokens = null);
+    string? EndReason = null, string? EndDetail = null, string? Workspace = null, string? CrewFile = null, int? MaxRounds = null, long? MaxTokens = null)
+{
+    public IReadOnlyList<AppliedChange> AppliedChanges { get; init; } = [];
+    public bool PlainFolder { get; init; }
+}
 
 public sealed partial class SqliteEventStore
 {
+    // A runtime can emit one event per file in a proposal. A later rejected proposal
+    // for the same path does not undo an earlier approved commit. Match the writer's own lease.
+    private static IReadOnlyList<AppliedChange> AppliedChanges(DbSession db, string run) => db.Query("""
+        WITH revisions AS (
+          SELECT e.seq,e.actor_id,json_extract(e.payload,'$.state') AS status,json_extract(f.value,'$.path') AS path,
+            row_number() OVER (PARTITION BY e.actor_id,coalesce(json_extract(e.payload,'$.proposalId'),e.seq),
+              json_extract(f.value,'$.path') ORDER BY e.seq DESC) AS revision
+          FROM events e, json_each(e.payload,'$.files') f WHERE e.run_id=$p0 AND e.type='rolecrew.workspace.diff_updated'
+        )
+        SELECT DISTINCT d.path,
+          (SELECT json_extract(w.payload,'$.branch') FROM events w
+           WHERE w.run_id=$p0 AND w.type='rolecrew.workspace.lease_granted' AND w.seq<=d.seq
+             AND json_extract(w.payload,'$.agentId')=d.actor_id ORDER BY w.seq DESC LIMIT 1)
+        FROM revisions d WHERE d.revision=1 AND d.status='applied'
+        ORDER BY 2,1
+        """, r => new AppliedChange(r.GetString(0), DbSession.Optional(r, 1)), run);
+
     private const string SummarySql = """
         SELECT r.run_id,r.state,r.last_seq,e.payload,e.ts,tail.ts,
           (SELECT json_extract(w.payload,'$.branch') FROM events w WHERE w.run_id=r.run_id
@@ -128,7 +150,11 @@ public sealed partial class SqliteEventStore
         return new(h.Run, crew, Field("goal")!, h.State, h.LastSeq, Field("crewFile") ?? crew,
             h.CreatedAt, h.UpdatedAt, spend, Field("budgetUsd"), approvals.Length, h.Branch, agents, round, steps, h.EndReason, h.EndDetail, Field("workspace"), Field("crewFile"),
             created.TryGetProperty("maxRounds", out var rounds) && rounds.ValueKind == JsonValueKind.Number ? rounds.GetInt32() : null,
-            created.TryGetProperty("maxTokens", out var tokens) && tokens.ValueKind == JsonValueKind.Number ? tokens.GetInt64() : null);
+            created.TryGetProperty("maxTokens", out var tokens) && tokens.ValueKind == JsonValueKind.Number ? tokens.GetInt64() : null)
+        {
+            PlainFolder = Field("plainCopy") != null,
+            AppliedChanges = h.EndReason == null ? [] : AppliedChanges(db, h.Run)
+        };
     }
 
     public string RunState(string run) => Transaction(false, db => State(db, run));
