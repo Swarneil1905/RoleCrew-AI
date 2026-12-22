@@ -14,7 +14,10 @@ namespace RoleCrew.Engine;
 // The caller owns the lead session and its approved read-only dispatch preview.
 public sealed record ReadOnlyParticipant(string AgentId, IAgentSession Session, string PreviewId);
 // The worker packet is built per handoff, so the caller supplies only its destination, prices and budgets.
-public sealed record ReadOnlyWorker(string AgentId, IAgentSession Session, DispatchRequest Destination);
+public sealed record ReadOnlyWorker(string AgentId, IAgentSession Session, DispatchRequest Destination)
+{
+    internal string ReviewContext { get; init; } = "";
+}
 public sealed record HandoffResult(string HandoffId, string ArtifactId, string Reply);
 // Shows the owner the exact packet and destination. Returns the consent scope, or null to reject.
 public delegate Task<string?> HandoffConsent(DispatchPreview preview, CancellationToken ct);
@@ -23,6 +26,15 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
     DispatchPolicy policy, HandoffConsent consent, Action<DispatchPreview>? prepared = null,
     Func<AttemptLease, DispatchPreview, Usage, CancellationToken, Task>? onWorkerUsage = null, Func<DispatchPreview, bool>? allowModel = null)
 {
+    // Keep existing worker IDs intact. Read follow-ups share the same handoff, with a distinct attempt per packet.
+    internal static string? WorkerHandoff(string turn)
+    {
+        if (turn.StartsWith("worker-", StringComparison.Ordinal)) return turn[7..];
+        if (!turn.StartsWith("review-", StringComparison.Ordinal)) return null;
+        var separator = turn.IndexOf('-', 7);
+        return separator > 7 && int.TryParse(turn.AsSpan(7, separator - 7), out _) ? turn[(separator + 1)..] : null;
+    }
+
     public async Task RunAsync(string run, string goal, ReadOnlyParticipant lead, ReadOnlyWorker worker, CancellationToken ct)
     {
         if (lead.AgentId == worker.AgentId || ReferenceEquals(lead.Session, worker.Session))
@@ -72,11 +84,63 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
             // Integrity, schema and decoded credential screening run now, with today's secrets, not only when stored.
             attached.Add(artifacts.ReadForForward(inputHash));
         }
-        var packet = attached.Count == 0 ? task : task + "\n\nInputs:\n" + string.Join('\n', attached);
+        var packet = (attached.Count == 0 ? task : task + "\n\nInputs:\n" + string.Join('\n', attached)) + worker.ReviewContext;
 
         // The preview is built from the final packet. The owner approves these bytes and this destination.
+        var authorized = await AuthorizeWorker(sender, worker, packet, attached.Count, ct);
+
+        var workerTurn = "worker-" + handoffId;
+        Write(sender, lead, "rolecrew.handoff.started", new { handoffId, fromAgent = leadAgent, toAgent = worker.AgentId, task, inputs });
+        var startedSeq = store.LastSequence(run);
+        // The lead stream stays suspended until the worker has actually finished.
+        string reply;
+        string artifactId;
+        try
+        {
+            for (var step = 0; ; step++)
+            {
+                string? results = null;
+                var turn = step == 0 ? workerTurn : $"review-{step}-{handoffId}";
+                reply = await RunTurn(run, turn, authorized.Request.Packet, new(worker.AgentId, worker.Session, authorized.PreviewId),
+                    null, ct, authorized, packet => results = packet);
+                if (results == null) break;
+                if (step >= 8) throw new InvalidOperationException("The reviewer reached the file tool limit.");
+                authorized = await AuthorizeWorker(sender, worker, results, attached.Count, ct);
+            }
+            var trace = new { runId = run, handoffId, fromAgent = leadAgent, toAgent = worker.AgentId,
+                workerTurnId = workerTurn, fromSeq = startedSeq, toSeq = store.LastSequence(run) };
+            var body = new JsonObject();
+            if (kind == "report") { body["summary"] = reply; body["findings"] = new JsonArray(); }
+            else
+            {
+                try { body = JsonNode.Parse(reply) as JsonObject ?? throw new JsonException(); }
+                catch (JsonException) { throw new InvalidOperationException("The worker did not return a " + kind + " artifact."); }
+            }
+            body["kind"] = kind;
+            body["trace"] = JsonSerializer.SerializeToNode(trace);
+            var hash = artifacts.Put(JsonSerializer.SerializeToElement(body));
+            artifactId = nextId();
+            Write(sender, lead, "rolecrew.artifact.recorded", new { artifactId, kind, blobHash = hash });
+        }
+        catch (Exception error)
+        {
+            bool cancelled = error is OperationCanceledException;
+            var handoff = Event(sender, lead, "rolecrew.handoff.completed", new { handoffId,
+                artifactId = (string?)null, status = cancelled ? "cancelled" : "failed" });
+            store.TryFailReadOnly(sender, cancelled ? "run.cancelled" : "handoff.failed", cancelled, handoff);
+            throw;
+        }
+        Write(sender, lead, "rolecrew.handoff.completed", new { handoffId, artifactId, status = "completed" });
+        return new(handoffId, artifactId, reply);
+    }
+
+    private async Task<DispatchPreview> AuthorizeWorker(AttemptLease sender, ReadOnlyWorker worker, string packet, int attachments, CancellationToken ct)
+    {
+        var run = sender.RunId;
         var preview = policy.Prepare(worker.Destination with { RunId = run, AgentId = worker.AgentId, Packet = packet });
-        var approval = ApprovalEvent(preview, attached.Count);
+        if (JsonEncodedText.Encode(preview.Request.Packet).EncodedUtf8Bytes.Length > 768 * 1024)
+            throw new InvalidOperationException("The worker packet exceeds the preview size limit.");
+        var approval = ApprovalEvent(preview, attachments);
         prepared?.Invoke(preview);
         store.PublishDispatch(run, PreviewEvent(preview), approval, "running");
         // Every exit other than approval settles the pending approval and the run (a rejection cancels the run).
@@ -105,43 +169,11 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
         catch (DispatchBudgetExceededException ex) { Settle(ex.Message); throw; }
         catch { Settle("The consent did not cover this packet."); throw; }
         var sent = authorized.Request.Packet;
-        if (authorized.PreviewId != preview.PreviewId || authorized.PacketHash != preview.PacketHash || Digest(sent) != preview.PacketHash || sent != packet)
+        if (authorized.PreviewId != preview.PreviewId || authorized.PacketHash != preview.PacketHash ||
+            Digest(sent) != preview.PacketHash || sent != preview.Request.Packet)
             throw new InvalidOperationException("The authorized packet differs from the one shown to the owner.");
 
-        var workerTurn = "worker-" + handoffId;
-        Write(sender, lead, "rolecrew.handoff.started", new { handoffId, fromAgent = leadAgent, toAgent = worker.AgentId, task, inputs });
-        var startedSeq = store.LastSequence(run);
-        // The lead stream stays suspended until the worker has actually finished.
-        string reply;
-        string artifactId;
-        try
-        {
-            reply = await RunTurn(run, workerTurn, sent, new(worker.AgentId, worker.Session, preview.PreviewId), null, ct, authorized);
-            var trace = new { runId = run, handoffId, fromAgent = leadAgent, toAgent = worker.AgentId,
-                workerTurnId = workerTurn, fromSeq = startedSeq, toSeq = store.LastSequence(run) };
-            var body = new JsonObject();
-            if (kind == "report") { body["summary"] = reply; body["findings"] = new JsonArray(); }
-            else
-            {
-                try { body = JsonNode.Parse(reply) as JsonObject ?? throw new JsonException(); }
-                catch (JsonException) { throw new InvalidOperationException("The worker did not return a " + kind + " artifact."); }
-            }
-            body["kind"] = kind;
-            body["trace"] = JsonSerializer.SerializeToNode(trace);
-            var hash = artifacts.Put(JsonSerializer.SerializeToElement(body));
-            artifactId = nextId();
-            Write(sender, lead, "rolecrew.artifact.recorded", new { artifactId, kind, blobHash = hash });
-        }
-        catch (Exception error)
-        {
-            bool cancelled = error is OperationCanceledException;
-            var handoff = Event(sender, lead, "rolecrew.handoff.completed", new { handoffId,
-                artifactId = (string?)null, status = cancelled ? "cancelled" : "failed" });
-            store.TryFailReadOnly(sender, cancelled ? "run.cancelled" : "handoff.failed", cancelled, handoff);
-            throw;
-        }
-        Write(sender, lead, "rolecrew.handoff.completed", new { handoffId, artifactId, status = "completed" });
-        return new(handoffId, artifactId, reply);
+        return authorized;
     }
 
     private static JsonElement PreviewEvent(DispatchPreview preview)
@@ -163,7 +195,8 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
             rule = "Review this packet and destination before it is sent.", savableRuleId = (string?)null });
 
     private async Task<string> RunTurn(string run, string turnId, string input, ReadOnlyParticipant who,
-        Func<AttemptLease, ToolCallStarted, Task<string>>? delegateCall, CancellationToken ct, DispatchPreview? workerDispatch = null)
+        Func<AttemptLease, ToolCallStarted, Task<string>>? delegateCall, CancellationToken ct, DispatchPreview? workerDispatch = null,
+        Action<string>? continueWorker = null)
     {
         ct.ThrowIfCancellationRequested();
         var lease = store.Acquire(run, turnId, who.AgentId, who.PreviewId, TimeSpan.FromMinutes(5), AttemptEffect.ReadOnly);
@@ -174,6 +207,7 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
         bool acknowledged = false;
         bool ended = false;
         string failureCode = "runtime.protocol";
+        var files = new TurnTools(turnId);
 
         void CloseMessage()
         {
@@ -189,8 +223,18 @@ public sealed class DelegationRound(SqliteEventStore store, TimeProvider clock, 
                 ct.ThrowIfCancellationRequested();
                 if (ended) throw new InvalidOperationException("Received output after turn end.");
                 if (item is not TextDelta) CloseMessage();
+                if (workerDispatch != null && item is ToolCallStarted fileCall && !WorkspaceTools.Handles(fileCall.Name))
+                    throw new InvalidOperationException("A reviewer can only read files.");
+                if (workerDispatch != null && files.Record(item) is { } tool)
+                {
+                    Write(lease, who, tool.Type, tool.Payload);
+                    continue;
+                }
                 switch (item)
                 {
+                    case ToolResultsReady continuation when continueWorker != null:
+                        continueWorker(continuation.NextPacket);
+                        break;
                     case TextDelta delta:
                         if (messageId != delta.MessageId)
                         {

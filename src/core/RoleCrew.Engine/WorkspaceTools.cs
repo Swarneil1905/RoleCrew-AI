@@ -10,14 +10,15 @@ public sealed class WorkspaceTools
 {
     private const int MaxListed = 500, MaxRead = 64 * 1024, MaxHits = 50, MaxScanned = 200, MaxScanBytes = 256 * 1024;
     private readonly string repository;
+    private readonly string revision;
     private Task<IAdvisorWorkspace>? opened;
 
-    private WorkspaceTools(string repository) => this.repository = repository;
+    private WorkspaceTools(string repository, string revision) => (this.repository, this.revision) = (repository, revision);
 
     // Reserved workspace ID for runs without a folder. Never resolve it relative to the host's directory.
     public const string TextOnly = "rolecrew:text-only";
-    public static WorkspaceTools? For(string workspace) =>
-        workspace != TextOnly && (File.Exists(Path.Combine(workspace, ".git")) || Directory.Exists(Path.Combine(workspace, ".git"))) ? new(workspace) : null;
+    public static WorkspaceTools? For(string workspace, string revision = "HEAD") =>
+        workspace != TextOnly && (File.Exists(Path.Combine(workspace, ".git")) || Directory.Exists(Path.Combine(workspace, ".git"))) ? new(workspace, revision) : null;
 
     private static ToolDefinition Tool(string name, string description, object properties, params string[] required) =>
         new(name, description, JsonSerializer.SerializeToElement(new { type = "object", properties, required, additionalProperties = false }));
@@ -38,7 +39,7 @@ public sealed class WorkspaceTools
     public async Task<string> InvokeAsync(string name, JsonElement args, CancellationToken ct)
     {
         // Advisor snapshots never write, so the managed root is never used.
-        var space = await (opened ??= new WorkspaceManager(repository, Path.GetTempPath()).OpenAdvisorAsync(ct));
+        var space = await (opened ??= new WorkspaceManager(repository, Path.GetTempPath()).OpenAdvisorAsync(revision, ct));
         string Text(string key) => args.ValueKind == JsonValueKind.Object && args.TryGetProperty(key, out var value) &&
             value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text ? text : throw new FormatException($"Give a {key}.");
         switch (name)

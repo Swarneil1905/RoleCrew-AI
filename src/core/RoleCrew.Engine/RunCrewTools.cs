@@ -37,8 +37,11 @@ public sealed partial class RunService
         crewTokens[lease.RunId] = new(Crew.Issue(new(lease.RunId, agentId, lease.TurnId, lease.LeaseId)
             { Workers = CrewWorkers(lease.RunId).Keys.ToArray() }), lease.LeaseId);
 
+    private static int SchemaBytes(IEnumerable<ToolDefinition> tools) =>
+        tools.Sum(t => System.Text.Encoding.UTF8.GetByteCount(t.InputSchema.GetRawText()) + 64);
+
     private static int WorkspaceSchemaBytes(string workspace) => WorkspaceTools.For(workspace) == null ? 0 :
-        WorkspaceTools.Definitions.Append(WorkspaceTools.ProposeWrite).Sum(t => System.Text.Encoding.UTF8.GetByteCount(t.InputSchema.GetRawText()) + 64);
+        SchemaBytes(WorkspaceTools.Definitions.Append(WorkspaceTools.ProposeWrite));
 
     private static int CrewSchemaBytes(string[] workers)
     {
@@ -58,10 +61,15 @@ public sealed partial class RunService
     {
         var token = CrewToken(lease.RunId);
         // Every HTTP agent, in a huddle or a delegation, can read the run's workspace when it is a git repository. Writers can also propose changes.
-        var files = kind == RuntimeKind.Http ? WorkspaceTools.For(Repository(lease.RunId)) : null;
+        var files = kind == RuntimeKind.Http ? FilesFor(lease.RunId, agentId) : null;
         ToolDefinition[] own = files == null ? [] : IsWriter(lease.RunId, agentId) ? [.. WorkspaceTools.Definitions, WorkspaceTools.ProposeWrite] : [.. WorkspaceTools.Definitions];
-        Task<string> Own(string name, JsonElement args, CancellationToken ct) =>
-            name == "propose_write" ? ProposeWriteAsync(lease, preview, args, ct) : files!.InvokeAsync(name, args, ct);
+        async Task<string> Own(string name, JsonElement args, CancellationToken ct)
+        {
+            if (name != "propose_write") return await files!.InvokeAsync(name, args, ct);
+            var result = await ProposeWriteAsync(lease, preview, args, ct);
+            files = FilesFor(lease.RunId, agentId);
+            return result;
+        }
         if (token == null) return own.Length == 0 ? new(agentId) : new(agentId) { Tools = own, Invoke = Own };
         switch (kind)
         {

@@ -13,3 +13,9 @@ Cancellation is checked before Git begins registration or removal; once either o
 The manager does not automatically discover, reuse, or delete worktrees after a restart. Interrupted creation may leave a registered worktree; Git's worktree listing provides the recovery inventory. Keeping these leftovers is intentional to preserve data. The engine should keep one manager instance per repository; deterministic paths prevent another instance from creating a second directory for the same agent and managed root, but there is no cross-process ownership recovery API. Commits remain detached until a later review/apply workflow preserves them, and cleanup refuses a changed tip.
 
 Windows CI runs the executable `tests/RoleCrew.Tests.Workspaces` suite against temporary disposable Git repositories. It checks writer isolation, duplicate ownership, advisor capability shape and immutable literal reads, guarded setup, failure preservation, and conservative cleanup.
+
+## Approved changes in API model runs
+
+After an approved write, the writer's next read opens the committed tip of its run branch. With one writer, reviewers read the same branch. With several writers, each writer reads its own approved work and reviewers read `HEAD`. The recorded crew and applied changes determine the branch after a restart. The same rules apply to a plain folder's private Git copy.
+
+The next packet includes the writer, path and recorded patch for approved edits, newest first. Each addition is limited to 8,192 UTF-16 code units with a notice if it was cut. A tool follow-up already carries the previous packet, so it adds only newly applied edits. Reviewers receive only `read_file`, `list_files` and `search`. Each delegated follow-up goes through preview, consent policy and budget checks before the model receives the results.

@@ -181,9 +181,11 @@ public sealed class WorkspaceManager
             throw new ArgumentException("Use a literal repository-relative file path.", nameof(path));
     }
 
-    public async Task<IAdvisorWorkspace> OpenAdvisorAsync(CancellationToken ct = default)
+    public Task<IAdvisorWorkspace> OpenAdvisorAsync(CancellationToken ct = default) => OpenAdvisorAsync("HEAD", ct);
+
+    public async Task<IAdvisorWorkspace> OpenAdvisorAsync(string reference, CancellationToken ct = default)
     {
-        var revision = (await GitText(repository, ct, "rev-parse", "--verify", "HEAD^{commit}")).Trim();
+        var revision = (await GitText(repository, ct, "rev-parse", "--verify", "--end-of-options", reference + "^{commit}")).Trim();
         return new AdvisorWorkspace(repository, revision);
     }
 
