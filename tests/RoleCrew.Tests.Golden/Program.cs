@@ -27,6 +27,7 @@ internal static partial class Program
         LedgerCycleChecks(args is ["--update-golden"]);
         await LedgerRunChecks();
         await AgentLibraryChecks();
+        await RepeatedBudgetChecks();
         await CrewLibraryChecks();
         await TemplateInstructionChecks();
         CrewInspectorChecks();

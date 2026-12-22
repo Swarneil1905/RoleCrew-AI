@@ -28,8 +28,9 @@ internal static partial class Program
         if (tightened > previous.Request.RunBudget.MaxTokens) throw new Exception("Budget fixture cannot satisfy the immutable run limit.");
         crews.Save("sales", source.Yaml.Replace("12000", tightened.ToString(System.Globalization.CultureInfo.InvariantCulture)), default);
         runs.Approve(previous.PreviewId, previous.ConsentScope);
-        if (runs.Get(pending.RunId) is not { State: "cancelled", EndReason: "budget" } stopped || !stopped.EndDetail!.Contains("crew’s"))
-            throw new Exception("Lowered cap lost prior spend.");
+        await runs.WaitAsync(pending.RunId).WaitAsync(Patience);
+        if (runs.Get(pending.RunId).State != "completed")
+            throw new Exception("The lowered cap charged this run for the first run's 1,400 tokens.");
         crews.Save("sales", source.Yaml.Replace("12000", "18000"), default);
         var next = runs.Start("ollama:local", "workspace", "Second", null, 0, crews, "sales");
         var preview = runs.Preview(next.RunId);

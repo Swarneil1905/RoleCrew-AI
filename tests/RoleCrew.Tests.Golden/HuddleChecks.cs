@@ -128,7 +128,9 @@ internal static partial class Program
                     throw new Exception($"Missing huddle selection evidence for {id}.");
                 if (i == 1 && tighten)
                 {
-                    crews.Save("sales", yaml + "\nmaxTokens: 128", default);
+                    // This preview fits alone, but not with the first speaker's five settled tokens.
+                    var cap = preview.EstTokensIn + preview.EstTokensOut + 4;
+                    crews.Save("sales", yaml + "\nmaxTokens: " + cap, default);
                     runs.Approve(preview.PreviewId, preview.ConsentScope);
                     if (runs.Get(run).State != "cancelled" || calls.Count != 1 || runs.PendingApprovals(run).Count > 0)
                         throw new Exception("A tightened crew budget left an unaffordable dispatch pending.");

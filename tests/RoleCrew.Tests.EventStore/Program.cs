@@ -63,6 +63,7 @@ internal static partial class Program
         if (args is ["recover", var folder]) { Restart(folder); return; }
         using var temp = new TemporaryFolder();
         SummaryChecks();
+        ReopenBlockedProfile();
         Journal(temp.Path);
         RunInterruptions();
         StateMachineChecks();

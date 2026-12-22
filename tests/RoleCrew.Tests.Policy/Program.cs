@@ -33,19 +33,26 @@ try
     Denied(() => policy.Authorize(expensive.PreviewId, expensive.ConsentScope));
     var tokenLimit = policy.Prepare(Request("tokens", "tokencrew") with { RunBudget = new(100, 10) });
     Denied(() => policy.Authorize(tokenLimit.PreviewId, tokenLimit.ConsentScope));
-    var candidates = Enumerable.Range(0, 8).Select(i => policy.Prepare(Request("parallel-" + i, "shared") with
-        { MaxOutputTokens = 500, CrewBudget = new(1, 10000) })).ToArray();
+    // Leave the run limit loose so only the crew's dollar ceiling can reject a second call.
+    var shared = Request("parallel", "shared") with
+        { MaxOutputTokens = 500, RunBudget = new(100, 10000), CrewBudget = new(1, 10000) };
+    var candidates = Enumerable.Range(0, 8).Select(_ => policy.Prepare(shared)).ToArray();
     int winners = 0;
     await Task.WhenAll(candidates.Select(p => Task.Run(() => {
         try { new DispatchPolicy(new SqliteEventStore(path)).Authorize(p.PreviewId, p.ConsentScope); Interlocked.Increment(ref winners); }
-        catch (InvalidOperationException) { }
+        catch (DispatchBudgetExceededException) { }
     })));
     Assert(winners == 1, "concurrent crew reservations must serialize");
     var restart = new DispatchPolicy(new SqliteEventStore(path));
-    var afterRestart = restart.Prepare(Request("restart", "shared") with { MaxOutputTokens = 500, CrewBudget = new(1, 10000) });
+    var afterRestart = restart.Prepare(shared);
     Denied(() => restart.Authorize(afterRestart.PreviewId, afterRestart.ConsentScope));
-    var changedBudget = policy.Prepare(Request("other", "shared") with { CrewBudget = new(100, 10000) });
+    var changedBudget = policy.Prepare(shared with { CrewBudget = new(100, 10000) });
     Denied(() => policy.Authorize(changedBudget.PreviewId, changedBudget.ConsentScope));
+    var independent = restart.Prepare(shared with { RunId = "independent" });
+    restart.Authorize(independent.PreviewId, independent.ConsentScope);
+    restart.Settle(independent.PreviewId, 10, 10, 1);
+    var afterSpend = restart.Prepare(shared with { RunId = "after-spend" });
+    restart.Authorize(afterSpend.PreviewId, afterSpend.ConsentScope);
     var missing = policy.Prepare(Request("missing", "missing-crew") with { MaxOutputTokens = 500 });
     policy.Authorize(missing.PreviewId, missing.ConsentScope);
     policy.Settle(missing.PreviewId, 0, 0, null);
@@ -67,6 +74,9 @@ try
     var local = policy.Prepare(Request("local", "local") with { InputUsdPerMillion = 0, OutputUsdPerMillion = 0, RunBudget = new(0, 1000), CrewBudget = new(0, 1000) });
     Assert(local.EstUsd == 0 && local.PriceStatus == "known", "explicit free price");
     policy.Authorize(local.PreviewId, local.ConsentScope);
+    policy.Settle(local.PreviewId, 5, 5, 0);
+    var paid = restart.Prepare(Request("paid", "local"));
+    restart.Authorize(paid.PreviewId, paid.ConsentScope);
     Console.WriteLine("Policy: consent, exact packet, unknown price, budgets, concurrency and restart passed.");
     AutonomyGateChecks.Run();
     return 0;

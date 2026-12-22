@@ -218,7 +218,7 @@ public sealed partial class RunService : IDisposable
         try { preview = store.ApproveDispatch(preview.PreviewId, consentScope, approval, rule, automatic, note); }
         catch (DispatchBudgetExceededException ex)
         {
-            // The call would go over the budget, or a different run used the shared crew budget while this preview was open.
+            // Another call in this run or a lower crew file limit can make a pending preview unaffordable.
             store.Transition(run, store.RunState(run), "cancelled", ex.Message, end: "budget");
             return;
         }
