@@ -63,23 +63,54 @@ public sealed partial class RunService : IDisposable
     public RunView Start(string crewId, string workspace, string goal, long? maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, CancellationToken ct = default) =>
         Start(crewId, workspace, goal, maxTokens, maxUsd, crews, crewFile, null, ct);
 
-    public RunView Start(string crewId, string workspace, string goal, long? maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, RunModels? models, CancellationToken ct = default)
+    // There is one New run draft. A fresh click replaces an abandoned choice. The handle
+    // is never journaled, so replaying runs.start or restarting cannot reuse it.
+    private sealed record BudgetIncrease(string Id, RunView Source, long Tokens, decimal Usd);
+    private BudgetIncrease? pendingIncrease;
+
+    public string PrepareBudgetIncrease(string runId)
+    {
+        var source = Get(runId);
+        if (source.EndReason != "budget" || source.MaxTokens is not (> 0 and < 9007199254740991L))
+            throw new ArgumentException("Choose a run that stopped at its budget.");
+        var usd = decimal.Parse(source.BudgetUsd ?? "0", CultureInfo.InvariantCulture);
+        var increase = new BudgetIncrease(nextId(), source, Math.Min(9007199254740991L, source.MaxTokens.Value * 2),
+            Math.Min(999999999999999999.999999999m, usd * 2));
+        lock (gate) pendingIncrease = increase;
+        return increase.Id;
+    }
+
+    private string ConsumeBudgetIncrease(string id, string? crewFile, string workspace, string goal, long? tokens, decimal usd)
+    {
+        lock (gate)
+        {
+            if (pendingIncrease is not { } choice || choice.Id != id || choice.Source.CrewFile != crewFile ||
+                choice.Source.Workspace?.Trim() != workspace || choice.Source.Goal.Trim() != goal ||
+                choice.Tokens != tokens || choice.Usd != usd)
+                throw new ArgumentException("Choose Run again with a larger budget on the stopped run.");
+            pendingIncrease = null;
+            return choice.Source.RunId;
+        }
+    }
+
+    public RunView Start(string crewId, string workspace, string goal, long? maxTokens, decimal maxUsd, CrewLibrary? crews, string? crewFile, RunModels? models, CancellationToken ct = default, string? budgetIncreaseId = null)
     {
         var (connection, model) = DefaultModel(crewId, models);
         var crew = crewFile == null ? null : crews?.Load(crewFile, connection, model, models?.Overrides, directory, ct) ?? throw new InvalidOperationException("Crew files are not available.");
         if (crew != null && models?.MaxRounds is { } rounds) crew = crew with { MaxRounds = rounds };
         if (crew != null) Volatile.Write(ref budgetLibrary, crews);
         else if (models?.Overrides is { Count: > 0 }) throw new ArgumentException("Overrides need a crew file.");
-        // The crew file's limit is the owner's ceiling: say so instead of quietly running with less than was asked for.
-        if (maxTokens > crew?.MaxTokens)
-            throw new ArgumentException($"The crew file limits a run to {crew.MaxTokens} tokens. Raise maxTokens in the crew file to give this run more.");
-        return Start(crewId, workspace, goal, maxTokens ?? crew?.MaxTokens ?? 16000, maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew, connection, model, models?.ModelApproval);
+        var raiseBudgetFromRunId = budgetIncreaseId == null ? null
+            : ConsumeBudgetIncrease(budgetIncreaseId, crewFile, workspace, goal, maxTokens, maxUsd);
+        if (raiseBudgetFromRunId == null && maxTokens > crew?.MaxTokens)
+            throw new ArgumentException($"The crew file limits a run to {crew.MaxTokens} tokens. Choose a smaller budget or edit the crew.");
+        return Start(crewId, workspace, goal, maxTokens ?? crew?.MaxTokens ?? 16000, maxUsd, crew?.Autonomy ?? AutonomyLevel.ApproveKeySteps, crew, connection, model, models?.ModelApproval, raiseBudgetFromRunId);
     }
 
     public RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy) =>
         Start(crewId, workspace, goal, maxTokens, maxUsd, autonomy, null, null, null);
 
-    private RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy, CrewLaunch? crew, string? defaultConnection = null, string? defaultModel = null, string? modelApproval = null)
+    private RunView Start(string crewId, string workspace, string goal, long maxTokens, decimal maxUsd, AutonomyLevel autonomy, CrewLaunch? crew, string? defaultConnection = null, string? defaultModel = null, string? modelApproval = null, string? raiseBudgetFromRunId = null)
     {
         if (modelApproval is not (null or "everyCall" or "cloudOnly" or "never")) throw new ArgumentException("Choose a model approval policy.");
         var (fallbackConnection, fallbackModel) = defaultModel == null ? DefaultModel(crewId, null) : (defaultConnection!, defaultModel);
@@ -101,6 +132,7 @@ public sealed partial class RunService : IDisposable
         var created = JsonSerializer.SerializeToNode(new { crewId = crewScope, crewSnapshotHash = Digest(snapshot), goal, workspace, autonomy = AutonomyName(autonomy),
             budgetUsd = maxUsd.ToString(CultureInfo.InvariantCulture), crewFile = crew?.Name, maxTokens, maxRounds = crew?.MaxRounds, completionAgent = crew?.CompletionAgent, speakerSelection = crew?.SpeakerSelection, lead = MemberRecord(lead), workers })!.AsObject();
         if (modelApproval != null) created["modelApproval"] = modelApproval;
+        if (raiseBudgetFromRunId != null) created["raiseBudgetFromRunId"] = raiseBudgetFromRunId;
         if (copy != null) created["plainCopy"] = copy; // Only plain-folder runs carry it, so recorded repository runs stay byte-identical.
         Write(run, "run.created", created);
         var recorded = store.Read(run)[0].Data.Payload;
@@ -111,9 +143,13 @@ public sealed partial class RunService : IDisposable
         if (huddle != null) goal = HuddlePacket(lead.AgentId, goal, huddle, crew!.Workers.Select(w => w.AgentId), crew.CompletionAgent);
         try
         {
+            var crewLimit = crew == null ? maxTokens : crew.MaxTokens ?? Math.Max(16000, maxTokens);
             var preview = policy.Prepare(new DispatchRequest(run, crewScope, lead.AgentId, target.Provider, lead.Model, target.Endpoint, CrewLaunchMember.Packet(goal, instructions),
-                4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, crew == null ? maxTokens : crew.MaxTokens ?? Math.Max(16000, maxTokens)))
-                { ToolSchemaBytes = (crew != null && UsesCrewTools(run) ? CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) : 0) + WorkspaceSchemaBytes(copy ?? workspace) });
+                4096, 0, 0, new(maxUsd, maxTokens), new(maxUsd, Math.Max(crewLimit, maxTokens)))
+                {
+                    RaisedFromCrewLimit = maxTokens > crewLimit ? crewLimit : null,
+                    ToolSchemaBytes = (crew != null && UsesCrewTools(run) ? CrewSchemaBytes(crew.Workers.Select(w => w.AgentId).ToArray()) : 0) + WorkspaceSchemaBytes(copy ?? workspace)
+                });
             lock (gate)
             {
                 if (huddle != null && store.HuddleBudgetStop(preview) is { } stop)

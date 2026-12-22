@@ -31,6 +31,14 @@ export function crewCard(id, file, agentModels = {}, connections = []) {
 export const defaultBudget = (card, runBudget) => runBudget
   ? { maxTokens: card.limit ? Math.min(runBudget, card.limit) : runBudget, maxUsd: '0' } : undefined;
 
+// Editing the task or switching crews makes this an ordinary launch again.
+export function launchBudget({ card, goal, workspace }, seed, runBudget) {
+  if (seed.raiseBudgetFromRunId && seed.budget && card.id === seed.crew &&
+      goal.trim() === seed.goal.trim() && workspace.trim() === seed.workspace.trim())
+    return { budget: seed.budget, raiseBudgetFromRunId: seed.raiseBudgetFromRunId };
+  return { budget: defaultBudget(card, runBudget) };
+}
+
 export const singleCard = { id: SINGLE, name: 'Single agent', description: 'One model works on the goal.', mode: 'one agent', maxTokens: 16000, limit: null,
   members: [{ agent: 'agent', main: true, mark: null, writer: false, value: null }] };
 
@@ -148,6 +156,16 @@ export function startParams({ card, rows, fallback, goal, workspace, rounds, bud
   return { crewId: `${lead.connectionId}:${lead.modelId}`, ...(card.id && { crewFile: card.id }), workspaceId: workspace.trim() || 'rolecrew:text-only',
     goal: goal.trim(), connectionId: lead.connectionId, model: lead.modelId, ...(overrides.length && { overrides }), ...(rounds && { maxRounds: rounds }),
     ...(budget && { budget }) };
+}
+
+// Prepare on each Start run click. A failed launch or a core restart invalidates a previous grant.
+export async function submitRun(client, draft) {
+  const params = { ...startParams(draft), modelApproval: draft.modelApproval };
+  if (draft.raiseBudgetFromRunId) {
+    const choice = await client.request('runs.prepareBudgetIncrease', { runId: draft.raiseBudgetFromRunId });
+    params.budgetIncreaseId = choice.increaseId;
+  }
+  return client.request('runs.start', params);
 }
 
 // QA-09: the folder's parent, short enough for a card. The card's title already names the folder itself.

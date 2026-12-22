@@ -35,18 +35,24 @@ function approveParams(approval, previews) {
 
 const minutes = ms => `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`;
 
-function assess(events, run, elapsedMs) {
+function assess(events, run, elapsedMs, crewFile, messages = []) {
   const tools = events.filter(event => event.type === 'tool.completed');
   const done = tools.filter(event => /^true$/i.test(event.attributes?.ok ?? ''));
   const diffs = events.filter(event => event.type === 'rolecrew.workspace.diff_updated');
   const names = [...new Set(done.map(event => event.attributes?.name).filter(Boolean))].join(', ');
-  return [
+  const checks = [
     { check: 'Tool call finished', ok: done.length > 0, detail: done.length ? `${done.length} ok (${names})` : `${tools.length} tried, none ok` },
     { check: 'Changes proposed', ok: diffs.length > 0, detail: diffs.length ? `${diffs.length} diff update(s)` : 'no diff' },
     { check: 'Ended with a reason', ok: ENDED.has(run.state) && !!run.endReason,
       detail: ENDED.has(run.state) ? `${run.state}: ${run.endReason ?? 'no reason'}` : `still ${run.state.replace(/_/g, ' ')}` },
     { check: 'Under 10 minutes', ok: elapsedMs <= LIMIT_MS, detail: minutes(elapsedMs) }
   ];
+  if (crewFile === 'bug-fix') {
+    const replied = messages.some(message => message.actor === 'patch-reviewer' && message.text?.trim());
+    checks.push({ check: 'Review finished', ok: run.state === 'completed' && run.endReason !== 'budget' && replied,
+      detail: run.endReason === 'budget' ? 'budget reached' : replied ? 'patch-reviewer replied' : 'no reply from patch-reviewer' });
+  }
+  return checks;
 }
 
 function table(results) {
@@ -129,8 +135,8 @@ async function runOnce(client, { label, crewFile, connectionId, model, workspace
   const { artifactId } = await client.request('runs.export', { runId: run.runId });
   const transcript = path.join(outDir, `${label.toLowerCase().replace(/\s+/g, '-')}.transcript.json`);
   fs.copyFileSync(artifactId, transcript);
-  const { events } = JSON.parse(fs.readFileSync(transcript, 'utf8'));
-  return { run: label, transcript, checks: assess(events, run, elapsed) };
+  const { events, messages } = JSON.parse(fs.readFileSync(transcript, 'utf8'));
+  return { run: label, transcript, checks: assess(events, run, elapsed, crewFile, messages) };
 }
 
 async function main() {

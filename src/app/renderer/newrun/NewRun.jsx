@@ -4,8 +4,8 @@ import { providersFor } from '../crew/crew-fields.mjs';
 import { CrewCards } from './CrewCards.jsx';
 import { AgentsSection } from './AgentsSection.jsx';
 import { Workspace } from './Workspace.jsx';
-import { blockers, cloudApproval, costRange, crewCard, defaultBudget, effective, money, readRecent, recentKey, recipients, remember, singleCard,
-  startParams, dataNote, defaultModel, folderNote } from './new-run-model.mjs';
+import { blockers, cloudApproval, costRange, crewCard, launchBudget, effective, money, readRecent, recentKey, recipients, remember, singleCard,
+  submitRun, dataNote, defaultModel, folderNote } from './new-run-model.mjs';
 import { Launch } from './Launch.jsx';
 import { Preview } from './LaunchDialogs.jsx';
 import './new-run.css';
@@ -28,13 +28,14 @@ function Footer({ rows, card, providers, busy, ready, error, consent, approved, 
 // A stable default, so an effect that depends on the seed runs only when a new seed arrives.
 const NO_SEED = {};
 export function NewRun({ client, connected, onCreated, defaultWorkspace = '', initialCrew = '', seed = NO_SEED, openModels, askCloud = true,
-  modelApproval = 'cloudOnly', runBudget = null, openCrew, surface = 'native', ...home }) {
+  modelApproval = 'cloudOnly', runBudget = null, openCrew, visible = true, surface = 'native', ...home }) {
   const [touched, setTouched] = useState({});
   const touch = (field = 'model') => setTouched(previous => ({ ...previous, [field]: true }));
   const chooseCrew = id => { setCrewId(id); touch('crew'); };
   const [submitted, setSubmitted] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [loadedSeed, setLoadedSeed] = useState(null);
+  const initialized = useRef(null);
   const [cards, setCards] = useState([]);
   const { models, catalog, connections, catalogError } = useChatCatalog(client, connected);
   const [crewId, setCrewId] = useState(initialCrew), [goal, setGoal] = useState(''), [picked, setPicked] = useState({});
@@ -44,12 +45,11 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [loadError, setLoadError] = useState('');
   const [rounds, setRounds] = useState();
   const [statuses, setStatuses] = useState({});
-  const [budget, setBudget] = useState();
   useEffect(() => {
     setCrewId(initialCrew || seed.crew || ''); setTouched({}); setSubmitted(false); setPicked({}); setApproved([]);
   }, [initialCrew, seed]);
   useEffect(() => {
-    setRounds(seed.rounds); setBudget(seed.budget);
+    setRounds(seed.rounds);
     if (seed.goal) { setGoal(seed.goal); if (seed.workspace != null) setWorkspace(seed.workspace); }
   }, [seed]);
   useEffect(() => { setPicked({}); }, [crewId]);
@@ -57,9 +57,9 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   useEffect(() => { setError(''); }, [crewId, workspace, goal, picked, fallback]);
   useEffect(() => { if (defaultWorkspace && seed.workspace == null) setWorkspace(current => current || defaultWorkspace); }, [defaultWorkspace, seed]);
   useEffect(() => {
-    if (!connected) return;
-    let active = true;
     setLoadedSeed(null);
+    if (!connected || !visible) return;
+    let active = true;
     const ask = method => client.request(method, {});
     Promise.all([ask('crews.catalog'), ask('connections.list')]).then(async ([catalog, conns]) => {
       const agentModels = Object.fromEntries((catalog.agentModels || []).map(row => [row.agentId, row.model]));
@@ -67,18 +67,22 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
       const files = await Promise.all(catalog.crewIds.map(id => client.request('crews.get', { crewId: id })
         .then(file => crewCard(id, file, agentModels, ids), () => crewCard(id, { yaml: '' }))));
       if (!active) return;
-      if (surface !== 'native' && !initialCrew && !seed.goal && !seed.crew && files.some(item => item.id === 'bug-fix')) setCrewId('bug-fix');
+      if (initialized.current !== seed && surface !== 'native' && !initialCrew && !seed.goal && !seed.crew &&
+          files.some(item => item.id === 'bug-fix')) setCrewId('bug-fix');
+      initialized.current = seed;
       setLoadedSeed(seed); setCards(files); setLoadError('');
 
     }, reason => { if (active) setLoadError(errorText(reason)); });
     return () => { active = false; };
-  }, [client, connected, seed]);
+  }, [client, connected, seed, visible]);
   useEffect(() => {
     setFallback(current => current ? models.find(m => m.modelId === current.modelId && m.connectionId === current.connectionId) || null : defaultModel(models));
   }, [models]);
   const providers = useMemo(() => providersFor(connections), [connections]);
-  const card = cards.find(item => item.id === crewId) || singleCard;
-  const runLimit = budget || defaultBudget(card, runBudget);
+  const selected = cards.find(item => item.id === crewId) || singleCard;
+  const limits = launchBudget({ card: selected, goal, workspace }, seed, runBudget);
+  const runLimit = limits.budget;
+  const card = useMemo(() => runLimit ? { ...selected, maxTokens: runLimit.maxTokens } : selected, [selected, runLimit?.maxTokens]);
   const rows = useMemo(() => effective(card, picked, fallback, models), [card, picked, fallback, models]);
   const issues = blockers(rows, providers, fallback, !!workspace, card.mode === 'delegation' && rows.length > 1);
   const visibleIssues = submitted || touched.model || (surface === 'native' && touched.crew && card.id) ? issues : [];
@@ -99,7 +103,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
   }, [client, connected, unchecked]);
   const recheck = path => setStatuses(({ [path]: _, ...rest }) => rest);
   const folderReady = !workspace || folderNote(statuses[workspace]).ready;
-  const current = connected && loadedSeed === seed;
+  const current = connected && visible && loadedSeed === seed;
   const ready = current && crewId === card.id && rows.length > 0 && !issues.length && !!goal.trim() && folderReady && !!models.length && !gate.required;
   // A chosen folder joins the recent list at once, so picking another card never drops it (QA-09).
   function pickFolder(path) {
@@ -118,8 +122,7 @@ export function NewRun({ client, connected, onCreated, defaultWorkspace = '', in
     if (busy || !ready) return;
     setBusy(true); setError('');
     try {
-      const result = await client.request('runs.start',
-        { ...startParams({ card, rows, fallback, goal, workspace, rounds, budget: runLimit }), modelApproval });
+      const result = await submitRun(client, { card, rows, fallback, goal, workspace, rounds, ...limits, modelApproval });
       if (workspace) {
         const next = remember(recent, workspace.trim());
         localStorage.setItem(recentKey, JSON.stringify(next)); setRecent(next);

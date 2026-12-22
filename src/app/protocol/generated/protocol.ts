@@ -57,6 +57,7 @@ export interface RunCreated {
   budgetUsd?: Usd | null;
   modelApproval?: "everyCall" | "cloudOnly" | "never" | null;
   crewSnapshotHash: string;
+  raiseBudgetFromRunId?: string | null;
   crewFile?: string | null;
   lead?: CrewRunMember | null;
   workers?: Array<CrewRunMember> | null;
@@ -910,12 +911,17 @@ export interface RunOverride {
   model: string;
 }
 
+export interface BudgetIncrease {
+  increaseId: string;
+}
+
 export interface StartRun {
   modelApproval?: "everyCall" | "cloudOnly" | "never" | null;
   crewId: string;
   workspaceId: string;
   goal: string;
   budget?: Budget | null;
+  budgetIncreaseId?: string | null;
   crewFile?: string | null;
   connectionId?: string | null;
   model?: string | null;
@@ -1186,6 +1192,11 @@ export interface WorkspacesStatusRequest extends RpcRequestFields {
   params: WorkspaceKey;
 }
 
+export interface RunsPrepareBudgetIncreaseRequest extends RpcRequestFields {
+  method: "runs.prepareBudgetIncrease";
+  params: RunKey;
+}
+
 export interface RunsStartRequest extends RpcRequestFields {
   method: "runs.start";
   params: StartRun;
@@ -1303,6 +1314,7 @@ export type RpcRequest =
   | CrewsTestRequest
   | WorkspacesOpenRequest
   | WorkspacesStatusRequest
+  | RunsPrepareBudgetIncreaseRequest
   | RunsStartRequest
   | RunsListRequest
   | RunsGetRequest
@@ -1354,6 +1366,7 @@ export const resultSchemas = {
   "crews.test": "#/$defs/CrewTestResult",
   "workspaces.open": "#/$defs/WorkspaceStatus",
   "workspaces.status": "#/$defs/WorkspaceStatus",
+  "runs.prepareBudgetIncrease": "#/$defs/BudgetIncrease",
   "runs.start": "#/$defs/RunSummary",
   "runs.list": "#/$defs/RunList",
   "runs.get": "#/$defs/RunSummary",
@@ -1405,6 +1418,7 @@ export interface MethodResults {
   "crews.test": CrewTestResult;
   "workspaces.open": WorkspaceStatus;
   "workspaces.status": WorkspaceStatus;
+  "runs.prepareBudgetIncrease": BudgetIncrease;
   "runs.start": RunSummary;
   "runs.list": RunList;
   "runs.get": RunSummary;

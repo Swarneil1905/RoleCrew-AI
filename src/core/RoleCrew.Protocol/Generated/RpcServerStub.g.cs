@@ -37,6 +37,7 @@ public abstract class RpcServerStub
         CrewsTestRequest r => await CrewsTestAsync(r.Params, ct),
         WorkspacesOpenRequest r => await WorkspacesOpenAsync(r.Params, ct),
         WorkspacesStatusRequest r => await WorkspacesStatusAsync(r.Params, ct),
+        RunsPrepareBudgetIncreaseRequest r => await RunsPrepareBudgetIncreaseAsync(r.Params, ct),
         RunsStartRequest r => await RunsStartAsync(r.Params, ct),
         RunsListRequest r => await RunsListAsync(r.Params, ct),
         RunsGetRequest r => await RunsGetAsync(r.Params, ct),
@@ -87,6 +88,7 @@ public abstract class RpcServerStub
     public virtual Task<CrewTestResult> CrewsTestAsync(CrewFile parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<WorkspaceStatus> WorkspacesOpenAsync(OpenWorkspace parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<WorkspaceStatus> WorkspacesStatusAsync(WorkspaceKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
+    public virtual Task<BudgetIncrease> RunsPrepareBudgetIncreaseAsync(RunKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<RunSummary> RunsStartAsync(StartRun parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<RunList> RunsListAsync(Empty parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");
     public virtual Task<RunSummary> RunsGetAsync(RunKey parameters, CancellationToken ct) => throw new NotSupportedException("RPC method is not implemented.");

@@ -63,11 +63,13 @@ internal static partial class Program
             const string presetId = "analyst-debate";
             var template = await host.CrewsGetAsync(new() { CrewId = presetId }, default);
             var debate = host.Crews.Load(presetId, "local-test", default);
-            if (debate.SpeakerSelection != "round-robin" || debate.MaxTokens != 24000 ||
+            foreach (var id in new[] { "bug-fix", "writer-critic", "analyst-debate" })
+                if (host.Crews.TokenLimit(id) != 64000) throw new Exception($"Unexpected default budget for {id}.");
+            if (debate.SpeakerSelection != "round-robin" ||
                 !debate.Workers.Prepend(debate.Lead).Select(m => m.AgentId).SequenceEqual(["debate-analyst", "debate-skeptic", "debate-editor"]) ||
                 debate.Workers.Prepend(debate.Lead).Any(m => m.Model != "local-test" || string.IsNullOrWhiteSpace(m.Instructions)))
                 throw new Exception("Debate preset must launch all three bounded roles from an empty profile.");
-            var custom = template.Yaml.Replace("24000", "22000");
+            var custom = template.Yaml.Replace("64000", "22000");
             host.Crews.Save(presetId, custom, default, false, template.Yaml);
             if (new CrewLibrary(home, repo).Get(presetId, default).Yaml != custom ||
                 new CrewLibrary(repo, repo).Get(presetId, default).Yaml != template.Yaml)

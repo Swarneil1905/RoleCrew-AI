@@ -20,7 +20,7 @@ export function ending(run) {
   if (!found || !finished.has(run.state)) return null;
   const next = run.endReason === 'crew_finished' ? ' Accept it to mark the run Done, or run it again.' : '';
   // A budget stop can be raised only when the run recorded its token budget; older runs did not.
-  const canRaise = run.endReason === 'budget' ? run.maxTokens > 0 : (run.maxRounds || 1) < MAX_ROUNDS;
+  const canRaise = run.endReason === 'budget' ? run.maxTokens > 0 && run.maxTokens < Number.MAX_SAFE_INTEGER : (run.maxRounds || 1) < MAX_ROUNDS;
   const actions = found.actions.filter(name => name !== 'raise' || canRaise);
   return { ...found, actions, text: (run.endDetail || '') + next };
 }
@@ -36,11 +36,18 @@ export const headerActions = run => finished.has(run.state) ? ['export']
 // The stop confirm's way out names what keeps happening (QA-12): a paused run stays paused, so it never reads Keep running.
 export const stopConfirm = run => ({ stop: 'Confirm stop', keep: run.state === 'paused' ? 'Keep paused' : 'Keep running' });
 
-// toFixed keeps the dollar amount in plain decimal form; String() would write tiny values as 2e-7, which the protocol rejects.
-const usd = value => (Number(value || 0) * 2).toFixed(9).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+// The protocol allows 18 whole digits and 9 decimal places. Keep all of them when doubling.
+function usd(value) {
+  const [whole, fraction = ''] = String(value || '0').split('.');
+  const doubled = BigInt(whole + fraction.padEnd(9, '0')) * 2n;
+  const digits = doubled.toString().padStart(10, '0');
+  if (digits.length > 27) return '999999999999999999.999999999';
+  return (digits.slice(0, -9) + '.' + digits.slice(-9)).replace(/\.?0+$/, '');
+}
 const doubled = run => ({ maxTokens: Math.min(Number.MAX_SAFE_INTEGER, run.maxTokens * 2), maxUsd: usd(run.budgetUsd) });
 
 export const rerunSeed = (run, raise) => ({ goal: run.goal,
   workspace: run.workspace === 'rolecrew:text-only' ? '' : run.workspace || '', crew: run.crewFile || '',
   rounds: raise && run.endReason !== 'budget' ? Math.min(MAX_ROUNDS, (run.maxRounds || 1) * 2) : undefined,
-  budget: raise && run.endReason === 'budget' && run.maxTokens > 0 ? doubled(run) : undefined });
+  ...(raise && run.endReason === 'budget' && run.maxTokens > 0
+    ? { budget: doubled(run), raiseBudgetFromRunId: run.runId } : { budget: undefined }) });

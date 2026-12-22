@@ -6,6 +6,7 @@ public sealed record DispatchRequest(string RunId, string CrewId, string AgentId
     DispatchBudget RunBudget, DispatchBudget CrewBudget)
 {
     public int ToolSchemaBytes { get; init; }
+    public long? RaisedFromCrewLimit { get; init; }
 }
 public sealed record DispatchPreview(string PreviewId, DispatchRequest Request, string PacketHash,
     long EstTokensIn, long EstTokensOut, decimal? EstUsd, string ConsentScope, string PriceStatus);
