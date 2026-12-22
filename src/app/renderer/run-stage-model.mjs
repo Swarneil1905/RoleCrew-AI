@@ -17,7 +17,7 @@ export class RunStage {
 
   // Match RunSummaries. Failed attempts and tool follow-ups do not consume a speaking position.
   failed = new Set();
-  get turns() { return Math.max(this.turnAgents.size - this.failed.size - this.continued, this.selections); }
+  get turns() { return Math.max(this.turnAgents.size - (this.selections ? this.failed.size : 0) - this.continued, this.selections); }
 
   append({ type, payload: p, actor }) {
     const agent = p.agentId ?? this.turnAgents.get(p.turnId) ?? actor.id;

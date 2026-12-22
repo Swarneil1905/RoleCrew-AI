@@ -44,10 +44,12 @@ public sealed partial class SqliteEventStore
             Interrupt(db, runId, attempt.Turn, attempt.Lease, attempt.MayWrite, "cancel");
             if (!stop && attempt.MayWrite) target = "needs_reconciliation";
         }
-        if (expired && target == "paused")
+        if (expired)
         {
-            ChangeState(db, runId, reply == null ? "paused" : "failed", reply == null ? "The turn timed out." :
-                $"{reply} The turn timed out while waiting for your decision.", SystemActor);
+            if (target == "needs_reconciliation")
+                ChangeState(db, runId, target, "Check the interrupted write before continuing.", SystemActor);
+            else ChangeState(db, runId, reply == null ? "paused" : "failed", reply == null ? "The turn timed out." :
+                $"{reply} The turn ended while waiting for your decision.", SystemActor);
             return;
         }
         ChangeState(db, runId, target, !stop ? "Owner paused the run" : end == "stalled" ? "The crew stopped making progress, and you stopped the run." : "You stopped the run.",

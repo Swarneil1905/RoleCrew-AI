@@ -143,7 +143,8 @@ public sealed partial class SqliteEventStore
                 SELECT count(*) FROM events WHERE run_id=$p0 AND type='rolecrew.huddle.continued'
                 """, h.Run)!;
             // A selected speaker can be awaiting approval, or its turn can fail. Either belongs to its round.
-            var positions = Math.Max(turns.Count(t => t.Status != "failed") - continued, selections);
+            // Older histories have no speaker selections. Their last failed turn still belongs to its round.
+            var positions = selections == 0 ? turns.Count - continued : Math.Max(turns.Count(t => t.Status != "failed") - continued, selections);
             round = checked((int)Math.Max(1, (positions + agents.Length - 1) / agents.Length));
         }
         var steps = db.Query("SELECT section,value FROM ledger WHERE run_id=$p0 AND section IN ('plan','progress') ORDER BY seq",

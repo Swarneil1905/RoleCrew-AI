@@ -85,6 +85,23 @@ internal static partial class Program
             Refuses(() => reopened.Complete(read));
             Refuses(() => reopened.Complete(write));
         }
+        using (var mixed = new TemporaryFolder())
+        {
+            var db = Open(mixed.Path);
+            db.Append(Run, 0, Creation());
+            var lead = db.Acquire(Run, "lead", "writer", "p1", TimeSpan.FromMinutes(10), AttemptEffect.MayWrite);
+            var worker = db.Acquire(Run, "worker", "reviewer", "p2", TimeSpan.FromMinutes(5), AttemptEffect.ReadOnly);
+            db.RequestRuntimeApproval(worker, JsonSerializer.SerializeToElement(new { turnId = worker.TurnId, approvalId = "half",
+                kind = "budget", detail = "Half used", rule = "Check budget", replyIssue = "reviewer sent no reply." }));
+            var reopened = Open(mixed.Path, 301);
+            reopened.RecoverAfterTakingOwnership();
+            reopened.Rebuild();
+            Check(reopened.Snapshot(Run).State == "needs_reconciliation" &&
+                reopened.Snapshot(Run).Turns.Single(t => t.TurnId == lead.TurnId).Status == "uncertain",
+                "a worker reply timeout must fence its lead's possible write before ending a run");
+            reopened.Reconcile(lead, Reconciliation.Stop, "owner");
+            Check(reopened.Snapshot(Run).State == "cancelled", "the owner can settle the interrupted writer");
+        }
         using var crash = new TemporaryFolder();
         using (var child = Child("worker", crash.Path))
         {
