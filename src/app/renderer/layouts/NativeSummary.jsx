@@ -4,7 +4,7 @@ import { nativeMeta, runTitle } from './native-model.mjs';
 import { RunMessage } from './RunMessage.jsx';
 
 export function NativeSummary({ run, actions, client, refresh, navigate, history, error, retry }) {
-  const latest = history.rows.findLast(row => row.kind === 'message' && row.actorKind === 'agent' && row.text);
+  const latest = history.visible('All').findLast(row => row.kind === 'message' && row.actorKind === 'agent' && row.text);
   const open = target => navigate({ type: 'selectTab', ...target });
   return <div className="rc native-summary">
     <div>

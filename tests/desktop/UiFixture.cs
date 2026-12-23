@@ -142,6 +142,8 @@ internal static class UiFixture
             // mockup-v03: still working when the screen is captured.
             ["donor-analyst"] = "turns: [[{delayMs: 3600000}, {text: Brief drafted.}]]"
         };
+        if (fixture == "marker-check")
+            scripts["debate-editor"] = """turns: [[{text: "South returned 10% (South!B2), compared with 6% at North (North!B2).\n**Huddle complete**\n\n"}]]""";
         if (fixture == "mockup-v03") // The v0.3 run canvas: the skeptic asks first, then patch-author answers and asks to write.
             foreach (var (id, script) in new Dictionary<string,string> {
                 ["debate-skeptic"] = "turns: [[{text: 'Are refunds already deduplicated upstream? If they are, the fix belongs there.'}]]",

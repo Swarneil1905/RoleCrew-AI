@@ -1,0 +1,43 @@
+{
+  "complete": [
+    "Huddle complete",
+    "**Huddle complete**",
+    "*Huddle complete*",
+    "__Huddle complete__",
+    "`Huddle complete`",
+    "## Huddle complete",
+    "> Huddle complete",
+    "Huddle complete.",
+    "huddle complete",
+    "  **HuDdLe CoMpLeTe!**  ",
+    " > _Huddle complete_!",
+    "`Huddle complete`."
+  ],
+  "nominate": [
+    "Next speaker: coder",
+    "**Next speaker: coder**",
+    "*Next speaker: coder*",
+    "__Next speaker: coder__",
+    "`Next speaker: coder`",
+    "## Next speaker: coder",
+    "> Next speaker: coder",
+    "Next speaker: coder.",
+    "next speaker: CODER",
+    "  **NeXT SpEaKeR: Coder!**  ",
+    " > _Next speaker: coder_!",
+    "`Next speaker: coder`."
+  ],
+  "prose": [
+    "Huddle complete is a possible marker.",
+    "The huddle is not complete",
+    "Huddle complete\nMore details follow.",
+    "He said Huddle complete",
+    "**Huddle complete** but check again.",
+    "Huddle complete!!",
+    "Next speaker: coder is a possible marker.",
+    "Next speaker: coder\nContinue the report.",
+    "Next speaker: coder!?",
+    "Next speaker: -coder",
+    "Next speaker: coder_name"
+  ]
+}

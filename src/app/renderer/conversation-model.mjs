@@ -23,10 +23,11 @@ export const conversationFilters = ['All', 'To you'];
 // have their own kinds, even when they cite the turn's preview.
 const isDispatch = request => request.kind === 'every_step';
 export function conversationItems(history, filter) {
-  const tools = new Map(history.rows.filter(row => row.kind === 'tools').map(row => [row.key.slice('tools:'.length), row]));
-  const lastMessage = new Map(history.rows.filter(row => row.kind === 'message').map(row => [row.turnId, row]));
+  const rows = history.visible('All');
+  const tools = new Map(rows.filter(row => row.kind === 'tools').map(row => [row.key.slice('tools:'.length), row]));
+  const lastMessage = new Map(rows.filter(row => row.kind === 'message').map(row => [row.turnId, row]));
   const items = [];
-  for (const row of history.rows) {
+  for (const row of rows) {
     if (row.approvalId) { if (row.pending || (row.request && !isDispatch(row.request))) items.push(row); }
     else if (row.kind === 'user' || row.replyIssue) items.push(row);
     else if (row.kind === 'message') items.push(lastMessage.get(row.turnId) === row && tools.has(row.turnId) ? { ...row, tools: tools.get(row.turnId) } : row);

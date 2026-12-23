@@ -1,7 +1,7 @@
 import { LedgerModel, ledgerAuthor } from './ledger-model.mjs';
 import { AgentOutput } from './agent-output.mjs';
 import { RunStage } from './run-stage-model.mjs';
-
+import { huddleRows } from './huddle-model.mjs';
 export const filters = ['All', 'Needs you', 'Handoffs', 'Decisions', 'Tools'];
 const filterKinds = { Handoffs: 'handoff', Decisions: 'decision', Tools: 'tools' };
 
@@ -27,7 +27,7 @@ export class ThreadHistory {
   members = new Map(); // agentId → { model, instructions, writes }, from run.created.
 
   visible(filter) {
-    if (filter === 'All') return this.rows;
+    if (filter === 'All') return this.huddleStrategy ? huddleRows(this) : this.rows;
     if (filter === 'Needs you') return this.rows.filter(row => row.pending);
     return this.rows.filter(row => row.kind === filterKinds[filter]);
   }

@@ -1,5 +1,7 @@
 {
   "screens": [
+    { "name": "01-run-huddle", "target": "01-run", "board": "Run approval", "issue": 344, "done": true, "regions": [[975, 105, 465, 700]] },
+    { "name": "08-native-huddle", "target": "08-native", "board": "Native", "issue": 344, "done": true, "regions": [[1040, 150, 400, 580]] },
     { "name": "01-run-reject", "target": "01-run", "board": "Run approval", "issue": 343, "done": true, "regions": [[990, 385, 450, 390]] },
     { "name": "01-run-changes-reject", "target": "01-run", "board": "Run approval", "issue": 343, "done": true, "regions": [[990, 385, 450, 390]] },
     { "name": "04-review-reject", "target": "04-review", "board": "Review inbox", "issue": 343, "done": true, "regions": [[520, 175, 920, 615]] },
