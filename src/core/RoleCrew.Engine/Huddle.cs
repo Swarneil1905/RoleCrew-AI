@@ -5,6 +5,28 @@ using RoleCrew.EventStore;
 
 namespace RoleCrew.Engine;
 
+// Only a standalone final line controls the huddle. Keep the recorded reply intact.
+// The renderer uses the same cases in tests/shared/huddle-markers.json.
+public readonly partial record struct HuddleReply(string Body, bool Complete, string? Nominee)
+{
+    public static HuddleReply Parse(string reply, string strategy)
+    {
+        const string formatting = " \t*_`#>";
+        var text = reply.TrimEnd();
+        int start = text.LastIndexOf('\n') + 1;
+        var line = text.AsSpan(start).Trim(formatting);
+        if (line.Length > 0 && line[^1] is '.' or '!') line = line[..^1].TrimEnd(formatting);
+        if (line.Equals("Huddle complete", StringComparison.OrdinalIgnoreCase))
+            return new(text[..start].TrimEnd(), true, null);
+        if (strategy == "model-selected" && Nomination().Match(line.ToString()) is { Success: true } match)
+            return new(text[..start].TrimEnd(), false, match.Groups[1].Value.ToLowerInvariant());
+        return new(reply, false, null);
+    }
+
+    [GeneratedRegex(@"^Next speaker: ([a-z0-9][a-z0-9-]{0,63})\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Nomination();
+}
+
 public sealed partial class RunService
 {
     private static string? HuddleStrategy(JsonElement created) =>
@@ -27,25 +49,6 @@ public sealed partial class RunService
 
     [GeneratedRegex(@"(?<![\w@-])@([a-z0-9][a-z0-9-]*)(?![\w-])", RegexOptions.CultureInvariant)]
     private static partial Regex Mention();
-
-    // Only a standalone final line controls the huddle. Keep the recorded reply intact.
-    // The renderer uses the same cases in tests/shared/huddle-markers.json.
-    private static (string Body, bool Complete, string? Nominee) HuddleReply(string reply, string strategy)
-    {
-        const string formatting = " \t*_`#>";
-        var text = reply.TrimEnd();
-        int start = text.LastIndexOf('\n') + 1;
-        var line = text.AsSpan(start).Trim(formatting);
-        if (line.Length > 0 && line[^1] is '.' or '!') line = line[..^1].TrimEnd(formatting);
-        if (line.Equals("Huddle complete", StringComparison.OrdinalIgnoreCase))
-            return (text[..start].TrimEnd(), true, null);
-        if (strategy == "model-selected" && Nomination().Match(line.ToString()) is { Success: true } match)
-            return (text[..start].TrimEnd(), false, match.Groups[1].Value.ToLowerInvariant());
-        return (reply, false, null);
-    }
-
-    [GeneratedRegex(@"^Next speaker: ([a-z0-9][a-z0-9-]{0,63})\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Nomination();
 
     private static (string AgentId, string Reason) SelectSpeaker(string strategy, string current, string reply, string? nominee, string[] remaining)
     {
@@ -111,7 +114,7 @@ public sealed partial class RunService
         var messages = state.Thread.Where(m => m.Complete && (m.TurnId == null || turnIds.Contains(m.TurnId))).ToArray();
         var replies = messages.Where(m => m.TurnId != null).ToLookup(m => m.TurnId);
         var reply = string.Join("\n", replies[lease.TurnId].Select(m => m.Text));
-        var (body, complete, nominee) = HuddleReply(reply, strategy);
+        var (body, complete, nominee) = HuddleReply.Parse(reply, strategy);
         var completionAgent = created.TryGetProperty("completionAgent", out var saved) ? saved.GetString() : null;
         if (complete && (completionAgent == null || completionAgent == current.Request.AgentId))
         {
@@ -154,7 +157,7 @@ public sealed partial class RunService
         }
         var point = HuddlePoint(body);
         if (point.Length > 0 && replies.Any(group => group.Key != lease.TurnId &&
-            string.Equals(point, HuddlePoint(HuddleReply(string.Join("\n", group.Select(m => m.Text)), strategy).Body), StringComparison.OrdinalIgnoreCase)))
+            string.Equals(point, HuddlePoint(HuddleReply.Parse(string.Join("\n", group.Select(m => m.Text)), strategy).Body), StringComparison.OrdinalIgnoreCase)))
         {
             var request = JsonSerializer.SerializeToElement(new { approvalId = nextId(), turnId = (string?)null,
                 agentId = current.Request.AgentId, previewId = preview.PreviewId, kind = "ask_human", files = Array.Empty<string>(), estUsd = (string?)null,
