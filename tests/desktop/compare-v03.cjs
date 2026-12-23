@@ -75,7 +75,7 @@ for (const { name, target: targetName = name, regions, done } of manifest.screen
       if (entry.clock) { await page.clock.setFixedTime(new Date(entry.clock)); await page.reload(); await settled(); }
       await entry.open(page, desktop);
       const app = await still(page);
-      if (entry.verify) await entry.verify(page);
+      if (entry.verify) await entry.verify(page, desktop);
       const target = await still(await targetPage(desktop, path.join(targets, targetName + '.html')));
       await write(name, 'app', app);
       await write(name, 'target', target);

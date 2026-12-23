@@ -69,9 +69,12 @@ try
     {
         var scripted = UiFixture.Runtime(timeline!, fixture);
         var replies = new UiFixture.ReplyProvider();
-        runtimeFactory = selection => fixture == "mockup-v03" && selection.Model == "reply-check"
-            ? new ModelRuntime(new("ollama", selection.Model), _ => throw new InvalidOperationException(), replies)
-            : scripted;
+        runtimeFactory = selection => (fixture, selection.Model) switch
+        {
+            ("mockup-v03", "reply-check") => new ModelRuntime(new("ollama", selection.Model), _ => throw new InvalidOperationException(), replies),
+            ("mockup-v03", "line-check") => new ModelRuntime(new("ollama", selection.Model), _ => throw new InvalidOperationException(), new UiFixture.LineEditProvider()),
+            _ => scripted
+        };
     }
 #endif
     using var runs = new RunService(bootstrap.profilePath, runtimeFactory, credentials.Scrub, crewLibrary: crews, clock: clock, nextId: nextId, connections: directory)

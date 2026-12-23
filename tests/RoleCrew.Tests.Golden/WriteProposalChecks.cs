@@ -8,7 +8,7 @@ namespace RoleCrew.Tests.Golden;
 
 internal static partial class Program
 {
-    private sealed class WriterOllama : HttpMessageHandler
+    private sealed class WriterOllama(string path = "src/Sales.cs", string content = "var header = StripBom(reader.ReadLine());\n") : HttpMessageHandler
     {
         internal HashSet<string> Tools { get; } = [];
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -17,7 +17,7 @@ internal static partial class Program
             if (body.RootElement.TryGetProperty("tools", out var offered))
                 foreach (var tool in offered.EnumerateArray()) Tools.Add(tool.GetProperty("function").GetProperty("name").GetString()!);
             var reply = new { model = "local-lead", done = true, prompt_eval_count = 3, eval_count = 2, message = new { content = "", tool_calls = new[] { new { function = new {
-                name = "propose_write", arguments = new { path = "src/Sales.cs", content = "var header = StripBom(reader.ReadLine());\n" } } } } } };
+                name = "propose_write", arguments = new { path, content } } } } } };
             return new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(reply) + "\n", Encoding.UTF8, "application/x-ndjson") };
         }
     }
@@ -71,6 +71,73 @@ internal static partial class Program
         }
         finally { runs.Dispose(); DeleteTree(folder); }
         Console.WriteLine("PASS a writer's proposal waits for approval, then lands as one commit on the run's branch");
+    }
+
+    private static void CheckUnifiedDiff()
+    {
+        var one = UnifiedDiff.Make("before\r\nold\r\nafter\r\n", "before\nnew\nafter\n");
+        Expect(one == ("@@ -1,3 +1,3 @@\n before\n-old\n+new\n after", 1, 1), $"CRLF one-line change: {one}");
+        Expect(UnifiedDiff.Make("a\r\nb\n", "a\nb\r\n") is { Added: 0, Removed: 0 }, "Only line endings changed.");
+        Expect(UnifiedDiff.Make("a\nb", "a\r\nc") is { Added: 1, Removed: 1 }, "An unterminated last line is still a line.");
+        Expect(UnifiedDiff.Make("a\nb", "a\nb\nc") is { Added: 2, Removed: 1 }, "Appending terminates the former last line.");
+        Expect(UnifiedDiff.Make("a\r\nb", "a\n") is { Added: 0, Removed: 1 }, "Deleting an unterminated row must leave the previous row alone.");
+        Expect(UnifiedDiff.Make("", "one\r\ntwo\r\n") is { Added: 2, Removed: 0 }, "New file counts lines, not terminators.");
+        Expect(UnifiedDiff.Make("one\r\ntwo\r\n", "") is { Added: 0, Removed: 2 }, "Clearing a file removes both lines.");
+        Expect(UnifiedDiff.Make("a\rb\n", "ab\n") is { Added: 1, Removed: 1 }, "A bare CR is data.");
+    }
+
+    private static async Task CheckWriteEndings()
+    {
+        const string lf = "first\nold\nlast\n", crlf = "first\r\nold\r\nlast\r\n";
+        foreach (var (mode, before, proposal, expected) in new (string, string?, string, string?)[] {
+            ("true", lf, "first\nnew\nlast\n", "first\r\nnew\r\nlast\r\n"),
+            ("false", lf, "first\r\nnew\r\nlast\r\n", "first\nnew\nlast\n"),
+            ("false", crlf, "first\nnew\nlast\n", "first\r\nnew\r\nlast\r\n"),
+            ("false", "first\r\nold\r\nlast\n", "first\nnew\nlast\n", "first\r\nnew\r\nlast\n"),
+            ("false", "first\r\nold\r\nlast", "first\nnew\nlast\n", "first\r\nnew\r\nlast"),
+            ("true", null, "new\r\n", "new\n"),
+            ("true", lf, lf, null)
+        })
+        {
+            var folder = Directory.CreateTempSubdirectory("rolecrew-eol-").FullName;
+            try
+            {
+                var repo = MakeRepository(Path.Combine(folder, "repo"), ("seed.txt", "seed\n"));
+                GitOut(repo, "config", "core.autocrlf", mode);
+                if (before != null)
+                {
+                    File.WriteAllText(Path.Combine(repo, "cart.py"), before);
+                    GitOut(repo, "add", "cart.py");
+                    GitOut(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "Add cart");
+                }
+                using var provider = new WriterOllama("cart.py", proposal);
+                using var runs = new RunService(folder, model => new ModelRuntime(new(model.Provider, model.Model),
+                    _ => throw new Exception("Unexpected key."), provider));
+                var run = runs.Start("ollama:local", repo, "Update cart.", 32000, 0).RunId;
+                var first = runs.Preview(run);
+                runs.Approve(first.PreviewId, first.ConsentScope);
+                var store = new RoleCrew.EventStore.SqliteEventStore(Path.Combine(folder, "events.db"));
+                if (expected == null)
+                {
+                    await runs.WaitAsync(run).WaitAsync(Patience);
+                    Expect(runs.Preview(run).Request.Packet.Contains("This file already has that content.") &&
+                        !store.Read(run).Any(e => e.Data.Type == "rolecrew.workspace.diff_updated"), "Refuse an EOL-only proposal before approval.");
+                    continue;
+                }
+                var ask = await NextRuntimeApproval(runs, run);
+                var events = store.Read(run);
+                var diff = events.Single(e => e.Data.Type == "rolecrew.workspace.diff_updated").Data.Payload.GetProperty("files")[0];
+                var root = events.Single(e => e.Data.Type == "rolecrew.workspace.lease_granted").Data.Payload.GetProperty("worktreePath").GetString()!;
+                runs.Decide(ask.GetProperty("approvalId").GetString()!, "approve", null, null, null);
+                await runs.WaitAsync(run).WaitAsync(Patience);
+                var counts = $"{diff.GetProperty("added").GetInt32()}\t{diff.GetProperty("removed").GetInt32()}\tcart.py";
+                Expect(GitOut(repo, "diff", "--numstat", "HEAD", runs.Get(run).WorktreeBranch!).Trim() == counts &&
+                    counts == $"1\t{(before == null ? 0 : 1)}\tcart.py", $"Approval vs Git (autocrlf={mode}): {counts}");
+                Expect(File.ReadAllText(Path.Combine(root, "cart.py")) == expected, $"Wrong approved line endings (autocrlf={mode}).");
+            }
+            finally { DeleteTree(folder); }
+        }
+        Console.WriteLine("PASS CRLF, LF, mixed, missing newline, new files and EOL-only proposals against git diff --numstat");
     }
 
     private static string GitOut(string cwd, params string[] args)

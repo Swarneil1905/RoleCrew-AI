@@ -53,7 +53,8 @@ public sealed partial class RunService
         try { before = await manager.ReadWriterFileAsync(space, path, ct); }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException)
         { throw new FormatException(e is ArgumentException ? "Use a literal path relative to the workspace root, with forward slashes." : e.Message); }
-        if (before == content) throw new FormatException("This file already has that content.");
+        if (before != null && LineEndings.Normalize(before) == LineEndings.Normalize(content))
+            throw new FormatException("This file already has that content.");
         var (patch, added, removed) = UnifiedDiff.Make(before ?? "", content);
         if (added == 0 && removed == 0) throw new FormatException("This change only touches line endings or the final newline, which the diff cannot show. Propose a change to the text.");
         var proposal = lease.TurnId + "/" + nextId();

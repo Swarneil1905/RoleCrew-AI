@@ -547,4 +547,59 @@ for (const [name, layout] of [['01-run', 'workbench'], ['08-native', 'native'], 
   } };
 }
 
+// QA-21. Keep the canvas comparison, then exercise the same CRLF proposal in each view.
+for (const [name, layout] of [['01-run', 'workbench'], ['04-review', 'review'], ['08-native', 'native']]) {
+  screens[name + '-endings'] = { ...screens[name], verify: async (page, desktop) => {
+    const profile = await desktop.evaluate(({ app }) => app.getPath('userData'));
+    const workspaceId = require('node:path').join(profile, 'cart-service');
+    const goal = 'Fix the order subtotal';
+    const { runId } = await page.evaluate(({ workspaceId, goal }) => window.rolecrew.request('runs.start',
+      { crewId: 'ollama:line-check', workspaceId, goal, modelApproval: 'never' }), { workspaceId, goal });
+    await page.waitForFunction(async runId => (await window.rolecrew.request('approvals.list', { runId })).approvals
+      .some(row => row.files?.includes('cart.py')), runId);
+    await page.reload();
+    async function capture(view) {
+      for (const [width, height] of [[1280, 800], [1920, 1080], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await page.screenshot({ path: require('node:path').resolve(__dirname, '../../artifacts/screens/compare-v03',
+          `endings-${view}-${width}x${height}.png`), animations: 'disabled', scale: 'css' });
+      }
+    }
+    async function counts(region) {
+      await region.getByText(/^\+\d+$/).first().waitFor();
+      for (const text of ['+1', '−1']) assert.equal(await region.getByText(text, { exact: true }).count(), 1, await region.innerText());
+    }
+    if (layout === 'review') {
+      await page.locator('nav [data-section=review]').click();
+      await page.locator('.review-list li').filter({ hasText: 'cart.py' }).click();
+      const patch = page.locator('.review-patch');
+      await patch.getByText(/return price \* quantity/).waitFor();
+      await counts(patch);
+      await capture(layout);
+      return;
+    }
+    await page.locator('nav [data-section=runs]').click();
+    if (layout === 'native') {
+      await page.getByRole('button', { name: goal, exact: true }).press('Enter');
+      const detail = page.locator('.native-summary');
+      await detail.getByText(/cart.py · \+/).waitFor();
+      assert.match(await detail.innerText(), /cart\.py · \+1 −1/);
+      await capture(layout);
+      await detail.getByText('Review changes').press('Enter');
+    } else {
+      await page.locator('.run-row').filter({ hasText: goal }).click();
+      const card = page.locator('.rc-approval');
+      await counts(card);
+      await card.getByText(/return price \+ quantity/).waitFor();
+      await card.getByText(/return price \* quantity/).waitFor();
+      await capture(layout);
+      await card.getByRole('button', { name: 'Review changes' }).press('Enter');
+    }
+    const title = page.locator('.diff-title').filter({ hasText: 'cart.py' });
+    await counts(title);
+    await capture(layout + '-changes');
+  } };
+}
+
 module.exports = { screens };

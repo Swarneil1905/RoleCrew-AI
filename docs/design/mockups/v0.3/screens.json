@@ -1,5 +1,8 @@
 {
   "screens": [
+    { "name": "01-run-endings", "target": "01-run", "board": "Run approval", "issue": 342, "done": true, "regions": [[990, 385, 450, 390]] },
+    { "name": "04-review-endings", "target": "04-review", "board": "Review inbox", "issue": 342, "done": true, "regions": [[520, 175, 920, 615]] },
+    { "name": "08-native-endings", "target": "08-native", "board": "Native", "issue": 342, "done": true, "regions": [[670, 215, 770, 455]] },
     { "name": "01-run-replies", "target": "01-run", "board": "Run and reply retry", "issue": 341, "done": true, "regions": [[300, 48, 1140, 344]] },
     { "name": "08-native-replies", "target": "08-native", "board": "Native and reply retry", "issue": 341, "done": true, "regions": [[680, 205, 760, 448]] },
     { "name": "00-components", "board": "Components", "issue": 303, "done": true },
