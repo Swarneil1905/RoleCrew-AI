@@ -438,6 +438,8 @@ public sealed partial class RunService : IDisposable
     {
         string? followUp = null;
         string? toolResults = null;
+        PermissionRequested? rejected = null;
+        string cancellation = "The run was stopped while a step was running.";
         var request = preview.Request;
         var run = request.RunId;
         AttemptLease? lease = null;
@@ -464,7 +466,8 @@ public sealed partial class RunService : IDisposable
             {
                 if (item is PermissionRequested permission && !ended)
                 {
-                    await HandlePermission(lease, preview, permission, session, ct);
+                    if (await HandlePermission(lease, preview, permission, session, ct) == ApprovalDecision.Reject)
+                        rejected = permission;
                     continue;
                 }
                 string? budgetAsk = null;
@@ -505,8 +508,10 @@ public sealed partial class RunService : IDisposable
                         case TurnEnded { Reason: StopReason.Completed }:
                             ended = true;
                             break;
-                        case TurnEnded { Reason: StopReason.Cancelled }:
                         case TurnEnded { Reason: StopReason.Denied }:
+                            cancellation = rejected == null ? "The agent couldn’t get permission, so the run stopped." : RejectionDetail(rejected);
+                            throw new OperationCanceledException(ct);
+                        case TurnEnded { Reason: StopReason.Cancelled }:
                             throw new OperationCanceledException(ct);
                         case TurnEnded { Reason: StopReason.Failed } stopped when ReplyFailure.Issue(request.AgentId, stopped.ErrorCode) is { } issue:
                             if (message != null) WriteTurn(lease, "message.completed", new { turnId = lease.TurnId, messageId = message }, request.AgentId);
@@ -528,8 +533,8 @@ public sealed partial class RunService : IDisposable
                     }
                 }
                 if (budgetAsk != null &&
-                    await AskAsync(lease, preview, GateStep.Budget, "budget", budgetAsk, [], gated: true, ct,
-                        replyIssue: ReplyFailure.Issue(request.AgentId, (item as RoleCrew.Runtimes.Usage)?.ErrorCode)) == ApprovalDecision.Reject)
+                    (await AskAsync(lease, preview, GateStep.Budget, "budget", budgetAsk, [], gated: true, ct,
+                        replyIssue: ReplyFailure.Issue(request.AgentId, (item as RoleCrew.Runtimes.Usage)?.ErrorCode))).Decision == ApprovalDecision.Reject)
                     throw new OperationCanceledException(ct);
             }
             lock (gate)
@@ -564,7 +569,7 @@ public sealed partial class RunService : IDisposable
                 if (lease != null && store.FenceFailedWriter(lease)) return null;
                 var cancelled = error is OperationCanceledException;
                 if (lease != null) store.TryFailReadOnly(lease, cancelled ? "run.cancelled" : failure, cancelled);
-                if (store.RunState(run) == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? "The run was stopped while a step was running." : FailureText(error, failure));
+                if (store.RunState(run) == "running") store.Transition(run, "running", cancelled ? "cancelled" : "failed", cancelled ? cancellation : FailureText(error, failure));
             }
         }
         finally

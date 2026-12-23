@@ -280,11 +280,11 @@ internal static partial class Program
             {
                 var args = JsonSerializer.SerializeToElement(new { section = "facts", op = "append", value = "from the model" });
                 yield return new ToolCallStarted("c1", "update_ledger", args);
-                var text = await start.Invoke!("update_ledger", args, ct);
+                var text = (await start.Invoke!("update_ledger", args, ct)).Text;
                 yield return new ToolCallCompleted("c1", true, JsonSerializer.SerializeToElement(text));
                 var post = JsonSerializer.SerializeToElement(new { text = "Model speaking" });
                 yield return new ToolCallStarted("c2", "post_message", post);
-                yield return new ToolCallCompleted("c2", true, JsonSerializer.SerializeToElement(await start.Invoke("post_message", post, ct)));
+                yield return new ToolCallCompleted("c2", true, JsonSerializer.SerializeToElement((await start.Invoke("post_message", post, ct)).Text));
                 yield return new TextDelta("m1", "done");
                 yield return new TurnEnded(StopReason.Completed);
             }
@@ -331,7 +331,7 @@ internal static partial class Program
         var schema = JsonSerializer.SerializeToElement(new { type = "object" });
         string? invoked = null;
         await using var session = await runtime.StartSessionAsync(new("assistant") { Tools = [new("post_message", "Ask", schema)],
-            Invoke = (name, args, _) => { invoked = name + args.GetProperty("text").GetString(); return Task.FromResult("Sent."); } }, default);
+            Invoke = (name, args, _) => { invoked = name + args.GetProperty("text").GetString(); return Task.FromResult(new ToolResult("Sent.")); } }, default);
         var events = new List<RuntimeEvent>();
         await foreach (var item in session.SendAsync(new("t1", "go"), default)) events.Add(item);
         Expect(invoked == "post_messageShip it?" && events.OfType<ToolCallCompleted>().Single().Ok &&
@@ -361,7 +361,7 @@ internal static partial class Program
         using var runtime = new ModelRuntime(new("anthropic", "m"), _ => ValueTask.FromResult<string?>("sk-golden-secret"), http);
         string? invoked = null;
         await using var session = await runtime.StartSessionAsync(new("lead") { Tools = [new("post_message", "Ask", JsonSerializer.SerializeToElement(new { type = "object" }))],
-            Invoke = (name, args, _) => { invoked = name + args.GetProperty("text").GetString(); return Task.FromResult("Sent."); } }, default);
+            Invoke = (name, args, _) => { invoked = name + args.GetProperty("text").GetString(); return Task.FromResult(new ToolResult("Sent.")); } }, default);
         var events = new List<RuntimeEvent>();
         await foreach (var item in session.SendAsync(new("t1", "go"), default)) events.Add(item);
         Expect(invoked == "post_messageShip it? [REDACTED]" && events.OfType<ToolResultsReady>().Single().NextPacket.Contains("Sent.") &&

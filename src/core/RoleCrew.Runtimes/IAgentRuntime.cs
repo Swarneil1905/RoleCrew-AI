@@ -24,7 +24,8 @@ public sealed record RuntimeProbe(bool Available, string? Version = null);
 // Crew tools reach an agent one of two ways. HTTP models get Tools plus Invoke and call them in-process.
 // CLI runtimes (ACP, Codex app-server) get Mcp: a stdio server the CLI starts itself.
 public sealed record ToolDefinition(string Name, string Description, JsonElement InputSchema);
-public delegate Task<string> ToolInvoker(string name, JsonElement arguments, CancellationToken ct);
+public sealed record ToolResult(string Text, bool EndBatch = false);
+public delegate Task<ToolResult> ToolInvoker(string name, JsonElement arguments, CancellationToken ct);
 public sealed record McpServerSpec(string Name, string Command, IReadOnlyList<string> Args, IReadOnlyDictionary<string, string> Env);
 public sealed record SessionStart(string AgentId)
 {

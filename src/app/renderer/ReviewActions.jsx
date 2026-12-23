@@ -33,7 +33,7 @@ export function ReviewActions({ row, open, submit, busy, workspace, blocked }) {
       event.preventDefault();
       if (busy) return;
       if (asking && allowed) submit({ ...approveParams(row), alwaysAllowRuleId: item.savableRuleId });
-      else if (!asking && note.trim()) decide(question ? 'approve' : mode, note.trim());
+      else if (!asking && note.trim()) decide(question ? 'approve' : mode, mode === 'reject' ? note : note.trim());
     }}>
       {asking ? <p>{ruleScope}</p> : <label>{question ? 'Your answer' : editing ? 'Replacement instruction' : 'Rejection note'}
         <textarea autoFocus={!question} required rows={2} value={note} disabled={busy} onChange={event => update({ note: event.target.value })} />

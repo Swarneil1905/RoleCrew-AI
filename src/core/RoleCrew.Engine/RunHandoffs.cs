@@ -84,8 +84,8 @@ public sealed partial class RunService
                 {
                     string? detail;
                     lock (gate) detail = RecordRunUsage(workerLease, preview, usage);
-                    if (detail != null && await AskAsync(workerLease, preview, GateStep.Budget, "budget", detail, [], true, token,
-                        replyIssue: ReplyFailure.Issue(agentId, usage.ErrorCode)) == ApprovalDecision.Reject)
+                    if (detail != null && (await AskAsync(workerLease, preview, GateStep.Budget, "budget", detail, [], true, token,
+                        replyIssue: ReplyFailure.Issue(agentId, usage.ErrorCode))).Decision == ApprovalDecision.Reject)
                     {
                         lock (gate)
                         {
@@ -130,7 +130,7 @@ public sealed partial class RunService
             using var owner = runtime as IDisposable;
             var start = new SessionStart(agentId);
             if (files != null && runtime.Kind == RuntimeKind.Http)
-                start = start with { Tools = WorkspaceTools.Definitions, Invoke = files.InvokeAsync };
+                start = start with { Tools = WorkspaceTools.Definitions, Invoke = async (name, args, token) => new(await files.InvokeAsync(name, args, token)) };
             await using var active = await runtime.StartSessionAsync(start, ct);
             session = active;
             try

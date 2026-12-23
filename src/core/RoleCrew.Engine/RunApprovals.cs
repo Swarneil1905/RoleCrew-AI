@@ -9,7 +9,8 @@ namespace RoleCrew.Engine;
 
 public sealed partial class RunService
 {
-    private sealed record Pending(AttemptLease Lease, TaskCompletionSource<ApprovalDecision> Reply);
+    private readonly record struct Answer(ApprovalDecision Decision, string? Note = null);
+    private sealed record Pending(AttemptLease Lease, TaskCompletionSource<Answer> Reply);
     private readonly Dictionary<string, Pending> pending = new();
 
     private string Workspace(string run) => store.Read(run).First().Data.Payload.GetProperty("workspace").GetString()!;
@@ -91,8 +92,10 @@ public sealed partial class RunService
                 if (decision == "edit") Replace(id, note!, Preview(runtime.Lease.RunId), runtime.Lease);
                 else
                 {
-                    store.DecideRuntimeApproval(runtime.Lease, id, decision == "approve", note);
-                    runtime.Reply.SetResult(decision == "approve" ? ApprovalDecision.Approve : ApprovalDecision.Reject);
+                    // The writer receives the same scrubbed note the owner sees in the journal.
+                    var safeNote = note == null ? null : store.Redact(note);
+                    store.DecideRuntimeApproval(runtime.Lease, id, decision == "approve", safeNote);
+                    runtime.Reply.SetResult(decision == "approve" ? new(ApprovalDecision.Approve) : new(ApprovalDecision.Reject, safeNote));
                 }
                 pending.Remove(id);
                 return;
@@ -165,7 +168,7 @@ public sealed partial class RunService
         ApplyModelPolicy(next, approval);
     }
 
-    private async Task HandlePermission(AttemptLease lease, DispatchPreview preview, PermissionRequested eventData,
+    private async Task<ApprovalDecision> HandlePermission(AttemptLease lease, DispatchPreview preview, PermissionRequested eventData,
         IAgentSession session, CancellationToken ct)
     {
         var kind = eventData.Kind == PermissionKind.EveryStep ? "every_step" : eventData.Kind.ToString().ToLowerInvariant();
@@ -173,16 +176,41 @@ public sealed partial class RunService
             PermissionKind.Spawn => GateStep.Spawn, PermissionKind.Budget => GateStep.Budget, _ => GateStep.Other };
         var answer = await AskAsync(lease, preview, step, kind, eventData.Detail, eventData.Paths, gated: true, ct,
             eventData.ProposalId == null ? null : lease.TurnId + "/" + eventData.ProposalId); // Same namespace as diff_updated.
-        await session.RespondAsync(eventData.RequestId, answer, ct);
+        await session.RespondAsync(eventData.RequestId, answer.Decision, ct);
+        return answer.Decision;
+    }
+
+    private static string RejectionDetail(PermissionRequested request)
+    {
+        if (request.Kind == PermissionKind.Write)
+            return request.Paths.Count > 0
+                ? $"You rejected the edit to {string.Join(", ", request.Paths)}, so the run stopped."
+                : "You rejected the file edit, so the run stopped.";
+        if (request.Kind != PermissionKind.Command) return "You rejected the request, so the run stopped.";
+
+        // Codex sends a JSON object. Never show the whole transport payload as a command.
+        var command = request.Detail.Trim();
+        if (command.StartsWith('{'))
+        {
+            try
+            {
+                using var data = JsonDocument.Parse(command);
+                command = data.RootElement.TryGetProperty("command", out var value) && value.ValueKind == JsonValueKind.String
+                    ? value.GetString()! : "";
+            }
+            catch (JsonException) { command = ""; }
+        }
+        return string.IsNullOrWhiteSpace(command) ? "You rejected the command, so the run stopped."
+            : $"You rejected the command “{command}”, so the run stopped.";
     }
 
     // One path for every owner question: journaled request, the crew's level (when gated), a pending
     // entry that Decide resolves, then the recorded decision. Run active, outside the gate lock.
-    private async Task<ApprovalDecision> AskAsync(AttemptLease lease, DispatchPreview preview, GateStep step, string kind,
+    private async Task<Answer> AskAsync(AttemptLease lease, DispatchPreview preview, GateStep step, string kind,
         string detail, IReadOnlyList<string> files, bool gated, CancellationToken ct, string? proposalId = null, string? replyIssue = null)
     {
         var id = nextId(); // Runtime request identifiers may be reused across sessions.
-        var reply = new TaskCompletionSource<ApprovalDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reply = new TaskCompletionSource<Answer>(TaskCreationOptions.RunContinuationsAsynchronously);
         bool auto;
         lock (gate)
         {
@@ -200,7 +228,7 @@ public sealed partial class RunService
             if (auto) store.DecideRuntimeApproval(lease, id, true, $"Approved by the crew's autonomy level ({AutonomyName(level)}).", automatic: true);
             else pending.Add(id, new(lease, reply));
         }
-        if (auto) return ApprovalDecision.Approve;
+        if (auto) return new(ApprovalDecision.Approve);
         try { return await reply.Task.WaitAsync(ct); }
         finally { lock (gate) pending.Remove(id); }
     }
@@ -221,7 +249,7 @@ public sealed partial class RunService
         return Approved(AskAsync(lease, preview, GateStep.Spawn, "spawn", $"Start {agentId} with packet {packetHash}", [], gated: true, ct));
     }
 
-    private static async Task<bool> Approved(Task<ApprovalDecision> answer) => await answer == ApprovalDecision.Approve;
+    private static async Task<bool> Approved(Task<Answer> answer) => (await answer).Decision == ApprovalDecision.Approve;
 
     /// <summary>
     /// Ungated question to the owner, for requests that must always be answered by a person (for example ledger

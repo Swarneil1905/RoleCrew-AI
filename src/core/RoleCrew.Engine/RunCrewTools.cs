@@ -63,9 +63,9 @@ public sealed partial class RunService
         // Every HTTP agent, in a huddle or a delegation, can read the run's workspace when it is a git repository. Writers can also propose changes.
         var files = kind == RuntimeKind.Http ? FilesFor(lease.RunId, agentId) : null;
         ToolDefinition[] own = files == null ? [] : IsWriter(lease.RunId, agentId) ? [.. WorkspaceTools.Definitions, WorkspaceTools.ProposeWrite] : [.. WorkspaceTools.Definitions];
-        async Task<string> Own(string name, JsonElement args, CancellationToken ct)
+        async Task<ToolResult> Own(string name, JsonElement args, CancellationToken ct)
         {
-            if (name != "propose_write") return await files!.InvokeAsync(name, args, ct);
+            if (name != "propose_write") return new(await files!.InvokeAsync(name, args, ct));
             var result = await ProposeWriteAsync(lease, preview, args, ct);
             files = FilesFor(lease.RunId, agentId);
             return result;
@@ -77,7 +77,8 @@ public sealed partial class RunService
                 var tools = CrewMcpServer.ToolList(CrewWorkers(lease.RunId).Keys.ToArray()).Select(t => new ToolDefinition(t!["name"]!.GetValue<string>(),
                     t["description"]!.GetValue<string>(), JsonSerializer.SerializeToElement(t["inputSchema"]))).ToArray();
                 return new(agentId) { Tools = [.. tools, .. own],
-                    Invoke = (name, args, ct) => own.Any(t => t.Name == name) ? Own(name, args, ct) : Crew.InvokeAsync(token, name, args, ct) };
+                    Invoke = async (name, args, ct) => own.Any(t => t.Name == name)
+                        ? await Own(name, args, ct) : new(await Crew.InvokeAsync(token, name, args, ct)) };
             case RuntimeKind.Acp or RuntimeKind.CodexAppServer when CrewEndpoint is { } endpoint:
                 return new(agentId) { Mcp = new("rolecrew-crew", endpoint.ShimCommand, endpoint.Arguments, new Dictionary<string, string> {
                     ["ROLECREW_MCP_PIPE"] = endpoint.PipeName, ["ROLECREW_MCP_TOKEN"] = token }) };
