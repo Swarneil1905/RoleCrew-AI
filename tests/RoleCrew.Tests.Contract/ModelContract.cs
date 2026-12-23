@@ -252,7 +252,7 @@ internal static class ModelContract
             await using var session = await runtime.StartSessionAsync(new("agent")
             {
                 Tools = tools,
-                Invoke = (name, args, _) => { calledWith = name + ":" + args.GetProperty("path").GetString(); return Task.FromResult("file text"); }
+                Invoke = (name, args, _) => { calledWith = name + ":" + args.GetProperty("path").GetString(); return Task.FromResult(new ToolResult("file text")); }
             }, default);
             var events = await Collect(session);
             var tool = JsonDocument.Parse(handler.Body!).RootElement.GetProperty("tools")[0];

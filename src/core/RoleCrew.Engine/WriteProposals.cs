@@ -40,7 +40,7 @@ public sealed partial class RunService
         finally { writerGate.Release(); }
     }
 
-    private async Task<string> ProposeWriteAsync(AttemptLease lease, DispatchPreview preview, JsonElement args, CancellationToken ct)
+    private async Task<ToolResult> ProposeWriteAsync(AttemptLease lease, DispatchPreview preview, JsonElement args, CancellationToken ct)
     {
         var agent = preview.Request.AgentId;
         if (!IsWriter(lease.RunId, agent)) throw new FormatException("This agent cannot write. Ask the writer to make the change.");
@@ -61,16 +61,20 @@ public sealed partial class RunService
         void Record(string state) { lock (gate) WriteTurn(lease, "rolecrew.workspace.diff_updated", new { proposalId = proposal, state,
             files = new[] { new { path, added, removed, patch } }, added, removed }, agent); }
         Record("proposed");
-        if (await AskAsync(lease, preview, GateStep.Write, "write", $"Write {path}", [path], gated: false, ct, proposal) != ApprovalDecision.Approve)
+        var answer = await AskAsync(lease, preview, GateStep.Write, "write", $"Write {path}", [path], gated: false, ct, proposal);
+        if (answer.Decision != ApprovalDecision.Approve)
         {
             Record("rejected");
-            return "The owner declined this change. Do not retry it unless asked.";
+            var feedback = string.IsNullOrWhiteSpace(answer.Note)
+                ? "The owner declined this change. Do not retry it unless asked."
+                : $"The owner declined this change and wrote the following note.\n\n{answer.Note}\n\nFollow that direction. You may propose a revised change.";
+            return new(feedback, EndBatch: true);
         }
         string commit;
         try { commit = await manager.ApplyWriteAsync(space, path, content, $"{agent}: update {path}", ValueTuple.Create(before), ct); }
         catch (InvalidOperationException e) { Record("failed"); throw new FormatException(e.Message); }
         Record("applied");
-        return $"Applied and committed on {space.Branch} ({commit[..8]}).";
+        return new($"Applied and committed on {space.Branch} ({commit[..8]}).");
     }
 
     // Removes each writer's worktree. The branch with its commits stays for the owner to merge.

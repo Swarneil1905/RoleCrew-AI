@@ -547,25 +547,79 @@ for (const [name, layout] of [['01-run', 'workbench'], ['08-native', 'native'], 
   } };
 }
 
+async function cartApproval(page, runId, kind) {
+  const until = Date.now() + 30000;
+  while (Date.now() < until) {
+    const { approvals } = await page.evaluate(runId => window.rolecrew.request('approvals.list', { runId }), runId);
+    const row = approvals.find(row => row.runId === runId && row.kind === kind);
+    if (row) return row;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.fail('Timed out waiting for ' + kind + ' on the cart run');
+}
+
+async function startCart(page, desktop, modelApproval) {
+  const profile = await desktop.evaluate(({ app }) => app.getPath('userData'));
+  const workspaceId = require('node:path').join(profile, 'cart-service');
+  const goal = 'Fix the order subtotal';
+  const { runId } = await page.evaluate(async params => {
+    const call = (method, data) => window.rolecrew.request(method, data);
+    const run = await call('runs.start', params);
+    if (params.modelApproval === 'everyCall') {
+      const [row] = (await call('approvals.list', { runId: run.runId })).approvals;
+      const preview = await call('preview.get', { previewId: row.previewId });
+      await call('approvals.decide', { approvalId: row.approvalId, decision: 'approve', consentScope: preview.consentScope });
+    }
+    return run;
+  }, { crewId: 'ollama:line-check', workspaceId, goal, modelApproval });
+  assert.deepEqual((await cartApproval(page, runId, 'write')).files, ['cart.py']);
+  await page.reload();
+  return { runId, goal };
+}
+
+async function captureCart(page, view) {
+  for (const [width, height] of [[1280, 800], [1920, 1080], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await page.screenshot({ path: require('node:path').resolve(__dirname, '../../artifacts/screens/compare-v03',
+      `${view}-${width}x${height}.png`), animations: 'disabled', scale: 'css' });
+  }
+}
+
+// QA-22. Stop at the next model approval so we can inspect exactly what the writer would receive.
+for (const [name, view] of [['01-run', 'conversation'], ['01-run', 'changes'], ['04-review', 'review'], ['08-native', 'native']]) {
+  screens[name + (view === 'changes' ? '-changes' : '') + '-reject'] = { ...screens[name], verify: async (page, desktop) => {
+    const { runId, goal } = await startCart(page, desktop, 'everyCall');
+    if (view === 'review') {
+      await page.locator('nav [data-section=review]').click();
+      await page.locator('.review-list li').filter({ hasText: 'cart.py' }).click();
+    } else {
+      await page.locator('nav [data-section=runs]').click();
+      if (view === 'native') {
+        await page.getByRole('button', { name: goal, exact: true }).press('Enter');
+        await page.locator('.native-summary').getByText('Review changes').press('Enter');
+      } else {
+        await page.locator('.run-row').filter({ hasText: goal }).click();
+        const card = page.locator('.rc-approval').filter({ hasText: 'cart.py' });
+        await card.getByRole('button', { name: view === 'conversation' ? 'Reject' : 'Review changes', exact: true }).press('Enter');
+      }
+    }
+    if (view !== 'conversation') await page.getByRole('button', { name: 'Reject with note', exact: true }).press('Enter');
+    const note = '  Keep the function name.\nOnly change the return line.  ';
+    await page.getByLabel('Rejection note').fill(note);
+    await captureCart(page, 'reject-' + view);
+    await page.getByRole('button', { name: 'Confirm rejection' }).press('Enter');
+    const { previewId } = await cartApproval(page, runId, 'every_step');
+    const { packet } = await page.evaluate(previewId => window.rolecrew.request('preview.get', { previewId }), previewId);
+    assert.ok(packet.includes('propose_write returned\n') && packet.includes(note), packet);
+  } };
+}
+
 // QA-21. Keep the canvas comparison, then exercise the same CRLF proposal in each view.
 for (const [name, layout] of [['01-run', 'workbench'], ['04-review', 'review'], ['08-native', 'native']]) {
   screens[name + '-endings'] = { ...screens[name], verify: async (page, desktop) => {
-    const profile = await desktop.evaluate(({ app }) => app.getPath('userData'));
-    const workspaceId = require('node:path').join(profile, 'cart-service');
-    const goal = 'Fix the order subtotal';
-    const { runId } = await page.evaluate(({ workspaceId, goal }) => window.rolecrew.request('runs.start',
-      { crewId: 'ollama:line-check', workspaceId, goal, modelApproval: 'never' }), { workspaceId, goal });
-    await page.waitForFunction(async runId => (await window.rolecrew.request('approvals.list', { runId })).approvals
-      .some(row => row.files?.includes('cart.py')), runId);
-    await page.reload();
-    async function capture(view) {
-      for (const [width, height] of [[1280, 800], [1920, 1080], [1440, 900]]) {
-        await page.setViewportSize({ width, height });
-        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-        await page.screenshot({ path: require('node:path').resolve(__dirname, '../../artifacts/screens/compare-v03',
-          `endings-${view}-${width}x${height}.png`), animations: 'disabled', scale: 'css' });
-      }
-    }
+    const { goal } = await startCart(page, desktop, 'never');
+    const capture = view => captureCart(page, 'endings-' + view);
     async function counts(region) {
       await region.getByText(/^\+\d+$/).first().waitFor();
       for (const text of ['+1', '−1']) assert.equal(await region.getByText(text, { exact: true }).count(), 1, await region.innerText());

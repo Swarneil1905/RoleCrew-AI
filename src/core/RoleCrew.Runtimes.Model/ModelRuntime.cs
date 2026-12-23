@@ -254,8 +254,8 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
                     var id = "call-" + Guid.NewGuid().ToString("N");
                     yield return new ToolCallStarted(id, call.Name, call.Arguments);
                     string text;
-                    bool ok = true;
-                    try { text = await start.Invoke!(call.Name, call.Arguments, ct); }
+                    bool ok = true, endBatch = false;
+                    try { (text, endBatch) = await start.Invoke!(call.Name, call.Arguments, ct); }
                     catch (OperationCanceledException) { throw; }
                     catch (Exception error) when (error is FormatException or TimeoutException) { ok = false; text = error.Message; }
                     catch (Exception) { ok = false; text = "The crew tool could not complete this request."; }
@@ -263,6 +263,8 @@ public sealed class ModelRuntime : IAgentRuntime, IDisposable
                     yield return new ToolCallCompleted(id, ok, JsonSerializer.SerializeToElement(text));
                     if (ok && call.Name is "ask_human" or "request_review") yield break;
                     followUp.Append("\n\n").Append(call.Name).Append(ok ? " returned\n" : " failed\n").Append(text);
+                    // After an owner rejection, return the note before any queued call can supersede it.
+                    if (endBatch) break;
                 }
                 // The owner sees the exact next packet before another request is made.
                 yield return new ToolResultsReady(followUp.ToString());

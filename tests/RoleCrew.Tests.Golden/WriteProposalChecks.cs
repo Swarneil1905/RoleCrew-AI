@@ -11,13 +11,18 @@ internal static partial class Program
     private sealed class WriterOllama(string path = "src/Sales.cs", string content = "var header = StripBom(reader.ReadLine());\n") : HttpMessageHandler
     {
         internal HashSet<string> Tools { get; } = [];
+        internal List<string> Packets { get; } = [];
+        internal string Content { get; set; } = content;
+        internal bool AskForReview { get; init; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            Packets.Add(body.RootElement.GetProperty("messages").EnumerateArray().Last().GetProperty("content").GetString()!);
             if (body.RootElement.TryGetProperty("tools", out var offered))
                 foreach (var tool in offered.EnumerateArray()) Tools.Add(tool.GetProperty("function").GetProperty("name").GetString()!);
-            var reply = new { model = "local-lead", done = true, prompt_eval_count = 3, eval_count = 2, message = new { content = "", tool_calls = new[] { new { function = new {
-                name = "propose_write", arguments = new { path, content } } } } } };
+            var calls = new List<object> { new { function = new { name = "propose_write", arguments = new { path, content = Content } } } };
+            if (AskForReview) calls.Add(new { function = new { name = "request_review", arguments = new { summary = "Check cart", files = new[] { path } } } });
+            var reply = new { model = "local-lead", done = true, prompt_eval_count = 3, eval_count = 2, message = new { content = "", tool_calls = calls } };
             return new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(reply) + "\n", Encoding.UTF8, "application/x-ndjson") };
         }
     }
