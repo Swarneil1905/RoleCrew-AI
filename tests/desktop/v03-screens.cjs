@@ -577,7 +577,7 @@ async function startCart(page, desktop, modelApproval) {
   return { runId, goal };
 }
 
-async function captureCart(page, view) {
+async function captureRunView(page, view) {
   for (const [width, height] of [[1280, 800], [1920, 1080], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -607,7 +607,7 @@ for (const [name, view] of [['01-run', 'conversation'], ['01-run', 'changes'], [
     if (view !== 'conversation') await page.getByRole('button', { name: 'Reject with note', exact: true }).press('Enter');
     const note = '  Keep the function name.\nOnly change the return line.  ';
     await page.getByLabel('Rejection note').fill(note);
-    await captureCart(page, 'reject-' + view);
+    await captureRunView(page, 'reject-' + view);
     await page.getByRole('button', { name: 'Confirm rejection' }).press('Enter');
     const { previewId } = await cartApproval(page, runId, 'every_step');
     const { packet } = await page.evaluate(previewId => window.rolecrew.request('preview.get', { previewId }), previewId);
@@ -619,7 +619,7 @@ for (const [name, view] of [['01-run', 'conversation'], ['01-run', 'changes'], [
 for (const [name, layout] of [['01-run', 'workbench'], ['04-review', 'review'], ['08-native', 'native']]) {
   screens[name + '-endings'] = { ...screens[name], verify: async (page, desktop) => {
     const { goal } = await startCart(page, desktop, 'never');
-    const capture = view => captureCart(page, 'endings-' + view);
+    const capture = view => captureRunView(page, 'endings-' + view);
     async function counts(region) {
       await region.getByText(/^\+\d+$/).first().waitFor();
       for (const text of ['+1', '−1']) assert.equal(await region.getByText(text, { exact: true }).count(), 1, await region.innerText());
@@ -653,6 +653,49 @@ for (const [name, layout] of [['01-run', 'workbench'], ['04-review', 'review'], 
     const title = page.locator('.diff-title').filter({ hasText: 'cart.py' });
     await counts(title);
     await capture(layout + '-changes');
+  } };
+}
+
+// QA-23. Exercise the last speaker's formatted marker through the real huddle selector.
+for (const [name, layout] of [['01-run','workbench'], ['08-native','native']]) {
+  screens[name + '-huddle'] = { ...screens[name], verify: async page => {
+    const title = 'Compare return rates';
+    const { runId } = await page.evaluate(title => window.rolecrew.request('runs.start', {
+      crewId: 'ollama:marker-check', crewFile: 'analyst-debate', workspaceId: 'rolecrew:text-only',
+      goal: title + '\nNorth!B2 = 12 returns from 200 orders\nSouth!B2 = 9 returns from 90 orders', modelApproval: 'never'
+    }), title);
+    const getRun = () => page.evaluate(runId => window.rolecrew.request('runs.get', { runId }), runId);
+    const until = Date.now() + 30000;
+    let run = await getRun();
+    while (!run.endReason && Date.now() < until) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      run = await getRun();
+    }
+    assert.equal(run.endReason, 'crew_finished');
+    await page.reload();
+    await page.locator('nav [data-section=runs]').click();
+    const check = async region => {
+      await region.getByText(/South returned 10%/).first().waitFor();
+      assert.doesNotMatch(await region.innerText(), /Huddle complete/i);
+    };
+    if (layout === 'native') {
+      await page.getByRole('button', { name: title, exact: true }).press('Enter');
+      await check(page.locator('.native-latest'));
+      await captureRunView(page, 'huddle-summary');
+      await page.getByRole('button', { name: 'Open run ' + title }).press('Enter');
+    } else await page.locator('.run-row').filter({ hasText: title }).click();
+    const accept = page.getByRole('button', {name: 'Accept result', exact: true});
+    await accept.waitFor();
+    await check(page.locator('.briefing'));
+    await captureRunView(page, 'huddle-' + layout + '-briefing');
+    await page.getByRole('button', {name: 'Back to conversation'}).press('Enter');
+    await check(layout === 'native'
+      ? page.locator('.thread-content').filter({ hasText: 'South returned 10%' })
+      : page.locator('.thread-viewport'));
+    await captureRunView(page, 'huddle-' + layout);
+    await accept.press('Enter');
+    await accept.waitFor({state:'hidden'});
+    assert.equal((await getRun()).endReason, 'accepted');
   } };
 }
 

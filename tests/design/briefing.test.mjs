@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { conversationItems } from '../../src/app/renderer/conversation-model.mjs';
 import { ThreadHistory } from '../../src/app/renderer/thread-model.mjs';
 import { briefingFor, reviewDigest } from '../../src/app/renderer/briefing-model.mjs';
 
@@ -70,6 +72,49 @@ test('quoted sheet identity and quarter labels survive citation matching',()=>{
   push('message.user_posted',{kind:'user',id:'owner'},{text:'Sales!Q3 = 0'});
   assert.deepEqual(draft("Q3 sales doubled.").sources,[]);
   assert.equal(draft("See cell Q3.").sources[0].label,'Sales!Q3');
+});
+
+const markers = JSON.parse(readFileSync(new URL('../shared/huddle-markers.json', import.meta.url), 'utf8'));
+for (const [group, examples] of Object.entries(markers)) {
+  test('huddle markers in the briefing and final answer — ' + group, () => {
+    for (const line of examples) for (const suffix of ['', '\r\n \t\r\n\r\n']) {
+      const { history, push } = runHistory();
+      push('run.created', {kind:'system'}, {speakerSelection:'model-selected'});
+      const text = 'Sales were 120 (Sales!D7).\r\n' + line + suffix;
+      push('message.completed', {kind:'agent',id:'editor'}, {messageId:'final',text});
+      const answer = group === 'prose' ? text : 'Sales were 120 (Sales!D7).';
+      assert.equal(history.rows.at(-1).text, text, 'preserve the original message');
+      assert.equal(history.visible('All').at(-1).text, answer, line);
+      assert.equal(conversationItems(history, 'All').at(-1).text, answer, line);
+      const claims = briefingFor(history).claims.map(c => c.text).join(' ');
+      assert.equal(claims, answer.trimEnd().split(/\r?\n/).join(' '), line);
+    }
+  });
+}
+
+test('only the last line of a successful huddle reply is a control line', () => {
+  const {history,push} = runHistory();
+  const actor = {kind:'agent',id:'editor'};
+  const text = 'Report.\n**Huddle complete**';
+  push('message.completed',actor,{messageId:'ordinary',text});
+  assert.equal(history.visible('All').at(-1).text,text);
+  push('run.created',{kind:'system'},{speakerSelection:'round-robin'});
+  const nomination = 'Report.\n**Next speaker: analyst**';
+  push('message.completed',actor,{messageId:'roster',text:nomination});
+  assert.equal(history.visible('All').at(-1).text,nomination);
+  push('message.user_posted',{kind:'user',id:'owner'},{text});
+  assert.equal(history.visible('All').at(-1).text,text);
+  for (const [type,payload] of [
+    ['message.completed',{messageId:'first',text}],
+    ['message.completed',{messageId:'second',text:'Still discussing.'}],
+    ['turn.completed',{stopReason:'completed'}]
+  ]) history.append([{seq:history.lastSeq+1,type,actor,payload:{turnId:'multi',...payload}}]);
+  assert.equal(history.visible('All').at(-2).text,text);
+  const partial = {turnId:'failed',messageId:'partial',text};
+  history.append([{seq:history.lastSeq+1,type:'message.completed',actor,payload:partial}]);
+  assert.equal(history.visible('All').at(-1).text,text);
+  push('turn.completed',actor,{turnId:'failed',stopReason:'failed'});
+  assert.equal(history.visible('All').at(-1).text,text);
 });
 
 test('huddle control trailers are omitted from the document and preserved in the thread',()=>{

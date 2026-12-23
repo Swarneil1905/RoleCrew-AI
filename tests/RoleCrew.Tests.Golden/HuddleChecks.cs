@@ -13,6 +13,28 @@ internal static partial class Program
 {
     private static async Task HuddleChecks()
     {
+        // Exercise all formatting variants without creating a database and restarting a crew for every spelling.
+        using var cases = JsonDocument.Parse(File.ReadAllText(Path.Combine("tests", "shared", "huddle-markers.json")));
+        foreach (var suffix in new[] { "", "\r\n \t\r\n\r\n" })
+        {
+            foreach (var line in cases.RootElement.GetProperty("complete").EnumerateArray())
+                Expect(HuddleReply.Parse("Report ready.\r\n" + line.GetString() + suffix, "round-robin") == new HuddleReply("Report ready.", true, null),
+                    $"Unrecognized completion: {line}.");
+            foreach (var line in cases.RootElement.GetProperty("nominate").EnumerateArray())
+                Expect(HuddleReply.Parse("Report ready.\r\n" + line.GetString() + suffix, "model-selected") == new HuddleReply("Report ready.", false, "coder"),
+                    $"Unrecognized nomination: {line}.");
+            foreach (var line in cases.RootElement.GetProperty("prose").EnumerateArray())
+            {
+                var text = line.GetString() + suffix;
+                Expect(HuddleReply.Parse(text, "model-selected") == new HuddleReply(text, false, null), $"Misread prose: {line}.");
+            }
+        }
+        await HuddleCase(null, "Report ready.\r\n**Huddle complete**\r\n \t\r\n", ["lead"], "explicit");
+        await HuddleCase("model-selected", "Report ready.\n> _NEXT SPEAKER: CODER_!\n\n", ["lead", "coder", "analyst"], "nominated");
+        await HuddleCase(null, "**Huddle complete**", ["lead", "analyst"], "roster", completionAgent: "analyst");
+        await HuddleCase("model-selected", "Member reply from local-analyst\n**Next speaker: analyst**",
+            ["lead", "analyst", "coder"], "nominated", repeated: true);
+        Console.WriteLine("PASS shared huddle marker cases, designated closer and repeated points");
         await HuddleCase(null, "Call @coder.", ["lead", "analyst", "coder"], "roster", checkSavedRule: true);
         await HuddleCase(null, "All done.\nHuddle complete", ["lead"], "explicit", git: true);
         await HuddleCase(null, new string('\u754c', 135000), ["lead"], "roster", oversized: true);

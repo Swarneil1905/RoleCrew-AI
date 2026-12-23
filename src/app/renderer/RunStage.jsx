@@ -46,7 +46,7 @@ function Graph({ view, history, motion, toggle }) {
     return () => observer.disconnect();
   }, [height]);
   const scale = fit * zoom;
-  const message = history.rows.findLast(row => row.kind === 'message' && row.actor === nodes[0].id && row.complete);
+  const message = history.visible('All').findLast(row => row.kind === 'message' && row.actor === nodes[0].id && row.complete);
   const body = nodes[0].state === 'done' && message?.text.split(/(?<=[.?!])\s/)[0];
   return <div className="run-graph rc-grid" data-paused={!motion}>
     <div ref={viewport} className="stage-viewport" tabIndex={zoom > 1 ? 0 : undefined}>

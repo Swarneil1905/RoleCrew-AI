@@ -71,6 +71,7 @@ try
         var replies = new UiFixture.ReplyProvider();
         runtimeFactory = selection => (fixture, selection.Model) switch
         {
+            ("mockup-v03", "marker-check") => UiFixture.Runtime(timeline!, "marker-check"),
             ("mockup-v03", "reply-check") => new ModelRuntime(new("ollama", selection.Model), _ => throw new InvalidOperationException(), replies),
             ("mockup-v03", "line-check") => new ModelRuntime(new("ollama", selection.Model), _ => throw new InvalidOperationException(), new UiFixture.LineEditProvider()),
             _ => scripted

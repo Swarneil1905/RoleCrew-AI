@@ -5,6 +5,28 @@ using RoleCrew.EventStore;
 
 namespace RoleCrew.Engine;
 
+// Only a standalone final line controls the huddle. Keep the recorded reply intact.
+// The renderer uses the same cases in tests/shared/huddle-markers.json.
+public readonly partial record struct HuddleReply(string Body, bool Complete, string? Nominee)
+{
+    public static HuddleReply Parse(string reply, string strategy)
+    {
+        const string formatting = " \t*_`#>";
+        var text = reply.TrimEnd();
+        int start = text.LastIndexOf('\n') + 1;
+        var line = text.AsSpan(start).Trim(formatting);
+        if (line.Length > 0 && line[^1] is '.' or '!') line = line[..^1].TrimEnd(formatting);
+        if (line.Equals("Huddle complete", StringComparison.OrdinalIgnoreCase))
+            return new(text[..start].TrimEnd(), true, null);
+        if (strategy == "model-selected" && Nomination().Match(line.ToString()) is { Success: true } match)
+            return new(text[..start].TrimEnd(), false, match.Groups[1].Value.ToLowerInvariant());
+        return new(reply, false, null);
+    }
+
+    [GeneratedRegex(@"^Next speaker: ([a-z0-9][a-z0-9-]{0,63})\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Nomination();
+}
+
 public sealed partial class RunService
 {
     private static string? HuddleStrategy(JsonElement created) =>
@@ -28,16 +50,10 @@ public sealed partial class RunService
     [GeneratedRegex(@"(?<![\w@-])@([a-z0-9][a-z0-9-]*)(?![\w-])", RegexOptions.CultureInvariant)]
     private static partial Regex Mention();
 
-    private static (string AgentId, string Reason) SelectSpeaker(string strategy, string current, string reply, string[] remaining)
+    private static (string AgentId, string Reason) SelectSpeaker(string strategy, string current, string reply, string? nominee, string[] remaining)
     {
-        if (strategy == "model-selected")
-        {
-            const string prefix = "Next speaker: ";
-            var trimmed = reply.TrimEnd();
-            var lastLine = trimmed[(trimmed.LastIndexOf('\n') + 1)..].Trim();
-            if (lastLine.StartsWith(prefix, StringComparison.Ordinal) && remaining.Contains(lastLine[prefix.Length..]))
-                return (lastLine[prefix.Length..], $"{current} nominated this member in its reply.");
-        }
+        if (nominee != null && remaining.Contains(nominee))
+            return (nominee, $"{current} nominated this member in its reply.");
         if (strategy == "rule-based")
         {
             foreach (Match mention in Mention().Matches(reply))
@@ -98,9 +114,9 @@ public sealed partial class RunService
         var messages = state.Thread.Where(m => m.Complete && (m.TurnId == null || turnIds.Contains(m.TurnId))).ToArray();
         var replies = messages.Where(m => m.TurnId != null).ToLookup(m => m.TurnId);
         var reply = string.Join("\n", replies[lease.TurnId].Select(m => m.Text));
-        var lastLine = reply.TrimEnd().Split('\n')[^1].Trim();
+        var (body, complete, nominee) = HuddleReply.Parse(reply, strategy);
         var completionAgent = created.TryGetProperty("completionAgent", out var saved) ? saved.GetString() : null;
-        if (lastLine == "Huddle complete" && (completionAgent == null || completionAgent == current.Request.AgentId))
+        if (complete && (completionAgent == null || completionAgent == current.Request.AgentId))
         {
             store.CompleteHuddleTurn(lease, null, $"{current.Request.AgentId} marked the huddle complete.");
             return;
@@ -114,7 +130,7 @@ public sealed partial class RunService
         }
         var counts = turns.Select(t => t.Agent).CountBy(id => id).ToDictionary();
         var remaining = roster.Select(w => w.GetProperty("agentId").GetString()!).Where(id => counts.GetValueOrDefault(id) == rounds).ToArray();
-        var choice = SelectSpeaker(strategy, current.Request.AgentId, reply, remaining);
+        var choice = SelectSpeaker(strategy, current.Request.AgentId, reply, nominee, remaining);
         var member = roster.Single(w => w.GetProperty("agentId").GetString() == choice.AgentId);
         var thread = string.Join("\n\n", messages.Select(m => $"{m.ActorId}: {m.Text}"));
         var candidates = remaining.Length == 1 && rounds + 1 < limit
@@ -139,9 +155,9 @@ public sealed partial class RunService
             store.CompleteHuddleTurn(lease, null, stop, end: "budget");
             return;
         }
-        var point = HuddlePoint(reply);
+        var point = HuddlePoint(body);
         if (point.Length > 0 && replies.Any(group => group.Key != lease.TurnId &&
-            string.Equals(point, HuddlePoint(string.Join("\n", group.Select(m => m.Text))), StringComparison.OrdinalIgnoreCase)))
+            string.Equals(point, HuddlePoint(HuddleReply.Parse(string.Join("\n", group.Select(m => m.Text)), strategy).Body), StringComparison.OrdinalIgnoreCase)))
         {
             var request = JsonSerializer.SerializeToElement(new { approvalId = nextId(), turnId = (string?)null,
                 agentId = current.Request.AgentId, previewId = preview.PreviewId, kind = "ask_human", files = Array.Empty<string>(), estUsd = (string?)null,
@@ -160,14 +176,7 @@ public sealed partial class RunService
     [GeneratedRegex(@"[^\p{L}\p{M}\p{N}]+", RegexOptions.CultureInvariant)]
     private static partial Regex PointSeparator();
 
-    private static string HuddlePoint(string reply)
-    {
-        var text = reply.TrimEnd();
-        var line = text.LastIndexOf('\n') + 1;
-        var trailer = text[line..].TrimStart();
-        if (trailer == "Huddle complete" || trailer.StartsWith("Next speaker: ", StringComparison.Ordinal)) text = text[..line];
-        return PointSeparator().Replace(text, " ").Trim();
-    }
+    private static string HuddlePoint(string body) => PointSeparator().Replace(body, " ").Trim();
 
     private void AnswerHuddleQuestion(string run, JsonElement question, string? note, string strategy)
     {
