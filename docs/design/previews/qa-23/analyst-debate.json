@@ -4,8 +4,8 @@
   "state": "completed",
   "endReason": "crew_finished",
   "endDetail": "debate-editor marked the huddle complete.",
-  "editor": "To calculate the change in attendance from April to May, I subtracted the April total (120) from the May total (150), resulting in an increase of 30 visitors. This calculation and source citation are confirmed by `facts.txt`, with no discrepancies or unresolved points remaining.\n\n**Huddle complete**",
-  "elapsedSeconds": 30,
+  "editor": "As debate-editor, I have reviewed the completed results from both the analyst and the skeptic. Both parties have agreed on the calculation: attendance increased by 30 visitors, derived from facts.txt which states 120 visitors in April and 150 visitors in May. There are no remaining points of dispute to flag, and all references are verified.\n\n**Huddle complete**",
+  "elapsedSeconds": 35,
   "afterAcceptance": "accepted",
   "rejectedFileEdits": 0
 }
